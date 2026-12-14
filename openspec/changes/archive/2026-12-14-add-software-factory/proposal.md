@@ -15,7 +15,7 @@ specified, traceable and changed through the same pipeline as the product.
 - `packages/factory`: the `yarn factory` CLI with the spec, tickets, pr and epic gates, the
   tick planner (`next`, `ready`), `status` and `escalate`. Settings in `factory.config.json`.
 - Five Claude Code skills: `/intent`, `/breakdown`, `/build`, `/implement`, `/review`.
-- GitHub as the state machine: labels, issue and PR templates, CI (`lint-typecheck-test`, `factory-spec`, `factory-pr`),
+- GitHub as the state machine: labels, issue and PR templates, CI (`typecheck`, `lint`, `test`, `spec`, `factory-pr`),
   the `factory/review` commit status, and a ruleset on `main` with squash auto-merge.
 - Strict Biome lint, including complexity limits and a plugin that requires ID-carrying tests
   to assert.

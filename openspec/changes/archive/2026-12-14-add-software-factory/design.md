@@ -55,8 +55,8 @@ changes, and removing `needs-human` in `.claude/settings.json`.
 
 An account can't approve its own PR and every agent acts as the human, so the reviewer posts a
 commit status `factory/review` on the head SHA plus a review whose first line is a
-`factory-review` marker. The ruleset requires the CI jobs `lint-typecheck-test`,
-`factory-spec` and `factory-pr`, the `factory/review` status, and resolved conversations. A new push has no status, so it waits for a new review.
+`factory-review` marker. The ruleset requires the CI checks `typecheck`, `lint`,
+`test`, `spec` and `factory-pr`, the `factory/review` status, and resolved conversations. A new push has no status, so it waits for a new review.
 
 ### Caps
 

@@ -1,8 +1,8 @@
-name: ci
+name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -18,50 +18,43 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  lint-typecheck-test:
+  # One check per task: typecheck, lint, test, spec (the spec gate: openspec validate
+  # --strict plus `yarn factory check spec`).
+  check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, lint, test, spec]
+    name: ${{ matrix.task }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      - run: yarn typecheck
-      - run: yarn lint
-      - run: yarn test
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - run: yarn ${{ matrix.task }}
+      - if: always() && matrix.task == 'test'
+        uses: actions/upload-artifact@v4
         with:
           name: test-reports
           path: reports/tests/
           if-no-files-found: ignore
 
-  # The spec gate: openspec validate --all --strict, IDs, uniqueness, clarification markers.
-  factory-spec:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn factory check spec
-
   # Traceability and protected paths. Fails, and labels the PR needs-human, when a human must
   # merge it (protected paths, spec PRs).
   factory-pr:
     if: github.event_name == 'pull_request'
-    needs: lint-typecheck-test
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
       issues: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: corepack enable

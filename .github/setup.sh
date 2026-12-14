@@ -27,7 +27,7 @@ gh api --method PATCH "repos/$repo" \
 echo "  merge settings ok"
 
 # Ruleset on the default branch: PRs only, squash, resolved conversations, and the required
-# checks: the three CI jobs and the reviewer's commit status. Repository admins may bypass, but only
+# checks: the CI checks and the reviewer's commit status. Repository admins may bypass, but only
 # through a pull request: that is how protected and spec PRs (which fail factory-pr on purpose)
 # get merged by the human.
 ruleset=$(cat <<'JSON'
@@ -56,8 +56,10 @@ ruleset=$(cat <<'JSON'
       "parameters": {
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
-          { "context": "lint-typecheck-test" },
-          { "context": "factory-spec" },
+          { "context": "typecheck" },
+          { "context": "lint" },
+          { "context": "test" },
+          { "context": "spec" },
           { "context": "factory-pr" },
           { "context": "factory/review" }
         ]

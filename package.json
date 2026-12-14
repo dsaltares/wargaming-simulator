@@ -11,11 +11,12 @@
   "scripts": {
     "factory": "node packages/factory/src/cli.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 openspec",
-    "check": "yarn typecheck && yarn lint && yarn test && yarn factory check spec",
+    "check": "yarn typecheck && yarn lint && yarn test && yarn spec",
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test"
+    "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test",
+    "spec": "yarn factory check spec"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
