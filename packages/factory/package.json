@@ -1,0 +1,19 @@
+{
+  "name": "@wargaming/factory",
+  "private": true,
+  "type": "module",
+  "bin": "./src/cli.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/factory.json"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,19 @@
+# AGENTS.md
+
+A tool to play wargames, built by a spec-driven software factory: specs in `openspec/` are the
+truth (read `openspec/constitution.md`), code is derived from them.
+
+Stack: TypeScript on Node 24 (type stripping: no enums, namespaces or parameter properties),
+Yarn 4 workspaces, Biome, vitest. Product choices live in each change's `design.md`.
+
+```
+yarn install          # setup
+yarn check            # typecheck, lint, test, spec gate: run before pushing
+yarn format           # format and safe lint fixes
+yarn factory --help   # the gates; never decide pass/fail yourself
+yarn openspec …       # OpenSpec CLI
+```
+
+- Requirement/scenario IDs: code cites `// req: area.slug`; test names start with `[area.slug#case]`.
+- Never edit `openspec/` from an implementation PR, never weaken a gate. When unsure:
+  `yarn factory escalate <issue|pr> "<why>"`.
