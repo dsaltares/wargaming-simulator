@@ -1,0 +1,13 @@
+// A test whose name carries a scenario ID is the proof that the scenario works
+// (`yarn factory check pr`). It must assert something, or it proves nothing.
+language js
+
+`$runner($name, $body)` where {
+  $runner <: or {
+    `it`,
+    `test`
+  },
+  $name <: r"^[\"'`]\[[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9-]*#.*",
+  not $body <: contains `expect`,
+  register_diagnostic(span=$name, message="A test carrying a scenario ID must assert with expect(); otherwise it proves nothing.")
+}

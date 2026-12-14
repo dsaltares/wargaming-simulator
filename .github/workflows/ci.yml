@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  OPENSPEC_TELEMETRY: "0"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  # Typecheck, lint, tests and the spec gate (openspec validate --strict + factory check spec).
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn test
+      - run: yarn factory check spec
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: reports/tests/
+          if-no-files-found: ignore
+
+  # Traceability and protected paths. Fails, and labels the PR needs-human, when a human must
+  # merge it (protected paths, spec PRs).
+  factory-pr:
+    if: github.event_name == 'pull_request'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: reports/tests/
+      - run: yarn factory check pr ${{ github.event.pull_request.number }} --apply-labels
+        env:
+          GH_TOKEN: ${{ github.token }}

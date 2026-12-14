@@ -1,0 +1,26 @@
+{
+  "name": "wargaming-simulator",
+  "private": true,
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "factory": "node packages/factory/src/cli.ts",
+    "openspec": "OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 openspec",
+    "check": "yarn typecheck && yarn lint && yarn test && yarn factory check spec",
+    "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@fission-ai/openspec": "2.4.1",
+    "@types/node": "^24",
+    "typescript": "7.0.2"
+  }
+}

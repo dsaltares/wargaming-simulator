@@ -1,0 +1,23 @@
+schema: factory
+
+# Constraints agents can't infer from the code. Everything else lives in AGENTS.md and the
+# constitution (openspec/constitution.md).
+context: |
+  This repository is built by a software factory: specs are approved by a human, then broken
+  down into GitHub Issues and implemented by agents. See AGENTS.md.
+  Read openspec/constitution.md before writing any artifact; every artifact must satisfy it.
+  Requirement and scenario headers carry stable IDs: `### Requirement: [area.slug] Name` and
+  `#### Scenario: [area.slug#case] Name`. IDs never change and are never reused.
+  The backlog lives in GitHub Issues, not in tasks.md: this schema has no tasks artifact.
+  Mark anything you cannot settle with the human as `[NEEDS CLARIFICATION: question]`.
+
+rules:
+  proposal:
+    - State what is out of scope.
+    - Keep it under two pages.
+  specs:
+    - Every requirement and scenario header carries its ID in brackets.
+    - Scenarios are concrete enough that a test can be written from them alone.
+  design:
+    - Say how to run the result end to end with one command (constitution 1).
+    - Technical choices (libraries, frameworks, layout, deployment) are decided here, with alternatives considered.

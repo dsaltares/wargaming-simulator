@@ -1,2 +1,69 @@
 # wargaming-simulator
-Tool to play wargames
+
+A tool to play wargames, built by a spec-driven software factory: a human approves specs,
+agents implement them, and mechanical gates decide what merges.
+
+## Requirements
+
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | 24 (see `.nvmrc`) | Runs TypeScript directly; no build step |
+| Yarn | 4.19 | Via corepack: `corepack enable` |
+| git | any recent | |
+| [GitHub CLI](https://cli.github.com) `gh` | 2.x, authenticated | Every factory command that reads tickets or PRs |
+| [Claude Code](https://claude.com/claude-code) | latest | Runs the factory roles (skills in `.claude/skills/`) |
+| Orca | latest | Runs `/build`: worktrees and agent sessions per ticket |
+
+## Setup
+
+```sh
+corepack enable
+yarn install
+yarn check          # typecheck, lint, tests, spec gate
+```
+
+Once per repository, a repository admin runs `.github/setup.sh` to create the labels, enable
+squash auto-merge and install the ruleset on `main`.
+
+## Running it
+
+There is no simulator yet: the first change goes through `/intent` in Phase 1. Each change's
+`design.md` documents the one command that runs it end to end, and this section will carry the
+current one.
+
+## Working on the project
+
+Behaviour is specified in `openspec/specs/` and changes go through the factory:
+
+1. **`/intent`**: in Claude Code, describe what you want. The agent questions you, writes an
+   OpenSpec change (proposal, spec deltas with IDs, design) and opens a PR. You review and merge it.
+2. **`/breakdown <change-id>`**: turns the merged change into a GitHub epic with tickets.
+3. **`/build <epic>`**: in Orca, one tick of the factory. It starts implementers and reviewers
+   for ready tickets; run it again (or with `/loop`) until the epic is done.
+4. **Try it**: when every scenario is proved, you're told the command to run the change. Merge
+   the archive PR; feedback goes back into `/intent`.
+
+PRs that touch the factory, CI, skills, settings or specs are labelled `needs-human` and are
+never auto-merged: you merge them.
+
+| Command | |
+|---|---|
+| `yarn check` | Everything CI runs |
+| `yarn test` | Tests; JSON reports go to `reports/tests/` |
+| `yarn format` | Format and apply safe lint fixes |
+| `yarn factory status` | Which requirements are defined, implemented and proved |
+| `yarn factory --help` | Gates: `check spec\|tickets\|pr\|epic`, `next`, `ready`, `escalate` |
+| `yarn openspec …` | OpenSpec CLI (`list --specs`, `show`, `validate`) |
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `openspec/constitution.md` | Project-wide principles every change is checked against |
+| `openspec/specs/` | The living specs; `factory/` specifies the factory itself |
+| `openspec/changes/` | In-flight changes; `archive/` holds merged ones |
+| `docs/factory/conventions.md` | Issue formats, labels, review protocol |
+| `packages/factory/` | The `yarn factory` CLI |
+| `factory.config.json` | Models per role, concurrency, caps, protected paths |
+| `.claude/skills/` | The roles: intent, breakdown, build, implement, review |
+| `AGENTS.md` | The brief every agent reads |

@@ -1,0 +1,43 @@
+{
+  "models": {
+    "intent": "claude-opus-5-5",
+    "breakdown": "claude-opus-5-5",
+    "build": "claude-sonnet-5-5",
+    "implement": "claude-opus-5-5",
+    "review": "claude-opus-5-5"
+  },
+  "concurrency": 1,
+  "caps": {
+    "reviewRounds": 3,
+    "ciFixAttempts": 3,
+    "flakyReruns": 2,
+    "rebaseConflicts": 3,
+    "prCommits": 25
+  },
+  "protectedPaths": [
+    "packages/factory/",
+    ".claude/",
+    ".github/",
+    "factory.config.json",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "openspec/constitution.md",
+    "openspec/schemas/",
+    "openspec/config.yaml"
+  ],
+  "specPaths": ["openspec/"],
+  "tests": { "command": "yarn test", "reports": "reports/tests" },
+  "traceability": {
+    "ignore": ["openspec/", "docs/", "packages/factory/", ".claude/", ".github/", "AGENTS.md"]
+  },
+  "branches": { "ticket": "ticket/" },
+  "labels": {
+    "epic": "epic",
+    "ticket": "ticket",
+    "ready": "ready",
+    "inProgress": "in-progress",
+    "needsHuman": "needs-human",
+    "gap": "gap"
+  },
+  "reviewContext": "factory/review"
+}
