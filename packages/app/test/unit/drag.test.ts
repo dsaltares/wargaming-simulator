@@ -154,7 +154,7 @@ describe("drag", () => {
     expect(commands).toEqual([]);
   });
 
-  it("[drag.move#offset] ignores a press on a stand that does not exist", () => {
+  it("ignores a press on a stand that does not exist", () => {
     const game = newGame();
     const { state, commands } = run(
       game,
@@ -167,7 +167,7 @@ describe("drag", () => {
     expect(commands).toEqual([]);
   });
 
-  it("[drag.move#offset] ends the drag if the stand leaves the game", () => {
+  it("ends the drag if the stand leaves the game", () => {
     const game = newGame();
     const dragging = run(game, press(0, 0)).state;
     const empty = { ...game, stands: [] };
