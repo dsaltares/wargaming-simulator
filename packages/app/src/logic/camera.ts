@@ -68,6 +68,61 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+// req: camera.orbit
+export const ORBIT_DEGREES_PER_PIXEL = 0.3;
+export const MIN_PITCH = 0;
+export const MAX_PITCH = 80;
+
+// req: camera.orbit
+/** Turns the view by a drag of (dx, dy) px: right turns the yaw, up tilts toward the horizon. */
+export function orbit(params: CameraParams, dx: number, dy: number): CameraParams {
+  const yaw = (params.yaw + dx * ORBIT_DEGREES_PER_PIXEL) % 360;
+  const pitch = params.pitch - dy * ORBIT_DEGREES_PER_PIXEL;
+  return {
+    ...params,
+    yaw: yaw < 0 ? yaw + 360 : yaw,
+    pitch: clamp(pitch, MIN_PITCH, MAX_PITCH),
+  };
+}
+
+// req: camera.zoom
+export const MIN_DISTANCE = 100;
+/** The furthest zoom, as a multiple of the table's long side. */
+export const MAX_DISTANCE_SIDES = 1.5;
+const ZOOM_BASE = 1.15;
+const ZOOM_PIXELS = 100;
+
+// req: camera.zoom
+/** The distance factor for `pixels` of wheel: 1.15 per 100 px, so wheel events add up. */
+export function zoomFactor(pixels: number): number {
+  return ZOOM_BASE ** (pixels / ZOOM_PIXELS);
+}
+
+// req: camera.zoom
+/**
+ * Scales the distance by `factor`, within the zoom limits. With a ray hit, the whole camera
+ * scales about that table point, so it stays under the pointer; with null, about the focus.
+ */
+export function zoomAt(
+  params: CameraParams,
+  factor: number,
+  rayHit: Vec2 | null,
+  table: Size,
+): CameraParams {
+  const maxDistance = MAX_DISTANCE_SIDES * Math.max(table.width, table.depth);
+  const distance = clamp(params.distance * factor, MIN_DISTANCE, maxDistance);
+  const scale = distance / params.distance;
+  const about = rayHit ?? params.focus;
+  return {
+    ...params,
+    distance,
+    focus: {
+      x: about.x + (params.focus.x - about.x) * scale,
+      y: about.y + (params.focus.y - about.y) * scale,
+    },
+  };
+}
+
 // req: camera.pan-bounds
 /** Keeps the focus over a table centred on the origin. */
 export function clampFocus(params: CameraParams, table: Size): CameraParams {
@@ -168,6 +223,17 @@ export function initialCamera(table: Size, viewport: Viewport): CameraParams {
   };
 }
 
+// req: camera.orbit, camera.zoom, camera.pan-bounds
+/** Applies the orbit drag and wheel zoom gathered since the last frame. */
+function turnAndZoom(params: CameraParams, input: CameraInput, table: Size): CameraParams {
+  const { orbit: drag, wheel } = input;
+  const turned = drag.dx === 0 && drag.dy === 0 ? params : orbit(params, drag.dx, drag.dy);
+  if (wheel.pixels === 0) {
+    return turned;
+  }
+  return clampFocus(zoomAt(turned, zoomFactor(wheel.pixels), wheel.hit, table), table);
+}
+
 // req: camera.key-pan, camera.edge-pan, camera.pan-bounds, camera.reset
 /** The camera after `dt` seconds of `input`: the one place time enters camera logic. */
 export function stepCamera(
@@ -177,9 +243,10 @@ export function stepCamera(
   table: Size,
 ): CameraParams {
   const start = input.reset ? initialCamera(table, input.viewport) : params;
+  const moved = turnAndZoom(start, input, table);
   const direction = panDirection(input);
   if (direction.right === 0 && direction.forward === 0) {
-    return start;
+    return moved;
   }
-  return clampFocus(pan(start, direction, dt), table);
+  return clampFocus(pan(moved, direction, dt), table);
 }
