@@ -2,11 +2,11 @@ import { Button } from "../components/ui/button.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 
 type ToolbarProps = {
-  /** Wired by the camera input edge; until then the button does nothing. */
-  onResetView?: () => void;
+  /** Returns the camera to the initial overview. */
+  onResetView: () => void;
 };
 
-// req: shell.toolbar
+// req: shell.toolbar, camera.reset
 /** The fixed 48 px bar across the top: app-wide controls at its right end. */
 export function Toolbar({ onResetView }: ToolbarProps) {
   return (
