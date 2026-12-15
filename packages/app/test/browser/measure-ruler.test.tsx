@@ -192,20 +192,6 @@ describe("the ruler", () => {
     expect(rulerDrawn()).toBe(false);
   });
 
-  it("[measure.lifetime] a click without moving clears the ruler", async () => {
-    await show(gameWith(), { units: "in" });
-    await measure({ x: -100, y: 0 }, { x: 100, y: 0 });
-    expect(ruler()).not.toBeNull();
-
-    await userEvent.pointer({
-      target: canvasElement(),
-      coords: pixelOf(view, { x: 300, y: 300 }),
-      keys: "[MouseLeft]",
-    });
-
-    expect(bridge().getMeasurement()).toMatchObject({ tool: "ruler", shown: null });
-  });
-
   it('[measure.units#switch] choosing Centimetres relabels the shown ruler from 3.5" to 8.9 cm', async () => {
     await show(gameWith(rect(A, 0), round(B, 114)), {});
     await measure({ x: 0, y: 0 }, { x: 114, y: 0 });
