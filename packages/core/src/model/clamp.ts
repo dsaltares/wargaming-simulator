@@ -39,7 +39,7 @@ export function clampStandPosition(table: Table, stand: Stand, point: Point): Po
 
 // req: state.on-table
 /** Half the width (ex) and depth (ey) of the turned footprint's axis-aligned bounding box. */
-export function baseHalfExtents(base: Base, facing: number): { ex: number; ey: number } {
+function baseHalfExtents(base: Base, facing: number): { ex: number; ey: number } {
   const cos = cosF(facing);
   const sin = sinF(facing);
   switch (base.shape) {
