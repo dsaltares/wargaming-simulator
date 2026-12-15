@@ -1,0 +1,33 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { useCallback, useSyncExternalStore } from "react";
+
+// Each selector returns a value that keeps its identity until the part it reads changes
+// (applyCommand shares structure), so a component re-renders only for its own slice.
+
+export function useTable(store: GameStore): Table {
+  return useSyncExternalStore(store.subscribe, () => store.getState().table);
+}
+
+const ID_SEPARATOR = " "; // IDs never contain spaces (state.ids)
+
+/** The stands' IDs in state order; stable while no stand is added or removed. */
+export function useStandIds(store: GameStore): readonly EntityId[] {
+  const key = useSyncExternalStore(store.subscribe, () =>
+    store
+      .getState()
+      .stands.map(({ id }) => id)
+      .join(ID_SEPARATOR),
+  );
+  return key === "" ? [] : key.split(ID_SEPARATOR);
+}
+
+/** One stand by ID, or undefined once it is gone. */
+export function useStand(store: GameStore, id: EntityId): Stand | undefined {
+  const select = useCallback(
+    () => store.getState().stands.find((stand) => stand.id === id),
+    [store, id],
+  );
+  return useSyncExternalStore(store.subscribe, select);
+}
