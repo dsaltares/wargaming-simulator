@@ -38,6 +38,8 @@ export type CameraEvent =
   /** `deltaMode` as in `WheelEvent`; `hit` is the table point under the pointer, if any. */
   | { type: "wheel"; deltaY: number; deltaMode: number; hit: TablePoint | null }
   | { type: "resize"; width: number; height: number }
+  /** The toolbar's "Reset view" button. */
+  | { type: "reset" }
   | { type: "frame" };
 
 const FORWARD: PanDirection = { right: 0, forward: 1 };
@@ -203,6 +205,9 @@ export function reduceCameraInput(input: CameraInput, event: CameraEvent): Camer
       return wheel(input, event);
     case "resize":
       return { ...input, viewport: { width: event.width, height: event.height } };
+    // req: camera.reset
+    case "reset":
+      return { ...input, reset: true };
     case "frame":
       return { ...input, reset: false, orbit: NO_ORBIT, wheel: NO_WHEEL };
   }

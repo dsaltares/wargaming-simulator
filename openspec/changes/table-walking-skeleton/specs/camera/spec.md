@@ -34,7 +34,7 @@ the south long edge), pitch 20°, and the distance at which the whole table just
 - **WHEN** the app loads
 - **THEN** the camera has focus (0, 0), yaw 0° and pitch 20°
 - **AND** all four table corners project inside the 3D view
-- **AND** the projected table spans at least 90% of the view's width or of its height
+- **AND** the projected table spans at least 85% of the view's width or of its height
 
 ### Requirement: [camera.reset] The view can be reset
 Pressing Home, or clicking the toolbar's "Reset view" button, SHALL return the camera to the

@@ -195,6 +195,12 @@ describe("reset", () => {
     expect(params.pitch).toBeCloseTo(initial.pitch, 3);
   });
 
+  it("the Reset view button asks for the same reset as Home", () => {
+    const input = inputAfter({ type: "reset" });
+
+    expect(input.reset).toBe(true);
+  });
+
   it("a reset is applied once: the next frame clears it", () => {
     const input = inputAfter(keyDown("Home", "Home"));
 
