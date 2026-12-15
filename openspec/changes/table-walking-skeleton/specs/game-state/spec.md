@@ -20,21 +20,26 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 
 ### Requirement: [state.model] The game state has a fixed shape
 The game state SHALL be an object with exactly two fields. `table` is `{ width, depth }`, both
-greater than 0. `stands` is a list whose items are exactly
-`{ id, base: { width, depth }, position: { x, y }, facing }`: `id` is an entity ID, base sizes
-are greater than 0, and `facing` is degrees in [0, 360) (0 north, 90 east). Every number is
-finite.
+greater than 0. `stands` is a list whose items are exactly `{ id, base, position: { x, y },
+facing }`: `id` is an entity ID; `base` is tagged by `shape`, and the only shape is
+`{ shape: "rect", width, depth }` with sizes greater than 0; `facing` is degrees in [0, 360)
+(0 north). Every number is finite.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT`
 - **WHEN** it is encoded as JSON
 - **THEN** the text is exactly
-  `{"table":{"width":1828.8,"depth":1219.2},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}`
+  `{"table":{"width":1828.8,"depth":1219.2},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}`
 
 #### Scenario: [state.model#extra-field] Unknown fields are rejected
 - **WHEN** the default-game JSON with an added top-level field `"turn": 1` is decoded as a game
   state
 - **THEN** it fails with the error code `invalid-shape` and the path `turn`
+
+#### Scenario: [state.model#unknown-shape] Unknown base shape
+- **WHEN** the default-game JSON with the stand's base replaced by
+  `{"shape":"round","diameter":25}` is decoded as a game state
+- **THEN** it fails with the error code `invalid-shape` and the path `stands.0.base.shape`
 
 #### Scenario: [state.model#facing-range] Facing outside [0, 360)
 - **WHEN** the default-game JSON with the stand's `"facing": 360` is decoded as a game state

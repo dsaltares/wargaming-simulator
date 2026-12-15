@@ -147,13 +147,21 @@ export const EntityIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/);
 const Mm = z.number().finite();
 export const PointSchema = z.strictObject({ x: Mm, y: Mm });
 export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.positive() });
+
+// base.ts: one variant per base shape; round and oval are added later as new variants
+export const RectBaseSchema = z.strictObject({
+  shape: z.literal("rect"),
+  width: Mm.positive(), // along the stand's left-right axis
+  depth: Mm.positive(), // along its facing
+});
+export const BaseSchema = z.discriminatedUnion("shape", [RectBaseSchema]);
 export const FacingSchema = z.number().finite().min(0).lt(360); // degrees, 0 north, 90 east
 
 // game-state.ts
 // req: state.model
 export const StandSchema = z.strictObject({
   id: EntityIdSchema,
-  base: SizeSchema,
+  base: BaseSchema,
   position: PointSchema, // centre of the base
   facing: FacingSchema,
 });
@@ -212,6 +220,15 @@ Conventions every later change follows:
 - **Command names are `<entity>.<verb>`** (`stand.move`, later `unit.wheel`, `marker.place`).
   `args` holds everything the command needs. A command never carries derived values (the
   clamped position, for example), only the player's intent.
+- **Variants are tagged.** Anything that comes in kinds is a `z.discriminatedUnion` on a
+  literal tag (`shape` for bases, `type` for commands, and later `kind` for formations), even
+  when only one variant exists yet. A new kind is then an additive change, and code switching
+  on the tag must handle it (`useExhaustiveSwitchCases`). Clamping and rendering switch on
+  `base.shape` today.
+- **Units come later, additively.** Stands stand for individual models or elements. The
+  "Units and formations" change will add a top-level `units` list whose units reference stands
+  by ID and carry a tagged `formation`. Whether a stand may exist outside a unit is decided
+  there.
 - **References are by ID.** Entities refer to each other with `EntityIdSchema` values, never by
   array index or name. Lists are arrays in state order; lookups go by ID.
 - **No envelope yet.** The command log (the "Next" roadmap item) will wrap a command as

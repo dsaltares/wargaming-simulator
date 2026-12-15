@@ -43,7 +43,8 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 - **Units and formations.** A game-agnostic unit model covering single stands, ranked
   regiments and multi-model elements. You can place, select, move and rotate them, and they
-  can't overlap.
+  can't overlap. Adds round and oval bases, and formations (ranks and files, skirmish
+  coherency). Decides whether a stand can exist outside a unit.
 - **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
   game decides which (Triumph! measures in base widths).
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
