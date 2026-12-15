@@ -37,6 +37,8 @@ export interface CommitStatus {
 }
 
 export interface CheckRun {
+  /** GitHub's check run ID: a later run of the same check has a larger one. */
+  id: number;
   name: string;
   status: string;
   conclusion: string | null;
@@ -261,7 +263,7 @@ export class GhCli implements GitHub {
     ]);
     return pages
       .flatMap((p) => p.check_runs)
-      .map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion }));
+      .map((c) => ({ id: c.id, name: c.name, status: c.status, conclusion: c.conclusion }));
   }
 
   addLabels(number: number, labels: string[]): void {

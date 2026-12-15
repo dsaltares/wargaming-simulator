@@ -82,7 +82,21 @@ export function reviewRounds(pr: PullRequest): number {
 
 const GREEN = new Set(["success", "neutral", "skipped"]);
 
-function ciState(runs: CheckRun[]): "green" | "red" | "running" | "none" {
+/** Each check's latest run: a re-run or a newer workflow run supersedes a cancelled one. */
+function latestRuns(all: CheckRun[]): CheckRun[] {
+  const byName = new Map<string, CheckRun>();
+  for (const run of all) {
+    const seen = byName.get(run.name);
+    if (!seen || run.id > seen.id) {
+      byName.set(run.name, run);
+    }
+  }
+  return [...byName.values()];
+}
+
+// req: tick.plan
+function ciState(all: CheckRun[]): "green" | "red" | "running" | "none" {
+  const runs = latestRuns(all);
   if (runs.length === 0) {
     return "none";
   }
