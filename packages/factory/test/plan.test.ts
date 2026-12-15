@@ -33,7 +33,7 @@ describe("planTick", () => {
         issue: 2,
         title: "First thing",
         branch: "ticket/2-first-thing",
-        worktree: "ticket-2",
+        worktree: "issue-2",
       },
     ]);
     expect(plan.waiting).toEqual([
@@ -46,8 +46,13 @@ describe("planTick", () => {
     const p = pr(10, { headRefName: "ticket/2-first-thing", headSha: "abc" });
     const plan = planTick(epic("c", [t2, t4]), config, new Map([[10, green(p)]]));
     expect(plan.inFlight).toEqual([2]);
-    expect(kinds(plan)).toEqual(["ensure-implementer", "start-reviewer"]);
-    expect(plan.actions[1]).toMatchObject({ pr: 10, sha: "abc", round: 1 });
+    expect(kinds(plan)).toEqual(["ensure-implementer", "ensure-reviewer"]);
+    expect(plan.actions[1]).toMatchObject({
+      pr: 10,
+      sha: "abc",
+      round: 1,
+      worktree: "reviewer-issue-2",
+    });
   });
 
   it("[tick.plan#reviewed] doesn't review again once the head has a review status", () => {

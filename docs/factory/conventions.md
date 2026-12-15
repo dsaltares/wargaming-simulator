@@ -63,8 +63,8 @@ an unproved scenario. A second gap for the same epic escalates instead.
 
 ## Branches, worktrees, PRs
 
-- Ticket branch `ticket/<issue>-<slug>`, Orca worktree `ticket-<issue>`, based on `origin/main`.
-- Review worktree `review-<pr>`.
+- Ticket branch `ticket/<issue>-<slug>`, Orca worktree `issue-<issue>`, based on `origin/main`.
+- Review worktree `reviewer-issue-<issue>`.
 - Both are removed by `yarn factory cleanup` (run every `/build` tick) once the PR is merged.
 - PR title: conventional commit (`feat(measure): show straight-line distance`).
 - PR body starts with `Closes #<issue>`, then the ticket's `Implements:` and `Scenarios:` lines.
@@ -80,6 +80,9 @@ an unproved scenario. A second gap for the same epic escalates instead.
   requires resolved conversations), and the next review checks the fixes.
 - The reviewer sets commit status `factory/review` on the head SHA it reviewed:
   `success` or `failure`. A new push has no status, so the PR waits for a new review.
+- The reviewer stays alive like the implementer: it re-reviews every new head once CI is green,
+  and exits when the PR merges, closes or is labelled `needs-human`. `/build` only relaunches it
+  when no reviewer agent is alive.
 - Review rounds are counted from `changes-requested` reviews; at the cap the tick escalates.
 
 ## Commit markers the caps count

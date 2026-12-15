@@ -5,16 +5,15 @@ import type { AgentState, OrcaWorktree } from "./orca.ts";
 // `orca worktree rm` stays denied in .claude/settings.json, and only `yarn factory cleanup`
 // runs it.
 
-/** The worktrees `/build` creates: `ticket-<issue>` for implementers, `review-<pr>` for reviewers. */
-export type FactoryWorktree = { kind: "ticket"; issue: number } | { kind: "review"; pr: number };
+/** The worktrees `/build` creates: `issue-<n>` for implementers, `reviewer-issue-<n>` for reviewers. */
+export type FactoryWorktree = { kind: "ticket" | "review"; issue: number };
 
 export function factoryWorktree(name: string): FactoryWorktree | undefined {
-  const match = /^(ticket|review)-(\d+)$/.exec(name);
+  const match = /^(reviewer-)?issue-(\d+)$/.exec(name);
   if (!match) {
     return undefined;
   }
-  const number = Number(match[2]);
-  return match[1] === "ticket" ? { kind: "ticket", issue: number } : { kind: "review", pr: number };
+  return { kind: match[1] ? "review" : "ticket", issue: Number(match[2]) };
 }
 
 export interface CleanupDecision {

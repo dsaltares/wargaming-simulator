@@ -51,10 +51,13 @@ someone is working on it.
   If the worktree is gone, create it as in start-implementer (the branch already exists, so
   omit `--base-branch`).
 
-**start-reviewer** `{pr, sha}`: skip if an agent in worktree `review-<pr>` is `working`.
-Otherwise launch `/review <pr>` with `models.review`, in worktree `review-<pr>`:
+**ensure-reviewer** `{pr, issue, sha, worktree}`: the PR head is green and unreviewed. The
+reviewer stays alive and re-reviews every push itself, so usually there is nothing to do:
+- An agent `working` → nothing to do; it will review `<sha>`.
+- An agent `blocked` or `waiting` → tell the human which worktree.
+- No agent, or only `done` ones → launch `/review <pr>` with `models.review`, in `<worktree>`:
 `orca agent launch` if the worktree exists, else
-`orca worktree create --name review-<pr> --base-branch origin/main --pr <pr> --no-parent --agent claude --model <models.review> --prompt "/review <pr>" --json`.
+`orca worktree create --name <worktree> --base-branch origin/main --pr <pr> --no-parent --agent claude --model <models.review> --prompt "/review <pr>" --json`.
 
 **escalate** `{target, reason}`: `yarn factory escalate <target> "<reason>"`.
 
@@ -81,7 +84,7 @@ yarn factory check epic <epic> --run-tests --json
 yarn factory cleanup
 ```
 
-Removes the `ticket-<issue>` and `review-<pr>` worktrees whose PR is merged and whose agents are
+Removes the `issue-<issue>` and `reviewer-issue-<issue>` worktrees whose PR is merged and whose agents are
 done. Never remove a worktree yourself (`orca worktree rm` is denied); a worktree it keeps comes
 with a reason.
 
