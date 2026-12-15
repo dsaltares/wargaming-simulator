@@ -6,6 +6,7 @@ import { type Footprint, footprint } from "../src/model/footprint.ts";
 import type { GameState, Stand } from "../src/model/game-state.ts";
 import type { PlanePoint } from "../src/model/geometry.ts";
 import { footprintsOverlap, standsOverlap } from "../src/model/overlap.ts";
+import { oval, randomBase, randomInt, round, seededRandom } from "./random-stands.ts";
 import { standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
@@ -114,38 +115,6 @@ describe("overlap against a dense polygon oracle", () => {
     expect(checked.crossing).toBeGreaterThan(300);
   }, 30_000);
 });
-
-function oval(width: number, depth: number): Base {
-  return { shape: "oval", width, depth };
-}
-
-function round(diameter: number): Base {
-  return { shape: "round", diameter };
-}
-
-/** mulberry32: a small seeded generator, so every run checks the same pairs. */
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function randomInt(random: () => number, min: number, max: number): number {
-  return min + Math.floor(random() * (max - min + 1));
-}
-
-function randomBase(random: () => number): Base {
-  const kind = randomInt(random, 0, 2);
-  const size = () => randomInt(random, 1, 300);
-  if (kind === 0) {
-    return { shape: "rect", width: size(), depth: size() };
-  }
-  return kind === 1 ? round(size()) : oval(size(), size());
-}
 
 /** Two stands placed so that many pairs are near touching. */
 function randomPair(random: () => number): [Stand, Stand] {
