@@ -21,8 +21,8 @@ is labelled `needs-human`, stop. If commits exist without a PR, continue from st
 ## 1. Understand
 
 Read the ticket (`Implements:`, `Scenarios:`, acceptance criteria), the change it belongs to
-(`openspec/changes/<change>/`: proposal, design, the deltas for those IDs), the
-constitution, and the code you will touch. Ambiguous, contradictory or wrong spec → escalate
+(`openspec/changes/<change>/`: proposal, design, the deltas for those IDs),
+`docs/architecture.md`, the constitution, and the code you will touch. Ambiguous, contradictory or wrong spec → escalate
 (`yarn factory escalate <issue> "<why>"`) and stop. Never edit `openspec/`, and never touch a
 protected path (`factory.config.json` → `protectedPaths`); if the ticket can't be done
 without one, escalate.

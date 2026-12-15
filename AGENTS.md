@@ -4,7 +4,8 @@ A tool to play wargames, built by a spec-driven software factory: specs in `open
 truth (read `openspec/constitution.md`), code is derived from them.
 
 Stack: TypeScript on Node 24 (type stripping: no enums, namespaces or parameter properties),
-Yarn 4 workspaces, Biome, vitest. Product choices live in each change's `design.md`.
+Yarn 4 workspaces, Biome, vitest. The current architecture is in
+`docs/architecture.md`; each change's `design.md` adds to it.
 
 ```
 yarn install          # setup

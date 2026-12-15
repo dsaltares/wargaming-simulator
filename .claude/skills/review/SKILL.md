@@ -30,7 +30,8 @@ they can't:
   and errors? Anything implemented that the spec doesn't ask for?
 - **Tests**: does each ID-carrying test actually exercise its scenario's WHEN and assert its
   THEN, or does it only carry the name?
-- **Design**: follows `design.md`'s decisions; no new dependency or pattern it didn't choose.
+- **Design**: follows `design.md`'s decisions and the patterns in `docs/architecture.md`; no
+  new dependency or pattern either of them didn't choose.
 - **Constitution**: the one-command run still works; no spec edits.
 - **Simplicity**: lint caps complexity at a hard limit; flag functions above ~10 cognitive
   complexity, needless abstraction, duplication, or dead code as `nit:`, or `blocking:` when
