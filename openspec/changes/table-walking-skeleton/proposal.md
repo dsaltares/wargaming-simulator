@@ -45,8 +45,7 @@ None.
 
 - New workspaces `packages/core`, `packages/renderer`, `packages/app` and `packages/server`.
 - New dependencies: Zod (all JSON in and out), React, Three.js, React Three Fiber, Tailwind CSS,
-  shadcn/ui, Vite, Hono,
-  and vitest browser mode with Playwright's Chromium.
+  shadcn/ui, Vite, Hono, and vitest browser mode with Playwright's Chromium.
 - `.github/workflows/ci.yml` (protected) installs Chromium for tests and builds and smoke-tests
   the Docker image. A human merges that PR.
 - A `Dockerfile` at the repository root. The README gets a "Running it" section.
