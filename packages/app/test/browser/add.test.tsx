@@ -67,7 +67,10 @@ describe("adding stands", () => {
     await userEvent.click(page.getByRole("button", { name: "Add stand" }));
 
     const items = page.getByRole("menuitem").elements();
-    expect(items.map((item) => item.textContent)).toEqual(PRESETS.map(([label]) => label));
+    expect(items.map((item) => item.textContent)).toEqual([
+      ...PRESETS.map(([label]) => label),
+      "Custom…",
+    ]);
     await userEvent.keyboard("{Escape}");
 
     for (const [label, base] of PRESETS) {
