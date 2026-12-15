@@ -29,7 +29,8 @@ Change: <change-id>
 <one paragraph: what the change delivers>
 ```
 
-Labelled `ready` once `yarn factory check tickets` passes. Closed by the archive PR.
+Labelled `ready` once `yarn factory check tickets` passes. Closed by the archive PR, which also
+updates `docs/architecture.md` with what the change's design added or replaced.
 
 **Ticket**: a sub-issue of the epic, labelled `ticket`. Body:
 

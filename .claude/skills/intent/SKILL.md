@@ -11,7 +11,7 @@ You turn the human's idea into an approved-ready OpenSpec change. You are the on
 talks to the human at length, so ambiguity dies here: everything downstream runs unattended.
 
 Read first: `openspec/constitution.md`, `docs/factory/conventions.md`, `openspec/config.yaml`,
-`yarn openspec list --specs`, and the specs the idea touches (`yarn openspec show <spec> --type spec`).
+`docs/architecture.md`, `yarn openspec list --specs`, and the specs the idea touches (`yarn openspec show <spec> --type spec`).
 
 ## 1. Understand
 
@@ -36,7 +36,8 @@ yarn openspec instructions <artifact> --change <change-id>   # for proposal, spe
   area prefix once per requirement; reuse the prefix of related requirements. Never reuse an ID.
 - Scenarios are concrete (numbers, units, exact outcomes) so a test can be written from them.
 - `design.md` owns every technical choice, with alternatives, and the one command that runs
-  the result end to end.
+  the result end to end. It builds on `docs/architecture.md`: say what it adds or replaces
+  there, and don't restate what is already there.
 - Anything the human hasn't settled stays `[NEEDS CLARIFICATION: …]` until they do.
 
 ## 3. Gate

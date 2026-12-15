@@ -69,7 +69,9 @@ yarn factory check epic <epic> --run-tests --json
 - `pass` → final review: read the change's proposal and specs against what landed on `main`
   (`git log`, the code). If something the change promises is clearly missing, treat it like a
   `fail` for that scenario. Otherwise open the **archive PR**:
-  `git switch -c archive/<change>`, `yarn openspec archive <change> --yes`, commit
+  `git switch -c archive/<change>`, `yarn openspec archive <change> --yes`, update
+  `docs/architecture.md` with what the change's design added or replaced (current state only,
+  citing the archived design; drop anything it superseded), commit
   `spec(<change>): archive`, push, `gh pr create` with body `Closes #<epic>` and the run command
   from the change's design. Then tell the human: the change is done, how to run it, and that
   the archive PR is theirs to merge. Their feedback goes to `/intent`.
