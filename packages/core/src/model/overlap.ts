@@ -12,7 +12,6 @@ type Vector = PlanePoint;
 type Support = (direction: Vector) => Vector;
 
 // req: state.overlap
-/** Whether the two stands' bases overlap; a stand never overlaps itself. */
 export function standsOverlap(a: Stand, b: Stand): boolean {
   if (a.id === b.id || boundingCirclesApart(a, b)) {
     return false;
@@ -21,18 +20,12 @@ export function standsOverlap(a: Stand, b: Stand): boolean {
 }
 
 // req: state.overlap
-/** Whether the stand's base overlaps any other stand in `stands`. */
 export function overlapsAnother(stand: Stand, stands: readonly Stand[]): boolean {
   return stands.some((other) => standsOverlap(stand, other));
 }
 
 // req: state.overlap
-/**
- * GJK on footprints shrunk by OVERLAP_SLACK_MM. Each shrunk shape lies strictly inside its
- * footprint and reaches, in every direction, within OVERLAP_SLACK_MM of its edge: touching
- * footprints never overlap, and footprints crossing by more than twice the slack always do.
- * Not converging within MAX_ITERATIONS counts as an overlap.
- */
+/** GJK on footprints shrunk by OVERLAP_SLACK_MM; not converging counts as an overlap. */
 export function footprintsOverlap(a: Footprint, b: Footprint): boolean {
   const supportA = shrunkSupport(a);
   const supportB = shrunkSupport(b);
