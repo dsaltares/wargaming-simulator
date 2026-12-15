@@ -10,21 +10,16 @@ import { toThree } from "./three-mapping.ts";
 export type DragInputEdge = FrameEdge & { dispose(): void };
 
 export type DragInputOptions = {
-  /** The 3D view's canvas: pointer events are read here, and its cursor is set. */
   canvas: HTMLCanvasElement;
-  /** The Three camera the view is drawn with (the camera edge keeps its pose current). */
   camera: Camera;
-  /** The scene holding the `stand:<id>` objects. */
   scene: Scene;
   store: GameStore;
-  /** Asks the render loop for a frame (the canvas draws on demand). */
   invalidate: () => void;
 };
 
 type Remove = () => void;
 
 const STAND_PREFIX = "stand:";
-/** The plane z = 0 (Three's y = 0), facing up. */
 const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 
 // req: drag.cursor
@@ -47,7 +42,6 @@ function listenOnWindow<K extends keyof WindowEventMap>(
   return () => window.removeEventListener(type, handler);
 }
 
-/** The stand an object belongs to: its own `stand:<id>` name or its nearest such ancestor's. */
 function standIdOf(object: Object3D | null): EntityId | null {
   for (let node = object; node !== null; node = node.parent) {
     if (node.name.startsWith(STAND_PREFIX)) {
@@ -62,7 +56,6 @@ function standObjects(scene: Scene): Object3D[] {
 }
 
 // req: drag.move, drag.cursor
-/** Casts screen points into the scene: onto stands, and onto the table plane. */
 function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -92,7 +85,7 @@ function pointIn(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-/** A point inside the view, or null for one outside it (moves keep coming under capture). */
+// Under pointer capture, moves keep arriving from outside the view.
 function viewPoint(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint | null {
   const point = pointIn(canvas, event);
   const { width, height } = canvas.getBoundingClientRect();
@@ -100,13 +93,10 @@ function viewPoint(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint | 
 }
 
 type DragController = {
-  /** A left press without Ctrl; returns whether it grabbed a stand. */
   press(point: ScreenPoint): boolean;
-  /** The pointer moved to `point`, or out of the view (null). */
   move(point: ScreenPoint | null): void;
   release(): void;
   cancel(): void;
-  /** Recasts the last pointer position, for a camera that moved under it. */
   frame(): void;
 };
 
@@ -115,11 +105,9 @@ type ControllerOptions = Omit<DragInputOptions, "camera"> & {
 };
 
 // req: drag.move, drag.cursor, camera.edge-pan
-/** The drag's current value and pointer, kept in a closure; applies `reduceDrag`'s results. */
 function createDragController(options: ControllerOptions): DragController {
   const { canvas, scene, store, invalidate, picker } = options;
   let state: DragState = IDLE_DRAG;
-  /** The last pointer position inside the view, in CSS px. */
   let pointer: ScreenPoint | null = null;
 
   const setCursor = (cursor: Cursor) => {
@@ -128,7 +116,6 @@ function createDragController(options: ControllerOptions): DragController {
   const hover = () => {
     setCursor(pointer !== null && picker.standAt(pointer) !== null ? "grab" : "default");
   };
-  /** Draws the stand at `at`; asks for a frame only when that moved it. */
   const draw = (standId: EntityId, at: Point) => {
     const position = scene.getObjectByName(`${STAND_PREFIX}${standId}`)?.position;
     const [x, y, z] = toThree(at);
@@ -148,7 +135,7 @@ function createDragController(options: ControllerOptions): DragController {
     }
   };
   // req: drag.cancel
-  /** Ends the drag; unless a command moved the stand, it is drawn back where it started. */
+  // A cancel, or a command that fails, leaves the stand drawn at the preview: put it back.
   const end = (event: DragEvent) => {
     if (state.kind !== "dragging") {
       return;
@@ -190,7 +177,6 @@ function createDragController(options: ControllerOptions): DragController {
   };
 }
 
-/** A left press without Ctrl: right presses and Ctrl+left orbit the camera instead. */
 function isDragButton(event: PointerEvent): boolean {
   return event.button === 0 && !event.ctrlKey;
 }
@@ -221,14 +207,6 @@ function listenToDrag(canvas: HTMLCanvasElement, drag: DragController): Remove[]
 }
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan
-/**
- * Connects the pure drag logic to the DOM, the Three scene and the game store (design §3). A
- * left press without Ctrl on a stand starts a drag; right presses and Ctrl+left are the
- * camera's (they orbit), and a press on empty table does nothing. The preview is written
- * straight into the stand's Three object, and the release dispatches the one `stand.move`
- * command `reduceDrag` returns. Each frame `update` recasts the last pointer position, so the
- * dragged stand stays under it while the camera edge-pans. Escape cancels.
- */
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const picker = createPicker(options.canvas, options.camera, options.scene);
   const drag = createDragController({ ...options, picker });

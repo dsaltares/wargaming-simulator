@@ -41,10 +41,7 @@ function SceneBackground() {
 type SceneProps = { store: GameStore; camera: CameraStore };
 
 // req: camera.initial, camera.edge-pan, drag.move
-/**
- * Attaches the camera and drag input edges to the canvas; returns them for the frame loop. The
- * camera steps first, so the drag recasts the pointer against the pose drawn this frame.
- */
+// The camera edge goes first, so the drag recasts the pointer against this frame's pose.
 function useInputEdges(store: GameStore, cameraStore: CameraStore): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);

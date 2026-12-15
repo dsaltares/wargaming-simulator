@@ -19,10 +19,7 @@ const emulateColorScheme: BrowserCommand<[colorScheme: "light" | "dark"]> = asyn
   await page.emulateMedia({ colorScheme });
 };
 
-/**
- * Moves the mouse out of the browser window, above its top-left corner, and releases the left
- * button there (`drag.move#release-outside`): `userEvent` only moves within elements.
- */
+// drag.move#release-outside: userEvent only moves the mouse within elements.
 const releaseOutsideWindow: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.move(-20, -20);
   await page.mouse.up();
