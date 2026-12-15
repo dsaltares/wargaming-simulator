@@ -59,7 +59,8 @@ jobs:
             echo "playwright is $installed but the test container is v1.66.0: bump the image tag in ci.yml"
             exit 1
           fi
-      - run: yarn test
+      # Xvfb gives headed Firefox a display, and with it software WebGL 2.
+      - run: xvfb-run -a yarn test
       - if: always()
         uses: actions/upload-artifact@v4
         with:

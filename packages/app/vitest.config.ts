@@ -60,7 +60,13 @@ export default mergeConfig(
               provider: playwright(),
               headless: true,
               viewport: { width: 1280, height: 800 },
-              instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
+              instances: [
+                { browser: "chromium" },
+                // Headless Firefox on Linux has no GL driver, so no WebGL 2; headed under Xvfb
+                // (`xvfb-run` in CI) it gets Mesa's software renderer.
+                { browser: "firefox", headless: process.platform !== "linux" },
+                { browser: "webkit" },
+              ],
               commands: { emulateColorScheme },
             },
           },
