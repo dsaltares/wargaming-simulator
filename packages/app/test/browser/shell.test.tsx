@@ -46,4 +46,28 @@ describe("app shell", () => {
     expect(right("Add stand")).toBeLessThan(resetLeft);
     expect(right("Delete")).toBeLessThan(resetLeft);
   });
+
+  it("[shell.toolbar#measure-controls] the toolbar's buttons read left to right", async () => {
+    await resetTheme();
+    await renderApp();
+
+    const buttons = page.getByRole("toolbar").getByRole("button").elements();
+    const names = buttons
+      .map((button) => ({
+        name: button.textContent?.trim(),
+        left: button.getBoundingClientRect().left,
+      }))
+      .sort((a, b) => a.left - b.left)
+      .map(({ name }) => name);
+
+    expect(names).toEqual([
+      "Add stand",
+      "Delete",
+      "Ruler",
+      "Range",
+      "Reset view",
+      "Units",
+      "Theme",
+    ]);
+  });
 });

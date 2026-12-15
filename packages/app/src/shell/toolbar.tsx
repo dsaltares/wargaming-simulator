@@ -1,5 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import { Button } from "../components/ui/button.tsx";
+import type { Tool } from "../logic/measure.ts";
 import type { UnitsStore } from "../renderer/units-store.ts";
 import { AddStandMenu } from "./add-stand-menu.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
@@ -14,13 +15,23 @@ type ToolbarProps = {
   canDelete: boolean;
   /** Deletes every selected stand. */
   onDelete: () => void;
+  /** The current measure tool, or null with measure mode off. */
+  tool: Tool | null;
+  /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
+  onToggleTool: (tool: Tool) => void;
   /** The units distances are shown in. */
   units: UnitsStore;
 };
 
-// req: shell.toolbar, camera.reset, add.menu, delete.selected, measure.units
-/** The fixed 48 px bar across the top: stand tools at its left end, app-wide controls at its right. */
-export function Toolbar({ onResetView, onAddStand, canDelete, onDelete, units }: ToolbarProps) {
+const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
+  { tool: "ruler", label: "Ruler" },
+  { tool: "range", label: "Range" },
+];
+
+// req: shell.toolbar, camera.reset, add.menu, delete.selected, measure.mode, measure.units
+/** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
+export function Toolbar(props: ToolbarProps) {
+  const { onResetView, onAddStand, canDelete, onDelete, tool, onToggleTool, units } = props;
   return (
     <div
       role="toolbar"
@@ -31,6 +42,17 @@ export function Toolbar({ onResetView, onAddStand, canDelete, onDelete, units }:
       <Button variant="ghost" size="sm" disabled={!canDelete} onClick={onDelete}>
         Delete
       </Button>
+      {TOOL_BUTTONS.map((button) => (
+        <Button
+          key={button.tool}
+          variant="ghost"
+          size="sm"
+          aria-pressed={tool === button.tool}
+          onClick={() => onToggleTool(button.tool)}
+        >
+          {button.label}
+        </Button>
+      ))}
       <div className="flex-1" />
       <Button variant="ghost" size="sm" onClick={onResetView}>
         Reset view

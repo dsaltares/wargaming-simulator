@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { CameraParams } from "../../src/logic/camera.ts";
 import { type CameraStore, createCameraStore } from "../../src/renderer/camera-store.ts";
+import { createMeasureStore } from "../../src/renderer/measure-store.ts";
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { createSelectionStore } from "../../src/renderer/selection-store.ts";
 import { TableView } from "../../src/renderer/table-view.tsx";
@@ -45,7 +46,12 @@ describe("camera framing", () => {
     const camera = createCameraStore();
     await render(
       <div style={{ width: 1280, height: 720 }}>
-        <TableView store={store} camera={camera} selection={createSelectionStore()} />
+        <TableView
+          store={store}
+          camera={camera}
+          selection={createSelectionStore()}
+          measure={createMeasureStore(store.getState)}
+        />
       </div>,
     );
     const view = await mountedCamera();
