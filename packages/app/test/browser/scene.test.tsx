@@ -99,6 +99,19 @@ describe("3D scene", () => {
     expectClose([centre.x, -centre.z, centre.y], [300, -200, 1.5]);
   });
 
+  it("[table.render#follows-rotation] a stand.rotate to 900 draws the front marker on the east edge", async () => {
+    await sceneObject(`stand:${standId}`);
+
+    const result = store.dispatch({ type: "stand.rotate", args: { standId, facing: 900 } });
+    expect(result.ok).toBe(true);
+    await nextFrame();
+
+    const front = extent(boxOf(await sceneObject(`stand-front:${standId}`)));
+    expect(front.x[1]).toBeCloseTo(12.5, 3);
+    expect(front.x[0]).toBeGreaterThan(0);
+    expectClose(front.y, [-12.5, 12.5]);
+  });
+
   it("[table.render#shapes] round, oval and turned bases span their footprints, fronts north and east", async () => {
     const ids = {
       round: "round-stand-000000000",

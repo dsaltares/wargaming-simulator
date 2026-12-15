@@ -32,7 +32,7 @@ describe("browser engines", () => {
     vi.restoreAllMocks();
   });
 
-  it("[shell.browsers#engines] drag, wheel and W work with no console errors", async () => {
+  it("[shell.browsers#engines] drag, E, wheel and W work with no console errors", async () => {
     const store = createAppStore(createNewGame());
     const camera = createCameraStore();
     await render(<App store={store} camera={camera} />);
@@ -50,6 +50,9 @@ describe("browser engines", () => {
     const position = store.getState().stands[0]?.position ?? { x: Number.NaN, y: Number.NaN };
     expect(Math.abs(position.x - 300)).toBeLessThanOrEqual(TOLERANCE_MM);
     expect(Math.abs(position.y)).toBeLessThanOrEqual(TOLERANCE_MM);
+
+    await userEvent.keyboard("{KeyE}");
+    expect(store.getState().stands[0]?.facing).toBe(150);
 
     const before = camera.getParams();
     const { width, height } = target.getBoundingClientRect();
