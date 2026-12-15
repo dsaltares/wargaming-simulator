@@ -97,6 +97,40 @@ describe("distance", () => {
     expect(result).toEqual({ distance: 0, onA: { x: 5, y: 2 }, onB: { x: 5, y: 2 } });
   });
 
+  it("puts the closest points of overlapping squares at the midpoint, wherever GJK stops", () => {
+    const a = stand(A, SQUARE, 0);
+    const overlaps = [stand(B, SQUARE, -19), stand(B, SQUARE, -13, 19)];
+
+    expect(overlaps.map((b) => standDistance(a, b))).toEqual([
+      { distance: 0, onA: { x: -9.5, y: 0 }, onB: { x: -9.5, y: 0 } },
+      { distance: 0, onA: { x: -6.5, y: 9.5 }, onB: { x: -6.5, y: 9.5 } },
+    ]);
+  });
+
+  it("puts every overlap of two squares on a 1 mm grid at the midpoint of their centres", () => {
+    const a = stand(A, SQUARE, 0);
+    const misplaced: string[] = [];
+    for (let x = -24; x <= 24; x++) {
+      for (let y = -24; y <= 24; y++) {
+        const { onA, onB } = standDistance(a, stand(B, SQUARE, x, y));
+        const midpoint = { x: x / 2, y: y / 2 };
+        if (offBy({ distance: 0, onA, onB }, { distance: 0, onA: midpoint, onB: midpoint }) > 0) {
+          misplaced.push(`(${x}, ${y})`);
+        }
+      }
+    }
+
+    expect(misplaced).toEqual([]);
+  });
+
+  it("puts the closest points of touching squares on their shared edge", () => {
+    const result = standDistance(stand(A, SQUARE, 0), stand(B, SQUARE, 25, 10));
+
+    expect(result.distance).toBeLessThan(EXACT);
+    expect(result.onA.x).toBeCloseTo(12.5, 6);
+    expect(result.onB.x).toBeCloseTo(12.5, 6);
+  });
+
   it("gives a point on the edge of a base as 0 away", () => {
     const result = standToPoint(stand(A, ROUND, 0), { x: 0, y: 12.5 });
 

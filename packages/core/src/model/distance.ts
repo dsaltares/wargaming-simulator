@@ -1,6 +1,7 @@
 import { type Footprint, footprint } from "./footprint.ts";
 import type { Stand } from "./game-state.ts";
 import type { PlanePoint } from "./geometry.ts";
+import { footprintsOverlap } from "./overlap.ts";
 import { type Support, support } from "./support.ts";
 import { add, cross, dot, neg, scale, sub, type Vector } from "./vector.ts";
 
@@ -25,19 +26,34 @@ export function standToPoint(stand: Stand, point: PlanePoint): Distance {
 }
 
 // req: state.distance
-/** Overlapping footprints are 0 apart, both closest points at the midpoint of their centres. */
+/**
+ * Touching footprints are 0 apart at their contact; overlapping ones (state.overlap) are 0 apart
+ * with both closest points at the midpoint of their centres.
+ */
 export function footprintDistance(a: Footprint, b: Footprint): Distance {
   const nearest = gjkDistance(support(a, 0), support(b, 0));
-  return nearest ?? coincident(scale(add(centre(a), centre(b)), 0.5));
+  if (nearest !== undefined && (apart(nearest) || !footprintsOverlap(a, b))) {
+    return nearest;
+  }
+  return coincident(scale(add(centre(a), centre(b)), 0.5));
 }
 
 // req: state.distance
-/** A point inside the footprint is 0 away, and its own closest point. */
+/** A point on or inside the footprint is 0 away, and its own closest point. */
 export function pointDistance(shape: Footprint, point: PlanePoint): Distance {
-  return gjkDistance(support(shape, 0), () => point) ?? coincident(point);
+  const nearest = gjkDistance(support(shape, 0), () => point);
+  return nearest !== undefined && apart(nearest) ? nearest : coincident(point);
 }
 
-/** GJK distance; undefined when the origin is strictly inside the difference (A and B overlap). */
+function apart({ distance }: Distance): boolean {
+  return distance >= TOLERANCE_MM;
+}
+
+/**
+ * GJK distance; undefined when the origin is strictly inside the difference (A and B share area).
+ * With the origin on the simplex's boundary it converges to 0 at a point the shapes share, which
+ * may also be inside both: callers tell touching from overlapping.
+ */
 function gjkDistance(supportA: Support, supportB: Support): Distance | undefined {
   const vertexAlong = (d: Vector): Vertex => {
     const a = supportA(d);
