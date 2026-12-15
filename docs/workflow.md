@@ -30,8 +30,10 @@ How you drive a change from idea to `main`. Formats and the review protocol agen
 
 - **`needs-human` label** on an issue or PR: an agent escalated, with the reason in a comment.
   Automation skips it until you resolve it and remove the label.
-- **Permission prompts** in agent sessions: if the command is safe and recurring, add it to
-  `.claude/settings.json`. That PR touches a protected path, so you merge it.
+- **Permission prompts** in agent sessions: agents run in Claude's auto mode
+  (`.claude/settings.json` → `defaultMode`), so a prompt means the classifier blocked something.
+  If the command is safe and recurring, add it to the allow list. That PR touches a protected
+  path, so you merge it.
 - **Factory bugs** (a gate is wrong, a skill misbehaves): fix them on a branch like any other
   change. Protected paths make it a PR you merge; never weaken a gate to get work through.
 
