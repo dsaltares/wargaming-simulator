@@ -47,7 +47,6 @@ async function choosePreset(label: string) {
   await userEvent.click(page.getByRole("menuitem", { name: label, exact: true }));
 }
 
-/** The stands in `after` that are not in `before`. */
 function addedStands(before: GameState, after: GameState): Stand[] {
   const known = new Set(before.stands.map(({ id }) => id));
   return after.stands.filter(({ id }) => !known.has(id));
