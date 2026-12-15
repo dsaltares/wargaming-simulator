@@ -1,6 +1,7 @@
 import type { Command } from "./commands/command.ts";
 import type { CommandResult } from "./commands/command-result.ts";
 import * as standMove from "./commands/stand-move.ts";
+import * as standsRemove from "./commands/stands-remove.ts";
 import type { GameState } from "./model/game-state.ts";
 
 // req: state.commands
@@ -12,5 +13,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
   switch (command.type) {
     case "stand.move":
       return standMove.apply(state, command.args);
+    case "stands.remove":
+      return standsRemove.apply(state, command.args);
   }
 }

@@ -21,11 +21,14 @@ export function clampStandPosition(table: Table, stand: Stand, point: Point): Po
   };
 }
 
-/** Half the base's footprint along x and y. Facing is not yet changed by any command. */
+/** Half the base's unturned footprint along x and y. Facing is not yet changed by any command. */
 function baseHalfExtents(stand: Stand): { x: number; y: number } {
   switch (stand.base.shape) {
     case "rect":
+    case "oval":
       return { x: stand.base.width / 2, y: stand.base.depth / 2 };
+    case "round":
+      return { x: stand.base.diameter / 2, y: stand.base.diameter / 2 };
   }
 }
 
