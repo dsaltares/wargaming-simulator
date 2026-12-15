@@ -117,6 +117,7 @@ describe("dragging a stand", () => {
 
   it("[drag.move#release-outside] releasing outside the window applies the drawn position", async () => {
     await grabAndMoveTo({ x: 150, y: 50 });
+    await expect.poll(() => Math.abs(drawn().x - 150)).toBeLessThanOrEqual(TOLERANCE_MM);
     expectNear(drawn(), { x: 150, y: 50 });
 
     await commands.releaseOutsideWindow();

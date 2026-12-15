@@ -3,7 +3,13 @@ import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { type Camera, type Object3D, Plane, Raycaster, type Scene, Vector2, Vector3 } from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "../logic/camera-input.ts";
-import { type DragEvent, type DragState, IDLE_DRAG, reduceDrag } from "../logic/drag.ts";
+import {
+  type DragEvent,
+  type DragState,
+  drawnPosition,
+  IDLE_DRAG,
+  reduceDrag,
+} from "../logic/drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { toThree } from "./three-mapping.ts";
@@ -152,8 +158,8 @@ function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
 }
 
 type GroupDrawer = {
-  /** Draws every stand of the group moved by `delta` from its game position. */
-  draw(standIds: readonly EntityId[], delta: Point): void;
+  /** Draws each listed stand where the drag state puts it. */
+  draw(standIds: readonly EntityId[], state: DragState): void;
 };
 
 // req: select.highlight
@@ -170,18 +176,16 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
     }
   };
   return {
-    draw(standIds, delta) {
+    draw(standIds, state) {
       const listed = new Set(standIds);
-      for (const { id, position } of store.getState().stands) {
-        if (listed.has(id)) {
-          place(id, { x: position.x + delta.x, y: position.y + delta.y });
+      for (const stand of store.getState().stands) {
+        if (listed.has(stand.id)) {
+          place(stand.id, drawnPosition(state, stand));
         }
       }
     },
   };
 }
-
-const NO_DELTA: Point = { x: 0, y: 0 };
 
 // req: drag.cursor
 function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
@@ -194,8 +198,8 @@ function createDragController(options: ControllerOptions): DragController {
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
-  // Stepping back from a taken end can be costly: previews run at most once per frame.
-  let previewedThisFrame = false;
+  // Stepping back from a taken end can be costly: moves only mark the preview stale, and it
+  // runs once per frame (and once more on release, to end where the pointer last was).
   let stale = false;
 
   const setCursor = (cursor: Cursor) => {
@@ -212,13 +216,12 @@ function createDragController(options: ControllerOptions): DragController {
   };
   // req: drag.clamp, drag.contact
   const follow = () => {
-    previewedThisFrame = true;
     stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && point !== null) {
       reduce({ type: "move", point });
       if (state.kind === "dragging") {
-        drawer.draw(state.standIds, state.delta);
+        drawer.draw(state.standIds, state);
       }
     }
   };
@@ -234,14 +237,13 @@ function createDragController(options: ControllerOptions): DragController {
     const { standIds } = state;
     const { command } = reduce(event);
     if (command === undefined || !store.dispatch(command).ok) {
-      drawer.draw(standIds, NO_DELTA);
+      drawer.draw(standIds, IDLE_DRAG);
     }
     hover();
   };
   return {
     press(point, shift) {
       pointer = point;
-      previewedThisFrame = false;
       const standId = picker.standAt(point);
       const grabbed = standId === null ? null : picker.tableAt(point);
       if (standId === null || grabbed === null) {
@@ -258,21 +260,14 @@ function createDragController(options: ControllerOptions): DragController {
       pointer = point;
       if (state.kind !== "dragging") {
         hover();
-      } else if (previewedThisFrame) {
+      } else {
         stale = true;
         invalidate();
-      } else {
-        follow();
       }
     },
     release: () => end({ type: "release" }),
     cancel: () => end({ type: "cancel" }),
-    frame() {
-      previewedThisFrame = false;
-      if (state.kind === "dragging") {
-        follow();
-      }
-    },
+    frame: follow,
     busy: () => state.kind === "dragging",
   };
 }
