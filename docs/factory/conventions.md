@@ -65,6 +65,7 @@ an unproved scenario. A second gap for the same epic escalates instead.
 
 - Ticket branch `ticket/<issue>-<slug>`, Orca worktree `ticket-<issue>`, based on `origin/main`.
 - Review worktree `review-<pr>`.
+- Both are removed by `yarn factory cleanup` (run every `/build` tick) once the PR is merged.
 - PR title: conventional commit (`feat(measure): show straight-line distance`).
 - PR body starts with `Closes #<issue>`, then the ticket's `Implements:` and `Scenarios:` lines.
 - Squash auto-merge (`gh pr merge --auto --squash`) once CI, `factory/review` and resolved

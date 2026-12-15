@@ -7,9 +7,17 @@ import { checkEpic } from "./checks/epic.ts";
 import { checkPr, type PrInput, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
 import { checkTickets } from "./checks/tickets.ts";
+import {
+  type CleanupDecision,
+  decideCleanup,
+  type FactoryWorktree,
+  factoryWorktree,
+  pickBranchPr,
+} from "./cleanup.ts";
 import { type FactoryConfig, loadConfig } from "./config.ts";
 import { loadEpic } from "./epic.ts";
-import { GhCli, type GitHub } from "./github.ts";
+import { GhCli, type GitHub, type PullRequest } from "./github.ts";
+import { type Orca, OrcaCli, type OrcaWorktree } from "./orca.ts";
 import { type PrState, planTick, prForTicket, readyTickets } from "./plan.ts";
 import { readReports, type TestCase } from "./reports.ts";
 import {
@@ -35,6 +43,7 @@ Usage:
   factory next <epic>                           what this tick of /build should do, as JSON
   factory status [<epic>] [--run-tests]         requirement coverage, and the epic's ticket graph
   factory escalate <issue|pr> "<why>"           label needs-human and explain why
+  factory cleanup [--dry-run]                   remove ticket-/review- worktrees whose PR is merged
 
 Options:
   --json   print machine-readable JSON instead of text
@@ -46,6 +55,7 @@ interface Context {
   config: FactoryConfig;
   json: boolean;
   github(): GitHub;
+  orca(): Orca;
 }
 
 function repoRoot(): string {
@@ -286,6 +296,60 @@ function cmdEscalate(ctx: Context, target: string, why: string): number {
   return EXIT.pass;
 }
 
+/** The PR a factory worktree belongs to: its number for reviewers, its branch's for tickets. */
+function factoryPr(
+  gh: GitHub,
+  worktree: OrcaWorktree,
+  kind: FactoryWorktree,
+): PullRequest | undefined {
+  if (kind.kind === "review") {
+    return gh.pullRequest(kind.pr);
+  }
+  if (worktree.linkedPr !== null) {
+    return gh.pullRequest(worktree.linkedPr);
+  }
+  return worktree.branch ? pickBranchPr(gh.pullRequestsForBranch(worktree.branch)) : undefined;
+}
+
+function cmdCleanup(ctx: Context, dryRun: boolean): number {
+  const gh = ctx.github();
+  const orca = ctx.orca();
+  const project = `github:${gh.repo}`.toLowerCase();
+  const agents = orca.agents();
+  const decisions: CleanupDecision[] = [];
+  for (const worktree of orca.worktrees()) {
+    const kind = factoryWorktree(worktree.name);
+    if (worktree.isMain || worktree.projectId.toLowerCase() !== project || !kind) {
+      continue;
+    }
+    const states = agents.filter((a) => a.worktreeId === worktree.id).map((a) => a.state);
+    decisions.push(decideCleanup(worktree, factoryPr(gh, worktree, kind), states));
+  }
+
+  const results = decisions.map((d) => {
+    if (!d.remove || dryRun) {
+      return { ...d, removed: false };
+    }
+    const removal = orca.remove(d.id);
+    return removal.removed
+      ? { ...d, removed: true }
+      : { ...d, removed: false, reason: `${d.reason}; orca refused: ${removal.error}` };
+  });
+  const verb = (r: (typeof results)[number]): string => {
+    if (r.removed) {
+      return "removed";
+    }
+    return r.remove && dryRun ? "would remove" : "kept";
+  };
+  const line = (r: (typeof results)[number]) => `${verb(r)} ${r.worktree}: ${r.reason}`;
+  print(
+    ctx,
+    { dryRun, worktrees: results },
+    results.map(line).join("\n") || "No factory worktrees.",
+  );
+  return EXIT.pass;
+}
+
 // ---- dispatch ------------------------------------------------------------------------------
 
 export function main(argv: string[]): number {
@@ -298,6 +362,7 @@ export function main(argv: string[]): number {
       "skip-openspec": { type: "boolean", default: false },
       "apply-labels": { type: "boolean", default: false },
       "run-tests": { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
     },
   });
   const [command, sub, arg] = positionals;
@@ -309,6 +374,7 @@ export function main(argv: string[]): number {
   const root = repoRoot();
   const config = loadConfig(root);
   let gh: GitHub | undefined;
+  let orca: Orca | undefined;
   const ctx: Context = {
     root,
     config,
@@ -316,6 +382,10 @@ export function main(argv: string[]): number {
     github: () => {
       gh ??= new GhCli(root, config.repo);
       return gh;
+    },
+    orca: () => {
+      orca ??= new OrcaCli();
+      return orca;
     },
   };
 
@@ -348,6 +418,8 @@ export function main(argv: string[]): number {
       return cmdStatus(ctx, sub, values["run-tests"] ?? false);
     case "escalate":
       return cmdEscalate(ctx, need(sub, "<issue|pr>"), need(arg, '"<why>"'));
+    case "cleanup":
+      return cmdCleanup(ctx, values["dry-run"] ?? false);
     default:
       throw new UsageError(`Unknown command "${command}"`);
   }

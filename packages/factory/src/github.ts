@@ -43,6 +43,8 @@ export interface CheckRun {
 }
 
 export interface GitHub {
+  /** `owner/name`. */
+  readonly repo: string;
   issue(number: number): Issue;
   subIssues(number: number): Issue[];
   /** Issues that block this one (GitHub's native "blocked by" dependencies). */
@@ -53,6 +55,8 @@ export interface GitHub {
   pullRequestFiles(number: number): string[];
   /** The open PR whose head is this branch, if any. */
   pullRequestForBranch(branch: string): PullRequest | undefined;
+  /** Every PR, open, closed or merged, whose head is this branch; newest first. */
+  pullRequestsForBranch(branch: string): PullRequest[];
   statuses(sha: string): CommitStatus[];
   checkRuns(sha: string): CheckRun[];
   addLabels(number: number, labels: string[]): void;
@@ -222,6 +226,21 @@ export class GhCli implements GitHub {
       PR_FIELDS,
     ]);
     return prs[0] ? toPr(prs[0]) : undefined;
+  }
+
+  pullRequestsForBranch(branch: string): PullRequest[] {
+    return this.json<RawPr[]>([
+      "pr",
+      "list",
+      "--repo",
+      this.repo,
+      "--head",
+      branch,
+      "--state",
+      "all",
+      "--json",
+      PR_FIELDS,
+    ]).map(toPr);
   }
 
   statuses(sha: string): CommitStatus[] {
