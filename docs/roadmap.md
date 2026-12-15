@@ -47,7 +47,7 @@ possible, before regiments.
 - **Stands on the table** (`stands-on-the-table`). Several stands; select, move and rotate them; round and oval bases;
   stands can't overlap. No units yet. Rotation brings in the reviewed deterministic sin/cos
   module in `core` that every later movement tool depends on.
-- **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
+- **Measuring** (`measuring`). A ruler between points and between base edges, in inches or centimetres. The
   game decides which (Triumph! measures in base widths). Needs only bases and rotation, so it
   can be specced and built alongside units.
 - **Units and formations.** A game-agnostic unit model: a top-level `units` list referencing
