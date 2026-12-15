@@ -61,6 +61,14 @@ alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library bu
 
 - Zod 4 schemas are the source of truth (see **Data model** below). TypeScript types are
   `z.infer` of them and are never written by hand.
+- Each command type has one module (`commands/stand-move.ts`) exporting its schema and its
+  `apply(state, args)` function. `apply-command.ts` dispatches on `type` with an exhaustive
+  `switch` (Biome `useExhaustiveSwitchCases`), so adding a type to `CommandSchema` without
+  handling it fails typecheck and lint.
+- `applyCommand(state, command): CommandResult` is pure and returns new objects through
+  structural sharing. Error codes are `stand-not-found` and `invalid-position`. `stand.move`
+  checks `args.to` with `PointSchema` before using it, so a non-finite position built in code
+  (not decoded from JSON) still fails with `invalid-position`.
 - **All JSON goes through Zod.** `codec.ts` is the only module that touches `JSON`:
   `encodeJson(schema, value): string` validates with `schema.parse` before stringifying (a
   failure is a programming error, so it throws), and `decodeJson(schema, text)` returns
