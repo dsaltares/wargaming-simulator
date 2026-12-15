@@ -34,6 +34,26 @@ describe("command model", () => {
     );
   });
 
+  it.each([
+    '{"type":"stand.rotate","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","facing":450}}',
+    '{"type":"stand.add","args":{"stand":{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":-50},"facing":900}}}',
+    '{"type":"stands.move","args":{"standIds":["V1StGXR8_Z5jdHi6B-myT","Uakgb_J5m9g-0JDMbcJqL"],"by":{"x":10,"y":-5}}}',
+    '{"type":"stands.remove","args":{"standIds":["Uakgb_J5m9g-0JDMbcJqL"]}}',
+  ])("[state.command-model#new-types] decodes and encodes back %s", (text) => {
+    const decoded = decodeJson(CommandSchema, text);
+    if (!decoded.ok) {
+      throw new Error(`expected a command, got ${decoded.error.code}`);
+    }
+
+    expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+
+  it("[state.command-model#rotate-args] rejects stand.rotate args without facing, at args.facing", () => {
+    expect(
+      decodeError('{"type":"stand.rotate","args":{"standId":"V1StGXR8_Z5jdHi6B-myT"}}'),
+    ).toEqual({ code: "invalid-shape", path: "args.facing", message: expect.stringMatching(/./) });
+  });
+
   it("rejects an unknown args field at its path", () => {
     expect(
       decodeError(
@@ -44,7 +64,7 @@ describe("command model", () => {
 
   it("types commands from the schema", () => {
     expectTypeOf<CommandType>().toEqualTypeOf<
-      "stand.move" | "stand.add" | "stands.move" | "stands.remove"
+      "stand.move" | "stand.rotate" | "stand.add" | "stands.move" | "stands.remove"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

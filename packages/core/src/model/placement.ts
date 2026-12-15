@@ -66,3 +66,33 @@ export function withGroupMoved(
     stands: state.stands.map((stand) => (listed.has(stand.id) ? movedBy(stand, delta) : stand)),
   };
 }
+
+// req: state.rotate-stand
+// req: state.contact
+/** The facing the stand ends at when turned toward `facing`: the free facing closest to it. */
+export function rotateStand(state: GameState, id: EntityId, facing: number): number {
+  const stand = state.stands.find((candidate) => candidate.id === id);
+  if (stand === undefined) {
+    return facing;
+  }
+  const diff = (facing - stand.facing + 3600) % 3600;
+  const clockwise = diff <= 1800;
+  const steps = clockwise ? diff : 3600 - diff;
+  const direction = clockwise ? 1 : -1;
+  for (let k = steps; k > 0; k--) {
+    const step = (stand.facing + direction * k + 3600) % 3600;
+    if (isFreeFacing(state, stand, step)) {
+      return step;
+    }
+  }
+  return stand.facing;
+}
+
+function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
+  const { minX, maxX, minY, maxY } = onTableLimits(state.table, stand.base, facing);
+  const { x, y } = stand.position;
+  if (x < minX || x > maxX || y < minY || y > maxY) {
+    return false;
+  }
+  return !overlapsAnother({ ...stand, facing }, state.stands);
+}
