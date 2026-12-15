@@ -1,7 +1,8 @@
 // Core must compute the same state on every engine (design §2b): these Math functions and the
 // ** operator have no bit-exact guarantee across JavaScript engines, and Math.random is not
 // reproducible. Math.round, floor, ceil, abs, min, max, sign, trunc and sqrt stay allowed.
-// Applied to packages/core/src/** by biome.json.
+// Applied to packages/core/src/** by biome.json, except model/trig.ts: the one place that builds
+// the rounded sine and cosine table (state.trig).
 language js
 
 or {

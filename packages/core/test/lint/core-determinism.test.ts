@@ -3,6 +3,7 @@ import { type Diagnostic, diagnosticsFor, lintFiles } from "./lint.ts";
 
 const PLUGIN_MESSAGE = "Not deterministic across engines";
 const CORE = "packages/core/src";
+const TRIG = `${CORE}/model/trig.ts`;
 
 const forbiddenMath = [
   "random",
@@ -47,6 +48,16 @@ const deniedGlobals: [name: string, text: string][] = [
   ["crypto", "export const id = () => crypto.randomUUID();\n"],
 ];
 
+const trigWithGlobals = [
+  "export const sine = (a: number) => Math.sin(a);",
+  "export const cosine = (a: number) => Math.cos(a);",
+  "export const now = () => Date.now();",
+  "export const tick = () => performance.now();",
+  "export const id = () => crypto.randomUUID();",
+  "export const text = (v: unknown) => JSON.stringify(v);",
+  "",
+].join("\n");
+
 function mathCall(fn: string): string {
   return `export const value = (a: number, b: number) => Math.${fn}(a, b);\n`;
 }
@@ -65,6 +76,8 @@ describe("determinism ban (biome/plugins/core-determinism.grit, noRestrictedGlob
     for (const [name, text] of deniedGlobals) {
       files[`${CORE}/global-${name.toLowerCase()}.ts`] = text;
     }
+    files[TRIG] = trigWithGlobals;
+    files[`${CORE}/model/other.ts`] = mathCall("cos");
     files["packages/app/src/math-sin.ts"] = mathCall("sin");
     files["packages/app/src/global-date.ts"] = "export const now = () => Date.now();\n";
     diagnostics = lintFiles(files);
@@ -104,5 +117,12 @@ describe("determinism ban (biome/plugins/core-determinism.grit, noRestrictedGlob
         "lint/style/noRestrictedGlobals",
       ),
     ).toEqual([]);
+  });
+
+  it("exempts model/trig.ts from the Math ban only, keeping its denied globals", () => {
+    expect(diagnosticsFor(diagnostics, TRIG, "plugin")).toEqual([]);
+    const globals = diagnosticsFor(diagnostics, TRIG, "lint/style/noRestrictedGlobals");
+    expect(globals).toHaveLength(4);
+    expect(diagnosticsFor(diagnostics, `${CORE}/model/other.ts`, "plugin")).toHaveLength(1);
   });
 });

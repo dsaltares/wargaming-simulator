@@ -1,5 +1,6 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -62,5 +63,9 @@ describe("browser engines", () => {
     expect(camera.getParams().focus.y).toBeGreaterThan(zoomed.focus.y);
 
     expect(errors).toEqual([]);
+  });
+
+  it("[state.trig#margin] this engine's sines and cosines lie far from every rounding midpoint", () => {
+    expect(facingsNearMidpoint()).toEqual([]);
   });
 });
