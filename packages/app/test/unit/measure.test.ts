@@ -78,7 +78,7 @@ describe("reduceMeasure", () => {
     expect(state.drag).toEqual({ start: point(0, 0) });
   });
 
-  it("[measure.range#over-stand] a range ignores the hovered stand", () => {
+  it("[measure.range] a range ignores the hovered stand", () => {
     const state = run(
       MEASURE_OFF,
       RANGE,
@@ -93,7 +93,7 @@ describe("reduceMeasure", () => {
     });
   });
 
-  it("[measure.clamp#edge] the free end is clamped per axis to the table", () => {
+  it("[measure.clamp] the free end is clamped per axis to the table", () => {
     const state = run(
       MEASURE_OFF,
       RULER,
@@ -104,7 +104,7 @@ describe("reduceMeasure", () => {
     expect(state.shown).toEqual({ tool: "ruler", from: point(800, 0), to: point(914.5, -609.5) });
   });
 
-  it("[measure.clamp#outside] a press off the table starts nothing", () => {
+  it("[measure.clamp] a press off the table starts nothing", () => {
     const state = run(MEASURE_OFF, RULER, { type: "press", anchor: null }, move(800, 0), {
       type: "release",
       moved: true,
@@ -119,7 +119,7 @@ describe("reduceMeasure", () => {
     expect(state).toBe(MEASURE_OFF);
   });
 
-  it("[measure.lifetime#replace] a new drag replaces the shown ruler", () => {
+  it("[measure.lifetime] a new drag replaces the shown ruler", () => {
     const state = run(rulerShown(), { type: "press", anchor: point(0, -200) }, move(0, 200), {
       type: "release",
       moved: true,
@@ -128,7 +128,7 @@ describe("reduceMeasure", () => {
     expect(state.shown).toEqual({ tool: "ruler", from: point(0, -200), to: point(0, 200) });
   });
 
-  it("[measure.lifetime#click] a press and release without movement clears the ruler", () => {
+  it("[measure.lifetime] a press and release without movement clears the ruler", () => {
     const state = run(
       rulerShown(),
       { type: "press", anchor: point(300, 300) },
@@ -138,7 +138,7 @@ describe("reduceMeasure", () => {
     expect(state).toEqual({ tool: "ruler", drag: null, shown: null });
   });
 
-  it("[measure.lifetime#escape] Escape clears, then leaves measure mode", () => {
+  it("[measure.lifetime] Escape clears, then leaves measure mode", () => {
     const shown = run(MEASURE_OFF, RANGE, { type: "press", anchor: point(0, 0) }, move(100, 0), {
       type: "release",
       moved: true,
@@ -150,7 +150,7 @@ describe("reduceMeasure", () => {
     expect(second).toEqual(MEASURE_OFF);
   });
 
-  it("[measure.lifetime#escape-drag] Escape cancels a drag; the release then shows nothing", () => {
+  it("[measure.lifetime] Escape cancels a drag; the release then shows nothing", () => {
     const [escaped, released] = steps(
       rulerShown(),
       { type: "press", anchor: point(0, -200) },
@@ -163,7 +163,7 @@ describe("reduceMeasure", () => {
     expect(released).toEqual({ tool: "ruler", drag: null, shown: null });
   });
 
-  it("[measure.lifetime#off] turning the tool off, on, and switching tools clear the ruler", () => {
+  it("[measure.lifetime] turning the tool off, on, and switching tools clear the ruler", () => {
     const seen = steps(rulerShown(), RULER, RULER, RANGE);
 
     expect(seen.map(({ shown }) => shown)).toEqual([null, null, null]);
@@ -178,7 +178,7 @@ describe("reduceMeasure", () => {
     expect(state).toEqual({ tool: "ruler", drag: null, shown: null });
   });
 
-  it("[measure.lifetime#escape] Escape with measure mode off changes nothing", () => {
+  it("[measure.lifetime] Escape with measure mode off changes nothing", () => {
     expect(reduceMeasure(MEASURE_OFF, ESCAPE, GAME)).toBe(MEASURE_OFF);
   });
 });

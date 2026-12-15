@@ -78,7 +78,7 @@ function useInputEdges({
       store,
       selection,
       busy: () => dragBusy(),
-      measuring: () => measure.getMeasure().tool !== null,
+      enabled: () => measure.getMeasure().tool === null,
     });
     // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
     const removeMeasureKeys = attachMeasureKeys({ measure, busy: () => dragBusy() });
