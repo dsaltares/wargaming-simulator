@@ -1,4 +1,3 @@
-import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { Box3, type Object3D, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +5,7 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { App } from "../../src/shell/app.tsx";
+import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
 import { emulateOs, htmlIsDark, resetTheme } from "./theme-helpers.tsx";
 
 /** Core coordinates of a Three box: x east, y north (Three -z), h up (Three y). */
@@ -36,6 +36,13 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
+function expectWithin(actual: number[], expected: number[], tolerance: number) {
+  expect(actual).toHaveLength(expected.length);
+  for (const [i, value] of expected.entries()) {
+    expect(Math.abs((actual[i] ?? Number.NaN) - value)).toBeLessThanOrEqual(tolerance);
+  }
+}
+
 function expectClose(actual: number[], expected: number[]) {
   expect(actual).toHaveLength(expected.length);
   for (const [i, value] of expected.entries()) {
@@ -44,12 +51,12 @@ function expectClose(actual: number[], expected: number[]) {
 }
 
 describe("3D scene", () => {
-  let store: GameStore;
+  let store: AppStore;
   let standId: string;
 
   beforeEach(async () => {
     await resetTheme();
-    store = createGameStore(createNewGame());
+    store = createAppStore(createNewGame());
     standId = store.getState().stands[0]?.id ?? "";
     await render(<App store={store} />);
   });
@@ -92,12 +99,82 @@ describe("3D scene", () => {
     expectClose([centre.x, -centre.z, centre.y], [300, -200, 1.5]);
   });
 
-  it("installs the read-only test bridge on window", () => {
+  it("[table.render#shapes] round, oval and turned bases span their footprints, fronts north and east", async () => {
+    const ids = {
+      round: "round-stand-000000000",
+      oval: "oval-stand-0000000000",
+      rect: "rect-stand-0000000000",
+    };
+    window.__wargaming?.setGame({
+      table: { width: 1829, depth: 1219 },
+      stands: [
+        {
+          id: ids.round,
+          base: { shape: "round", diameter: 32 },
+          position: { x: 100, y: 0 },
+          facing: 0,
+        },
+        {
+          id: ids.oval,
+          base: { shape: "oval", width: 35, depth: 60 },
+          position: { x: -200, y: 0 },
+          facing: 900,
+        },
+        {
+          id: ids.rect,
+          base: { shape: "rect", width: 40, depth: 20 },
+          position: { x: 0, y: 300 },
+          facing: 900,
+        },
+      ],
+    });
+    await nextFrame();
+
+    const expected = {
+      round: { x: [84, 116], y: [-16, 16] },
+      oval: { x: [-230, -170], y: [-17.5, 17.5] },
+      rect: { x: [-10, 10], y: [280, 320] },
+    };
+    for (const [shape, plan] of Object.entries(expected)) {
+      const id = ids[shape as keyof typeof ids];
+      const box = extent(boxOf(await sceneObject(`stand:${id}`)));
+      expectWithin(box.x, plan.x, 0.1);
+      expectWithin(box.y, plan.y, 0.1);
+      expectWithin(box.h, [0, 3], 0.1);
+    }
+    expect(getScene()?.getObjectByName(`stand:${standId}`)).toBeUndefined();
+
+    const front = async (id: string) =>
+      boxOf(await sceneObject(`stand-front:${id}`)).getCenter(new Vector3());
+    const round = await front(ids.round);
+    expect(-round.z).toBeGreaterThan(0);
+    expect(round.x).toBeCloseTo(100, 3);
+    const oval = await front(ids.oval);
+    expect(oval.x).toBeGreaterThan(-200);
+    expect(-oval.z).toBeCloseTo(0, 3);
+    const rect = await front(ids.rect);
+    expect(rect.x).toBeGreaterThan(0);
+    expect(-rect.z).toBeCloseTo(300, 3);
+  });
+
+  it("installs the test bridge on window, counting commands and recording the last one's type", () => {
     expect(window.__wargaming?.getState()).toBe(store.getState());
     expect(window.__wargaming?.commandCount()).toBe(0);
+    expect(window.__wargaming?.lastCommandType()).toBeNull();
     store.dispatch({ type: "stand.move", args: { standId, to: { x: 10, y: 0 } } });
     expect(window.__wargaming?.commandCount()).toBe(1);
+    expect(window.__wargaming?.lastCommandType()).toBe("stand.move");
     expect(window.__wargaming?.getState().stands[0]?.position).toEqual({ x: 10, y: 0 });
+    store.dispatch({ type: "stands.remove", args: { standIds: [standId] } });
+    expect(window.__wargaming?.lastCommandType()).toBe("stands.remove");
+  });
+
+  it("setGame replaces the game state without counting a command", () => {
+    const game = { table: { width: 1000, depth: 800 }, stands: [] };
+    window.__wargaming?.setGame(game);
+    expect(window.__wargaming?.getState()).toBe(game);
+    expect(store.getState()).toBe(game);
+    expect(window.__wargaming?.commandCount()).toBe(0);
   });
 });
 

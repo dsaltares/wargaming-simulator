@@ -1,4 +1,3 @@
-import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import { clampStandPosition } from "@wargaming/core/model/clamp.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
@@ -9,6 +8,7 @@ import { render } from "vitest-browser-react";
 import { type CameraStore, createCameraStore } from "../../src/renderer/camera-store.ts";
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { App } from "../../src/shell/app.tsx";
+import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import {
   canvasElement,
@@ -31,7 +31,7 @@ type TablePoint = { x: number; y: number };
 const TOLERANCE_MM = 2;
 
 describe("dragging a stand", () => {
-  let store: GameStore;
+  let store: AppStore;
   let camera: CameraStore;
   let view: Camera;
   let applied: number;
@@ -39,7 +39,7 @@ describe("dragging a stand", () => {
 
   beforeEach(async () => {
     await resetTheme();
-    store = createGameStore(createNewGame());
+    store = createAppStore(createNewGame());
     camera = createCameraStore();
     applied = 0;
     unsubscribe = store.subscribe(() => {
