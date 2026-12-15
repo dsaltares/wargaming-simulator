@@ -11,16 +11,15 @@ import { facingToRotationY, toThree } from "./three-mapping.ts";
 export const STAND_HEIGHT = 3;
 /** How deep the front marker reaches into the base from its front edge, in mm. */
 const FRONT_MARKER_DEPTH = 2;
-/** Round and oval bases share one unit-diameter cylinder, scaled to each base's plan size. */
 const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, STAND_HEIGHT, 64);
 /** The rim arc that marks a round or oval base's front: a quarter turn centred on the front. */
 const FRONT_ARC_START = Math.PI / 4;
 const FRONT_ARC_LENGTH = Math.PI / 2;
 
-type RectBaseProps = { id: EntityId; width: number; depth: number };
+type PlanSizeProps = { id: EntityId; width: number; depth: number };
 
 /** A box with a thin box on its front edge; front toward -z (Three's north), bottom at 0. */
-function RectBase({ id, width, depth }: RectBaseProps) {
+function RectBase({ id, width, depth }: PlanSizeProps) {
   const body = depth - FRONT_MARKER_DEPTH;
   return (
     <>
@@ -40,8 +39,8 @@ function RectBase({ id, width, depth }: RectBaseProps) {
  * A cylinder scaled to the ellipse, with an arc strip on its top face along the front rim. The
  * strip is scaled with the base, so its inner radius gives it the marker's depth at the front.
  */
-function EllipseBase({ id, width, depth }: RectBaseProps) {
-  const innerRadius = 0.5 - FRONT_MARKER_DEPTH / depth;
+function EllipseBase({ id, width, depth }: PlanSizeProps) {
+  const innerRadius = Math.max(0, 0.5 - FRONT_MARKER_DEPTH / depth);
   return (
     <group scale={[width, 1, depth]}>
       <mesh geometry={UNIT_CYLINDER} position={[0, STAND_HEIGHT / 2, 0]}>
