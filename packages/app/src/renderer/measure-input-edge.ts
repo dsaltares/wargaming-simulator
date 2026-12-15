@@ -1,0 +1,155 @@
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Camera, Scene } from "three";
+import type { ScreenPoint } from "../logic/camera-input.ts";
+import { type Anchor, clampToTable } from "../logic/measure.ts";
+import type { FrameEdge } from "./frame-loop.tsx";
+import { listen, type Remove } from "./listen.ts";
+import type { MeasureStore } from "./measure-store.ts";
+import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+
+export type MeasureInputEdge = FrameEdge & { dispose(): void };
+
+export type MeasureInputOptions = {
+  canvas: HTMLCanvasElement;
+  camera: Camera;
+  scene: Scene;
+  measure: MeasureStore;
+  getTable: () => { width: number; depth: number };
+  invalidate: () => void;
+};
+
+type Pointing = { point: PlanePoint; hoveredStand: EntityId | null };
+
+// req: measure.ruler, measure.clamp
+/** A press on a stand anchors on it; elsewhere on the table, on the table point; off it, nothing. */
+function anchorAt(picker: Picker, options: MeasureInputOptions, point: ScreenPoint): Anchor | null {
+  const standId = picker.standAt(point);
+  if (standId !== null) {
+    return { kind: "stand", standId };
+  }
+  const at = picker.tableAt(point);
+  if (at === null) {
+    return null;
+  }
+  const clamped = clampToTable(options.getTable(), at);
+  return clamped.x === at.x && clamped.y === at.y ? { kind: "point", at } : null;
+}
+
+function samePointing(a: Pointing | null, b: Pointing): boolean {
+  return (
+    a !== null &&
+    a.point.x === b.point.x &&
+    a.point.y === b.point.y &&
+    a.hoveredStand === b.hoveredStand
+  );
+}
+
+function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+type MeasureDrag = {
+  press(event: PointerEvent): void;
+  move(point: ScreenPoint | null): void;
+  release(): void;
+  /** Once per frame: the free end follows the pointer, also while the camera pans. */
+  follow(): void;
+};
+
+// req: measure.ruler, measure.clamp, measure.lifetime
+function createMeasureDrag(options: MeasureInputOptions, picker: Picker): MeasureDrag {
+  const { canvas, measure, invalidate } = options;
+  let pressed: { at: ScreenPoint; moved: boolean } | null = null;
+  let pointer: ScreenPoint | null = null;
+  let last: Pointing | null = null;
+  const dragging = () => measure.getMeasure().drag !== null;
+  const follow = () => {
+    const point = pointer === null || !dragging() ? null : picker.tableAt(pointer);
+    if (pointer === null || point === null) {
+      return;
+    }
+    const pointing = { point, hoveredStand: picker.standAt(pointer) };
+    // Only a change is dispatched: an unchanged ruler needs no new frame.
+    if (!samePointing(last, pointing)) {
+      last = pointing;
+      measure.dispatch({ type: "move", pointer: point, hoveredStand: pointing.hoveredStand });
+    }
+  };
+  return {
+    press(event) {
+      pointer = pointIn(canvas, event);
+      pressed = { at: pointer, moved: false };
+      last = null;
+      measure.dispatch({ type: "press", anchor: anchorAt(picker, options, pointer) });
+      if (dragging() && event.isTrusted) {
+        // The release still arrives when it happens outside the view or the window.
+        canvas.setPointerCapture(event.pointerId);
+      }
+    },
+    move(point) {
+      pointer = point;
+      if (pressed !== null && (point === null || !samePixel(point, pressed.at))) {
+        pressed.moved = true;
+      }
+      if (dragging()) {
+        invalidate();
+      }
+    },
+    release() {
+      if (pressed === null) {
+        return;
+      }
+      follow();
+      const { moved } = pressed;
+      pressed = null;
+      measure.dispatch({ type: "release", moved });
+    },
+    follow,
+  };
+}
+
+function isMeasureButton(event: PointerEvent): boolean {
+  return event.button === 0 && !event.ctrlKey;
+}
+
+// req: measure.exclusive
+/** In measure mode the cursor is a crosshair; out of it, the drag edge sets it. */
+function showCrosshair(canvas: HTMLCanvasElement, measure: MeasureStore): void {
+  if (measure.getMeasure().tool !== null) {
+    canvas.style.cursor = "crosshair";
+  }
+}
+
+// req: measure.ruler, measure.clamp, measure.lifetime, measure.exclusive
+/** The left button measures while measure mode is on (design §3). */
+export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEdge {
+  const { canvas, camera, scene, measure, invalidate } = options;
+  const drag = createMeasureDrag(options, createPicker(canvas, camera, scene));
+  showCrosshair(canvas, measure);
+  const removers: Remove[] = [
+    listen(canvas, "pointerdown", (event) => {
+      if (isMeasureButton(event) && measure.getMeasure().tool !== null) {
+        drag.press(event);
+        invalidate();
+      }
+    }),
+    listen(canvas, "pointermove", (event) => drag.move(viewPoint(canvas, event))),
+    listen(canvas, "pointerup", (event) => {
+      if (event.button === 0) {
+        drag.release();
+      }
+    }),
+    listen(canvas, "lostpointercapture", drag.release),
+    listen(canvas, "pointerleave", () => drag.move(null)),
+    measure.subscribe(() => showCrosshair(canvas, measure)),
+  ];
+  return {
+    update: drag.follow,
+    dispose() {
+      for (const remove of removers) {
+        remove();
+      }
+    },
+  };
+}

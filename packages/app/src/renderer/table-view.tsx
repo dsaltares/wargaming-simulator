@@ -1,13 +1,16 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { FIELD_OF_VIEW } from "../logic/camera.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
+import { attachMeasureInput } from "./measure-input-edge.ts";
 import { attachMeasureKeys } from "./measure-keys-edge.ts";
+import { attachMeasureLabel, MeasureLabel } from "./measure-label.tsx";
+import { MeasureMesh } from "./measure-mesh.tsx";
 import type { MeasureStore } from "./measure-store.ts";
 import { RotateHandle } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
@@ -16,6 +19,7 @@ import type { SelectionStore } from "./selection-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
+import type { UnitsStore } from "./units-store.ts";
 
 const NO_EDGES: readonly FrameEdge[] = [];
 
@@ -47,15 +51,21 @@ type SceneProps = {
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
+  labelRef: RefObject<HTMLDivElement | null>;
 };
 
+type TableViewProps = Omit<SceneProps, "labelRef"> & { units: UnitsStore };
+
 // req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
-// The camera edge goes first, so the drag recasts the pointer against this frame's pose.
+// req: measure.ruler
+// The camera edge goes first, so the drag, the measure and the label recast against this frame's
+// pose.
 function useInputEdges({
   store,
   camera: cameraStore,
   selection,
   measure,
+  labelRef,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);
@@ -95,8 +105,24 @@ function useInputEdges({
     });
     dragBusy = dragEdge.busy;
     const unsubscribeMeasure = measure.subscribe(dragEdge.refresh);
-    setEdges([cameraEdge, dragEdge]);
+    const measureEdge = attachMeasureInput({
+      canvas,
+      camera,
+      scene,
+      measure,
+      getTable,
+      invalidate,
+    });
+    const labelEdge = attachMeasureLabel({
+      canvas,
+      camera,
+      measure,
+      store,
+      label: () => labelRef.current,
+    });
+    setEdges([cameraEdge, dragEdge, measureEdge, labelEdge]);
     return () => {
+      measureEdge.dispose();
       unsubscribeMeasure();
       dragEdge.dispose();
       removeMeasureKeys();
@@ -104,13 +130,13 @@ function useInputEdges({
       cameraEdge.dispose();
       setEdges(NO_EDGES);
     };
-  }, [canvas, camera, scene, invalidate, store, cameraStore, selection, measure]);
+  }, [canvas, camera, scene, invalidate, store, cameraStore, selection, measure, labelRef]);
   return edges;
 }
 
-// req: table.render, rotate.handle
+// req: table.render, rotate.handle, measure.ruler
 function GameScene(props: SceneProps) {
-  const { store, selection } = props;
+  const { store, selection, measure } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const edges = useInputEdges(props);
@@ -123,6 +149,7 @@ function GameScene(props: SceneProps) {
         <StandMesh key={id} store={store} selection={selection} id={id} />
       ))}
       <RotateHandle />
+      <MeasureMesh measure={measure} store={store} />
       <SceneAccess />
       <SceneBackground />
       <FrameLoop edges={edges} />
@@ -130,19 +157,23 @@ function GameScene(props: SceneProps) {
   );
 }
 
-// req: table.render
+// req: table.render, measure.ruler
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
-export function TableView(props: SceneProps) {
+export function TableView({ units, ...props }: TableViewProps) {
+  const labelRef = useRef<HTMLDivElement>(null);
   // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
   // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
   // costs nothing, which matters under software WebGL and on battery.
   return (
-    <Canvas
-      camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
-      frameloop="demand"
-      events={noEvents}
-    >
-      <GameScene {...props} />
-    </Canvas>
+    <>
+      <Canvas
+        camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
+        frameloop="demand"
+        events={noEvents}
+      >
+        <GameScene {...props} labelRef={labelRef} />
+      </Canvas>
+      <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
+    </>
   );
 }

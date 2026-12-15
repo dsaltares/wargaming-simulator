@@ -72,7 +72,13 @@ function Workspace({ store, camera, selection, units, measure }: WorkspaceProps)
         units={units}
       />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
-        <TableView store={store} camera={camera} selection={selection} measure={measure} />
+        <TableView
+          store={store}
+          camera={camera}
+          selection={selection}
+          measure={measure}
+          units={units}
+        />
       </main>
       <Toaster />
     </div>
@@ -89,6 +95,8 @@ export function App(props: AppProps) {
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
+  // req: measure.lifetime
+  useEffect(() => store.subscribe(() => measure.dispatch({ type: "prune" })), [store, measure]);
   useEffect(
     () => installTestBridge(store, camera, selection, measure),
     [store, camera, selection, measure],

@@ -5,7 +5,9 @@ import {
   MEASURE_OFF,
   type MeasureEvent,
   type MeasureState,
+  type RulerEnds,
   reduceMeasure,
+  resolveRuler,
 } from "../../src/logic/measure.ts";
 
 const GAME: GameState = { table: { width: 1829, depth: 1219 }, stands: [] } as GameState;
@@ -180,5 +182,132 @@ describe("reduceMeasure", () => {
 
   it("[measure.lifetime] Escape with measure mode off changes nothing", () => {
     expect(reduceMeasure(MEASURE_OFF, ESCAPE, GAME)).toBe(MEASURE_OFF);
+  });
+});
+
+const A = "stand-A-0000000000000";
+const B = "stand-B-0000000000000";
+
+function rect(id: string, x: number, y: number) {
+  return { id, base: { shape: "rect", width: 25, depth: 25 }, position: { x, y }, facing: 0 };
+}
+
+function round(id: string, x: number, y: number) {
+  return { id, base: { shape: "round", diameter: 25 }, position: { x, y }, facing: 0 };
+}
+
+function gameWith(...stands: ReturnType<typeof rect | typeof round>[]): GameState {
+  return { table: GAME.table, stands } as GameState;
+}
+
+function standAnchor(standId: string): Anchor {
+  return { kind: "stand", standId };
+}
+
+const EXACT_MM = 0.01;
+
+/** The largest difference between two rulers' ends and distances; infinite with no ruler. */
+function gap(ends: RulerEnds | null, expected: RulerEnds): number {
+  if (ends === null) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Math.max(
+    Math.abs(ends.from.x - expected.from.x),
+    Math.abs(ends.from.y - expected.from.y),
+    Math.abs(ends.to.x - expected.to.x),
+    Math.abs(ends.to.y - expected.to.y),
+    Math.abs(ends.distance - expected.distance),
+  );
+}
+
+describe("resolveRuler", () => {
+  it("[measure.ruler#points] point to point is the plain distance", () => {
+    const ends = resolveRuler(GAME, point(-50, 0), point(51.6, 0));
+
+    expect(
+      gap(ends, { from: { x: -50, y: 0 }, to: { x: 51.6, y: 0 }, distance: 101.6 }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler#point-to-stand] point to a round stand ends on its edge", () => {
+    const game = gameWith(round(B, 100, 0));
+
+    const ends = resolveRuler(game, point(-14.1, 0), standAnchor(B));
+
+    expect(
+      gap(ends, { from: { x: -14.1, y: 0 }, to: { x: 87.5, y: 0 }, distance: 101.6 }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler] a stand to a point starts on the stand's edge", () => {
+    const game = gameWith(round(B, 100, 0));
+
+    const ends = resolveRuler(game, standAnchor(B), point(-14.1, 0));
+
+    expect(
+      gap(ends, { from: { x: 87.5, y: 0 }, to: { x: -14.1, y: 0 }, distance: 101.6 }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler#edges] base edge to base edge", () => {
+    const game = gameWith(rect(A, 0, 0), round(B, 114, 0));
+
+    const ends = resolveRuler(game, standAnchor(A), standAnchor(B));
+
+    expect(
+      gap(ends, { from: { x: 12.5, y: 0 }, to: { x: 101.5, y: 0 }, distance: 89 }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler#corners] corner to corner", () => {
+    const game = gameWith(rect(A, 0, 0), rect(B, 100, 100));
+
+    const ends = resolveRuler(game, standAnchor(A), standAnchor(B));
+
+    expect(
+      gap(ends, {
+        from: { x: 12.5, y: 12.5 },
+        to: { x: 87.5, y: 87.5 },
+        distance: 75 * Math.SQRT2,
+      }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler#same-stand] an end over the starting stand is the point under the pointer, 0 away", () => {
+    const game = gameWith(rect(A, 0, 0));
+    const state = reduceMeasure(
+      run(MEASURE_OFF, RULER, { type: "press", anchor: standAnchor(A) }),
+      move(5, 5, A),
+      game,
+    );
+    const shown = state.shown?.tool === "ruler" ? state.shown : undefined;
+
+    expect(shown?.to).toEqual(point(5, 5));
+    expect(
+      gap(resolveRuler(game, standAnchor(A), point(5, 5)), {
+        from: { x: 5, y: 5 },
+        to: { x: 5, y: 5 },
+        distance: 0,
+      }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[measure.ruler] an anchored stand that is gone resolves to nothing", () => {
+    expect(resolveRuler(GAME, standAnchor(A), point(0, 0))).toBeNull();
+    expect(resolveRuler(GAME, point(0, 0), standAnchor(A))).toBeNull();
+  });
+
+  it("[measure.ruler] pruning clears a ruler whose stand is gone and keeps one whose stands remain", () => {
+    const shown = run(MEASURE_OFF, RULER, { type: "press", anchor: standAnchor(A) }, move(100, 0), {
+      type: "release",
+      moved: true,
+    });
+
+    expect(reduceMeasure(shown, { type: "prune" }, gameWith(rect(A, 0, 0)))).toBe(shown);
+    expect(reduceMeasure(shown, { type: "prune" }, GAME)).toEqual({
+      tool: "ruler",
+      drag: null,
+      shown: null,
+    });
   });
 });
