@@ -1,16 +1,18 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import { useSyncExternalStore } from "react";
-import { CircleGeometry, PlaneGeometry } from "three";
-import type { RulerEnds } from "../logic/measure.ts";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { BufferGeometry, CircleGeometry, Float32BufferAttribute, PlaneGeometry } from "three";
+import type { RangeRing, RulerEnds } from "../logic/measure.ts";
 import { MEASURE_COLOUR } from "./colours.ts";
 import type { MeasureStore } from "./measure-store.ts";
-import { useRuler } from "./measure-store-hooks.ts";
+import { useRange, useRuler } from "./measure-store-hooks.ts";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { toThree } from "./three-mapping.ts";
 
 // req: measure.ruler
 export const MEASURE_RULER_NAME = "measure-ruler";
+// req: measure.range
+export const MEASURE_RING_NAME = "measure-ring";
 /** How high above the table the ruler lies, in mm. */
 const RULER_HEIGHT = 0.5;
 const STRIP_WIDTH = 1.5;
@@ -69,12 +71,31 @@ function Ruler({ ends: { from, to }, colour }: { ends: RulerEnds; colour: string
   );
 }
 
+// req: measure.range
+/** A closed line through the ring's points, drawn whole even beyond the table. */
+function Ring({ ring: { points }, colour }: { ring: RangeRing; colour: string }) {
+  const geometry = useMemo(() => {
+    const positions = points.flatMap((point) => toThree(point, RULER_HEIGHT));
+    return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(positions, 3));
+  }, [points]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <lineLoop name={MEASURE_RING_NAME} geometry={geometry} raycast={NO_RAYCAST}>
+      <lineBasicMaterial color={colour} />
+    </lineLoop>
+  );
+}
+
 type MeasureMeshProps = { measure: MeasureStore; store: GameStore };
 
-// req: measure.ruler
+// req: measure.ruler, measure.range
 /** The shown measurement, or the live one while dragging, in the theme's measure colour. */
 export function MeasureMesh({ measure, store }: MeasureMeshProps) {
   const ruler = useRuler(measure, store);
-  const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
-  return ruler === null ? null : <Ruler ends={ruler} colour={MEASURE_COLOUR[theme]} />;
+  const range = useRange(measure, store);
+  const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
+  if (ruler !== null) {
+    return <Ruler ends={ruler} colour={colour} />;
+  }
+  return range === null ? null : <Ring ring={range} colour={colour} />;
 }
