@@ -1,0 +1,250 @@
+# Design
+
+## Context
+
+The repository holds only the factory (`packages/factory`). Constraints this design works
+within:
+
+- Node 24 runs TypeScript by type stripping: no enums, namespaces or parameter properties, and
+  relative imports carry their `.ts`/`.tsx` extension (Biome `useImportExtensions`).
+- Biome is strict: kebab-case file names, no barrel files or `export *`, no `process.env`, no
+  `console`, a 60-line function limit outside tests.
+- The factory reads jest-compatible JSON test reports from `reports/tests/`. A scenario counts as
+  proved only if `yarn test` runs its test.
+- `.github/` is a protected path: a human merges any change to CI.
+
+A spike (vitest 5.1.2 browser mode, `@vitest/browser-playwright`, Chromium headless shell 160)
+showed that headless Chromium gets WebGL 2 through SwiftShader with no GPU, that a React Three
+Fiber scene mounts and receives real pointer events from `userEvent`, and that the JSON reporter
+writes the jest-compatible format.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Fix the stack, the package layout and the dependency direction every later change follows.
+- Fix the core pattern: a pure game state that changes only through serializable commands.
+- Fix how 3D behaviour is tested, so every scenario in this change has a deterministic test.
+
+**Non-Goals:**
+- No game-system abstraction, unit model, command log or persistence beyond the theme. The
+  command shape is kept serializable so the later log can be added without changing it.
+- No visual polish or screenshot testing.
+
+## Decisions
+
+### 1. Packages and dependency direction
+
+```
+packages/core       pure TS, no runtime deps         game state, commands, geometry, store
+packages/renderer   react, three, @react-three/fiber 3D scene, camera, drag
+packages/app        vite, react, tailwind, shadcn    page, toolbar, theme, wiring
+packages/server     hono, @hono/node-server          serves app/dist and /api
+```
+
+`app → renderer → core`. `server` imports none of them; it serves `packages/app/dist` as files.
+`core` never imports React, Three or DOM types, so the AI and the network host can run it in
+Node later. Workspace names are `@wargaming/<name>`.
+
+Packages have no `index.ts` (Biome forbids barrels). Each package exports source subpaths:
+`"exports": { "./*": "./src/*" }`, imported as `@wargaming/core/commands.ts`. There is no build
+step for libraries: Vite compiles `renderer` and `core` as part of `app`, and Node runs `server`
+and `core` directly.
+
+Biome's `noUndeclaredDependencies` is turned on so that a package only imports what its
+`package.json` declares, which enforces the arrows above.
+
+*Alternatives:* one package with folders (rejected: the direction would rest on discipline
+alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library builds).
+
+### 2. Core: state, commands, store (`state.*`)
+
+- `GameState = { table: { width, depth }, stands: Stand[] }`, where
+  `Stand = { id, base: { width, depth }, position: { x, y }, facing }`. All values are in mm or
+  degrees, plain objects and arrays only.
+- `Command = { type: "stand.move"; standId: string; to: { x: number; y: number } }`, a
+  discriminated union on `type` that later changes extend.
+- `applyCommand(state, command): { ok: true; state } | { ok: false; error: { code, message } }`
+  is pure and returns new objects through structural sharing. Error codes are the literal
+  strings `stand-not-found` and `invalid-position`. Switches over `type` are exhaustive (Biome
+  `useExhaustiveSwitchCases`).
+- `clampStandPosition(table, stand, point)` is the one clamping function. The command uses it,
+  and so does the drag preview (`drag.clamp`), so the preview always equals the result.
+- `createGameStore(initial)` exposes `getState()`, `dispatch(command)` (returns the result, and
+  notifies subscribers only on `ok`) and `subscribe(listener)`. This is the single choke point
+  where the command log, undo and networking will attach later. React reads it through
+  `useSyncExternalStore`.
+
+*Alternatives:* Zustand or Redux Toolkit (rejected: a 30-line store suffices, and we want to own
+the command funnel); Immer (not needed yet, since the state is small).
+
+### 3. Renderer: React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
+
+- React Three Fiber 9 on Three.js r187. No drei for now: the RTS camera is custom, and drei
+  can be added when a feature needs it.
+- Mapping from core to Three: core `(x, y)` → Three `(x, 0, -y)`, with Three's y axis up. Heights
+  are in mm. Camera `near = 1`, `far = 20000`.
+- Objects carry stable names for tests: `table`, `stand:<id>`, `stand-front:<id>`.
+- Colours: the table is a flat felt green (`#4a7a46`), stand bases are neutral grey
+  (`#8a8f98`) and the front edge is red (`#c0392b`). The scene background reads the CSS
+  variable `--background` at mount time and again on theme change (`theme.scene`).
+- **Camera.** `camera-math.ts` holds pure functions: `poseFromParams`, `pan(params, dir, dt)`,
+  `orbit(params, dx, dy)`, `zoomAt(params, factor, rayHit | null)`, `frameTable(table,
+  viewport, fov)`, `clampFocus`. A `CameraController` keeps the camera parameters in a small
+  store (view state, separate from the game state). It listens to DOM events on the canvas
+  (pointer, wheel with `preventDefault`, `contextmenu` prevented) and to key events on
+  `window`. Key events are ignored when the event target is inside a menu or form control, or
+  when a Radix menu is open (`camera.key-pan#menu-open`). Every frame, `update(dt)` applies the
+  held keys and edge zones, then writes the pose to the Three camera in `useFrame`. React state
+  never changes per frame.
+- **Time is injected.** `update(dt)` takes the elapsed seconds. The render loop passes the real
+  delta (capped at 0.1 s). Tests call `update` with fixed steps (for example 30 × 1/60 s for
+  "held 0.5 s") instead of sleeping, so the timed scenarios are deterministic.
+- **Drag.** `pointerdown` (button 0) on a stand mesh starts a drag. It records the grab offset
+  (the table point hit minus the stand centre), calls `setPointerCapture` so a release outside
+  the window still arrives (`drag.move#release-outside`), and sets the cursor. Each pointer move,
+  and each frame while edge-panning, casts the last pointer position onto the plane z = 0,
+  subtracts the offset, clamps and writes the preview into the mesh's ref. `pointerup`
+  dispatches a single `stand.move` only if the position changed. Escape restores the start
+  position and ends the drag without dispatching. Right-button presses never start a drag.
+- `WebGL2RenderingContext` support is probed with `canvas.getContext("webgl2")` before mounting
+  the `<Canvas>`. If it fails, the fallback message from `table.webgl-missing` is shown.
+
+*Alternatives:* plain Three.js (rejected: we would hand-write the state→scene sync that R3F
+already provides; raw Three remains reachable through refs); Babylon.js (heavier, and agents
+know it less well); drei `OrbitControls` or `MapControls` (rejected: they don't do edge pan,
+zoom-to-cursor with our clamps, or injected time).
+
+### 4. App: Vite SPA, Tailwind 4, shadcn/ui (`shell.*`, `theme.*`)
+
+- Vite 8 + `@vitejs/plugin-react`, React 19, Tailwind CSS 4 (`@tailwindcss/vite`), and
+  shadcn/ui components (`button`, `dropdown-menu`) vendored into
+  `packages/app/src/components/ui/`, adapted to the repository's lint rules (relative imports
+  with extensions, no `@/` alias).
+- Theme: the shadcn CSS variables, light in `:root` and dark in `.dark`. The `dark` class on
+  `<html>` is the observable theme. A small inline script in `index.html` reads
+  `localStorage["wargaming.theme"]` (`"light" | "dark" | "system"`, anything else meaning
+  `"system"`) and sets the class before first paint (`theme.persist#reload`). A
+  `ThemeProvider` keeps the class, `localStorage` and a `matchMedia("(prefers-color-scheme:
+  dark)")` listener in step. next-themes is not used because it is built around Next.js.
+- The toolbar is a fixed 48 px bar and the 3D view fills the rest (`shell.toolbar`).
+- **Test bridge.** `window.__wargaming = { getState(), getCamera(), setCamera(params),
+  commandCount() }` is installed in every build. The production e2e test (`server.e2e`) uses it
+  to read results without parsing pixels. It is read-only apart from `setCamera`, which only
+  changes the view.
+
+*Alternatives:* Next.js (rejected: route handlers cannot upgrade to the WebSockets that
+signalling will need, and server rendering brings nothing to a client-only canvas); no UI
+framework yet (rejected: the user wants shadcn from the start).
+
+### 5. Server: Hono on Node (`server.*`)
+
+- `packages/server/src/main.ts` runs with `node` (type stripping, no build step).
+  `createApp({ staticDir })` returns the Hono app, so tests can mount it on port 0 against a
+  fixture directory. `config.ts` is the only file allowed to read `process.env` (a Biome
+  override). It validates `PORT`, and an invalid value exits with code 1 and the message
+  `Invalid PORT "<value>": expected an integer from 1 to 65535` on stderr.
+- Static files come from `@hono/node-server/serve-static`. The SPA fallback serves `index.html`
+  for GET paths without an extension and outside `/api/`. Cache headers follow
+  `server.static#caching`.
+- Later, `/api/*` and WebSocket signalling (`@hono/node-ws`) live here.
+
+*Alternatives:* Fastify (heavier, and nothing here needs it); plain `node:http` (we would
+hand-roll MIME types, caching and the fallback).
+
+### 6. Docker image
+
+A root `Dockerfile` with two stages on `node:24-slim`:
+
+1. **Build:** `corepack enable`, `yarn install --immutable` with
+   `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, then `yarn workspace @wargaming/app build`, then
+   `yarn workspaces focus @wargaming/server --production`.
+2. **Runtime:** copy `packages/server`, its production `node_modules` and `packages/app/dist`.
+   The image runs as `USER node` with `ENV PORT=8080`, `EXPOSE 8080`, a `HEALTHCHECK` using
+   `node -e "fetch('http://localhost:'+process.env.PORT+'/api/health')…"`, and
+   `CMD ["node", "packages/server/src/main.ts"]`.
+
+The image runs exactly the entrypoint that `server.e2e` exercises. A `.dockerignore` excludes
+`node_modules`, `reports` and `.git`.
+
+*Alternatives:* distroless (no shell for debugging in the homelab, and the size gain is
+small); Bun (a different runtime from the one tests run on).
+
+### 7. Testing: the trophy
+
+| Layer | Tool | What | Where |
+|---|---|---|---|
+| Unit | vitest, Node | `state.*`, camera maths (`camera.model`, zoom/orbit/pan arithmetic) | `core/test`, `renderer/test/unit` |
+| Integration (most) | vitest browser mode, Playwright Chromium, headless | Mount `<TableView>` or `<App>` with a store; real `userEvent` pointer, wheel and keys; assert on the store, the camera parameters and named scene objects | `renderer/test/browser`, `app/test` |
+| Server | vitest, Node | `createApp` on port 0 with `fetch`; `PORT` by spawning `main.ts` | `server/test` |
+| e2e (few) | vitest, Node + `playwright` library | Builds the app once (`globalSetup`), starts `main.ts` on a free port, drives Chromium at 1280 × 800 | `server/test/e2e` |
+
+- Each package's `test` script writes `reports/tests/<package>.json`. Packages with both Node
+  and browser tests use vitest `projects`, which write one report.
+- The browser viewport is 1280 × 800. Renderer tests mount the canvas in a sized container
+  (for example 1280 × 720 for `camera.initial#framed`).
+- OS colour-scheme scenarios use a vitest browser command (`commands` in the config) that
+  calls Playwright's `page.emulateMedia({ colorScheme })`.
+- `theme.persist#reload` runs in the e2e suite: after choosing Dark and reloading, it blocks
+  `/assets/*.js` with `page.route(..., r => r.abort())`, reloads, and checks the `dark` class
+  on `<html>`. Only the inline script could have set it.
+- The WebGL-missing scenario stubs `HTMLCanvasElement.prototype.getContext` to return `null`
+  for `"webgl2"`.
+- No screenshot tests: software rendering differs between machines. Assertions read state, not
+  pixels.
+- Tests that need Chromium locally: `yarn playwright install chromium` once (in the README).
+
+### 8. Lint and TypeScript configuration
+
+- Allowed `biome.json` changes, and only these: enable `correctness/noUndeclaredDependencies`;
+  extend the test override (`noExcessiveLinesPerFunction` off) to `**/*.test.tsx`; turn
+  `noProcessEnv` off for `packages/server/src/config.ts` and `**/vite.config.ts`,
+  `**/vitest.config.ts`; turn `noConsole` off for `packages/server/src/main.ts` (startup and
+  fatal error lines). Any other relaxation is a gate change and needs a human.
+- Per-package `tsconfig.json` extends `tsconfig.base.json`. Browser packages add
+  `"lib": ["es2024", "dom", "dom.iterable"]`, `"jsx": "react-jsx"` and `"types": ["vite/client"]`.
+
+### 9. CI (protected: one ticket, merged by a human)
+
+`ci.yml` changes so that the `test` job runs `yarn playwright install --with-deps chromium`
+(caching `~/.cache/ms-playwright`) before `yarn test`. A new `docker` job runs
+`docker build -t wargaming-simulator .`, starts the container with `-p 8080:8080`, waits for
+`/api/health` to return 200 (60 s timeout) and stops it. Tickets whose tests run in the browser
+are blocked by this ticket.
+
+### 10. Commands
+
+Root `package.json`:
+- `yarn dev`: `yarn workspace @wargaming/app dev`, the Vite dev server at
+  http://localhost:5173.
+- `yarn start`: build the app, then `node packages/server/src/main.ts` at
+  http://localhost:8080 (prod-like).
+- `yarn build`: build the app.
+
+## Risks / Trade-offs
+
+- [SwiftShader WebGL is slow, and Chrome may drop the software fallback] → Scenes in tests are
+  tiny; the headless shell version is pinned through the Playwright version; if the fallback
+  goes away, pass `--enable-unsafe-swiftshader` in the provider's launch options.
+- [Browser tests are slower than unit tests] → Keep pure maths in unit tests, and integration
+  tests to one mount per file where possible.
+- [React re-renders could hurt frame rate when there are many units] → Per-frame updates
+  mutate refs in `useFrame`; React state changes only when a command is applied or the theme
+  changes.
+- [Hand-written camera controls are more code than drei's] → The maths is pure and covered by
+  unit tests, and the input wiring by integration tests.
+- [The test bridge exists in production builds] → It is read-only apart from the view, and the
+  game is local and single-player. Revisit when multiplayer arrives.
+- [Browser-test tickets wait on a human-merged CI change] → The CI ticket has no dependencies,
+  so breakdown can schedule it first.
+
+## How to run it
+
+From a fresh checkout:
+
+```sh
+corepack enable && yarn install && yarn dev
+```
+
+Then open http://localhost:5173. The prod-like run is `yarn start` (http://localhost:8080), and
+the image is `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080
+wargaming-simulator`. The README's "Running it" section carries these commands.

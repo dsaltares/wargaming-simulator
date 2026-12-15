@@ -32,7 +32,7 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Walking skeleton: a 3D table.** One command opens a 3D table of a given size (e.g. 6 × 4
+- **Walking skeleton: a 3D table** (`table-walking-skeleton`). One command opens a 3D table of a given size (e.g. 6 × 4
   ft) that you can orbit, pan and zoom, and one generic stand you can drag across it. The same
   build runs as a Docker image.
   - Decides the stack, the package layout (core / renderer / app / server) and how
