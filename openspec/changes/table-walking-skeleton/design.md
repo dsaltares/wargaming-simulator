@@ -73,9 +73,14 @@ alone, and one `tsconfig` would mix DOM and Node types); four packages with a se
 - **Browsers:** the latest two versions of Chrome, Edge, Firefox and Safari, on Windows, macOS
   and Linux. Vite's default production target covers them. WebGL 2 is the 3D baseline, and
   Safari has supported it since 15.
-- **Tests run on Linux only** (the user's choice: no Windows or macOS CI runners), but in all
-  three engines. Vitest browser `instances` are `chromium`, `firefox` and `webkit` (WebKit
-  stands in for Safari), and `shell.browsers#engines` runs the production e2e once per engine.
+- **Tests run on Linux only** (the user's choice: no Windows or macOS CI runners), and
+  **speed comes first**. Every browser test (integration and e2e) runs in Chromium only.
+  Firefox and WebKit (WebKit stands in for Safari) run a single smoke file,
+  `app/test/browser/engines.test.tsx`, which proves `shell.browsers#engines`. It runs in
+  vitest browser mode against the dev build, not the production server, so each extra engine
+  costs seconds. The vitest config has a project `browser` (instance `chromium`, all browser
+  tests except `engines.test.tsx`) and a project `engines` (instances `chromium`, `firefox`,
+  `webkit`, only that file).
   A spike on macOS confirmed that headless Firefox 162 and WebKit 27.2 get WebGL 2, mount R3F and
   deliver real pointer events.
 - **Keys:** the pan keys use `KeyboardEvent.code` (`KeyW`, `KeyA`, `KeyS`, `KeyD`), so they
@@ -437,8 +442,9 @@ Root `package.json`:
   The CI ticket proves it on the first run. The fallback is the engine's software-GL launch
   flag (Firefox `webgl.force-enabled`, WebKit through Playwright's `--use-gl=swiftshader`
   equivalent). If neither works, that ticket escalates instead of dropping the engine.
-- [Running each browser test three times roughly triples browser-test time] → Only the
-  integration and e2e suites run per engine; unit tests run once in Node.
+- [Engine-specific bugs outside the smoke path (for example a Safari-only pointer quirk in
+  orbit) are not caught by CI] → The smoke covers the riskiest paths (WebGL, pointer drag, wheel,
+  keys). Any engine bug found by hand gets a scenario added to `engines.test.tsx`.
 - [Windows and macOS are never exercised in CI] → Cross-platform script rules above;
   OS-specific bugs are found by hand. Revisit if they show up.
 - [Browser tests are slower than unit tests] → Keep pure maths in unit tests, and integration

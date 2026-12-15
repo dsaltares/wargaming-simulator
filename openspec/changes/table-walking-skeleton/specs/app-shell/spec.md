@@ -26,11 +26,13 @@ two versions of Chrome, Edge, Firefox and Safari, on Windows, macOS and Linux, u
 a Windows or Mac keyboard. Touch and trackpad gestures are not supported.
 
 #### Scenario: [shell.browsers#engines] Works in each browser engine
-- **GIVEN** the app served by the production server
-- **WHEN** it is opened in Chromium, Firefox and WebKit at 1280 × 800 px, and in each the stand
-  is left-dragged from its centre to the screen point over table point (300, 0)
-- **THEN** in each engine the 3D view shows with no console errors and the stand is centred at
-  (300, 0) within 2 mm in the game state
+- **GIVEN** the app mounted in Chromium, Firefox and WebKit, in a 1280 × 800 px window
+- **WHEN** in each engine the stand is left-dragged from its centre to the screen point over
+  table point (300, 0), the wheel scrolls with deltaY −100 at the centre of the 3D view, and W
+  is held for 0.5 s
+- **THEN** in each engine the 3D view shows with no console errors, the stand is centred at
+  (300, 0) within 2 mm in the game state, and the camera distance has shrunk and its focus has
+  moved north
 
 ### Requirement: [theme.choice] The player picks Light, Dark or System
 The "Theme" menu SHALL offer Light, Dark and System, with the current choice marked. Light and
