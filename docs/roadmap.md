@@ -44,7 +44,7 @@ generic tabletop. You install nothing, and it's played on desktop.
 Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
 possible, before regiments.
 
-- **Stands on the table.** Several stands; select, move and rotate them; round and oval bases;
+- **Stands on the table** (`stands-on-the-table`). Several stands; select, move and rotate them; round and oval bases;
   stands can't overlap. No units yet. Rotation brings in the reviewed deterministic sin/cos
   module in `core` that every later movement tool depends on.
 - **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
