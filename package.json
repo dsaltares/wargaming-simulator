@@ -12,6 +12,7 @@
     "factory": "node packages/factory/src/cli.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 openspec",
     "dev": "yarn workspace @wargaming/app dev",
+    "start": "node packages/server/scripts/start.ts",
     "build": "yarn workspace @wargaming/app build",
     "check": "yarn typecheck && yarn lint && yarn test && yarn spec",
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
@@ -24,6 +25,7 @@
     "@biomejs/biome": "2.6.11",
     "@fission-ai/openspec": "2.4.1",
     "@types/node": "^24",
+    "playwright": "^1.66.0",
     "typescript": "7.0.2"
   }
 }

@@ -31,8 +31,20 @@ squash auto-merge and install the ruleset on `main`.
 corepack enable && yarn install && yarn dev
 ```
 
-Then open http://localhost:5173. `yarn build` writes the production app to
-`packages/app/dist`.
+Then open http://localhost:5173.
+
+| Command | |
+|---|---|
+| `yarn dev` | The Vite dev server at http://localhost:5173 |
+| `yarn start` | Builds the app, then serves it with the production server at http://localhost:8080 (`PORT` changes the port) |
+| `yarn build` | Writes the production app to `packages/app/dist` |
+| `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 wargaming-simulator` | The production image at http://localhost:8080 |
+
+Browser tests need Chromium, Firefox and WebKit. Install them once:
+
+```sh
+yarn playwright install chromium firefox webkit
+```
 
 ## Working on the project
 
@@ -73,6 +85,8 @@ never auto-merged: you merge them.
 | `docs/factory/conventions.md` | Issue formats, labels, review protocol |
 | `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands) |
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
+| `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` |
+| `Dockerfile` | The production image: the server and the built app |
 | `biome/plugins/` | Grit lint plugins: scenario tests assert, no classes, core determinism |
 | `packages/factory/` | The `yarn factory` CLI |
 | `factory.config.json` | Models per role, concurrency, caps, protected paths |

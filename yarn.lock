@@ -181,6 +181,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@hono/node-server@npm:^2.1.12":
+  version: 2.1.12
+  resolution: "@hono/node-server@npm:2.1.12"
+  peerDependencies:
+    hono: ^4 || ^5.0.0-0
+  checksum: 10c0/cf114327532e8890ce3d51c5620ae92d899c5a4a6295edf421755899c3bf5a49f727a95f1e41bedf4de1e494ae65e0d27d6161ff878e3ee0937a919e3fd1ea03
+  languageName: node
+  linkType: hard
+
 "@inquirer/ansi@npm:^2.1.2":
   version: 2.1.2
   resolution: "@inquirer/ansi@npm:2.1.2"
@@ -907,6 +916,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@wargaming/server@workspace:packages/server":
+  version: 0.0.0-use.local
+  resolution: "@wargaming/server@workspace:packages/server"
+  dependencies:
+    "@hono/node-server": "npm:^2.1.12"
+    "@types/node": "npm:^24"
+    "@wargaming/core": "workspace:*"
+    hono: "npm:^5.0.3"
+    typescript: "npm:7.0.2"
+    vitest: "npm:5.1.2"
+    zod: "npm:^4.6.7"
+  languageName: unknown
+  linkType: soft
+
 "abbrev@npm:^5.0.0":
   version: 5.0.0
   resolution: "abbrev@npm:5.0.0"
@@ -1156,6 +1179,13 @@ __metadata:
   version: 4.2.12
   resolution: "graceful-fs@npm:4.2.12"
   checksum: 10c0/a4e2ccd9fe7ed384ed0d466363028978c1b1537f0719db826dfa6a850abd8fc418596f14d9a9609f830ba8137df3da1acc1132a6afd635d8633fbe53530c3e6d
+  languageName: node
+  linkType: hard
+
+"hono@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "hono@npm:5.0.3"
+  checksum: 10c0/cd2d8c4ad7d45f4c7ad3f821c5d12b1331e6e365ca56ba427273106429ca2b0c9c232412d9686f96e7acd463b452e046d981d8e8224bd8c3f69db68528ec8caa
   languageName: node
   linkType: hard
 
@@ -1496,6 +1526,26 @@ __metadata:
   version: 4.0.7
   resolution: "picomatch@npm:4.0.7"
   checksum: 10c0/beb6ae02c43ae44e84883b90830196d9046b1726ead292adcf7f57945e0bb0d992d68563d87e03b484b6f3c9a5c6defda7523477f047d7f0e663f126cc01787f
+  languageName: node
+  linkType: hard
+
+"playwright-core@npm:1.66.0":
+  version: 1.66.0
+  resolution: "playwright-core@npm:1.66.0"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/10db7b6261ce140aed0be988c7d461e7c07b3d280f3a1c8b2c08c9fc8adb95ac3b4a211c6a43be1b84f2f373c9fff6a7d43c7df90dd08ae60dc2bdef99a1af5d
+  languageName: node
+  linkType: hard
+
+"playwright@npm:^1.66.0":
+  version: 1.66.0
+  resolution: "playwright@npm:1.66.0"
+  dependencies:
+    playwright-core: "npm:1.66.0"
+  bin:
+    playwright: cli.js
+  checksum: 10c0/5d1747bb6f1a51cd0b684ee2f9cdd78c4146e166a9e2619066c66b14fbfc76d15faa4bd744c02ca16a3a9d4e4c39c1541e1d6cc84c37116dbaf25d6c68678932
   languageName: node
   linkType: hard
 
@@ -2041,6 +2091,7 @@ __metadata:
     "@biomejs/biome": "npm:2.6.11"
     "@fission-ai/openspec": "npm:2.4.1"
     "@types/node": "npm:^24"
+    playwright: "npm:^1.66.0"
     typescript: "npm:7.0.2"
   languageName: unknown
   linkType: soft
