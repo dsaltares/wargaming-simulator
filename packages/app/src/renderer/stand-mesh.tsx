@@ -13,28 +13,36 @@ const FRONT_MARKER_DEPTH = 2;
 
 type BaseShapeProps = { id: EntityId; base: Base };
 
+/** The base's width across the front and depth front to back; round and oval are boxes for now. */
+function planSize(base: Base): { width: number; depth: number } {
+  switch (base.shape) {
+    case "rect":
+    case "oval":
+      return { width: base.width, depth: base.depth };
+    case "round":
+      return { width: base.diameter, depth: base.diameter };
+  }
+}
+
 /**
  * The base in the stand's own frame: centred on the origin, bottom at 0, front toward -z (Three's
  * north). The body and the front strip split the footprint between them.
  */
 function BaseShape({ id, base }: BaseShapeProps) {
-  switch (base.shape) {
-    case "rect": {
-      const body = base.depth - FRONT_MARKER_DEPTH;
-      return (
-        <>
-          <mesh position={[0, STAND_HEIGHT / 2, FRONT_MARKER_DEPTH / 2]}>
-            <boxGeometry args={[base.width, STAND_HEIGHT, body]} />
-            <meshStandardMaterial color={STAND_COLOUR} />
-          </mesh>
-          <mesh name={`stand-front:${id}`} position={[0, STAND_HEIGHT / 2, -body / 2]}>
-            <boxGeometry args={[base.width, STAND_HEIGHT, FRONT_MARKER_DEPTH]} />
-            <meshStandardMaterial color={STAND_FRONT_COLOUR} />
-          </mesh>
-        </>
-      );
-    }
-  }
+  const { width, depth } = planSize(base);
+  const body = depth - FRONT_MARKER_DEPTH;
+  return (
+    <>
+      <mesh position={[0, STAND_HEIGHT / 2, FRONT_MARKER_DEPTH / 2]}>
+        <boxGeometry args={[width, STAND_HEIGHT, body]} />
+        <meshStandardMaterial color={STAND_COLOUR} />
+      </mesh>
+      <mesh name={`stand-front:${id}`} position={[0, STAND_HEIGHT / 2, -body / 2]}>
+        <boxGeometry args={[width, STAND_HEIGHT, FRONT_MARKER_DEPTH]} />
+        <meshStandardMaterial color={STAND_FRONT_COLOUR} />
+      </mesh>
+    </>
+  );
 }
 
 type StandMeshProps = { store: GameStore; id: EntityId };

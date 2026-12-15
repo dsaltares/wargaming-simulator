@@ -39,7 +39,7 @@ describe("game state codec", () => {
   it("[state.model#unknown-shape] rejects an unknown base shape at stands.0.base.shape", () => {
     const text = DEFAULT_GAME_JSON.replace(
       '{"shape":"rect","width":25,"depth":25}',
-      '{"shape":"round","diameter":25}',
+      '{"shape":"hex","width":25}',
     );
     expect(decodeError(text)).toEqual({
       code: "invalid-shape",
@@ -53,6 +53,16 @@ describe("game state codec", () => {
     expect(decodeError(text)).toEqual({
       code: "invalid-shape",
       path: "stands.0.facing",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.model#duplicate-id] rejects a repeated stand ID at stands.1.id", () => {
+    const stand = `{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}`;
+    const text = `{"table":{"width":1829,"depth":1219},"stands":[${stand},${stand.replace('"x":0', '"x":100')}]}`;
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path: "stands.1.id",
       message: expect.stringMatching(/./),
     });
   });
@@ -77,6 +87,44 @@ describe("game state codec", () => {
   it("throws when encoding a value that does not match the schema", () => {
     const broken = { ...newGame(), table: { width: 1829, depth: 0 } };
     expect(() => encodeJson(GameStateSchema, broken)).toThrow();
+  });
+});
+
+describe("bases", () => {
+  it("[state.bases#shapes] decodes round and oval bases and encodes them back to the same text", () => {
+    const text =
+      '{"table":{"width":1829,"depth":1219},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}]}';
+
+    const decoded = decodeJson(GameStateSchema, text);
+    if (!decoded.ok) {
+      throw new Error(decoded.error.message);
+    }
+
+    expect(decoded.value.stands[0]?.base).toEqual({ shape: "round", diameter: 32 });
+    expect(decoded.value.stands[1]?.base).toEqual({ shape: "oval", width: 35, depth: 60 });
+    expect(decoded.value.stands[1]?.facing).toBe(900);
+    expect(encodeJson(GameStateSchema, decoded.value)).toBe(text);
+  });
+
+  it("[state.bases#round-extra] rejects a width on a round base at stands.0.base.width", () => {
+    const text = DEFAULT_GAME_JSON.replace(
+      '{"shape":"rect","width":25,"depth":25}',
+      '{"shape":"round","diameter":25,"width":25}',
+    );
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path: "stands.0.base.width",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it.each([
+    ['{"shape":"round","diameter":0}', "stands.0.base.diameter"],
+    ['{"shape":"oval","width":35}', "stands.0.base.depth"],
+    ['{"shape":"oval","width":35,"depth":2.5}', "stands.0.base.depth"],
+  ])("rejects the base %s at %s", (base, path) => {
+    const text = DEFAULT_GAME_JSON.replace('{"shape":"rect","width":25,"depth":25}', base);
+    expect(decodeError(text)?.path).toBe(path);
   });
 });
 

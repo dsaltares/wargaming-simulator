@@ -43,7 +43,7 @@ describe("command model", () => {
   });
 
   it("types commands from the schema", () => {
-    expectTypeOf<CommandType>().toEqualTypeOf<"stand.move">();
+    expectTypeOf<CommandType>().toEqualTypeOf<"stand.move" | "stands.remove">();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;
       to: { x: number; y: number };

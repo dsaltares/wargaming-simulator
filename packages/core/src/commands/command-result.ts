@@ -1,7 +1,15 @@
 import type { GameState } from "../model/game-state.ts";
 
 // req: state.command-errors
-export type CommandErrorCode = "stand-not-found" | "invalid-position";
+export type CommandErrorCode =
+  | "stand-not-found"
+  | "invalid-position"
+  | "invalid-facing"
+  | "invalid-base"
+  | "duplicate-id"
+  | "off-table"
+  | "stand-overlap"
+  | "invalid-stand-list";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands
