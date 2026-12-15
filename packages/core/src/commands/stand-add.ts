@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BaseSchema, FacingSchema } from "../model/base.ts";
-import { onTableLimits } from "../model/clamp.ts";
+import { isOnTable } from "../model/clamp.ts";
 import { type GameState, type Stand, StandSchema } from "../model/game-state.ts";
 import { PointSchema } from "../model/geometry.ts";
 import { overlapsAnother } from "../model/overlap.ts";
@@ -53,8 +53,7 @@ function invalidStand(state: GameState, stand: Stand): CommandResult | undefined
 
 function misplacedStand(state: GameState, stand: Stand): CommandResult | undefined {
   const { x, y } = stand.position;
-  const limits = onTableLimits(state.table, stand.base, stand.facing);
-  if (x < limits.minX || x > limits.maxX || y < limits.minY || y > limits.maxY) {
+  if (!isOnTable(state.table, stand)) {
     return commandError("off-table", `The base at (${x}, ${y}) would not lie on the table`);
   }
   if (overlapsAnother(stand, state.stands)) {

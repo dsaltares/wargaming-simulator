@@ -1,4 +1,4 @@
-import { onTableLimits, roundMm } from "./clamp.ts";
+import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
@@ -65,4 +65,30 @@ export function withGroupMoved(
     ...state,
     stands: state.stands.map((stand) => (listed.has(stand.id) ? movedBy(stand, delta) : stand)),
   };
+}
+
+// req: state.rotate-stand
+// req: state.contact
+/** The facing the stand ends at when turned toward `facing`: the free facing closest to it. */
+export function rotateStand(state: GameState, id: EntityId, facing: number): number {
+  const stand = state.stands.find((candidate) => candidate.id === id);
+  if (stand === undefined) {
+    return facing;
+  }
+  const diff = (facing - stand.facing + 3600) % 3600;
+  const clockwise = diff <= 1800;
+  const steps = clockwise ? diff : 3600 - diff;
+  const direction = clockwise ? 1 : -1;
+  for (let k = steps; k > 0; k--) {
+    const step = (stand.facing + direction * k + 3600) % 3600;
+    if (isFreeFacing(state, stand, step)) {
+      return step;
+    }
+  }
+  return stand.facing;
+}
+
+function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
+  const turned = { ...stand, facing };
+  return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands);
 }
