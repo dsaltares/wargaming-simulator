@@ -53,14 +53,13 @@ None.
   other stands, and the rotate handle and keys.
 - `app-shell`: the toolbar's "Add stand" menu, "Custom…" dialog and "Delete".
 
-All three capabilities come from `table-walking-skeleton`, which must be archived before this
-change, so that the requirements it modifies exist in `openspec/specs/`.
-
 ## Impact
 
-- `packages/core`: a new `geometry/` module (trigonometry table, footprints, overlap,
-  placement) and four command modules; `stand.move` changes. `geometry/trig.ts` is the one
-  module excluded from the determinism lint's ban on `Math.sin` and `Math.cos`.
+- `packages/core`: new `model/` modules (`trig.ts`, `footprint.ts`, `overlap.ts`,
+  `placement.ts`), `model/base.ts` and `model/clamp.ts` extended, and four command modules;
+  `stand.move` changes. `model/trig.ts` is the one module excluded from the determinism lint's
+  ban on `Math.sin` and `Math.cos` (`biome.json`).
 - `packages/app`: selection and rotation logic and their input edges, shape rendering, the
   toolbar menu, dialog and delete button.
-- No new runtime dependencies. No server, Docker or CI changes.
+- New shadcn/ui components (`dialog`, `radio-group`, `input`, `sonner`); no other new
+  runtime dependencies. No server, Docker or CI changes.
