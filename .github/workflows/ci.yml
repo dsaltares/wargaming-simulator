@@ -18,28 +18,82 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
+  # What a PR touches decides which checks do work; a push to main runs everything. Every check
+  # still reports under its own name (skipped counts as passed), so required checks never wait.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      spec: ${{ steps.classify.outputs.spec }}
+      docker: ${{ steps.classify.outputs.docker }}
+    steps:
+      - id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            printf 'code=true\nspec=true\ndocker=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')"
+          echo "$files"
+          code=false spec=false docker=false
+          while IFS= read -r f; do
+            case "$f" in
+              ''|openspec/*|*.md) ;;
+              *) code=true ;;
+            esac
+            # The spec gate reads openspec/ with the factory and the openspec CLI.
+            case "$f" in
+              openspec/*|packages/factory/*|package.json|yarn.lock|.yarnrc.yml|.yarn/*|.nvmrc|.github/workflows/*) spec=true ;;
+            esac
+            # What the production image is built from.
+            case "$f" in
+              *.md) ;;
+              Dockerfile|.dockerignore|package.json|yarn.lock|.yarnrc.yml|.yarn/*|.nvmrc|tsconfig.base.json|packages/app/*|packages/core/*|packages/server/*|.github/workflows/*) docker=true ;;
+            esac
+          done <<< "$files"
+          printf 'code=%s\nspec=%s\ndocker=%s\n' "$code" "$spec" "$docker" | tee -a "$GITHUB_OUTPUT"
+
   # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
-  # `yarn factory check spec`). `test` has its own job below.
+  # `yarn factory check spec`). `test` has its own job below. A task with nothing to check skips
+  # its steps, not the job: a matrix job skipped whole reports under an unexpanded name.
   check:
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         task: [typecheck, lint, spec]
     name: ${{ matrix.task }}
+    env:
+      NEEDED: ${{ matrix.task == 'spec' && needs.changes.outputs.spec || needs.changes.outputs.code }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - if: env.NEEDED != 'true'
+        run: echo "Nothing in this PR for ${{ matrix.task }} to check."
+      - if: env.NEEDED == 'true'
+        uses: actions/checkout@v7
+      - if: env.NEEDED == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn ${{ matrix.task }}
+      - if: env.NEEDED == 'true'
+        run: corepack enable
+      - if: env.NEEDED == 'true'
+        run: yarn install --immutable
+      - if: env.NEEDED == 'true'
+        run: yarn ${{ matrix.task }}
 
   # Browser tests need Chromium, Firefox and WebKit (design §9). Playwright's image ships them
   # with their system libraries, so nothing is installed per run. Its tag must match the
   # `playwright` version in yarn.lock.
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
@@ -70,6 +124,8 @@ jobs:
 
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -93,10 +149,11 @@ jobs:
   # Traceability and protected paths. Fails, and labels the PR needs-human, when a human must
   # merge it (protected paths, spec PRs).
   factory-pr:
-    if: github.event_name == 'pull_request'
-    needs: [check, test]
+    if: github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure')
+    needs: [changes, check, test]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pull-requests: write
       issues: write
@@ -107,10 +164,25 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      - uses: actions/download-artifact@v4
+      - if: needs.test.result == 'success'
+        uses: actions/download-artifact@v4
         with:
           name: test-reports
           path: reports/tests/
+      # The PR changed no code, so its test names are main's: take main's latest reports, which
+      # still catch a spec change that strands a scenario ID a test carries.
+      - if: needs.test.result == 'skipped'
+        name: Download main's latest test reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$run" ]; then
+            echo "No successful CI run on main to take test reports from"
+            exit 1
+          fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n test-reports -D reports/tests/
       - run: yarn factory check pr ${{ github.event.pull_request.number }} --apply-labels
         env:
           GH_TOKEN: ${{ github.token }}
