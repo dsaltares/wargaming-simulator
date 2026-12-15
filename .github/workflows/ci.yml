@@ -17,11 +17,14 @@ env:
   OPENSPEC_TELEMETRY: "0"
   DO_NOT_TRACK: "1"
 
+# Every job has a timeout: a hung step (a stuck download, a server that never starts) fails in
+# minutes instead of holding the PR for GitHub's 6-hour default. Normal runs take a fraction.
 jobs:
   # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
   # `yarn factory check spec`). `test` has its own job below.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +44,7 @@ jobs:
   # `playwright` version in yarn.lock.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Firefox refuses to start as root when HOME belongs to another user.
@@ -71,6 +75,7 @@ jobs:
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t wargaming-simulator .
@@ -96,6 +101,7 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: [check, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
