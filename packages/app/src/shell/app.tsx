@@ -2,6 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect, useState } from "react";
 import "../index.css";
+import { Toaster } from "../components/ui/sonner.tsx";
 import { type CameraStore, createCameraStore } from "../renderer/camera-store.ts";
 import {
   createSelectionStore,
@@ -11,6 +12,7 @@ import {
 import { TableView } from "../renderer/table-view.tsx";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "../renderer/webgl.ts";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
+import { addStandAtFocus } from "./add-stand.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -36,15 +38,19 @@ function WebglMissing() {
   );
 }
 
-// req: shell.toolbar, table.render, camera.reset
-/** The toolbar on top, and the 3D view filling the rest of the window. */
+// req: shell.toolbar, table.render, camera.reset, add.place
+/** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection }: WorkspaceProps) {
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
-      <Toolbar onResetView={camera.requestReset} />
+      <Toolbar
+        onResetView={camera.requestReset}
+        onAddStand={(base) => addStandAtFocus({ store, camera, selection }, base)}
+      />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
         <TableView store={store} camera={camera} selection={selection} />
       </main>
+      <Toaster />
     </div>
   );
 }

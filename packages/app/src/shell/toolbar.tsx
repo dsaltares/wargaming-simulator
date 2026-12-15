@@ -1,20 +1,26 @@
+import type { Base } from "@wargaming/core/model/base.ts";
 import { Button } from "../components/ui/button.tsx";
+import { AddStandMenu } from "./add-stand-menu.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 
 type ToolbarProps = {
   /** Returns the camera to the initial overview. */
   onResetView: () => void;
+  /** Adds a stand with the base; false when the table has no room for it. */
+  onAddStand: (base: Base) => boolean;
 };
 
-// req: shell.toolbar, camera.reset
-/** The fixed 48 px bar across the top: app-wide controls at its right end. */
-export function Toolbar({ onResetView }: ToolbarProps) {
+// req: shell.toolbar, camera.reset, add.menu
+/** The fixed 48 px bar across the top: stand tools at its left end, app-wide controls at its right. */
+export function Toolbar({ onResetView, onAddStand }: ToolbarProps) {
   return (
     <div
       role="toolbar"
       aria-label="App toolbar"
-      className="flex h-12 shrink-0 items-center justify-end gap-1 border-b bg-background px-2"
+      className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
+      <AddStandMenu onAdd={onAddStand} />
+      <div className="flex-1" />
       <Button variant="ghost" size="sm" onClick={onResetView}>
         Reset view
       </Button>
