@@ -35,28 +35,38 @@ writes the jest-compatible format.
 ### 1. Packages and dependency direction
 
 ```
-packages/core       pure TS, zod, nanoid             game state, commands, schemas, JSON codec, store
-packages/renderer   react, three, @react-three/fiber 3D scene, camera, drag
-packages/app        vite, react, tailwind, shadcn,   page, toolbar, theme, wiring
-                    zod
-packages/server     hono, @hono/node-server, zod     serves app/dist and /api
+packages/core     pure TS, zod, nanoid           game state, commands, schemas, JSON codec, store
+packages/app      vite, react, three, r3f,       src/renderer/: 3D scene, camera, drag
+                  tailwind, shadcn, zod          src/shell/: page, toolbar, theme, wiring
+packages/server   hono, @hono/node-server, zod   serves app/dist and /api
 ```
 
-`app → renderer → core` and `server → core` (for the JSON codec only). `server` never imports
-`app` or `renderer`; it serves `packages/app/dist` as files.
-`core` never imports React, Three or DOM types, so the AI and the network host can run it in
-Node later. Workspace names are `@wargaming/<name>`.
+`app → core` and `server → core` (the JSON codec and schemas). `server` never imports `app`;
+it serves `packages/app/dist` as files. Workspace names are `@wargaming/<name>`.
+
+Why three packages and not one or four:
+- **`core` is its own package to keep it pure.** Its `tsconfig.json` has `"lib": ["es2024"]`
+  and `"types": []`, so DOM and Node globals don't typecheck there, and its `package.json`
+  declares only `zod` and `nanoid`, so lint (`noUndeclaredDependencies`) rejects importing
+  React, Three or anything else. The AI, the network host and headless tests can then reuse it
+  anywhere. Core's tests have their own `test/tsconfig.json` that adds Node types.
+- **`server` is its own package** because it's Node-only: Node types, Node tests, and a Docker
+  image that ships only `server`, `core` and their production dependencies.
+- **The renderer lives inside `app`** (`src/renderer/`) because nothing else will import it, so
+  a package boundary would only add a `package.json`, `tsconfig` and vitest config. By
+  convention, `src/renderer/` does not import from `src/shell/`.
 
 Packages have no `index.ts` (Biome forbids barrels). Each package exports source subpaths:
 `"exports": { "./*": "./src/*" }`, imported as `@wargaming/core/commands.ts`. There is no build
-step for libraries: Vite compiles `renderer` and `core` as part of `app`, and Node runs `server`
-and `core` directly.
+step for libraries: Vite compiles `core` as part of `app`, and Node runs `server` and `core`
+directly.
 
 Biome's `noUndeclaredDependencies` is turned on so that a package only imports what its
 `package.json` declares, which enforces the arrows above.
 
-*Alternatives:* one package with folders (rejected: the direction would rest on discipline
-alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library builds).
+*Alternatives:* one package with folders (rejected: core's purity would rest on lint rules
+alone, and one `tsconfig` would mix DOM and Node types); four packages with a separate
+`renderer` (rejected: it has a single consumer, so the extra package buys nothing); Nx or Turborepo (rejected: Yarn workspaces are enough with no library builds).
 
 ### 1a. Operating systems, browsers and input (`shell.browsers`, `camera.wheel-units`, `camera.key-layout`)
 
@@ -211,7 +221,7 @@ Conventions every later change follows:
   never enter `GameState`. The camera is never persisted or sent, so it has no schema; its
   parameters are defined in `camera.model`.
 
-### 3. Renderer: React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
+### 3. Renderer (`app/src/renderer/`): React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
 
 - React Three Fiber 9 on Three.js r187. No drei for now: the RTS camera is custom, and drei
   can be added when a feature needs it.
@@ -298,7 +308,8 @@ A root `Dockerfile` with two stages on `node:24-slim`:
 1. **Build:** `corepack enable`, `yarn install --immutable` with
    `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, then `yarn workspace @wargaming/app build`, then
    `yarn workspaces focus @wargaming/server --production`.
-2. **Runtime:** copy `packages/server`, its production `node_modules` and `packages/app/dist`.
+2. **Runtime:** copy `packages/server`, `packages/core`, their production `node_modules` and
+   `packages/app/dist`.
    The image runs as `USER node` with `ENV PORT=8080`, `EXPOSE 8080`, a `HEALTHCHECK` using
    `node -e "fetch('http://localhost:'+process.env.PORT+'/api/health')…"`, and
    `CMD ["node", "packages/server/src/main.ts"]`.
@@ -313,8 +324,8 @@ small); Bun (a different runtime from the one tests run on).
 
 | Layer | Tool | What | Where |
 |---|---|---|---|
-| Unit | vitest, Node | `state.*`, camera maths (`camera.model`, zoom/orbit/pan arithmetic) | `core/test`, `renderer/test/unit` |
-| Integration (most) | vitest browser mode, Playwright Chromium, headless | Mount `<TableView>` or `<App>` with a store; real `userEvent` pointer, wheel and keys; assert on the store, the camera parameters and named scene objects | `renderer/test/browser`, `app/test` |
+| Unit | vitest, Node | `state.*`, camera maths (`camera.model`, zoom/orbit/pan arithmetic) | `core/test`, `app/test/unit` |
+| Integration (most) | vitest browser mode, Playwright Chromium, headless | Mount `<TableView>` or `<App>` with a store; real `userEvent` pointer, wheel and keys; assert on the store, the camera parameters and named scene objects | `app/test/browser` |
 | Server | vitest, Node | `createApp` on port 0 with `fetch`; `PORT` by spawning `main.ts` | `server/test` |
 | e2e (few) | vitest, Node + `playwright` library | Builds the app once (`globalSetup`), starts `main.ts` on a free port, drives Chromium at 1280 × 800 | `server/test/e2e` |
 
@@ -341,13 +352,13 @@ small); Bun (a different runtime from the one tests run on).
   `noProcessEnv` off for `packages/server/src/config.ts` and `**/vite.config.ts`,
   `**/vitest.config.ts`; turn `noConsole` off for `packages/server/src/main.ts` (startup and
   fatal error lines). Any other relaxation is a gate change and needs a human.
-- **JSON ban** (a stricter gate): an override for `packages/{core,renderer,app,server}/**`,
+- **JSON ban** (a stricter gate): an override for `packages/{core,app,server}/**`,
   excluding `packages/core/src/codec.ts`, sets `style/noRestrictedGlobals` to deny `JSON` and
   adds a Grit plugin `biome/plugins/no-json-method.grit` that rejects any `.json(...)` call
   (`Response.json()`, Hono's `c.json`/`c.req.json()`). Test files are not exempt: they use the
   codec too. A spike confirmed both rules fire only inside the override's folders, so the
   factory package is untouched.
-- Per-package `tsconfig.json` extends `tsconfig.base.json`. Browser packages add
+- Per-package `tsconfig.json` extends `tsconfig.base.json`. `app` adds
   `"lib": ["es2024", "dom", "dom.iterable"]`, `"jsx": "react-jsx"` and `"types": ["vite/client"]`.
 
 ### 9. CI (protected: one ticket, merged by a human)

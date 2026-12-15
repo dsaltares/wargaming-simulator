@@ -23,7 +23,7 @@ layout, commands, how rendering is tested) that every later change builds on.
 - A toolbar with a Light / Dark / System theme menu. System is the default, and the choice is
   remembered in the browser.
 - A server that serves the built app and a health endpoint, packaged as one Docker image.
-- The repository scaffold: `core`, `renderer`, `app` and `server` packages, a test setup with
+- The repository scaffold: `core`, `app` and `server` packages, a test setup with
   integration tests in real Chromium, and CI that runs browser tests and builds the image.
 
 **Out of scope:** choosing a table size (no dialog: the table is always 6 × 4 ft), units and
@@ -47,7 +47,7 @@ None.
 
 ## Impact
 
-- New workspaces `packages/core`, `packages/renderer`, `packages/app` and `packages/server`.
+- New workspaces `packages/core`, `packages/app` and `packages/server`.
 - New dependencies: Zod (all JSON in and out), React, Three.js, React Three Fiber, Tailwind CSS,
   shadcn/ui, Vite, Hono, and vitest browser mode with Playwright's Chromium.
 - `.github/workflows/ci.yml` (protected) installs Chromium for tests and builds and smoke-tests
