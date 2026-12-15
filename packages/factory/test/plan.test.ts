@@ -13,7 +13,7 @@ const t4 = ticket(4, { implements: ["a.f"], scenarios: ["a.f#g"] }, { title: "Th
 const green = (p: ReturnType<typeof pr>): PrState => ({
   pr: p,
   statuses: [],
-  checkRuns: [{ name: "ci", status: "completed", conclusion: "success" }],
+  checkRuns: [{ id: 1, name: "ci", status: "completed", conclusion: "success" }],
 });
 
 const kinds = (plan: ReturnType<typeof planTick>) => plan.actions.map((a) => a.kind);
@@ -71,11 +71,41 @@ describe("planTick", () => {
     const state: PrState = {
       pr: p,
       statuses: [],
-      checkRuns: [{ name: "ci", status: "in_progress", conclusion: null }],
+      checkRuns: [{ id: 1, name: "ci", status: "in_progress", conclusion: null }],
     };
     const plan = planTick(epic("c", [t2]), config, new Map([[10, state]]));
     expect(kinds(plan)).toEqual(["ensure-implementer"]);
     expect(plan.waiting).toEqual([{ issue: 2, reason: "PR #10: CI is running" }]);
+  });
+
+  it("[tick.plan#superseded] judges CI by each check's latest run", () => {
+    const p = pr(10, { headRefName: "ticket/2-first-thing" });
+    const state: PrState = {
+      pr: p,
+      statuses: [],
+      checkRuns: [
+        { id: 2, name: "test", status: "completed", conclusion: "success" },
+        { id: 1, name: "test", status: "completed", conclusion: "cancelled" },
+        { id: 3, name: "lint", status: "completed", conclusion: "success" },
+      ],
+    };
+    const plan = planTick(epic("c", [t2]), config, new Map([[10, state]]));
+    expect(kinds(plan)).toEqual(["ensure-implementer", "ensure-reviewer"]);
+  });
+
+  it("[tick.plan#superseded] stays red when the latest run of a check was cancelled", () => {
+    const p = pr(10, { headRefName: "ticket/2-first-thing" });
+    const state: PrState = {
+      pr: p,
+      statuses: [],
+      checkRuns: [
+        { id: 1, name: "test", status: "completed", conclusion: "success" },
+        { id: 2, name: "test", status: "completed", conclusion: "cancelled" },
+      ],
+    };
+    const plan = planTick(epic("c", [t2]), config, new Map([[10, state]]));
+    expect(kinds(plan)).toEqual(["ensure-implementer"]);
+    expect(plan.waiting).toEqual([{ issue: 2, reason: "PR #10: CI is red" }]);
   });
 
   it("[tick.escalate#rounds] escalates after too many review rounds", () => {

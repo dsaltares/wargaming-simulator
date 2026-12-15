@@ -148,8 +148,8 @@ every scenario the change adds or modifies has a passing test, listing the unpro
 ### Requirement: [tick.plan] Each tick is planned mechanically
 The tick planner SHALL do nothing for an epic not labelled ready, start unblocked tickets up to
 the concurrency limit, keep implementers of in-progress tickets alive, keep a reviewer alive for
-each head commit without a review once CI is green, and request the epic gate when every
-ticket is closed.
+each head commit without a review once CI is green (judged by each check's latest run), and
+request the epic gate when every ticket is closed.
 
 #### Scenario: [tick.plan#not-ready] Epic not ready
 - **WHEN** the epic lacks the `ready` label
@@ -167,6 +167,11 @@ ticket is closed.
 #### Scenario: [tick.plan#ci-running] No review while CI runs
 - **WHEN** CI on the PR head is still running
 - **THEN** the plan asks for no reviewer and the ticket waits on CI
+
+#### Scenario: [tick.plan#superseded] Only each check's latest run counts
+- **GIVEN** a PR head where a check has a cancelled run and a later successful run
+- **WHEN** the tick is planned
+- **THEN** CI on that head is green and the plan keeps a reviewer alive for it
 
 #### Scenario: [tick.plan#reviewed] One review per head
 - **WHEN** the PR head already has a `factory/review` status
