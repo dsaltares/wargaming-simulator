@@ -18,14 +18,14 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  # One check per task: typecheck, lint, test, spec (the spec gate: openspec validate
-  # --strict plus `yarn factory check spec`).
+  # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
+  # `yarn factory check spec`). `test` has its own job below.
   check:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, test, spec]
+        task: [typecheck, lint, spec]
     name: ${{ matrix.task }}
     steps:
       - uses: actions/checkout@v7
@@ -34,17 +34,34 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      # Browser tests need Chromium, Firefox and WebKit (design §9); the cache is keyed on the
-      # lockfile, which pins the Playwright version and so the browser builds.
-      - if: matrix.task == 'test'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
-      - if: matrix.task == 'test'
-        run: yarn playwright install --with-deps chromium firefox webkit
       - run: yarn ${{ matrix.task }}
-      - if: always() && matrix.task == 'test'
+
+  # Browser tests need Chromium, Firefox and WebKit (design §9). Playwright's image ships them
+  # with their system libraries, so nothing is installed per run. Its tag must match the
+  # `playwright` version in yarn.lock.
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    env:
+      # Firefox refuses to start as root when HOME belongs to another user.
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - name: Check the image matches the installed Playwright
+        run: |
+          installed="$(node -p "require('playwright/package.json').version")"
+          if [ "$installed" != "1.66.0" ]; then
+            echo "playwright is $installed but the test container is v1.66.0: bump the image tag in ci.yml"
+            exit 1
+          fi
+      # Xvfb gives headed Firefox a display, and with it software WebGL 2.
+      - run: xvfb-run -a yarn test
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
@@ -77,7 +94,7 @@ jobs:
   # merge it (protected paths, spec PRs).
   factory-pr:
     if: github.event_name == 'pull_request'
-    needs: check
+    needs: [check, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read

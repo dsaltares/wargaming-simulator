@@ -50,8 +50,31 @@ export default mergeConfig(
             },
           },
         },
+        {
+          extends: true,
+          test: {
+            name: "engines",
+            include: ["test/browser/engines.test.tsx"],
+            browser: {
+              enabled: true,
+              provider: playwright(),
+              headless: true,
+              viewport: { width: 1280, height: 800 },
+              instances: [
+                { browser: "chromium" },
+                // Headless Firefox on Linux has no GL driver, so no WebGL 2; headed under Xvfb
+                // (`xvfb-run` in CI) it gets Mesa's software renderer.
+                { browser: "firefox", headless: process.platform !== "linux" },
+                { browser: "webkit" },
+              ],
+              commands: { emulateColorScheme },
+            },
+          },
+        },
       ],
       passWithNoTests: true,
+      // V8 coverage refuses Firefox and WebKit, so scripts/test.ts runs `engines` on its own
+      // with coverage off.
       coverage: {
         enabled: hasLogic,
         provider: "v8",
