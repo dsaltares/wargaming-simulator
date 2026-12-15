@@ -1,8 +1,10 @@
 import type { CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { CameraParams } from "../logic/camera.ts";
+import type { Measurement, Tool } from "../logic/measure.ts";
 import type { Selection } from "../logic/selection.ts";
 import type { CameraStore } from "../renderer/camera-store.ts";
+import type { MeasureStore } from "../renderer/measure-store.ts";
 import type { SelectionStore } from "../renderer/selection-store.ts";
 import type { AppStore } from "./app-store.ts";
 
@@ -21,7 +23,11 @@ export type TestBridge = {
   commandCount(): number;
   /** The type of the last command the game store applied, or null before the first. */
   lastCommandType(): CommandType | null;
+  /** The measure tool, the shown measurement and whether a drag is in progress; null with measure mode off. */
+  getMeasurement(): BridgeMeasurement | null;
 };
+
+export type BridgeMeasurement = { tool: Tool; shown: Measurement | null; dragging: boolean };
 
 declare global {
   interface Window {
@@ -34,6 +40,7 @@ export function installTestBridge(
   store: AppStore,
   camera: CameraStore,
   selection: SelectionStore,
+  measure: MeasureStore,
 ): () => void {
   let count = 0;
   let lastType: CommandType | null = null;
@@ -49,6 +56,7 @@ export function installTestBridge(
     getSelection: selection.getSelection,
     commandCount: () => count,
     lastCommandType: () => lastType,
+    getMeasurement: () => bridgeMeasurement(measure),
   };
   window.__wargaming = bridge;
   return () => {
@@ -57,4 +65,10 @@ export function installTestBridge(
       delete window.__wargaming;
     }
   };
+}
+
+// req: measure.mode
+function bridgeMeasurement(measure: MeasureStore): BridgeMeasurement | null {
+  const { tool, shown, drag } = measure.getMeasure();
+  return tool === null ? null : { tool, shown, dragging: drag !== null };
 }

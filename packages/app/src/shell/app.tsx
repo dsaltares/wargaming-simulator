@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import "../index.css";
 import { Toaster } from "../components/ui/sonner.tsx";
 import { type CameraStore, createCameraStore } from "../renderer/camera-store.ts";
+import { createMeasureStore, type MeasureStore } from "../renderer/measure-store.ts";
+import { useMeasureTool } from "../renderer/measure-store-hooks.ts";
 import {
   createSelectionStore,
   deleteSelected,
@@ -29,6 +31,8 @@ type AppProps = {
   selection?: SelectionStore;
   /** The chosen units; loaded from this browser when omitted. */
   units?: UnitsStore;
+  /** The measure state; measure mode off when omitted. */
+  measure?: MeasureStore;
 };
 
 type WorkspaceProps = {
@@ -36,6 +40,7 @@ type WorkspaceProps = {
   camera: CameraStore;
   selection: SelectionStore;
   units: UnitsStore;
+  measure: MeasureStore;
 };
 
 // req: table.webgl-missing
@@ -48,10 +53,11 @@ function WebglMissing() {
   );
 }
 
-// req: shell.toolbar, table.render, camera.reset, add.place, delete.selected
+// req: shell.toolbar, table.render, camera.reset, add.place, delete.selected, measure.mode
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
-function Workspace({ store, camera, selection, units }: WorkspaceProps) {
+function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
   const canDelete = useHasSelection(selection);
+  const tool = useMeasureTool(measure);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -59,10 +65,12 @@ function Workspace({ store, camera, selection, units }: WorkspaceProps) {
         onAddStand={(base) => addStandAtFocus({ store, camera, selection }, base)}
         canDelete={canDelete}
         onDelete={() => deleteSelected(selection, store)}
+        tool={tool}
+        onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         units={units}
       />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
-        <TableView store={store} camera={camera} selection={selection} />
+        <TableView store={store} camera={camera} selection={selection} measure={measure} />
       </main>
       <Toaster />
     </div>
@@ -76,14 +84,24 @@ export function App(props: AppProps) {
   const [camera] = useState(() => props.camera ?? createCameraStore());
   const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [units] = useState(() => props.units ?? createUnitsStore());
+  const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
-  useEffect(() => installTestBridge(store, camera, selection), [store, camera, selection]);
+  useEffect(
+    () => installTestBridge(store, camera, selection, measure),
+    [store, camera, selection, measure],
+  );
   return (
     <ThemeProvider>
       <title>Wargaming Simulator</title>
       {webgl ? (
-        <Workspace store={store} camera={camera} selection={selection} units={units} />
+        <Workspace
+          store={store}
+          camera={camera}
+          selection={selection}
+          units={units}
+          measure={measure}
+        />
       ) : (
         <WebglMissing />
       )}
