@@ -4,8 +4,10 @@ import {
   FIELD_OF_VIEW,
   frameTable,
   initialCamera,
+  orbit,
   poseFromParams,
   stepCamera,
+  zoomAt,
 } from "../../src/logic/camera.ts";
 import {
   type CameraEvent,
@@ -226,5 +228,196 @@ describe("reset", () => {
     const distance = frameTable(TABLE, { width: Number.NaN, height: 720 }, FIELD_OF_VIEW);
 
     expect(distance).toBeGreaterThan(0);
+  });
+});
+
+/** The camera after one frame of `events`. */
+function oneFrame(params: CameraParams, ...events: CameraEvent[]): CameraParams {
+  return stepCamera(params, inputAfter(...events), STEP, TABLE);
+}
+
+function rightDrag(dx: number, dy: number): CameraEvent[] {
+  return [
+    { type: "pointerdown", button: 2, ctrlKey: false, x: 600, y: 300 },
+    { type: "pointermove", x: 600 + dx, y: 300 + dy },
+    { type: "pointerup", button: 2 },
+  ];
+}
+
+describe("orbit", () => {
+  it("[camera.orbit#yaw] dragging 100 px right turns the yaw 30°", () => {
+    const start = camera({ x: 120, y: -40 }, 1000);
+    const params = oneFrame(start, ...rightDrag(100, 0));
+
+    expect(params.yaw).toBeCloseTo(30, 6);
+    expect(params.pitch).toBeCloseTo(20, 6);
+    expect(params.focus).toEqual(start.focus);
+    expect(params.distance).toBe(start.distance);
+  });
+
+  it("[camera.orbit#wrap] dragging left past north wraps the yaw", () => {
+    const params = oneFrame(camera({ x: 0, y: 0 }, 1000, 10), ...rightDrag(-100, 0));
+
+    expect(params.yaw).toBeCloseTo(340, 6);
+  });
+
+  it("[camera.orbit#pitch] dragging 50 px up tilts toward the horizon", () => {
+    const params = oneFrame(camera({ x: 0, y: 0 }, 1000), ...rightDrag(0, -50));
+
+    expect(params.pitch).toBeCloseTo(35, 6);
+  });
+
+  it("[camera.orbit#pitch-clamp] pitch stays within 0° and 80°", () => {
+    const up = oneFrame(camera({ x: 0, y: 0 }, 1000), ...rightDrag(0, -300));
+    expect(up.pitch).toBe(80);
+
+    const down = oneFrame(up, ...rightDrag(0, 600));
+    expect(down.pitch).toBe(0);
+  });
+
+  it("wraps the yaw past 360° and keeps it in [0, 360)", () => {
+    const start = camera({ x: 0, y: 0 }, 1000, 350);
+
+    expect(orbit(start, 100, 0).yaw).toBeCloseTo(20, 6);
+    expect(orbit(start, -2400, 0).yaw).toBeCloseTo(350, 6);
+  });
+
+  it("Ctrl + left-drag orbits, a plain left-drag does not", () => {
+    const ctrl = inputAfter(
+      { type: "pointerdown", button: 0, ctrlKey: true, x: 0, y: 0 },
+      { type: "pointermove", x: 100, y: 0 },
+    );
+    const plain = inputAfter(
+      { type: "pointerdown", button: 0, ctrlKey: false, x: 0, y: 0 },
+      { type: "pointermove", x: 100, y: 0 },
+    );
+
+    expect(ctrl.orbit).toEqual({ dx: 100, dy: 0 });
+    expect(plain.orbit).toEqual({ dx: 0, dy: 0 });
+    expect(plain.orbiting).toBeNull();
+  });
+
+  it("moves add up over a frame, and a frame starts the count again", () => {
+    const input = inputAfter(
+      { type: "pointerdown", button: 2, ctrlKey: false, x: 10, y: 10 },
+      { type: "pointermove", x: 30, y: 5 },
+      { type: "pointermove", x: 60, y: 0 },
+    );
+    expect(input.orbit).toEqual({ dx: 50, dy: -10 });
+
+    const next = reduceCameraInput(reduceCameraInput(input, { type: "frame" }), {
+      type: "pointermove",
+      x: 70,
+      y: 0,
+    });
+    expect(next.orbit).toEqual({ dx: 10, dy: 0 });
+  });
+
+  it("only releasing the orbit button, or losing focus, ends the orbit", () => {
+    const dragging = inputAfter({ type: "pointerdown", button: 2, ctrlKey: false, x: 0, y: 0 });
+    const otherDown = reduceCameraInput(dragging, {
+      type: "pointerdown",
+      button: 0,
+      ctrlKey: true,
+      x: 5,
+      y: 5,
+    });
+
+    expect(otherDown.orbiting).toEqual({ button: 2, x: 0, y: 0 });
+    expect(reduceCameraInput(dragging, { type: "pointerup", button: 0 }).orbiting).not.toBeNull();
+    expect(reduceCameraInput(dragging, { type: "pointerup", button: 2 }).orbiting).toBeNull();
+    expect(reduceCameraInput(dragging, { type: "blur" }).orbiting).toBeNull();
+  });
+});
+
+function wheel(deltaY: number, deltaMode = 0, hit: { x: number; y: number } | null = null) {
+  return { type: "wheel", deltaY, deltaMode, hit } as const;
+}
+
+describe("zoom", () => {
+  it("[camera.zoom#in] scrolling up at the centre zooms in about the focus", () => {
+    const start = camera({ x: 0, y: 0 }, 1000);
+    const params = oneFrame(start, wheel(-100));
+    const aimed = oneFrame(start, wheel(-100, 0, { x: 0, y: 0 }));
+
+    for (const zoomed of [params, aimed]) {
+      expect(Math.abs(zoomed.distance - 869.6)).toBeLessThanOrEqual(0.1);
+      expect(focusError(zoomed, 0, 0)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("[camera.zoom#out] scrolling down zooms out", () => {
+    const params = oneFrame(camera({ x: 0, y: 0 }, 1000), wheel(100));
+
+    expect(Math.abs(params.distance - 1150)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[camera.zoom#limits] distance stays within 100 mm and 1.5 × the long side", () => {
+    const near = oneFrame(camera({ x: 0, y: 0 }, 110), wheel(-100));
+    expect(near.distance).toBe(100);
+
+    const far = oneFrame(camera({ x: 0, y: 0 }, 2700), wheel(100));
+    expect(far.distance).toBeCloseTo(2743.5, 6);
+  });
+
+  it("zooming about a table point scales the focus toward it, within the table", () => {
+    const start = camera({ x: 0, y: 0 }, 1000);
+    const toward = zoomAt(start, 0.5, { x: 400, y: 200 }, TABLE);
+
+    expect(toward.distance).toBe(500);
+    expect(toward.focus).toEqual({ x: 200, y: 100 });
+
+    const out = oneFrame(camera({ x: 900, y: 0 }, 1000), wheel(500, 0, { x: 0, y: 0 }));
+    expect(out.focus.x).toBe(914.5);
+  });
+
+  it("a clamped zoom moves the focus only as far as the distance changed", () => {
+    const params = zoomAt(camera({ x: 0, y: 0 }, 110), 0.5, { x: 400, y: 0 }, TABLE);
+
+    expect(params.distance).toBe(100);
+    expect(params.focus.x).toBeCloseTo(400 - 400 * (100 / 110), 6);
+  });
+});
+
+describe("wheel units", () => {
+  it("[camera.wheel-units#lines] a line counts 40 px", () => {
+    const params = oneFrame(camera({ x: 0, y: 0 }, 1000), wheel(-3, 1));
+
+    expect(Math.abs(params.distance - 845.6)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[camera.wheel-units#smooth] ten small events zoom as far as one big one", () => {
+    const events = Array.from({ length: 10 }, () => wheel(-10));
+    const params = oneFrame(camera({ x: 0, y: 0 }, 1000), ...events);
+
+    expect(Math.abs(params.distance - 869.6)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[camera.wheel-units#momentum] a swipe with momentum zooms by its summed delta", () => {
+    const params = oneFrame(
+      camera({ x: 0, y: 0 }, 1000),
+      wheel(-40),
+      wheel(-30),
+      wheel(-20),
+      wheel(-10),
+    );
+
+    expect(Math.abs(params.distance - 869.6)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("spread over frames, small events still zoom as far as one big one", () => {
+    let params = camera({ x: 0, y: 0 }, 1000);
+    for (let i = 0; i < 10; i++) {
+      params = oneFrame(params, wheel(-10));
+    }
+
+    expect(Math.abs(params.distance - 869.6)).toBeLessThanOrEqual(0.1);
+  });
+
+  it("a page counts the view's height, and a frame clears the pending wheel", () => {
+    const input = inputAfter(wheel(1, 2, { x: 5, y: 6 }));
+
+    expect(input.wheel).toEqual({ pixels: VIEW.height, hit: { x: 5, y: 6 } });
+    expect(reduceCameraInput(input, { type: "frame" }).wheel).toEqual({ pixels: 0, hit: null });
   });
 });
