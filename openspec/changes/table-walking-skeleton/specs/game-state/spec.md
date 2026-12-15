@@ -96,3 +96,27 @@ that is not a pair of finite numbers SHALL fail with `invalid-position`.
 - **WHEN** a command moves `stand-1` to (NaN, 10), and another to (Infinity, 10)
 - **THEN** each returns the error code `invalid-position`
 - **AND** `stand-1` remains at (0, 0)
+
+### Requirement: [state.decode] Decoding JSON validates it
+Reading a game state or a command from JSON text SHALL check it against the expected shape. Text
+that is not JSON SHALL fail with `invalid-json`; JSON that does not match the shape (missing fields or
+fields of the wrong type, an unknown command type, non-finite numbers) SHALL fail with `invalid-shape`,
+naming the path of the first offending field. Decoding never throws.
+
+#### Scenario: [state.decode#not-json] Not JSON
+- **WHEN** the text `{"type": "stand.move",` is decoded as a command
+- **THEN** it fails with the error code `invalid-json`
+
+#### Scenario: [state.decode#wrong-shape] Wrong shape
+- **WHEN** the text `{"type":"stand.move","standId":"stand-1","to":{"x":"10","y":0}}` is decoded
+  as a command
+- **THEN** it fails with the error code `invalid-shape` and the path `to.x`
+
+#### Scenario: [state.decode#unknown-type] Unknown command type
+- **WHEN** the text `{"type":"stand.fly","standId":"stand-1"}` is decoded as a command
+- **THEN** it fails with the error code `invalid-shape` and the path `type`
+
+#### Scenario: [state.decode#valid] Valid command
+- **WHEN** the text `{"type":"stand.move","standId":"stand-1","to":{"x":10,"y":-5}}` is decoded
+  as a command
+- **THEN** it succeeds with a move of `stand-1` to (10, -5)

@@ -35,13 +35,14 @@ writes the jest-compatible format.
 ### 1. Packages and dependency direction
 
 ```
-packages/core       pure TS, no runtime deps         game state, commands, geometry, store
+packages/core       pure TS, zod                     game state, commands, schemas, JSON codec, store
 packages/renderer   react, three, @react-three/fiber 3D scene, camera, drag
 packages/app        vite, react, tailwind, shadcn    page, toolbar, theme, wiring
 packages/server     hono, @hono/node-server          serves app/dist and /api
 ```
 
-`app → renderer → core`. `server` imports none of them; it serves `packages/app/dist` as files.
+`app → renderer → core` and `server → core` (for the JSON codec only). `server` never imports
+`app` or `renderer`; it serves `packages/app/dist` as files.
 `core` never imports React, Three or DOM types, so the AI and the network host can run it in
 Node later. Workspace names are `@wargaming/<name>`.
 
@@ -58,15 +59,22 @@ alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library bu
 
 ### 2. Core: state, commands, store (`state.*`)
 
-- `GameState = { table: { width, depth }, stands: Stand[] }`, where
-  `Stand = { id, base: { width, depth }, position: { x, y }, facing }`. All values are in mm or
-  degrees, plain objects and arrays only.
-- `Command = { type: "stand.move"; standId: string; to: { x: number; y: number } }`, a
-  discriminated union on `type` that later changes extend.
+- Zod 4 schemas are the source of truth, and TypeScript types are `z.infer` of them, never
+  written by hand. `GameStateSchema` describes `{ table: { width, depth }, stands: Stand[] }`,
+  with `Stand = { id, base: { width, depth }, position: { x, y }, facing }`. All values are in mm
+  or degrees, and every number is `z.number().finite()`.
+- `CommandSchema` is a `z.discriminatedUnion("type", …)` that later changes extend. Today it has
+  one member: `{ type: "stand.move", standId: string, to: { x, y } }`.
 - `applyCommand(state, command): { ok: true; state } | { ok: false; error: { code, message } }`
   is pure and returns new objects through structural sharing. Error codes are the literal
   strings `stand-not-found` and `invalid-position`. Switches over `type` are exhaustive (Biome
   `useExhaustiveSwitchCases`).
+- **All JSON goes through Zod.** `codec.ts` is the only module that touches `JSON`:
+  `encodeJson(schema, value): string` validates with `schema.parse` before stringifying (a
+  failure is a programming error, so it throws), and `decodeJson(schema, text)` returns
+  `{ ok: true, value } | { ok: false, error: { code: "invalid-json" | "invalid-shape", message,
+  issues } }` and never throws (`state.decode`). Saving and loading, network messages, API
+  bodies and `localStorage` values all use these two functions. Lint enforces this (§8).
 - `clampStandPosition(table, stand, point)` is the one clamping function. The command uses it,
   and so does the drag preview (`drag.clamp`), so the preview always equals the result.
 - `createGameStore(initial)` exposes `getState()`, `dispatch(command)` (returns the result, and
@@ -75,7 +83,10 @@ alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library bu
   `useSyncExternalStore`.
 
 *Alternatives:* Zustand or Redux Toolkit (rejected: a 30-line store suffices, and we want to own
-the command funnel); Immer (not needed yet, since the state is small).
+the command funnel); Immer (not needed yet, since the state is small). For validation, Valibot
+or ArkType (rejected: Zod is the most widely known, and Zod 4's `z.toJSONSchema` will give the
+data-pack format a published JSON Schema); hand-written type guards (rejected: they drift from
+the types).
 
 ### 3. Renderer: React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
 
@@ -121,11 +132,13 @@ zoom-to-cursor with our clamps, or injected time).
   `packages/app/src/components/ui/`, adapted to the repository's lint rules (relative imports
   with extensions, no `@/` alias).
 - Theme: the shadcn CSS variables, light in `:root` and dark in `.dark`. The `dark` class on
-  `<html>` is the observable theme. A small inline script in `index.html` reads
-  `localStorage["wargaming.theme"]` (`"light" | "dark" | "system"`, anything else meaning
-  `"system"`) and sets the class before first paint (`theme.persist#reload`). A
-  `ThemeProvider` keeps the class, `localStorage` and a `matchMedia("(prefers-color-scheme:
-  dark)")` listener in step. next-themes is not used because it is built around Next.js.
+  `<html>` is the observable theme. The choice is saved with `encodeJson(ThemeChoiceSchema, …)`
+  (`z.enum(["light", "dark", "system"])`) under `localStorage["wargaming.theme"]` and read with
+  `decodeJson`. Any failure means `"system"`. A small inline script in `index.html` sets the
+  class before first paint (`theme.persist#reload`). It cannot load Zod, so it parses nothing:
+  it compares the raw stored text with the exact encodings `"\"light\""` and `"\"dark\""`
+  and otherwise follows the OS. A `ThemeProvider` keeps the class, `localStorage` and a
+  `matchMedia("(prefers-color-scheme: dark)")` listener in step. next-themes is not used because it is built around Next.js.
 - The toolbar is a fixed 48 px bar and the 3D view fills the rest (`shell.toolbar`).
 - **Test bridge.** `window.__wargaming = { getState(), getCamera(), setCamera(params),
   commandCount() }` is installed in every build. The production e2e test (`server.e2e`) uses it
@@ -143,6 +156,10 @@ framework yet (rejected: the user wants shadcn from the start).
   fixture directory. `config.ts` is the only file allowed to read `process.env` (a Biome
   override). It validates `PORT`, and an invalid value exits with code 1 and the message
   `Invalid PORT "<value>": expected an integer from 1 to 65535` on stderr.
+- JSON responses go through `jsonResponse(c, schema, value, status)`, which sends
+  `encodeJson(schema, value)` with `content-type: application/json`. Hono's `c.json` and
+  `c.req.json()` are not used, and request bodies are read as text and decoded with
+  `decodeJson`. The schemas `HealthSchema` and `ApiErrorSchema` live in `packages/server/src`.
 - Static files come from `@hono/node-server/serve-static`. The SPA fallback serves `index.html`
   for GET paths without an extension and outside `/api/`. Cache headers follow
   `server.static#caching`.
@@ -200,6 +217,12 @@ small); Bun (a different runtime from the one tests run on).
   `noProcessEnv` off for `packages/server/src/config.ts` and `**/vite.config.ts`,
   `**/vitest.config.ts`; turn `noConsole` off for `packages/server/src/main.ts` (startup and
   fatal error lines). Any other relaxation is a gate change and needs a human.
+- **JSON ban** (a stricter gate): an override for `packages/{core,renderer,app,server}/**`,
+  excluding `packages/core/src/codec.ts`, sets `style/noRestrictedGlobals` to deny `JSON` and
+  adds a Grit plugin `biome/plugins/no-json-method.grit` that rejects any `.json(...)` call
+  (`Response.json()`, Hono's `c.json`/`c.req.json()`). Test files are not exempt: they use the
+  codec too. A spike confirmed both rules fire only inside the override's folders, so the
+  factory package is untouched.
 - Per-package `tsconfig.json` extends `tsconfig.base.json`. Browser packages add
   `"lib": ["es2024", "dom", "dom.iterable"]`, `"jsx": "react-jsx"` and `"types": ["vite/client"]`.
 

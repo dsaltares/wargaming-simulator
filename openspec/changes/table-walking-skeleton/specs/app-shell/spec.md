@@ -62,6 +62,12 @@ SHALL mean System.
 - **WHEN** the app loads
 - **THEN** the light theme is applied and System is the marked choice
 
+#### Scenario: [theme.persist#not-json] Saved value that is not JSON
+- **GIVEN** the saved theme text is `dark` (no quotes, so not valid JSON) and the operating
+  system prefers light
+- **WHEN** the app loads
+- **THEN** the light theme is applied and System is the marked choice
+
 ### Requirement: [theme.scene] The 3D view follows the theme
 The 3D view's background SHALL use the active theme's background colour, and change when the
 theme changes without reloading the page or resetting the camera.
