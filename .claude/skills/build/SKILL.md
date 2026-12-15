@@ -44,7 +44,7 @@ orca worktree create --name <worktree> --branch <branch> --base-branch origin/ma
 **ensure-implementer** `{issue, pr, branch, worktree}`: the ticket is in progress; make sure
 someone is working on it.
 - An agent `working` → nothing to do.
-- An agent `blocked` or `waiting` → it needs a person (usually a permission prompt). Tell the
+- An agent `blocked` or `waiting` → it needs a person (usually a permission prompt auto mode would not approve). Tell the
   human which worktree; don't escalate on GitHub.
 - No agent, or only `done` ones, while the PR is still open (or there is no PR yet) → relaunch:
   `orca agent launch --agent claude --worktree name:<worktree> --model <models.implement> --prompt "/implement <issue>" --json`.
