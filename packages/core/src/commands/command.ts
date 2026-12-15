@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { StandAddSchema } from "./stand-add.ts";
 import { StandMoveSchema } from "./stand-move.ts";
+import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";
 
 // req: state.command-model
@@ -8,6 +9,7 @@ import { StandsRemoveSchema } from "./stands-remove.ts";
 export const CommandSchema = z.discriminatedUnion("type", [
   StandMoveSchema,
   StandAddSchema,
+  StandsMoveSchema,
   StandsRemoveSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
