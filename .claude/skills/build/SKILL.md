@@ -1,6 +1,6 @@
 ---
 name: build
-description: Run one stateless tick of the factory for an epic - read GitHub, start implementers and reviewers in Orca, keep sessions alive, escalate at caps, and finish the epic when every ticket is closed. Use to drive a ready epic; run it repeatedly (e.g. with /loop) to drive the epic to completion.
+description: Run one stateless tick of the factory for an epic - read GitHub, start implementers and reviewers in Orca, keep sessions alive, escalate at caps, remove worktrees of merged PRs, and finish the epic when every ticket is closed. Use to drive a ready epic; run it repeatedly (e.g. with /loop) to drive the epic to completion.
 argument-hint: "[<epic number or change-id>]"
 disable-model-invocation: true
 ---
@@ -75,6 +75,17 @@ yarn factory check epic <epic> --run-tests --json
   already exists, `yarn factory escalate <epic> "Epic gate failed twice: <unproved>"`.
 - `pending` or `cannot-run` → report and stop.
 
-## 4. Report
+## 4. Clean up
 
-One short summary: what you started, relaunched, escalated, and what is waiting and why.
+```
+yarn factory cleanup
+```
+
+Removes the `ticket-<issue>` and `review-<pr>` worktrees whose PR is merged and whose agents are
+done. Never remove a worktree yourself (`orca worktree rm` is denied); a worktree it keeps comes
+with a reason.
+
+## 5. Report
+
+One short summary: what you started, relaunched, escalated and cleaned up, and what is waiting
+and why.
