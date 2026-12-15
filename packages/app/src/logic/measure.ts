@@ -211,7 +211,7 @@ export function resolveRange(game: GameState, start: Anchor, to: PlanePoint): Ra
   if (from === undefined) {
     return null;
   }
-  const distance = closest(from, { kind: "point", at: to }).distance;
+  const distance = radius(from, to);
   const farthest = from.kind === "stand" ? support(footprint(from.stand), 0) : () => from.at;
   const points = Array.from({ length: RING_POINTS }, (_, i) => {
     const angle = (2 * Math.PI * i) / RING_POINTS;
@@ -239,6 +239,15 @@ export function shownLabel(state: MeasureState, game: GameState): MeasureLabelSp
     const { from, to, distance } = ruler;
     return { distance, at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } };
   }
-  const range = shownRange(state, game);
-  return range === null ? null : { distance: range.distance, at: range.to };
+  const { shown } = state;
+  if (shown?.tool !== "range") {
+    return null;
+  }
+  // The label is placed every frame: it needs the radius, not the ring's points.
+  const from = resolveAnchor(game, shown.from);
+  return from === undefined ? null : { distance: radius(from, shown.to), at: shown.to };
+}
+
+function radius(from: Resolved, to: PlanePoint): number {
+  return closest(from, { kind: "point", at: to }).distance;
 }
