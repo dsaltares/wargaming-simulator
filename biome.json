@@ -43,7 +43,8 @@
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
         "noUnusedFunctionParameters": "error",
-        "useImportExtensions": "error"
+        "useImportExtensions": "error",
+        "noUndeclaredDependencies": "error"
       },
       "nursery": {
         "noFloatingPromises": "error",
@@ -84,11 +85,21 @@
   },
   "overrides": [
     {
-      "includes": ["**/test/**", "**/*.test.ts", "**/*.spec.ts"],
+      "includes": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
       "linter": {
         "rules": {
           "complexity": {
             "noExcessiveLinesPerFunction": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/vite.config.ts", "**/vitest.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
           }
         }
       }
@@ -113,6 +124,77 @@
         "rules": {
           "style": {
             "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/src/**", "packages/app/src/**", "packages/server/src/**"],
+      "plugins": ["./biome/plugins/no-classes.grit"]
+    },
+    {
+      "includes": ["packages/core/src/**"],
+      "plugins": ["./biome/plugins/core-determinism.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "Core is deterministic: time comes in through command args, never from the clock.",
+                  "performance": "Core is deterministic: time comes in through command args, never from the clock.",
+                  "crypto": "Core is deterministic: random values and new IDs come in through command args."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/app/src/logic/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "window": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "document": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "navigator": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "localStorage": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "HTMLElement": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "requestAnimationFrame": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "performance": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser."
+                }
+              }
+            },
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/.",
+                  "react-dom": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/.",
+                  "three": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/.",
+                  "@react-three/fiber": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/.",
+                  "@react-three/drei": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "react/**",
+                      "react-dom/**",
+                      "three/**",
+                      "@react-three/fiber/**",
+                      "@react-three/drei/**"
+                    ],
+                    "message": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/."
+                  }
+                ]
+              }
+            }
           }
         }
       }

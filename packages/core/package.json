@@ -1,0 +1,23 @@
+{
+  "name": "@wargaming/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -b tsconfig.json test/tsconfig.json",
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/core.json"
+  },
+  "dependencies": {
+    "nanoid": "^5.1.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

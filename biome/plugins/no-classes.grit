@@ -1,0 +1,17 @@
+// No classes in product code (design §2c): decisions are pure functions over plain data, and
+// edges are factory functions returning a small handle. Only `extends Error` is allowed, for
+// thrown programming errors. Applied to packages/{core,app,server}/src/** by biome.json.
+language js
+
+or {
+  JsClassDeclaration(),
+  JsClassExpression(),
+  JsClassExportDefaultDeclaration()
+} as $class where {
+  not $class <: or {
+    JsClassDeclaration(extends_clause=JsExtendsClause(super_class=`Error`)),
+    JsClassExpression(extends_clause=JsExtendsClause(super_class=`Error`)),
+    JsClassExportDefaultDeclaration(extends_clause=JsExtendsClause(super_class=`Error`))
+  },
+  register_diagnostic(span=$class, message="No classes: use plain data with pure functions, and factory functions for edges. Only `class … extends Error` is allowed.")
+}

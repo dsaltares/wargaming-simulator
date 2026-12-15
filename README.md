@@ -27,9 +27,12 @@ squash auto-merge and install the ruleset on `main`.
 
 ## Running it
 
-There is no simulator yet: the first change goes through `/intent` in Phase 1. Each change's
-`design.md` documents the one command that runs it end to end, and this section will carry the
-current one.
+```sh
+corepack enable && yarn install && yarn dev
+```
+
+Then open http://localhost:5173. `yarn build` writes the production app to
+`packages/app/dist`.
 
 ## Working on the project
 
@@ -68,6 +71,9 @@ never auto-merged: you merge them.
 | `docs/workflow.md` | How to drive a change from idea to `main` |
 | `docs/roadmap.md` | What to spec next: Now, Next, Later, Done |
 | `docs/factory/conventions.md` | Issue formats, labels, review protocol |
+| `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands) |
+| `packages/app/` | `@wargaming/app`: the Vite + React app |
+| `biome/plugins/` | Grit lint plugins: scenario tests assert, no classes, core determinism |
 | `packages/factory/` | The `yarn factory` CLI |
 | `factory.config.json` | Models per role, concurrency, caps, protected paths |
 | `.claude/skills/` | The roles: intent, breakdown, build, implement, review |
