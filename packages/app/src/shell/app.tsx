@@ -54,10 +54,12 @@ function WebglMissing() {
 }
 
 // req: shell.toolbar, table.render, camera.reset, add.place, delete.selected, measure.mode
+// req: measure.exclusive
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
-  const canDelete = useHasSelection(selection);
+  const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
+  const canDelete = hasSelection && tool === null;
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar

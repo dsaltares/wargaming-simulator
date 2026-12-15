@@ -40,6 +40,8 @@ export type RotateControllerOptions = {
   };
   /** Whether a stand drag is in progress: the handle is hidden meanwhile. */
   dragging: () => boolean;
+  /** False while measure mode is on: the handle is hidden meanwhile. */
+  enabled: () => boolean;
   /** Sets the cursor when a turn starts, and the hover cursor when it ends. */
   grabbing: () => void;
   hover: (point: ScreenPoint | null) => void;
@@ -60,18 +62,19 @@ function drawFacing(scene: Scene, standId: EntityId, facing: number): boolean {
   return changed;
 }
 
-// req: rotate.handle
+// req: rotate.handle, measure.exclusive
 /** Shows the handle for a single selected stand, in front of its drawn facing. */
 function placeHandle(options: RotateControllerOptions, state: RotateState): void {
-  const { scene, store, selection, dragging } = options;
+  const { scene, store, selection, dragging, enabled } = options;
   const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
   if (handle === undefined) {
     return;
   }
   const ids = selection.getSelection();
-  const stand = showsHandle(ids, dragging())
-    ? store.getState().stands.find(({ id }) => id === ids[0])
-    : undefined;
+  const stand =
+    enabled() && showsHandle(ids, dragging())
+      ? store.getState().stands.find(({ id }) => id === ids[0])
+      : undefined;
   handle.visible = stand !== undefined;
   if (stand !== undefined) {
     const facing = drawnFacing(state, stand);

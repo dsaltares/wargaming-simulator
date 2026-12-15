@@ -29,6 +29,8 @@ import { toThree } from "./three-mapping.ts";
 export type DragInputEdge = FrameEdge & {
   /** Whether a stand is being dragged or turned. */
   busy(): boolean;
+  /** Re-reads `enabled()`: sets the cursor and redraws the handle for it. */
+  refresh(): void;
   dispose(): void;
 };
 
@@ -39,14 +41,16 @@ export type DragInputOptions = {
   store: GameStore;
   selection: SelectionStore;
   invalidate: () => void;
+  /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
+  enabled: () => boolean;
 };
 
 type Remove = () => void;
 
 const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 
-// req: drag.cursor
-type Cursor = "default" | "grab" | "grabbing";
+// req: drag.cursor, measure.exclusive
+type Cursor = "default" | "grab" | "grabbing" | "crosshair";
 
 function listen<K extends keyof HTMLElementEventMap>(
   target: HTMLElement,
@@ -132,6 +136,8 @@ type DragController = {
   cancel(): void;
   frame(): void;
   busy(): boolean;
+  /** Sets the cursor for what is under the pointer. */
+  hover(): void;
 };
 
 type ControllerOptions = Omit<DragInputOptions, "camera"> & {
@@ -207,8 +213,11 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
   };
 }
 
-// req: drag.cursor, rotate.drag
-function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
+// req: drag.cursor, rotate.drag, measure.exclusive
+function hoverCursor(picker: Picker, pointer: ScreenPoint | null, enabled: boolean): Cursor {
+  if (!enabled) {
+    return "crosshair";
+  }
   if (pointer === null) {
     return "default";
   }
@@ -217,7 +226,7 @@ function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
 
 // req: drag.move, drag.cursor, camera.edge-pan
 function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, selection, invalidate, picker } = options;
+  const { canvas, scene, store, selection, invalidate, picker, enabled } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -228,7 +237,7 @@ function createDragController(options: ControllerOptions): DragController {
   const setCursor = (cursor: Cursor) => {
     canvas.style.cursor = cursor;
   };
-  const hover = () => setCursor(hoverCursor(picker, pointer));
+  const hover = () => setCursor(hoverCursor(picker, pointer, enabled()));
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
     state = result.state;
@@ -292,6 +301,7 @@ function createDragController(options: ControllerOptions): DragController {
     cancel: () => end({ type: "cancel" }),
     frame: follow,
     busy: () => state.kind === "dragging",
+    hover,
   };
 }
 
@@ -299,12 +309,19 @@ function isDragButton(event: PointerEvent): boolean {
   return event.button === 0 && !event.ctrlKey;
 }
 
-type Gestures = { drag: DragController; rotate: RotateController; click: ClickWatcher };
+type Gestures = {
+  drag: DragController;
+  rotate: RotateController;
+  click: ClickWatcher;
+  enabled: () => boolean;
+};
 
 // req: drag.move, drag.empty-table, camera.orbit, select.click, select.toggle, rotate.drag
+// req: measure.exclusive
 /** A left press goes to the rotate handle first, then to the stands, then to the selection. */
-function press(canvas: HTMLCanvasElement, { drag, rotate, click }: Gestures, event: PointerEvent) {
-  if (!isDragButton(event)) {
+function press(canvas: HTMLCanvasElement, gestures: Gestures, event: PointerEvent) {
+  const { drag, rotate, click, enabled } = gestures;
+  if (!isDragButton(event) || !enabled()) {
     click.forget();
     return;
   }
@@ -368,9 +385,9 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures): Remove[] {
 }
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
-// req: rotate.handle, rotate.drag
+// req: rotate.handle, rotate.drag, measure.exclusive
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
-  const { canvas, scene, selection, invalidate } = options;
+  const { canvas, scene, selection, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);
   const drag = createDragController({ ...options, picker });
   const rotate = createRotateController({
@@ -381,12 +398,12 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       canvas.style.cursor = "grabbing";
     },
     hover: (point) => {
-      canvas.style.cursor = hoverCursor(picker, point);
+      canvas.style.cursor = hoverCursor(picker, point, enabled());
     },
   });
   const click = createClickWatcher(picker, selection);
-  canvas.style.cursor = "default";
-  const gestures = { drag, rotate, click };
+  drag.hover();
+  const gestures = { drag, rotate, click, enabled };
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [
     ...listenToDrag(canvas, gestures),
@@ -400,6 +417,10 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       rotate.frame();
     },
     busy: () => drag.busy() || rotate.busy(),
+    refresh() {
+      drag.hover();
+      invalidate();
+    },
     dispose() {
       for (const remove of removers) {
         remove();
