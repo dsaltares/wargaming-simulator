@@ -197,9 +197,9 @@ The page never scrolls.
 
 ### Requirement: [camera.wheel-units] Wheels zoom alike on every OS and mouse
 Wheel input SHALL be converted to pixels before zooming: deltaY in lines counts 40 px per line,
-and deltaY in pages counts the 3D view's height per page. Many small events (smooth-scrolling
-Mac mice) SHALL zoom exactly as far as one event with their summed deltaY (notched Windows
-mice). The sign the browser reports is kept, so the OS's scroll-direction setting is respected.
+and deltaY in pages counts the 3D view's height per page. Many small events (Magic Mouse swipes,
+including momentum) SHALL zoom exactly as far as one event with their summed deltaY (notched
+mice). deltaX is ignored. The reported sign is kept, respecting the OS scroll direction.
 
 #### Scenario: [camera.wheel-units#lines] Line-based wheel
 - **GIVEN** distance 1000 mm, the pointer at the centre of the 3D view
@@ -210,6 +210,16 @@ mice). The sign the browser reports is kept, so the OS's scroll-direction settin
 - **GIVEN** distance 1000 mm, the pointer at the centre of the 3D view
 - **WHEN** the wheel sends ten events of deltaY −10 in pixel mode
 - **THEN** the distance is 869.6 mm within 0.1 mm
+
+#### Scenario: [camera.wheel-units#momentum] Magic Mouse swipe with momentum
+- **GIVEN** distance 1000 mm, the pointer at the centre of the 3D view
+- **WHEN** a swipe sends pixel-mode events with deltaY −40, −30, −20 and −10
+- **THEN** the distance is 869.6 mm within 0.1 mm
+
+#### Scenario: [camera.wheel-units#horizontal] Horizontal swipe does nothing
+- **GIVEN** focus (0, 0), distance 1000 mm, yaw 0°
+- **WHEN** the wheel sends events with deltaX 200 and deltaY 0
+- **THEN** focus, distance, yaw and pitch are unchanged and the page does not scroll
 
 ### Requirement: [camera.key-layout] Movement keys follow physical position
 The W, A, S and D pan keys SHALL be the keys in those physical positions on a US layout,
