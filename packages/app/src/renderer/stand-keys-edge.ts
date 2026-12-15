@@ -9,22 +9,19 @@ export type StandKeysOptions = {
   selection: SelectionStore;
   /** Whether a drag or turn is in progress: keys then belong to it. */
   busy: () => boolean;
-  /** False while measure mode is on: Escape then belongs to the measure store. */
+  /** False while measure mode is on: the keys then do nothing, and Escape belongs to it. */
   enabled: () => boolean;
 };
 
-// req: select.click, rotate.keys, delete.selected
+// req: select.click, rotate.keys, delete.selected, measure.exclusive
 /** Keys that act on the selected stands; returns the function that removes the listener. */
 export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (keyBelongsElsewhere(event) || busy()) {
+    if (keyBelongsElsewhere(event) || busy() || !enabled()) {
       return;
     }
     if (event.key === "Escape") {
-      // req: measure.mode
-      if (enabled()) {
-        selection.dispatch({ type: "escape" });
-      }
+      selection.dispatch({ type: "escape" });
       return;
     }
     if (isDeleteKey(event.key)) {

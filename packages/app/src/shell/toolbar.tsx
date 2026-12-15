@@ -11,7 +11,7 @@ type ToolbarProps = {
   onResetView: () => void;
   /** Adds a stand with the base; false when the table has no room for it. */
   onAddStand: (base: Base) => boolean;
-  /** Whether any stand is selected: "Delete" is disabled otherwise. */
+  /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
   onDelete: () => void;

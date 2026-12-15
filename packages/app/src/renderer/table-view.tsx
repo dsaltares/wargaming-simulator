@@ -49,7 +49,7 @@ type SceneProps = {
   measure: MeasureStore;
 };
 
-// req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode
+// req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
 // The camera edge goes first, so the drag recasts the pointer against this frame's pose.
 function useInputEdges({
   store,
@@ -72,20 +72,32 @@ function useInputEdges({
       invalidate,
     });
     let dragBusy = () => false;
+    // req: measure.exclusive
+    const enabled = () => measure.getMeasure().tool === null;
     // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
     // still in progress, and leaves the selection alone.
     const removeStandKeys = attachStandKeys({
       store,
       selection,
       busy: () => dragBusy(),
-      enabled: () => measure.getMeasure().tool === null,
+      enabled,
     });
     // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
     const removeMeasureKeys = attachMeasureKeys({ measure, busy: () => dragBusy() });
-    const dragEdge = attachDragInput({ canvas, camera, scene, store, selection, invalidate });
+    const dragEdge = attachDragInput({
+      canvas,
+      camera,
+      scene,
+      store,
+      selection,
+      invalidate,
+      enabled,
+    });
     dragBusy = dragEdge.busy;
+    const unsubscribeMeasure = measure.subscribe(dragEdge.refresh);
     setEdges([cameraEdge, dragEdge]);
     return () => {
+      unsubscribeMeasure();
       dragEdge.dispose();
       removeMeasureKeys();
       removeStandKeys();
