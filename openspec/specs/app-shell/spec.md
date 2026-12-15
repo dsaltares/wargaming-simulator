@@ -9,8 +9,9 @@ light and dark themes every panel and control follows.
 
 ### Requirement: [shell.toolbar] A toolbar sits above the 3D view
 The page SHALL show a toolbar across the top of the window, above the 3D view, with the
-"Add stand" menu and the "Delete" button at its left end, and the "Reset view" button and a
-"Theme" menu at its right end. The page title SHALL be "Wargaming Simulator".
+"Add stand" menu, the "Delete" button and the "Ruler" and "Range" buttons at its left end, and
+the "Reset view" button, a "Units" menu and a "Theme" menu at its right end. The page title
+SHALL be "Wargaming Simulator".
 
 #### Scenario: [shell.toolbar#layout] Toolbar contents
 - **WHEN** the app loads in a window 1280 × 800 px
@@ -24,6 +25,11 @@ The page SHALL show a toolbar across the top of the window, above the 3D view, w
 - **WHEN** the app loads in a window 1280 × 800 px
 - **THEN** the toolbar contains a button named "Add stand" and a button named "Delete", both
   left of the "Reset view" button
+
+#### Scenario: [shell.toolbar#measure-controls] Measure controls
+- **WHEN** the app loads in a window 1280 × 800 px
+- **THEN** the toolbar's buttons read, from left to right, "Add stand", "Delete", "Ruler",
+  "Range", "Reset view", "Units" and "Theme"
 
 ### Requirement: [shell.browsers] The app runs in the major desktop browsers
 The app SHALL work, with the same behaviour as every other requirement specifies, in the latest
@@ -180,9 +186,9 @@ to 300." and disables "Add". "Add" adds the stand (`add.place`); "Cancel" or Esc
 
 ### Requirement: [delete.selected] Deleting the selected stands
 The "Delete" button, and the Delete and Backspace keys, SHALL apply one `stands.remove` with
-every selected stand, which clears the selection. With nothing selected the button is disabled
-and the keys do nothing; the keys also do nothing while a menu or dialog is open or a drag or
-turn is in progress.
+every selected stand, which clears the selection. With nothing selected, or while measure mode
+is on, the button is disabled and the keys do nothing; the keys also do nothing while a menu or
+dialog is open or a drag or turn is in progress.
 
 #### Scenario: [delete.selected#button] Delete two of three
 - **GIVEN** a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at (-200, 0) and `C` at

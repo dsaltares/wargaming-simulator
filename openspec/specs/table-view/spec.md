@@ -63,11 +63,12 @@ no toolbar and no 3D view.
   button
 
 ### Requirement: [drag.move] Left-dragging a stand moves it
-Pressing the left mouse button on a stand and moving the pointer SHALL drag the selection. If
-the stand was not selected, it first becomes the only selected stand, or, with Shift held, is
-added to the selection. The selection slides as a group so the table point grabbed stays
-under the pointer. Releasing applies exactly one command: `stand.move` with the final position,
-rounded to whole mm, if one stand is selected, else `stands.move` with every selected stand.
+Outside measure mode, pressing the left mouse button on a stand and moving the pointer SHALL
+drag the selection. If the stand was not selected, it first becomes the only selected stand, or,
+with Shift held, is added to the selection. The selection slides as a group so the table point
+grabbed stays under the pointer. Releasing applies exactly one command: `stand.move` with the
+final position, rounded to whole mm, if one stand is selected, else `stands.move` with every
+selected stand.
 
 #### Scenario: [drag.move#centre] Drag from the centre
 - **GIVEN** a new game and the default view
@@ -153,8 +154,8 @@ A press and release with no pointer movement SHALL apply no command.
 - **THEN** no command is applied
 
 ### Requirement: [drag.cursor] The cursor shows that stands can be grabbed
-The pointer cursor SHALL be `grab` while over a stand and no drag is in progress, `grabbing`
-during a drag, and the default cursor elsewhere.
+Outside measure mode, the pointer cursor SHALL be `grab` while over a stand and no drag is in
+progress, `grabbing` during a drag, and the default cursor elsewhere.
 
 #### Scenario: [drag.cursor#states] Cursor through a drag
 - **GIVEN** a new game and the default view
@@ -206,10 +207,10 @@ otherwise at the free point on that line closest to the target, short of the sta
   overlapping `C`
 
 ### Requirement: [select.click] Clicking selects one stand
-A left click (press and release without moving, Ctrl not held) on a stand SHALL make it the
-only selected stand. A click on empty table, or Escape with no drag, turn, menu or dialog in
-progress, SHALL clear it. A left-drag starting on empty table leaves it unchanged. The selection
-is view state: changing it applies no command.
+Outside measure mode, a left click (press and release without moving, Ctrl not held) on a stand
+SHALL make it the only selected stand. A click on empty table, or Escape with no drag, turn,
+menu or dialog in progress, SHALL clear it. A left-drag starting on empty table leaves it
+unchanged. The selection is view state: changing it applies no command.
 
 #### Scenario: [select.click#select] Click a stand
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
@@ -239,8 +240,9 @@ is view state: changing it applies no command.
 - **THEN** no stand is selected
 
 ### Requirement: [select.toggle] Shift+click adds and removes
-A left click on a stand with Shift held SHALL add it to the selection if it is not selected,
-and remove it if it is. A Shift+click on empty table SHALL leave the selection unchanged.
+Outside measure mode, a left click on a stand with Shift held SHALL add it to the selection if
+it is not selected, and remove it if it is. A Shift+click on empty table SHALL leave the
+selection unchanged.
 
 #### Scenario: [select.toggle#add-remove] Build and trim a selection
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at
@@ -271,9 +273,10 @@ has one. A stand that leaves the game state also leaves the selection.
 - **THEN** the selection is {`B`}
 
 ### Requirement: [rotate.handle] A selected stand shows a rotate handle
-When exactly one stand is selected and no drag is in progress, a rotate handle SHALL be drawn
-on the table in front of it: on the line from its centre along its facing, 15 mm beyond its
-front (half its depth, or half its diameter, plus 15 mm). Otherwise no handle is drawn.
+When exactly one stand is selected, no drag is in progress and measure mode is off, a rotate
+handle SHALL be drawn on the table in front of it: on the line from its centre along its facing,
+15 mm beyond its front (half its depth, or half its diameter, plus 15 mm). Otherwise no handle
+is drawn.
 
 #### Scenario: [rotate.handle#north] Handle of a stand facing north
 - **GIVEN** a new game in the default view
@@ -336,8 +339,8 @@ Escape, applies none and Escape restores the facing. The cursor is `grab` over t
 ### Requirement: [rotate.keys] Q and E turn the selected stand
 With exactly one stand selected and no drag or turn in progress, the keys in the physical Q and
 E positions SHALL apply one `stand.rotate` turning it 15° counter-clockwise (Q) or clockwise
-(E), or 1° with Shift held, per press or key repeat. They do nothing otherwise, or while a menu
-or dialog is open.
+(E), or 1° with Shift held, per press or key repeat. They do nothing otherwise, while a menu or
+dialog is open, or while measure mode is on.
 
 #### Scenario: [rotate.keys#steps] Q, E and Shift
 - **GIVEN** a new game in the default view with its stand selected
