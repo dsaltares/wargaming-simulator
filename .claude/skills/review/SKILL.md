@@ -34,6 +34,9 @@ they can't:
 - **Simplicity**: lint caps complexity at a hard limit; flag functions above ~10 cognitive
   complexity, needless abstraction, duplication, or dead code as `nit:`, or `blocking:` when
   it will hurt the next ticket.
+- **Naming and comments**: names use the spec's terms. A comment that restates the code, or
+  one longer than two lines, is `nit:`: rename or delete it. Keep only short notes on a
+  non-obvious workaround, and `// req:` lines.
 - **Scope**: unrelated changes are `blocking:`.
 
 ## 3. Verdict
