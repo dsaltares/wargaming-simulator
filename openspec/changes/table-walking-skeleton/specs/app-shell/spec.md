@@ -46,9 +46,9 @@ it changes. The default is System.
 - **THEN** the light theme stays applied
 
 ### Requirement: [theme.persist] The theme choice is remembered in this browser
-The theme choice SHALL be saved in the browser and restored on the next load before the app's
-scripts run, so the page does not flash the other theme. A missing or unrecognised saved value
-SHALL mean System.
+The theme choice SHALL be saved in the browser (format in `theme.storage`) and restored on the
+next load before the app's scripts run, so the page does not flash the other theme. A missing or
+invalid saved value SHALL mean System.
 
 #### Scenario: [theme.persist#reload] Choice survives a reload
 - **GIVEN** the operating system prefers light and the player chose Dark
@@ -58,7 +58,7 @@ SHALL mean System.
   loading
 
 #### Scenario: [theme.persist#garbage] Unrecognised saved value
-- **GIVEN** the saved theme value is `"purple"` and the operating system prefers light
+- **GIVEN** the saved theme text is `"purple"` (valid JSON, unknown choice) and the operating system prefers light
 - **WHEN** the app loads
 - **THEN** the light theme is applied and System is the marked choice
 
@@ -67,6 +67,16 @@ SHALL mean System.
   system prefers light
 - **WHEN** the app loads
 - **THEN** the light theme is applied and System is the marked choice
+
+### Requirement: [theme.storage] The saved theme has a fixed format
+The theme choice SHALL be stored in the browser's `localStorage` under the key
+`wargaming.theme`, as JSON text of exactly one of the strings `"light"`, `"dark"` or
+`"system"`. Any other stored text, including text that is not JSON, is not a valid choice.
+
+#### Scenario: [theme.storage#format] Stored text for each choice
+- **WHEN** the player chooses Light, then Dark, then System in the Theme menu
+- **THEN** `localStorage["wargaming.theme"]` is exactly `"light"`, then `"dark"`, then
+  `"system"`, each including the double quotes
 
 ### Requirement: [theme.scene] The 3D view follows the theme
 The 3D view's background SHALL use the active theme's background colour, and change when the

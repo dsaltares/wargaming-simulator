@@ -37,8 +37,9 @@ writes the jest-compatible format.
 ```
 packages/core       pure TS, zod, nanoid             game state, commands, schemas, JSON codec, store
 packages/renderer   react, three, @react-three/fiber 3D scene, camera, drag
-packages/app        vite, react, tailwind, shadcn    page, toolbar, theme, wiring
-packages/server     hono, @hono/node-server          serves app/dist and /api
+packages/app        vite, react, tailwind, shadcn,   page, toolbar, theme, wiring
+                    zod
+packages/server     hono, @hono/node-server, zod     serves app/dist and /api
 ```
 
 `app → renderer → core` and `server → core` (for the JSON codec only). `server` never imports
@@ -91,12 +92,21 @@ or ArkType (rejected: Zod is the most widely known, and Zod 4's `z.toJSONSchema`
 data-pack format a published JSON Schema); hand-written type guards (rejected: they drift from
 the types).
 
-### 2a. Data model (`state.model`, `state.command-model`, `state.ids`)
+### 2a. Data model: Zod implementation of the specified shapes
 
-All in `packages/core/src/model/`. These are the schemas the code uses verbatim.
+The shapes themselves are specified as requirements, each with an exact JSON example:
+`state.model`, `state.ids`, `state.command-model`, `state.decode`, `theme.storage` and
+`server.health`. Those requirements are the contract, and they stay in the living specs after
+archive. This section only says how code implements them. Every schema carries the
+`// req:` comment of the requirement it implements, and changing a shape means changing that
+requirement first.
+
+Game schemas live in `packages/core/src/model/`, and these are the schemas the code uses
+verbatim.
 
 ```ts
 // ids.ts
+// req: state.ids
 export const EntityIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/);
 
 // geometry.ts: millimetres, origin at table centre, x east, y north
@@ -106,6 +116,7 @@ export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.posit
 export const FacingSchema = z.number().finite().min(0).lt(360); // degrees, 0 north, 90 east
 
 // game-state.ts
+// req: state.model
 export const StandSchema = z.strictObject({
   id: EntityIdSchema,
   base: SizeSchema,
@@ -120,6 +131,7 @@ export const GameStateSchema = z.strictObject({
 export type GameState = z.infer<typeof GameStateSchema>;
 
 // commands/stand-move.ts
+// req: state.command-model
 export const StandMoveSchema = z.strictObject({
   type: z.literal("stand.move"),
   args: z.strictObject({ standId: EntityIdSchema, to: PointSchema }),
@@ -136,6 +148,27 @@ export type CommandErrorCode = "stand-not-found" | "invalid-position";
 export type CommandResult =
   | { ok: true; state: GameState }
   | { ok: false; error: { code: CommandErrorCode; message: string } };
+
+// codec.ts
+// req: state.decode
+export type DecodeResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: "invalid-json" | "invalid-shape"; message: string; path: string } };
+// `path` is the first issue's path joined with "." (for example "args.to.x"; "" for the root).
+```
+
+Outside `core`:
+
+```ts
+// packages/app/src/theme/theme-choice.ts
+// req: theme.storage
+export const THEME_STORAGE_KEY = "wargaming.theme";
+export const ThemeChoiceSchema = z.enum(["light", "dark", "system"]);
+
+// packages/server/src/api-schemas.ts
+// req: server.health
+export const HealthSchema = z.strictObject({ status: z.literal("ok") });
+export const ApiErrorSchema = z.strictObject({ error: z.literal("not-found") });
 ```
 
 Conventions every later change follows:
@@ -151,7 +184,8 @@ Conventions every later change follows:
   `{ id, seq, issuer, at, command }` without changing `CommandSchema`.
 - **Renderer view state is not game state.** Camera parameters, the drag preview and the theme
   have their own small schemas where they are persisted or sent (`ThemeChoiceSchema`), and
-  never enter `GameState`.
+  never enter `GameState`. The camera is never persisted or sent, so it has no schema; its
+  parameters are defined in `camera.model`.
 
 ### 3. Renderer: React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
 
@@ -224,7 +258,7 @@ framework yet (rejected: the user wants shadcn from the start).
 - JSON responses go through `jsonResponse(c, schema, value, status)`, which sends
   `encodeJson(schema, value)` with `content-type: application/json`. Hono's `c.json` and
   `c.req.json()` are not used, and request bodies are read as text and decoded with
-  `decodeJson`. The schemas `HealthSchema` and `ApiErrorSchema` live in `packages/server/src`.
+  `decodeJson`. `HealthSchema` and `ApiErrorSchema` are in §2a.
 - Static files come from `@hono/node-server/serve-static`. The SPA fallback serves `index.html`
   for GET paths without an extension and outside `/api/`. Cache headers follow
   `server.static#caching`.
