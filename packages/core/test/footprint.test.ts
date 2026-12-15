@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Base } from "../src/model/base.ts";
-import { type Footprint, footprint } from "../src/model/footprint.ts";
-import type { PlanePoint } from "../src/model/geometry.ts";
+import type { Base } from "#/model/base.ts";
+import { type Footprint, footprint } from "#/model/footprint.ts";
+import type { PlanePoint } from "#/model/geometry.ts";
 import { standAt } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";

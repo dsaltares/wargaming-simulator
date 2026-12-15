@@ -1,13 +1,13 @@
-import { Button } from "../components/ui/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu.tsx";
-import { type ThemeChoice, ThemeChoiceSchema } from "../theme/theme-choice.ts";
-import { useTheme } from "../theme/theme-provider.tsx";
+} from "#/components/ui/dropdown-menu.tsx";
+import { type ThemeChoice, ThemeChoiceSchema } from "#/theme/theme-choice.ts";
+import { useTheme } from "#/theme/theme-provider.tsx";
 
 const LABELS: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", system: "System" };
 

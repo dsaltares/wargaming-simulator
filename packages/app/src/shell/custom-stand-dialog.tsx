@@ -1,6 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import { type FormEvent, useId, useState } from "react";
-import { Button } from "../components/ui/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
   DialogClose,
@@ -9,10 +9,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../components/ui/dialog.tsx";
-import { Input } from "../components/ui/input.tsx";
-import { Label } from "../components/ui/label.tsx";
-import { RadioGroup, RadioGroupItem } from "../components/ui/radio-group.tsx";
+} from "#/components/ui/dialog.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
+import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import {
   type CustomShape,
   type CustomSizes,
@@ -20,7 +20,7 @@ import {
   isValidSize,
   SIZE_ERROR_MESSAGE,
   sizeFields,
-} from "../logic/custom-stand.ts";
+} from "#/logic/custom-stand.ts";
 
 type CustomStandDialogProps = {
   open: boolean;

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { GameState } from "../model/game-state.ts";
-import { EntityIdSchema } from "../model/ids.ts";
+import type { GameState } from "#/model/game-state.ts";
+import { EntityIdSchema } from "#/model/ids.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model

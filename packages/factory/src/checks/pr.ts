@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type FactoryConfig, matchesAny } from "../config.ts";
-import { citationsIn } from "../ids.ts";
-import { coverageOf, type TestCase } from "../reports.ts";
-import { type CheckResult, type Finding, outcomeOf } from "../result.ts";
-import { knownIds, type SpecRepo } from "../specs.ts";
-import type { TicketFields } from "../tickets.ts";
+import { type FactoryConfig, matchesAny } from "#/config.ts";
+import { citationsIn } from "#/ids.ts";
+import { coverageOf, type TestCase } from "#/reports.ts";
+import { type CheckResult, type Finding, outcomeOf } from "#/result.ts";
+import { knownIds, type SpecRepo } from "#/specs.ts";
+import type { TicketFields } from "#/tickets.ts";
 
 export interface Citation {
   id: string;

@@ -7,7 +7,7 @@ import {
   parseIdList,
   requirementOf,
   testNameIds,
-} from "../src/ids.ts";
+} from "#/ids.ts";
 
 describe("ids", () => {
   it("accepts well-formed requirement and scenario IDs", () => {

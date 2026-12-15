@@ -1,11 +1,11 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import { removeSelected } from "../logic/delete-selected.ts";
+import { removeSelected } from "#/logic/delete-selected.ts";
 import {
   NOTHING_SELECTED,
   reduceSelection,
   type Selection,
   type SelectionEvent,
-} from "../logic/selection.ts";
+} from "#/logic/selection.ts";
 
 /** The selection: view state, kept next to the camera store (design §5). */
 export type SelectionStore = {

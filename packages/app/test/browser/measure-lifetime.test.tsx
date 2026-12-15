@@ -3,9 +3,9 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { RulerEnds } from "../../src/logic/measure.ts";
-import { clampToTable } from "../../src/logic/measure.ts";
-import { getScene } from "../../src/renderer/scene-access.ts";
+import type { RulerEnds } from "#/logic/measure.ts";
+import { clampToTable } from "#/logic/measure.ts";
+import { getScene } from "#/renderer/scene-access.ts";
 import {
   bridge,
   CLOSE_VIEW,

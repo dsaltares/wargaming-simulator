@@ -5,8 +5,8 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { App } from "../../src/shell/app.tsx";
-import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { mountedCamera } from "./view-helpers.ts";
 

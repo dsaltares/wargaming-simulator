@@ -1,8 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type RefObject, useMemo } from "react";
 import { type Camera, Vector3 } from "three";
-import { shownLabel } from "../logic/measure.ts";
-import { formatDistance } from "../logic/units.ts";
+import { shownLabel } from "#/logic/measure.ts";
+import { formatDistance } from "#/logic/units.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { MeasureStore } from "./measure-store.ts";
 import { useMeasureLabel } from "./measure-store-hooks.ts";

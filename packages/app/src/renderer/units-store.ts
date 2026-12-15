@@ -1,4 +1,4 @@
-import { loadUnits, saveUnits, type Units } from "../logic/units.ts";
+import { loadUnits, saveUnits, type Units } from "#/logic/units.ts";
 
 /** The chosen units: distance labels subscribe so they relabel when it changes. */
 export type UnitsStore = {

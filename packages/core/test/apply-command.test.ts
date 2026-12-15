@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand } from "../src/apply-command.ts";
-import { decodeJson, encodeJson } from "../src/codec.ts";
-import { type Command, CommandSchema } from "../src/commands/command.ts";
-import type { CommandResult } from "../src/commands/command-result.ts";
-import { clampStandPosition, roundMm } from "../src/model/clamp.ts";
-import { type GameState, GameStateSchema } from "../src/model/game-state.ts";
-import { createNewGame } from "../src/new-game.ts";
+import { applyCommand } from "#/apply-command.ts";
+import { decodeJson, encodeJson } from "#/codec.ts";
+import { type Command, CommandSchema } from "#/commands/command.ts";
+import type { CommandResult } from "#/commands/command-result.ts";
+import { clampStandPosition, roundMm } from "#/model/clamp.ts";
+import { type GameState, GameStateSchema } from "#/model/game-state.ts";
+import { createNewGame } from "#/new-game.ts";
 
 const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
 

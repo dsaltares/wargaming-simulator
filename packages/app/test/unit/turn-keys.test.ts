@@ -1,6 +1,6 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { describe, expect, it } from "vitest";
-import { turnForKey } from "../../src/logic/turn-keys.ts";
+import { turnForKey } from "#/logic/turn-keys.ts";
 
 /** A game with one 25 × 25 mm rect stand per `[id, facing]` pair. */
 function gameFacing(...facings: [string, number][]): GameState {

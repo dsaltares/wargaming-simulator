@@ -4,7 +4,7 @@ import {
   reduceSelection,
   type Selection,
   type SelectionEvent,
-} from "../../src/logic/selection.ts";
+} from "#/logic/selection.ts";
 
 function click(standId: string | null, shift = false): SelectionEvent {
   return { type: "click", standId, shift };

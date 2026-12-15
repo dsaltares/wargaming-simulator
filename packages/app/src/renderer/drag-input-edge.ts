@@ -2,14 +2,14 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
-import type { ScreenPoint } from "../logic/camera-input.ts";
+import type { ScreenPoint } from "#/logic/camera-input.ts";
 import {
   type DragEvent,
   type DragState,
   drawnPosition,
   IDLE_DRAG,
   reduceDrag,
-} from "../logic/drag.ts";
+} from "#/logic/drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";

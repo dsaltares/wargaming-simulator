@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkSpec } from "../src/checks/spec.ts";
-import { changeRequirements, parseSpecMarkdown } from "../src/specs.ts";
+import { checkSpec } from "#/checks/spec.ts";
+import { changeRequirements, parseSpecMarkdown } from "#/specs.ts";
 import { addedDelta, MEASURE_SPEC, requirement, specRepo } from "./helpers.ts";
 
 const rules = (files: Record<string, string>) =>

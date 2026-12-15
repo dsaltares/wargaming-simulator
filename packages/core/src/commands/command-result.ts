@@ -1,4 +1,4 @@
-import type { GameState } from "../model/game-state.ts";
+import type { GameState } from "#/model/game-state.ts";
 
 // req: state.command-errors
 export type CommandErrorCode =

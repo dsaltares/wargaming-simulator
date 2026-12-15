@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Base } from "../src/model/base.ts";
-import { standsOverlap } from "../src/model/overlap.ts";
-import { findFreeSpot } from "../src/model/placement.ts";
+import type { Base } from "#/model/base.ts";
+import { standsOverlap } from "#/model/overlap.ts";
+import { findFreeSpot } from "#/model/placement.ts";
 import { standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";

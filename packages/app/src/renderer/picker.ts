@@ -9,7 +9,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { insideView, type ScreenPoint, type TablePoint } from "../logic/camera-input.ts";
+import { insideView, type ScreenPoint, type TablePoint } from "#/logic/camera-input.ts";
 import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { STAND_PREFIX } from "./stand-mesh.tsx";
 

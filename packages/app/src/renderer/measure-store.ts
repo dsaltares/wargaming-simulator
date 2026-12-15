@@ -4,7 +4,7 @@ import {
   type MeasureEvent,
   type MeasureState,
   reduceMeasure,
-} from "../logic/measure.ts";
+} from "#/logic/measure.ts";
 
 /** The measure state: view state, kept next to the camera and selection stores (design §2). */
 export type MeasureStore = {

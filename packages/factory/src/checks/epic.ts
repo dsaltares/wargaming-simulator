@@ -1,8 +1,8 @@
-import type { FactoryConfig } from "../config.ts";
-import type { Epic } from "../epic.ts";
-import { coverageOf, type TestCase } from "../reports.ts";
-import { type CheckResult, type Finding, outcomeOf } from "../result.ts";
-import { changeRequirements, findChange, type SpecRepo } from "../specs.ts";
+import type { FactoryConfig } from "#/config.ts";
+import type { Epic } from "#/epic.ts";
+import { coverageOf, type TestCase } from "#/reports.ts";
+import { type CheckResult, type Finding, outcomeOf } from "#/result.ts";
+import { changeRequirements, findChange, type SpecRepo } from "#/specs.ts";
 
 /**
  * The epic gate: every ticket closed and every scenario in the change proved by a passing

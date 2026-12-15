@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { resolveTheme, type Theme } from "../logic/theme.ts";
+import { resolveTheme, type Theme } from "#/logic/theme.ts";
 import { loadThemeChoice, saveThemeChoice, type ThemeChoice } from "./theme-choice.ts";
 
 const getLocalStorage = (): Storage => localStorage;

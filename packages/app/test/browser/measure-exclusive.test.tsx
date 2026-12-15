@@ -1,8 +1,8 @@
 import type { Camera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { CameraParams } from "../../src/logic/camera.ts";
-import { getScene } from "../../src/renderer/scene-access.ts";
+import type { CameraParams } from "#/logic/camera.ts";
+import { getScene } from "#/renderer/scene-access.ts";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, drag, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 

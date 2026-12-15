@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { FacingSchema } from "../model/base.ts";
-import type { GameState } from "../model/game-state.ts";
-import { EntityIdSchema } from "../model/ids.ts";
-import { rotateStand } from "../model/placement.ts";
+import { FacingSchema } from "#/model/base.ts";
+import type { GameState } from "#/model/game-state.ts";
+import { EntityIdSchema } from "#/model/ids.ts";
+import { rotateStand } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model

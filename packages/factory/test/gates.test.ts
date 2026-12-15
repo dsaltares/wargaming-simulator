@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkEpic } from "../src/checks/epic.ts";
-import { checkPr, type PrInput } from "../src/checks/pr.ts";
-import { checkTickets } from "../src/checks/tickets.ts";
-import { findCycle } from "../src/epic.ts";
-import { parseReport } from "../src/reports.ts";
-import { closingIssues, parseTicket, slugify, ticketFromBranch } from "../src/tickets.ts";
+import { checkEpic } from "#/checks/epic.ts";
+import { checkPr, type PrInput } from "#/checks/pr.ts";
+import { checkTickets } from "#/checks/tickets.ts";
+import { findCycle } from "#/epic.ts";
+import { parseReport } from "#/reports.ts";
+import { closingIssues, parseTicket, slugify, ticketFromBranch } from "#/tickets.ts";
 import {
   addedDelta,
   config,

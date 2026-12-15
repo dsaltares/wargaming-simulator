@@ -1,6 +1,6 @@
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { Camera } from "three";
-import type { CameraPose } from "../logic/camera.ts";
+import type { CameraPose } from "#/logic/camera.ts";
 
 // req: table.render
 // Core works on the table plane: x east, y north, in mm. Three's y axis is up, so core (x, y)

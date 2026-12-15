@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import type { TestProject } from "vitest/node";
-import { startServer, stopServer } from "../support/spawn-server.ts";
+import { startServer, stopServer } from "#test/support/spawn-server.ts";
 
 declare module "vitest" {
   interface ProvidedContext {

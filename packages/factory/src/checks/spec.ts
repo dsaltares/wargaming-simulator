@@ -1,5 +1,5 @@
-import { isRequirementId, isScenarioId, requirementOf } from "../ids.ts";
-import { type CheckResult, type Finding, outcomeOf } from "../result.ts";
+import { isRequirementId, isScenarioId, requirementOf } from "#/ids.ts";
+import { type CheckResult, type Finding, outcomeOf } from "#/result.ts";
 import {
   type Change,
   changeIds,
@@ -12,7 +12,7 @@ import {
   type Scenario,
   type SpecFile,
   type SpecRepo,
-} from "../specs.ts";
+} from "#/specs.ts";
 
 // The mechanical half of the spec gate (the other half is `openspec validate --all --strict`).
 // Each rule is a small pure function returning its findings.

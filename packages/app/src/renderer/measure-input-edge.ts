@@ -1,8 +1,8 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
-import type { ScreenPoint } from "../logic/camera-input.ts";
-import { type Anchor, clampToTable } from "../logic/measure.ts";
+import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { type Anchor, clampToTable } from "#/logic/measure.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, type Remove } from "./listen.ts";
 import type { MeasureStore } from "./measure-store.ts";

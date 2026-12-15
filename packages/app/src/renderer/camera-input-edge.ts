@@ -1,6 +1,6 @@
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { initialCamera, poseFromParams, stepCamera } from "../logic/camera.ts";
+import { initialCamera, poseFromParams, stepCamera } from "#/logic/camera.ts";
 import {
   type CameraEvent,
   initialCameraInput,
@@ -8,7 +8,7 @@ import {
   type ScreenPoint,
   type TablePoint,
   type Viewport,
-} from "../logic/camera-input.ts";
+} from "#/logic/camera-input.ts";
 import type { CameraStore } from "./camera-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { keyBelongsElsewhere } from "./key-owners.ts";

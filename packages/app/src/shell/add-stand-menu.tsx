@@ -1,7 +1,7 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "../components/ui/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu.tsx";
+} from "#/components/ui/dropdown-menu.tsx";
 import { NO_FREE_SPACE_MESSAGE } from "./add-stand.ts";
 import { BASE_PRESETS } from "./base-presets.ts";
 import { CustomStandDialog } from "./custom-stand-dialog.tsx";

@@ -1,12 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { decodeJson, encodeJson } from "../src/codec.ts";
+import { decodeJson, encodeJson } from "#/codec.ts";
 import {
   type Command,
   type CommandArgs,
   CommandSchema,
   type CommandType,
-} from "../src/commands/command.ts";
-import { StandMoveSchema } from "../src/commands/stand-move.ts";
+} from "#/commands/command.ts";
+import { StandMoveSchema } from "#/commands/stand-move.ts";
 
 const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
 

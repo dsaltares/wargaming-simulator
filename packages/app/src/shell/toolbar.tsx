@@ -1,7 +1,7 @@
 import type { Base } from "@wargaming/core/model/base.ts";
-import { Button } from "../components/ui/button.tsx";
-import type { Tool } from "../logic/measure.ts";
-import type { UnitsStore } from "../renderer/units-store.ts";
+import { Button } from "#/components/ui/button.tsx";
+import type { Tool } from "#/logic/measure.ts";
+import type { UnitsStore } from "#/renderer/units-store.ts";
 import { AddStandMenu } from "./add-stand-menu.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";

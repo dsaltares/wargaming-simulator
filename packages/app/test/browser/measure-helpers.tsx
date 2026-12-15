@@ -3,10 +3,10 @@ import type { Camera } from "three";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { CameraParams } from "../../src/logic/camera.ts";
-import { getScene } from "../../src/renderer/scene-access.ts";
-import { App } from "../../src/shell/app.tsx";
-import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
+import type { CameraParams } from "#/logic/camera.ts";
+import { getScene } from "#/renderer/scene-access.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 

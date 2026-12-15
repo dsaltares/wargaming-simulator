@@ -1,4 +1,4 @@
-import type { Base } from "../src/model/base.ts";
+import type { Base } from "#/model/base.ts";
 
 export function oval(width: number, depth: number): Base {
   return { shape: "oval", width, depth };

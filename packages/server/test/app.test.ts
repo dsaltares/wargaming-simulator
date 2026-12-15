@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../src/app.ts";
+import { createApp } from "#/app.ts";
 import { listen, type Running } from "./support/listen.ts";
 
 const STATIC_DIR = fileURLToPath(new URL("./fixtures/app", import.meta.url));

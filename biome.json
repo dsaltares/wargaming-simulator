@@ -23,7 +23,10 @@
       "quoteStyle": "double"
     }
   },
-  "plugins": ["./biome/plugins/scenario-test-asserts.grit"],
+  "plugins": [
+    "./biome/plugins/scenario-test-asserts.grit",
+    "./biome/plugins/no-parent-imports.grit"
+  ],
   "linter": {
     "enabled": true,
     "rules": {

@@ -2,6 +2,10 @@
   "name": "@wargaming/server",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#test/*": "./test/*"
+  },
   "exports": {
     "./*": "./src/*"
   },

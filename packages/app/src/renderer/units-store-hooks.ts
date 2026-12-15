@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Units } from "../logic/units.ts";
+import type { Units } from "#/logic/units.ts";
 import type { UnitsStore } from "./units-store.ts";
 
 // req: measure.units

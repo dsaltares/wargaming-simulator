@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolveTheme } from "../../src/logic/theme.ts";
-import {
-  loadThemeChoice,
-  saveThemeChoice,
-  THEME_STORAGE_KEY,
-} from "../../src/theme/theme-choice.ts";
+import { resolveTheme } from "#/logic/theme.ts";
+import { loadThemeChoice, saveThemeChoice, THEME_STORAGE_KEY } from "#/theme/theme-choice.ts";
 
 function storageWith(text: string | null): () => Pick<Storage, "getItem"> {
   return () => ({ getItem: (key) => (key === THEME_STORAGE_KEY ? text : null) });

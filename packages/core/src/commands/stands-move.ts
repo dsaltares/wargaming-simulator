@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { GameState } from "../model/game-state.ts";
-import { PointSchema } from "../model/geometry.ts";
-import { EntityIdSchema } from "../model/ids.ts";
-import { moveGroup, withGroupMoved } from "../model/placement.ts";
+import type { GameState } from "#/model/game-state.ts";
+import { PointSchema } from "#/model/geometry.ts";
+import { EntityIdSchema } from "#/model/ids.ts";
+import { moveGroup, withGroupMoved } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model

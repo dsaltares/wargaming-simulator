@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decideCleanup, factoryWorktree, pickBranchPr, prBranch } from "../src/cleanup.ts";
-import type { OrcaWorktree } from "../src/orca.ts";
+import { decideCleanup, factoryWorktree, pickBranchPr, prBranch } from "#/cleanup.ts";
+import type { OrcaWorktree } from "#/orca.ts";
 import { pr } from "./helpers.ts";
 
 const worktree = (name: string): OrcaWorktree => ({
