@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./*": "./src/*"
+    "./*": "./src/*",
+    "./test/*": "./test/*"
   },
   "scripts": {
     "typecheck": "tsc -b tsconfig.json test/tsconfig.json",

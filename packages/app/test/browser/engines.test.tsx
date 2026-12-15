@@ -1,5 +1,6 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -10,18 +11,6 @@ import { canvasElement, mountedCamera, pixelOf, wheelAt } from "./view-helpers.t
 
 const TOLERANCE_MM = 2;
 const HOLD_MS = 500;
-
-/** Facings whose unrounded sine or cosine, scaled by 10⁹, lies within 10⁻⁴ of a k + 0.5. */
-function facingsNearMidpoint(): number[] {
-  const nearMidpoint = (value: number) => {
-    const scaled = value * 1e9;
-    return Math.abs(scaled - Math.floor(scaled) - 0.5) < 1e-4;
-  };
-  return Array.from({ length: 3600 }, (_, facing) => facing).filter((facing) => {
-    const radians = (facing * Math.PI) / 1800;
-    return nearMidpoint(Math.sin(radians)) || nearMidpoint(Math.cos(radians));
-  });
-}
 
 function hold(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

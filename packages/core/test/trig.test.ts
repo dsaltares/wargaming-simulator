@@ -1,21 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cosF, sinF } from "../src/model/trig.ts";
+import { facingsNearMidpoint } from "./trig-margin.ts";
 
 const FACINGS = Array.from({ length: 3600 }, (_, facing) => facing);
-
-function distanceToMidpoint(scaled: number): number {
-  return Math.abs(scaled - Math.floor(scaled) - 0.5);
-}
-
-/** Facings whose unrounded sine or cosine, scaled by 10⁹, lies within 10⁻⁴ of a k + 0.5. */
-function facingsNearMidpoint(): number[] {
-  return FACINGS.filter((facing) => {
-    const radians = (facing * Math.PI) / 1800;
-    return [Math.sin(radians), Math.cos(radians)].some(
-      (value) => distanceToMidpoint(value * 1e9) < 1e-4,
-    );
-  });
-}
 
 describe("deterministic sine and cosine of facings", () => {
   it("[state.trig#exact] gives exact values at notable facings, with no -0", () => {
