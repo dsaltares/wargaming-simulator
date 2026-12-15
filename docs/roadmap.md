@@ -32,7 +32,7 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Walking skeleton: a 3D table.** One command opens a 3D table of a given size (e.g. 6 × 4
+- **Walking skeleton: a 3D table** (`table-walking-skeleton`). One command opens a 3D table of a given size (e.g. 6 × 4
   ft) that you can orbit, pan and zoom, and one generic stand you can drag across it. The same
   build runs as a Docker image.
   - Decides the stack, the package layout (core / renderer / app / server) and how
@@ -43,7 +43,8 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 - **Units and formations.** A game-agnostic unit model covering single stands, ranked
   regiments and multi-model elements. You can place, select, move and rotate them, and they
-  can't overlap.
+  can't overlap. Adds round and oval bases, and formations (ranks and files, skirmish
+  coherency). Decides whether a stand can exist outside a unit.
 - **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
   game decides which (Triumph! measures in base widths).
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
