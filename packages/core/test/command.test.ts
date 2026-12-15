@@ -1,0 +1,99 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { decodeJson, encodeJson } from "../src/codec.ts";
+import {
+  type Command,
+  type CommandArgs,
+  CommandSchema,
+  type CommandType,
+} from "../src/commands/command.ts";
+import { StandMoveSchema } from "../src/commands/stand-move.ts";
+
+const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
+
+/** The error decoding the text as a command gives, or undefined if it decodes. */
+function decodeError(text: string) {
+  const result = decodeJson(CommandSchema, text);
+  return result.ok ? undefined : result.error;
+}
+
+describe("command model", () => {
+  it("[state.command-model#example] encodes a move command as the exact JSON text", () => {
+    const command: Command = {
+      type: "stand.move",
+      args: { standId: STAND_ID, to: { x: 300, y: -200 } },
+    };
+
+    expect(encodeJson(CommandSchema, command)).toBe(
+      '{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}',
+    );
+  });
+
+  it("[state.command-model#args-by-type] rejects stand.move args without to, at args.to", () => {
+    expect(decodeError('{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT"}}')).toEqual(
+      { code: "invalid-shape", path: "args.to", message: expect.stringMatching(/./) },
+    );
+  });
+
+  it("rejects an unknown args field at its path", () => {
+    expect(
+      decodeError(
+        '{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":1,"y":2},"from":{"x":0,"y":0}}}',
+      ),
+    ).toEqual({ code: "invalid-shape", path: "args.from", message: expect.stringMatching(/./) });
+  });
+
+  it("types commands from the schema", () => {
+    expectTypeOf<CommandType>().toEqualTypeOf<"stand.move">();
+    expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
+      standId: string;
+      to: { x: number; y: number };
+    }>();
+    expect(StandMoveSchema.shape.type.value).toBe("stand.move");
+  });
+});
+
+describe("decoding commands", () => {
+  it("[state.decode#not-json] fails with invalid-json on text that is not JSON", () => {
+    expect(decodeError('{"type": "stand.move",')).toEqual({
+      code: "invalid-json",
+      path: "",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.decode#wrong-shape] fails with invalid-shape at args.to.x for a string coordinate", () => {
+    expect(
+      decodeError(
+        '{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":"10","y":0}}}',
+      ),
+    ).toEqual({ code: "invalid-shape", path: "args.to.x", message: expect.stringMatching(/./) });
+  });
+
+  it("[state.decode#unknown-type] fails with invalid-shape at type for an unknown command", () => {
+    expect(decodeError('{"type":"stand.fly","args":{}}')).toEqual({
+      code: "invalid-shape",
+      path: "type",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.decode#valid] decodes a stand.move of the stand to (10, -5)", () => {
+    const result = decodeJson(
+      CommandSchema,
+      '{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":10,"y":-5}}}',
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: { type: "stand.move", args: { standId: STAND_ID, to: { x: 10, y: -5 } } },
+    });
+  });
+
+  it("fails with invalid-shape for an overflowing number", () => {
+    expect(
+      decodeError(
+        '{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":1e999,"y":0}}}',
+      ),
+    ).toEqual({ code: "invalid-shape", path: "args.to.x", message: expect.stringMatching(/./) });
+  });
+});

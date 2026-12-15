@@ -1,0 +1,13 @@
+// All JSON goes through Zod (design §2, §8): `encodeJson` and `decodeJson` in
+// packages/core/src/codec.ts are the only way in or out. This rejects any `.json(...)` call
+// (`Response.json()`, Hono's `c.json` and `c.req.json()`); the `JSON` global is denied by
+// noRestrictedGlobals in the same override. Applied to packages/{core,app,server}/** by
+// biome.json, excluding codec.ts.
+language js
+
+or {
+  `$object.json($args)`,
+  `$object?.json($args)`
+} as $call where {
+  register_diagnostic(span=$call, message="Use encodeJson/decodeJson from @wargaming/core/codec.ts: all JSON goes through a Zod schema, never .json().")
+}
