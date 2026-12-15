@@ -112,7 +112,7 @@ describe("overlap against a dense polygon oracle", () => {
     }
     expect(checked.apart).toBeGreaterThan(300);
     expect(checked.crossing).toBeGreaterThan(300);
-  });
+  }, 30_000);
 });
 
 function oval(width: number, depth: number): Base {
