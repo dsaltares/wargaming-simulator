@@ -34,6 +34,15 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
+      # Browser tests need Chromium, Firefox and WebKit (design §9); the cache is keyed on the
+      # lockfile, which pins the Playwright version and so the browser builds.
+      - if: matrix.task == 'test'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+      - if: matrix.task == 'test'
+        run: yarn playwright install --with-deps chromium firefox webkit
       - run: yarn ${{ matrix.task }}
       - if: always() && matrix.task == 'test'
         uses: actions/upload-artifact@v4
@@ -41,6 +50,28 @@ jobs:
           name: test-reports
           path: reports/tests/
           if-no-files-found: ignore
+
+  # The production image builds, starts and reports healthy (design §6, §9).
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t wargaming-simulator .
+      - run: docker run -d --name wargaming-simulator -p 8080:8080 wargaming-simulator
+      - name: Wait for /api/health
+        run: |
+          for _ in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/health)" = "200" ]; then
+              echo "healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "/api/health did not return 200 within 60 s"
+          docker logs wargaming-simulator
+          exit 1
+      - if: always()
+        run: docker rm -f wargaming-simulator
 
   # Traceability and protected paths. Fails, and labels the PR needs-human, when a human must
   # merge it (protected paths, spec PRs).
