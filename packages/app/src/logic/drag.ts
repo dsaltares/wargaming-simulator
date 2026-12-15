@@ -1,41 +1,56 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
-import { clampStandPosition } from "@wargaming/core/model/clamp.ts";
+import { roundMm } from "@wargaming/core/model/clamp.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { moveGroup } from "@wargaming/core/model/placement.ts";
+import { reduceSelection, type Selection, type SelectionEvent } from "./selection.ts";
 
-/** A stand drag, as plain view state: never part of the game state. */
+/** A drag of the selection, as plain view state: never part of the game state. */
 export type DragState =
   | { kind: "idle" }
   | {
       kind: "dragging";
-      standId: EntityId;
-      /** The grabbed table point minus the stand's centre, in mm. */
+      /** The dragged group: the grabbed stand first, then the rest of the selection. */
+      standIds: readonly EntityId[];
+      /** The grabbed table point minus the grabbed stand's centre, in mm. */
       offset: PlanePoint;
-      /** The stand's centre when the drag started. */
+      /** The grabbed stand's centre when the drag started. */
       start: Point;
-      /** Where the stand is drawn: what the stand.move command would produce. */
-      preview: Point;
+      /** How far the group is drawn from where it started: what the move command would give. */
+      delta: Point;
+      /** The press that started the drag, given to the selection once the group moves. */
+      grab: Extract<SelectionEvent, { type: "grabbed" }>;
+      /** Whether the selection has taken the group yet. */
+      selected: boolean;
     };
 
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type DragEvent =
-  | { type: "press"; standId: EntityId; point: PlanePoint }
+  | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean }
   | { type: "move"; point: PlanePoint }
   | { type: "release" }
   | { type: "cancel" };
 
-export type DragResult = { state: DragState; command?: Command };
+/** The next state, the command to dispatch on a release, and the selection change to apply. */
+export type DragResult = { state: DragState; command?: Command; select?: SelectionEvent };
 
 export const IDLE_DRAG: DragState = { kind: "idle" };
 
-/** Decides the next drag state and, on a release that moved the stand, the command to dispatch. */
-export function reduceDrag(state: DragState, event: DragEvent, game: GameState): DragResult {
+const NO_DELTA: Point = { x: 0, y: 0 };
+
+/** Decides the next drag state and, on a release that moved the group, the command to dispatch. */
+export function reduceDrag(
+  state: DragState,
+  event: DragEvent,
+  game: GameState,
+  selection: Selection,
+): DragResult {
   switch (event.type) {
     case "press":
-      return { state: state.kind === "idle" ? startDrag(event.standId, event.point, game) : state };
+      return { state: state.kind === "idle" ? startDrag(event, game, selection) : state };
     case "move":
-      return { state: moveDrag(state, event.point, game) };
+      return moveDrag(state, event.point, game);
     case "release":
       return releaseDrag(state);
     case "cancel":
@@ -44,58 +59,86 @@ export function reduceDrag(state: DragState, event: DragEvent, game: GameState):
   }
 }
 
-/** Where to draw the stand: the drag preview while it is dragged, else its game position. */
+/** Where to draw a stand: moved by the drag's delta if it is in the dragged group. */
 export function drawnPosition(state: DragState, stand: Stand): Point {
-  return state.kind === "dragging" && state.standId === stand.id ? state.preview : stand.position;
+  if (state.kind !== "dragging" || !state.standIds.includes(stand.id)) {
+    return stand.position;
+  }
+  return { x: stand.position.x + state.delta.x, y: stand.position.y + state.delta.y };
 }
 
 // req: drag.move
-function startDrag(standId: EntityId, point: PlanePoint, game: GameState): DragState {
+function startDrag(
+  event: Extract<DragEvent, { type: "press" }>,
+  game: GameState,
+  selection: Selection,
+): DragState {
+  const { standId, point, shift } = event;
   const stand = findStand(game, standId);
   if (stand === undefined) {
     return IDLE_DRAG;
   }
+  const grab = { type: "grabbed", standId, shift } as const;
+  const group = reduceSelection(selection, grab).filter((id) => id !== standId);
   const { position } = stand;
   return {
     kind: "dragging",
-    standId,
+    standIds: [standId, ...group],
     offset: { x: point.x - position.x, y: point.y - position.y },
     start: position,
-    preview: position,
+    delta: NO_DELTA,
+    grab,
+    selected: false,
   };
 }
 
-// req: drag.clamp
-function moveDrag(state: DragState, point: PlanePoint, game: GameState): DragState {
+// req: drag.clamp, drag.contact
+// The same moveGroup as the move commands, so the preview is exactly where they put the group.
+function moveDrag(state: DragState, point: PlanePoint, game: GameState): DragResult {
   if (state.kind === "idle") {
-    return state;
+    return { state };
   }
-  const stand = findStand(game, state.standId);
-  if (stand === undefined) {
-    return IDLE_DRAG;
+  if (!state.standIds.every((id) => findStand(game, id) !== undefined)) {
+    return { state: IDLE_DRAG };
   }
-  // The same clamp as the stand.move command, which also rounds to whole mm (Math.round), so
-  // the preview is exactly where the command will put the stand.
-  const target = { x: point.x - state.offset.x, y: point.y - state.offset.y };
-  return { ...state, preview: clampStandPosition(game.table, stand, target) };
+  const target = {
+    x: roundMm(point.x - state.offset.x - state.start.x),
+    y: roundMm(point.y - state.offset.y - state.start.y),
+  };
+  const delta = moveGroup(game, state.standIds, target);
+  const next = { ...state, delta };
+  // req: drag.move
+  // A press that hasn't moved the group yet may still be a click, which selects by itself.
+  if (state.selected || isZero(delta)) {
+    return { state: next };
+  }
+  return { state: { ...next, selected: true }, select: state.grab };
 }
 
 // req: drag.move
 // req: drag.cancel
 function releaseDrag(state: DragState): DragResult {
-  if (state.kind === "idle" || samePoint(state.preview, state.start)) {
+  if (state.kind === "idle" || isZero(state.delta)) {
     return { state: IDLE_DRAG };
   }
-  return {
-    state: IDLE_DRAG,
-    command: { type: "stand.move", args: { standId: state.standId, to: state.preview } },
-  };
+  return { state: IDLE_DRAG, command: moveCommand(state.standIds, state.start, state.delta) };
+}
+
+function moveCommand(standIds: readonly EntityId[], start: Point, delta: Point): Command {
+  const [standId] = standIds;
+  if (standId !== undefined && standIds.length === 1) {
+    return {
+      type: "stand.move",
+      args: { standId, to: { x: start.x + delta.x, y: start.y + delta.y } },
+    };
+  }
+  return { type: "stands.move", args: { standIds: [...standIds], by: delta } };
 }
 
 function findStand(game: GameState, standId: EntityId): Stand | undefined {
   return game.stands.find(({ id }) => id === standId);
 }
 
-function samePoint(a: Point, b: Point): boolean {
-  return a.x === b.x && a.y === b.y;
+function isZero({ x, y }: Point): boolean {
+  return x === 0 && y === 0;
 }

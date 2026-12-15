@@ -3,7 +3,13 @@ import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { type Camera, type Object3D, Plane, Raycaster, type Scene, Vector2, Vector3 } from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "../logic/camera-input.ts";
-import { type DragEvent, type DragState, IDLE_DRAG, reduceDrag } from "../logic/drag.ts";
+import {
+  type DragEvent,
+  type DragState,
+  drawnPosition,
+  IDLE_DRAG,
+  reduceDrag,
+} from "../logic/drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { toThree } from "./three-mapping.ts";
@@ -100,7 +106,7 @@ function viewPoint(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint | 
 }
 
 type DragController = {
-  press(point: ScreenPoint): boolean;
+  press(point: ScreenPoint, shift: boolean): boolean;
   move(point: ScreenPoint | null): void;
   release(): void;
   cancel(): void;
@@ -108,7 +114,7 @@ type DragController = {
   busy(): boolean;
 };
 
-type ControllerOptions = Omit<DragInputOptions, "camera" | "selection"> & {
+type ControllerOptions = Omit<DragInputOptions, "camera"> & {
   picker: Picker;
 };
 
@@ -151,21 +157,15 @@ function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
-// req: drag.move, drag.cursor, camera.edge-pan
-function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, invalidate, picker } = options;
-  let state: DragState = IDLE_DRAG;
-  let pointer: ScreenPoint | null = null;
+type GroupDrawer = {
+  /** Draws each listed stand where the drag state puts it. */
+  draw(standIds: readonly EntityId[], state: DragState): void;
+};
 
-  const setCursor = (cursor: Cursor) => {
-    canvas.style.cursor = cursor;
-  };
-  const hover = () => {
-    setCursor(pointer !== null && picker.standAt(pointer) !== null ? "grab" : "default");
-  };
-  // req: select.highlight
-  // The highlight is the stand group's sibling, so it is moved along with it.
-  const draw = (standId: EntityId, at: Point) => {
+// req: select.highlight
+// The highlight is the stand group's sibling, so it is moved along with it.
+function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => void): GroupDrawer {
+  const place = (standId: EntityId, at: Point) => {
     const [x, , z] = toThree(at);
     for (const prefix of [STAND_PREFIX, HIGHLIGHT_PREFIX]) {
       const position = scene.getObjectByName(`${prefix}${standId}`)?.position;
@@ -175,39 +175,81 @@ function createDragController(options: ControllerOptions): DragController {
       }
     }
   };
+  return {
+    draw(standIds, state) {
+      const listed = new Set(standIds);
+      for (const stand of store.getState().stands) {
+        if (listed.has(stand.id)) {
+          place(stand.id, drawnPosition(state, stand));
+        }
+      }
+    },
+  };
+}
+
+// req: drag.cursor
+function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
+  return pointer !== null && picker.standAt(pointer) !== null ? "grab" : "default";
+}
+
+// req: drag.move, drag.cursor, camera.edge-pan
+function createDragController(options: ControllerOptions): DragController {
+  const { canvas, scene, store, selection, invalidate, picker } = options;
+  const drawer = createGroupDrawer(scene, store, invalidate);
+  let state: DragState = IDLE_DRAG;
+  let pointer: ScreenPoint | null = null;
+  // Stepping back from a taken end can be costly: moves only mark the preview stale, and it
+  // runs once per frame (and once more on release, to end where the pointer last was).
+  let stale = false;
+
+  const setCursor = (cursor: Cursor) => {
+    canvas.style.cursor = cursor;
+  };
+  const hover = () => setCursor(hoverCursor(picker, pointer));
+  const reduce = (event: DragEvent) => {
+    const result = reduceDrag(state, event, store.getState(), selection.getSelection());
+    state = result.state;
+    if (result.select !== undefined) {
+      selection.dispatch(result.select);
+    }
+    return result;
+  };
+  // req: drag.clamp, drag.contact
   const follow = () => {
+    stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && point !== null) {
-      const next = reduceDrag(state, { type: "move", point }, store.getState()).state;
-      state = next;
-      if (next.kind === "dragging") {
-        draw(next.standId, next.preview);
+      reduce({ type: "move", point });
+      if (state.kind === "dragging") {
+        drawer.draw(state.standIds, state);
       }
     }
   };
   // req: drag.cancel
-  // A cancel, or a command that fails, leaves the stand drawn at the preview: put it back.
+  // A cancel, or a command that fails, leaves the group drawn at the preview: put it back.
   const end = (event: DragEvent) => {
     if (state.kind !== "dragging") {
       return;
     }
-    const { standId, start } = state;
-    const { state: next, command } = reduceDrag(state, event, store.getState());
-    state = next;
+    if (stale) {
+      follow();
+    }
+    const { standIds } = state;
+    const { command } = reduce(event);
     if (command === undefined || !store.dispatch(command).ok) {
-      draw(standId, start);
+      drawer.draw(standIds, IDLE_DRAG);
     }
     hover();
   };
   return {
-    press(point) {
+    press(point, shift) {
       pointer = point;
       const standId = picker.standAt(point);
       const grabbed = standId === null ? null : picker.tableAt(point);
       if (standId === null || grabbed === null) {
         return false;
       }
-      state = reduceDrag(state, { type: "press", standId, point: grabbed }, store.getState()).state;
+      reduce({ type: "press", standId, point: grabbed, shift });
       if (state.kind !== "dragging") {
         return false;
       }
@@ -216,10 +258,11 @@ function createDragController(options: ControllerOptions): DragController {
     },
     move(point) {
       pointer = point;
-      if (state.kind === "dragging") {
-        follow();
-      } else {
+      if (state.kind !== "dragging") {
         hover();
+      } else {
+        stale = true;
+        invalidate();
       }
     },
     release: () => end({ type: "release" }),
@@ -247,7 +290,7 @@ function listenToDrag(
       }
       const point = pointIn(canvas, event);
       click.press(point, event.shiftKey);
-      if (drag.press(point) && event.isTrusted) {
+      if (drag.press(point, event.shiftKey) && event.isTrusted) {
         // The release still arrives when it happens outside the view or the window.
         canvas.setPointerCapture(event.pointerId);
       }
