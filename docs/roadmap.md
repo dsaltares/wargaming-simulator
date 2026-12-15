@@ -41,12 +41,19 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Next: a solo sandbox
 
-- **Units and formations.** A game-agnostic unit model covering single stands, ranked
-  regiments and multi-model elements. You can place, select, move and rotate them, and they
-  can't overlap. Adds round and oval bases, and formations (ranks and files, skirmish
-  coherency). Decides whether a stand can exist outside a unit.
+Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
+possible, before regiments.
+
+- **Stands on the table.** Several stands; select, move and rotate them; round and oval bases;
+  stands can't overlap. No units yet. Rotation brings in the reviewed deterministic sin/cos
+  module in `core` that every later movement tool depends on.
 - **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
-  game decides which (Triumph! measures in base widths).
+  game decides which (Triumph! measures in base widths). Needs only bases and rotation, so it
+  can be specced and built alongside units.
+- **Units and formations.** A game-agnostic unit model: a top-level `units` list referencing
+  stands, with a tagged `formation` covering single stands, ranks and files (close order) and
+  skirmish (round bases, coherency). A unit moves and rotates as one block. Decides whether a
+  stand can exist outside a unit.
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
   and loads from one.
 
@@ -54,11 +61,14 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 **Wargame movement tools**
 - Regiment moves: advance, pivot, wheel (showing the distance wheeled), reform, and remove
-  stands or models.
+  stands or models. Geometry over the formation model, so it follows units.
 - A ghost of where a unit started, and the distance it moved.
 - Markers and table setup: objectives, deployment zones, status tokens, table size presets.
 - Dice: roll pools and keep a shared log.
-- Terrain: woods, hills, buildings and rivers as footprints, then line of sight.
+- Terrain: woods, hills, buildings and rivers as footprints, then line of sight (needs
+  terrain footprints and heights first).
+- Arcs and templates: a generic arc from a base edge may sit with measuring; game-specific
+  templates (blasts, breath weapons) come through data packs.
 
 **Local multiplayer**
 - Two sides on one screen: ownership of units, whose turn it is, a round counter, and a
