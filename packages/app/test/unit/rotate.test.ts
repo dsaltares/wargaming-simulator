@@ -11,7 +11,7 @@ import {
   type RotateState,
   reduceRotate,
   showsHandle,
-} from "../../src/logic/rotate.ts";
+} from "#/logic/rotate.ts";
 
 const STAND_ID = "stand-1";
 

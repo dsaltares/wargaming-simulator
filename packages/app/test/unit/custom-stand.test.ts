@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customBase, isValidSize, sizeFields } from "../../src/logic/custom-stand.ts";
+import { customBase, isValidSize, sizeFields } from "#/logic/custom-stand.ts";
 
 describe("custom stand sizes", () => {
   it("[add.custom#invalid] rejects 0, 12.5, 301 and an empty value", () => {

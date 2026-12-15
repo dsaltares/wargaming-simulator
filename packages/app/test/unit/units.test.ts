@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDistance, loadUnits, saveUnits, UNITS_STORAGE_KEY } from "../../src/logic/units.ts";
+import { formatDistance, loadUnits, saveUnits, UNITS_STORAGE_KEY } from "#/logic/units.ts";
 
 function storageWith(text: string | null): () => Pick<Storage, "getItem"> {
   return () => ({ getItem: (key) => (key === UNITS_STORAGE_KEY ? text : null) });

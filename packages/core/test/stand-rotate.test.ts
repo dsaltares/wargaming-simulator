@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand } from "../src/apply-command.ts";
-import type { Command } from "../src/commands/command.ts";
-import type { Base } from "../src/model/base.ts";
-import type { GameState } from "../src/model/game-state.ts";
-import { standsOverlap } from "../src/model/overlap.ts";
-import { createNewGame as newGame } from "../src/new-game.ts";
+import { applyCommand } from "#/apply-command.ts";
+import type { Command } from "#/commands/command.ts";
+import type { Base } from "#/model/base.ts";
+import type { GameState } from "#/model/game-state.ts";
+import { standsOverlap } from "#/model/overlap.ts";
+import { createNewGame as newGame } from "#/new-game.ts";
 import { okState, standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";

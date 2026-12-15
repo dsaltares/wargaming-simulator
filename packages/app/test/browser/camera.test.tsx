@@ -2,15 +2,15 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { CameraParams } from "../../src/logic/camera.ts";
-import { type CameraStore, createCameraStore } from "../../src/renderer/camera-store.ts";
-import { createMeasureStore } from "../../src/renderer/measure-store.ts";
-import { getScene } from "../../src/renderer/scene-access.ts";
-import { createSelectionStore } from "../../src/renderer/selection-store.ts";
-import { TableView } from "../../src/renderer/table-view.tsx";
-import { createUnitsStore } from "../../src/renderer/units-store.ts";
-import { App } from "../../src/shell/app.tsx";
-import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
+import type { CameraParams } from "#/logic/camera.ts";
+import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createMeasureStore } from "#/renderer/measure-store.ts";
+import { getScene } from "#/renderer/scene-access.ts";
+import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { TableView } from "#/renderer/table-view.tsx";
+import { createUnitsStore } from "#/renderer/units-store.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
 import {
   canvasElement,

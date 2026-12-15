@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { BaseSchema, FacingSchema } from "../model/base.ts";
-import { isOnTable } from "../model/clamp.ts";
-import { type GameState, type Stand, StandSchema } from "../model/game-state.ts";
-import { PointSchema } from "../model/geometry.ts";
-import { overlapsAnother } from "../model/overlap.ts";
+import { BaseSchema, FacingSchema } from "#/model/base.ts";
+import { isOnTable } from "#/model/clamp.ts";
+import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
+import { PointSchema } from "#/model/geometry.ts";
+import { overlapsAnother } from "#/model/overlap.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model

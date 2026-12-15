@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Base } from "../src/model/base.ts";
+import type { Base } from "#/model/base.ts";
 import {
   type Distance,
   footprintDistance,
   pointDistance,
   standDistance,
   standToPoint,
-} from "../src/model/distance.ts";
-import { type Footprint, footprint } from "../src/model/footprint.ts";
-import type { Stand } from "../src/model/game-state.ts";
-import type { PlanePoint } from "../src/model/geometry.ts";
+} from "#/model/distance.ts";
+import { type Footprint, footprint } from "#/model/footprint.ts";
+import type { Stand } from "#/model/game-state.ts";
+import type { PlanePoint } from "#/model/geometry.ts";
 import { oval, randomBase, randomInt, round, seededRandom } from "./random-stands.ts";
 import { standAt as stand } from "./states.ts";
 

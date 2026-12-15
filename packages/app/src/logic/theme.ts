@@ -1,4 +1,4 @@
-import type { ThemeChoice } from "../theme/theme-choice.ts";
+import type { ThemeChoice } from "#/theme/theme-choice.ts";
 
 export type Theme = "light" | "dark";
 

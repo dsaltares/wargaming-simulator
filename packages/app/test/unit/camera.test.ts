@@ -8,14 +8,14 @@ import {
   poseFromParams,
   stepCamera,
   zoomAt,
-} from "../../src/logic/camera.ts";
+} from "#/logic/camera.ts";
 import {
   type CameraEvent,
   type CameraInput,
   initialCameraInput,
   panDirection,
   reduceCameraInput,
-} from "../../src/logic/camera-input.ts";
+} from "#/logic/camera-input.ts";
 
 const TABLE = { width: 1829, depth: 1219 };
 const VIEW = { width: 1280, height: 720 };

@@ -6,4 +6,4 @@ const build = spawnSync("yarn build", { shell: true, stdio: "inherit" });
 if (build.status !== 0) {
   process.exit(build.status ?? 1);
 }
-await import("../src/main.ts");
+await import("#/main.ts");

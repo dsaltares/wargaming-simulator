@@ -1,6 +1,6 @@
-import type { CommandResult } from "../src/commands/command-result.ts";
-import type { Base } from "../src/model/base.ts";
-import type { GameState, Stand } from "../src/model/game-state.ts";
+import type { CommandResult } from "#/commands/command-result.ts";
+import type { Base } from "#/model/base.ts";
+import type { GameState, Stand } from "#/model/game-state.ts";
 
 export function standAt(id: string, base: Base, x: number, y = 0, facing = 0): Stand {
   return { id, base, position: { x, y }, facing };

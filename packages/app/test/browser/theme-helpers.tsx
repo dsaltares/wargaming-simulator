@@ -1,7 +1,7 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { App } from "../../src/shell/app.tsx";
-import type { ThemeChoice } from "../../src/theme/theme-choice.ts";
+import { App } from "#/shell/app.tsx";
+import type { ThemeChoice } from "#/theme/theme-choice.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {

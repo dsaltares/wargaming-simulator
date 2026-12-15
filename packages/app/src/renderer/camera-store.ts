@@ -1,4 +1,4 @@
-import type { CameraParams } from "../logic/camera.ts";
+import type { CameraParams } from "#/logic/camera.ts";
 
 /**
  * The camera's parameters: view state, kept apart from the game state (design §2a). The camera

@@ -2,6 +2,10 @@
   "name": "@wargaming/factory",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#test/*": "./test/*"
+  },
   "bin": "./src/cli.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

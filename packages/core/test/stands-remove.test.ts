@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand } from "../src/apply-command.ts";
-import { encodeJson } from "../src/codec.ts";
-import type { Command } from "../src/commands/command.ts";
-import type { CommandResult } from "../src/commands/command-result.ts";
-import type { Base } from "../src/model/base.ts";
-import { GameStateSchema } from "../src/model/game-state.ts";
-import { createNewGame } from "../src/new-game.ts";
+import { applyCommand } from "#/apply-command.ts";
+import { encodeJson } from "#/codec.ts";
+import type { Command } from "#/commands/command.ts";
+import type { CommandResult } from "#/commands/command-result.ts";
+import type { Base } from "#/model/base.ts";
+import { GameStateSchema } from "#/model/game-state.ts";
+import { createNewGame } from "#/new-game.ts";
 import { okState, standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";

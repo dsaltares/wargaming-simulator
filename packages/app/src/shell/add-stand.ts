@@ -3,8 +3,8 @@ import type { Base } from "@wargaming/core/model/base.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
 import { findFreeSpot } from "@wargaming/core/model/placement.ts";
 import { nanoid } from "nanoid";
-import type { CameraStore } from "../renderer/camera-store.ts";
-import type { SelectionStore } from "../renderer/selection-store.ts";
+import type { CameraStore } from "#/renderer/camera-store.ts";
+import type { SelectionStore } from "#/renderer/selection-store.ts";
 
 export const NO_FREE_SPACE_MESSAGE = "No free space on the table for this stand.";
 

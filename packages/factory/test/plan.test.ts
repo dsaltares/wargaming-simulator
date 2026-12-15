@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PrState, planTick, readyTickets } from "../src/plan.ts";
+import { type PrState, planTick, readyTickets } from "#/plan.ts";
 import { config, epic, issue, pr, ticket } from "./helpers.ts";
 
 const t2 = ticket(2, { implements: ["a.b"], scenarios: ["a.b#c"] }, { title: "First thing" });

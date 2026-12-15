@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { decodeJson, encodeJson } from "../src/codec.ts";
-import { CommandSchema } from "../src/commands/command.ts";
-import { GameStateSchema } from "../src/model/game-state.ts";
-import { createNewGame } from "../src/new-game.ts";
+import { decodeJson, encodeJson } from "#/codec.ts";
+import { CommandSchema } from "#/commands/command.ts";
+import { GameStateSchema } from "#/model/game-state.ts";
+import { createNewGame } from "#/new-game.ts";
 
 const FIXED_ID = "V1StGXR8_Z5jdHi6B-myT";
 const DEFAULT_GAME_JSON =

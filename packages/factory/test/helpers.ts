@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { DEFAULT_CONFIG, type FactoryConfig } from "../src/config.ts";
-import type { Epic, Ticket } from "../src/epic.ts";
-import type { Issue, PullRequest } from "../src/github.ts";
-import { testNameIds } from "../src/ids.ts";
-import type { TestCase } from "../src/reports.ts";
-import { loadSpecRepo, type SpecRepo } from "../src/specs.ts";
-import { parseTicket } from "../src/tickets.ts";
+import { DEFAULT_CONFIG, type FactoryConfig } from "#/config.ts";
+import type { Epic, Ticket } from "#/epic.ts";
+import type { Issue, PullRequest } from "#/github.ts";
+import { testNameIds } from "#/ids.ts";
+import type { TestCase } from "#/reports.ts";
+import { loadSpecRepo, type SpecRepo } from "#/specs.ts";
+import { parseTicket } from "#/tickets.ts";
 
 /** Writes `files` (repo-relative path → content) into a fresh temp repo and parses it. */
 export function specRepo(files: Record<string, string>): SpecRepo {

@@ -1,4 +1,4 @@
-import type { Theme } from "../logic/theme.ts";
+import type { Theme } from "#/logic/theme.ts";
 
 // req: theme.scene, measure.ruler
 /** The theme the page shows: the `dark` class on <html>, which the theme provider keeps. */

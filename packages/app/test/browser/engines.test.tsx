@@ -4,9 +4,9 @@ import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { createCameraStore } from "../../src/renderer/camera-store.ts";
-import { App } from "../../src/shell/app.tsx";
-import { createAppStore } from "../../src/shell/app-store.ts";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import { App } from "#/shell/app.tsx";
+import { createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, mountedCamera, pixelOf, wheelAt } from "./view-helpers.ts";
 

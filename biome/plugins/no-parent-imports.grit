@@ -1,0 +1,17 @@
+// Imports never climb directories: `../` paths break on every move and hide which package
+// root a file depends on. Each package maps `#/*` to src/ and `#test/*` to test/ in its
+// package.json "imports". Applied to every TypeScript file by biome.json.
+language js
+
+or {
+  JsModuleSource(),
+  JsImportCallExpression(arguments=contains JsStringLiteralExpression() as $argument) where {
+    $argument <: r"[\"']\.\./.*"
+  }
+} as $source where {
+  $source <: or {
+    r"[\"']\.\./.*",
+    JsImportCallExpression()
+  },
+  register_diagnostic(span=$source, message="No parent-relative imports: use the package's #/ alias for src/ (or #test/ for test/) instead of ../.")
+}

@@ -2,6 +2,10 @@
   "name": "@wargaming/core",
   "private": true,
   "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#test/*": "./test/*"
+  },
   "exports": {
     "./*": "./src/*",
     "./test/*": "./test/*"

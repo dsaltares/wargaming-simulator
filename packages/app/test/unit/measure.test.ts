@@ -11,7 +11,7 @@ import {
   resolveRange,
   resolveRuler,
   shownLabel,
-} from "../../src/logic/measure.ts";
+} from "#/logic/measure.ts";
 
 const GAME: GameState = { table: { width: 1829, depth: 1219 }, stands: [] } as GameState;
 

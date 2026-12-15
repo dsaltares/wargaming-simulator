@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Command } from "../src/commands/command.ts";
-import { createGameStore } from "../src/game-store.ts";
-import { createNewGame } from "../src/new-game.ts";
+import type { Command } from "#/commands/command.ts";
+import { createGameStore } from "#/game-store.ts";
+import { createNewGame } from "#/new-game.ts";
 
 const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
 

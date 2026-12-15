@@ -1,7 +1,7 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { FIELD_OF_VIEW } from "../logic/camera.ts";
+import { FIELD_OF_VIEW } from "#/logic/camera.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";

@@ -1,7 +1,7 @@
 import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
-import { getViewCamera } from "../../src/renderer/scene-access.ts";
+import { getViewCamera } from "#/renderer/scene-access.ts";
 
 export type ScreenPoint = { x: number; y: number };
 

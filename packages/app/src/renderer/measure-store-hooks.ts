@@ -10,7 +10,7 @@ import {
   shownRange,
   shownRuler,
   type Tool,
-} from "../logic/measure.ts";
+} from "#/logic/measure.ts";
 import type { MeasureStore } from "./measure-store.ts";
 
 // req: measure.mode

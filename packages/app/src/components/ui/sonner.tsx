@@ -1,7 +1,7 @@
 // Vendored from shadcn/ui (new-york), adapted to the repository's lint rules and theme provider.
 import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
-import { useTheme } from "../../theme/theme-provider.tsx";
+import { useTheme } from "#/theme/theme-provider.tsx";
 
 const POPOVER_COLOURS = {
   "--normal-bg": "var(--popover)",

@@ -1,7 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Scene } from "three";
-import type { ScreenPoint, TablePoint } from "../logic/camera-input.ts";
+import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
 import {
   drawnFacing,
   handleCentre,
@@ -10,7 +10,7 @@ import {
   type RotateState,
   reduceRotate,
   showsHandle,
-} from "../logic/rotate.ts";
+} from "#/logic/rotate.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { GameStateSchema } from "../src/model/game-state.ts";
-import { EntityIdSchema } from "../src/model/ids.ts";
-import { createNewGame } from "../src/new-game.ts";
+import { GameStateSchema } from "#/model/game-state.ts";
+import { EntityIdSchema } from "#/model/ids.ts";
+import { createNewGame } from "#/new-game.ts";
 
 const FIXED_ID = "V1StGXR8_Z5jdHi6B-myT";
 

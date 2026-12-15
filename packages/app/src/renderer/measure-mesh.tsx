@@ -2,7 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute, PlaneGeometry } from "three";
-import type { RangeRing, RulerEnds } from "../logic/measure.ts";
+import type { RangeRing, RulerEnds } from "#/logic/measure.ts";
 import { MEASURE_COLOUR } from "./colours.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import { useRange, useRuler } from "./measure-store-hooks.ts";

@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import { isDeleteKey } from "../logic/delete-selected.ts";
-import { turnForKey } from "../logic/turn-keys.ts";
+import { isDeleteKey } from "#/logic/delete-selected.ts";
+import { turnForKey } from "#/logic/turn-keys.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 import { deleteSelected, type SelectionStore } from "./selection-store.ts";
 

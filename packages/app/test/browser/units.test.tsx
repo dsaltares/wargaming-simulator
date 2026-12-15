@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { UNITS_STORAGE_KEY, type Units } from "../../src/logic/units.ts";
-import { App } from "../../src/shell/app.tsx";
+import { UNITS_STORAGE_KEY, type Units } from "#/logic/units.ts";
+import { App } from "#/shell/app.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 
 const LABELS: Record<Units, string> = { in: "Inches", cm: "Centimetres" };

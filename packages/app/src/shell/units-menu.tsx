@@ -1,14 +1,14 @@
-import { Button } from "../components/ui/button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu.tsx";
-import { type Units, UnitsSchema } from "../logic/units.ts";
-import type { UnitsStore } from "../renderer/units-store.ts";
-import { useUnits } from "../renderer/units-store-hooks.ts";
+} from "#/components/ui/dropdown-menu.tsx";
+import { type Units, UnitsSchema } from "#/logic/units.ts";
+import type { UnitsStore } from "#/renderer/units-store.ts";
+import { useUnits } from "#/renderer/units-store-hooks.ts";
 
 const LABELS: Record<Units, string> = { in: "Inches", cm: "Centimetres" };
 

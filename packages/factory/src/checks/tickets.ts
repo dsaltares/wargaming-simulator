@@ -1,8 +1,8 @@
-import type { FactoryConfig } from "../config.ts";
-import { type Epic, findCycle, type Ticket } from "../epic.ts";
-import { requirementOf } from "../ids.ts";
-import { type CheckResult, type Finding, outcomeOf } from "../result.ts";
-import { changeRequirements, findChange, type SpecRepo } from "../specs.ts";
+import type { FactoryConfig } from "#/config.ts";
+import { type Epic, findCycle, type Ticket } from "#/epic.ts";
+import { requirementOf } from "#/ids.ts";
+import { type CheckResult, type Finding, outcomeOf } from "#/result.ts";
+import { changeRequirements, findChange, type SpecRepo } from "#/specs.ts";
 
 // The mechanical half of the ticket gate, run after `/breakdown` creates an epic.
 

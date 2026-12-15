@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { THEME_STORAGE_KEY } from "../../src/theme/theme-choice.ts";
+import { THEME_STORAGE_KEY } from "#/theme/theme-choice.ts";
 import {
   chooseTheme,
   emulateOs,

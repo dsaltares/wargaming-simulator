@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { parsePort } from "../src/config.ts";
+import { parsePort } from "#/config.ts";
 import { runToExit, startServer, stopServer } from "./support/spawn-server.ts";
 
 let running: ChildProcess | undefined;

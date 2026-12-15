@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PointSchema, tableCorners } from "../src/model/geometry.ts";
+import { PointSchema, tableCorners } from "#/model/geometry.ts";
 
 describe("table coordinates", () => {
   it("[state.coords#corners] puts a 1829 × 1219 mm table's corners at ±914.5, ±609.5", () => {

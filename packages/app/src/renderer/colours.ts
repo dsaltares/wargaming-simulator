@@ -1,4 +1,4 @@
-import type { Theme } from "../logic/theme.ts";
+import type { Theme } from "#/logic/theme.ts";
 
 // req: table.render
 export const TABLE_COLOUR = "#4a7a46";

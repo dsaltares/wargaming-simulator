@@ -1,5 +1,5 @@
 import { CylinderGeometry, SphereGeometry } from "three";
-import { HANDLE_REACH } from "../logic/rotate.ts";
+import { HANDLE_REACH } from "#/logic/rotate.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
 
 // req: rotate.handle

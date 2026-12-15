@@ -9,8 +9,8 @@ import {
   drawnPosition,
   IDLE_DRAG,
   reduceDrag,
-} from "../../src/logic/drag.ts";
-import { NOTHING_SELECTED, reduceSelection, type Selection } from "../../src/logic/selection.ts";
+} from "#/logic/drag.ts";
+import { NOTHING_SELECTED, reduceSelection, type Selection } from "#/logic/selection.ts";
 
 const STAND_ID = "stand-1";
 

@@ -2,14 +2,14 @@ import type { CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { LineLoop, Vector3 } from "three";
-import type { CameraParams } from "../logic/camera.ts";
-import { type Measurement, type RulerEnds, shownRuler, type Tool } from "../logic/measure.ts";
-import type { Selection } from "../logic/selection.ts";
-import type { CameraStore } from "../renderer/camera-store.ts";
-import { MEASURE_RING_NAME } from "../renderer/measure-mesh.tsx";
-import type { MeasureStore } from "../renderer/measure-store.ts";
-import { getScene } from "../renderer/scene-access.ts";
-import type { SelectionStore } from "../renderer/selection-store.ts";
+import type { CameraParams } from "#/logic/camera.ts";
+import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
+import type { Selection } from "#/logic/selection.ts";
+import type { CameraStore } from "#/renderer/camera-store.ts";
+import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
+import type { MeasureStore } from "#/renderer/measure-store.ts";
+import { getScene } from "#/renderer/scene-access.ts";
+import type { SelectionStore } from "#/renderer/selection-store.ts";
 import type { AppStore } from "./app-store.ts";
 
 /** Access for the production e2e test, installed in every build (design §4). */

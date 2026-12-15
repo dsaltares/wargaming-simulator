@@ -4,10 +4,10 @@ import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { RulerEnds } from "../../src/logic/measure.ts";
-import { getScene } from "../../src/renderer/scene-access.ts";
-import { App } from "../../src/shell/app.tsx";
-import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
+import type { RulerEnds } from "#/logic/measure.ts";
+import { getScene } from "#/renderer/scene-access.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import {
   A,
   B,

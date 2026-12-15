@@ -1,4 +1,4 @@
-import type { Tool } from "../logic/measure.ts";
+import type { Tool } from "#/logic/measure.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 import type { MeasureStore } from "./measure-store.ts";
 

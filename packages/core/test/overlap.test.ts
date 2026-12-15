@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand } from "../src/apply-command.ts";
-import type { CommandResult } from "../src/commands/command-result.ts";
-import type { Base } from "../src/model/base.ts";
-import { type Footprint, footprint } from "../src/model/footprint.ts";
-import type { GameState, Stand } from "../src/model/game-state.ts";
-import type { PlanePoint } from "../src/model/geometry.ts";
-import { footprintsOverlap, standsOverlap } from "../src/model/overlap.ts";
+import { applyCommand } from "#/apply-command.ts";
+import type { CommandResult } from "#/commands/command-result.ts";
+import type { Base } from "#/model/base.ts";
+import { type Footprint, footprint } from "#/model/footprint.ts";
+import type { GameState, Stand } from "#/model/game-state.ts";
+import type { PlanePoint } from "#/model/geometry.ts";
+import { footprintsOverlap, standsOverlap } from "#/model/overlap.ts";
 import { oval, randomBase, randomInt, round, seededRandom } from "./random-stands.ts";
 import { standAt as stand, tableWith as table } from "./states.ts";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDeleteKey, removeSelected } from "../../src/logic/delete-selected.ts";
+import { isDeleteKey, removeSelected } from "#/logic/delete-selected.ts";
 
 describe("removeSelected", () => {
   it("[delete.selected#button] one stands.remove names every selected stand", () => {

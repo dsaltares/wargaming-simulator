@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cosF, sinF } from "../src/model/trig.ts";
+import { cosF, sinF } from "#/model/trig.ts";
 import { facingsNearMidpoint } from "./trig-margin.ts";
 
 const FACINGS = Array.from({ length: 3600 }, (_, facing) => facing);
