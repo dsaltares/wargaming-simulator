@@ -58,6 +58,9 @@ export function TableView({ store }: TableViewProps) {
       </div>
     );
   }
+  // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
+  // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
+  // costs nothing, which matters under software WebGL and on battery.
   // A fixed framing of the table until the camera input edge owns the camera.
   const placeCamera = ({ camera, size }: RootState) => {
     applyPose(camera, poseFromParams(initialCamera(store.getState().table, size)));
@@ -65,6 +68,7 @@ export function TableView({ store }: TableViewProps) {
   return (
     <Canvas
       camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
+      frameloop="demand"
       events={noEvents}
       onCreated={placeCamera}
     >
