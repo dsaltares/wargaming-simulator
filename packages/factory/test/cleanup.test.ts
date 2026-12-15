@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideCleanup, factoryWorktree, pickBranchPr } from "../src/cleanup.ts";
+import { decideCleanup, factoryWorktree, pickBranchPr, prBranch } from "../src/cleanup.ts";
 import type { OrcaWorktree } from "../src/orca.ts";
 import { pr } from "./helpers.ts";
 
@@ -53,5 +53,19 @@ describe("pickBranchPr", () => {
     expect(pickBranchPr([pr(2, { state: "closed" }), pr(1, { state: "merged" })])?.number).toBe(1);
     expect(pickBranchPr([pr(2, { state: "open" })])?.number).toBe(2);
     expect(pickBranchPr([])).toBeUndefined();
+  });
+});
+
+describe("prBranch", () => {
+  it("[tick.cleanup#reviewer-pr] looks for a reviewer's PR on its ticket's branch", () => {
+    const ticketBranch = () => "ticket/7-add-stand";
+    const reviewer = { ...worktree("reviewer-issue-7"), branch: "reviewer-issue-7" };
+    const implementer = { ...worktree("issue-7"), branch: "ticket/7-add-stand-renamed" };
+    expect(prBranch(reviewer, { kind: "review", issue: 7 }, ticketBranch)).toBe(
+      "ticket/7-add-stand",
+    );
+    expect(prBranch(implementer, { kind: "ticket", issue: 7 }, ticketBranch)).toBe(
+      "ticket/7-add-stand-renamed",
+    );
   });
 });

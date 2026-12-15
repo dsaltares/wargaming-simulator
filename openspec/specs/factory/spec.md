@@ -200,7 +200,7 @@ implementers and `reviewer-issue-<issue>` for reviewers), and SHALL remove one o
 is merged and no agent in it is `working`, `blocked` or `waiting`; otherwise it keeps the
 worktree and says why. When a
 worktree's PR is not linked, it SHALL use the branch's merged PR if there is one, else the most
-recent.
+recent; for a reviewer worktree that branch is its ticket's branch.
 
 #### Scenario: [tick.cleanup#names] Only factory worktrees
 - **WHEN** worktrees are named `issue-12`, `reviewer-issue-27`, `main`, `break-down-table` and
@@ -226,6 +226,12 @@ recent.
 - **WHEN** a branch has PR #2 closed and PR #1 merged
 - **THEN** cleanup uses PR #1
 - **AND** for a branch with only PR #2 open, it uses PR #2
+
+#### Scenario: [tick.cleanup#reviewer-pr] A reviewer's PR is on its ticket's branch
+- **GIVEN** worktree `reviewer-issue-7` on branch `reviewer-issue-7`, with no linked PR
+- **WHEN** cleanup looks for its PR
+- **THEN** it looks on ticket 7's branch, `ticket/7-<slug>`
+- **AND** for `issue-7` it looks on the worktree's own branch
 
 ### Requirement: [trace.tests] Tests carry scenario IDs at the start of their name
 The factory SHALL read jest-compatible JSON test reports and SHALL count a test as carrying an

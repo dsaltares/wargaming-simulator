@@ -7,12 +7,19 @@ import { checkEpic } from "./checks/epic.ts";
 import { checkPr, type PrInput, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
 import { checkTickets } from "./checks/tickets.ts";
-import { type CleanupDecision, decideCleanup, factoryWorktree, pickBranchPr } from "./cleanup.ts";
+import {
+  type CleanupDecision,
+  decideCleanup,
+  type FactoryWorktree,
+  factoryWorktree,
+  pickBranchPr,
+  prBranch,
+} from "./cleanup.ts";
 import { type FactoryConfig, loadConfig } from "./config.ts";
 import { loadEpic } from "./epic.ts";
 import { GhCli, type GitHub, type PullRequest } from "./github.ts";
 import { type Orca, OrcaCli, type OrcaWorktree } from "./orca.ts";
-import { type PrState, planTick, prForTicket, readyTickets } from "./plan.ts";
+import { branchFor, type PrState, planTick, prForTicket, readyTickets } from "./plan.ts";
 import { readReports, type TestCase } from "./reports.ts";
 import {
   CannotRun,
@@ -291,11 +298,17 @@ function cmdEscalate(ctx: Context, target: string, why: string): number {
 }
 
 /** The PR a factory worktree belongs to: its linked PR, else its branch's. */
-function factoryPr(gh: GitHub, worktree: OrcaWorktree): PullRequest | undefined {
+function factoryPr(
+  ctx: Context,
+  gh: GitHub,
+  worktree: OrcaWorktree,
+  factory: FactoryWorktree,
+): PullRequest | undefined {
   if (worktree.linkedPr !== null) {
     return gh.pullRequest(worktree.linkedPr);
   }
-  return worktree.branch ? pickBranchPr(gh.pullRequestsForBranch(worktree.branch)) : undefined;
+  const branch = prBranch(worktree, factory, () => branchFor(ctx.config, gh.issue(factory.issue)));
+  return branch ? pickBranchPr(gh.pullRequestsForBranch(branch)) : undefined;
 }
 
 function cmdCleanup(ctx: Context, dryRun: boolean): number {
@@ -305,15 +318,12 @@ function cmdCleanup(ctx: Context, dryRun: boolean): number {
   const agents = orca.agents();
   const decisions: CleanupDecision[] = [];
   for (const worktree of orca.worktrees()) {
-    if (
-      worktree.isMain ||
-      worktree.projectId.toLowerCase() !== project ||
-      !factoryWorktree(worktree.name)
-    ) {
+    const factory = factoryWorktree(worktree.name);
+    if (worktree.isMain || worktree.projectId.toLowerCase() !== project || !factory) {
       continue;
     }
     const states = agents.filter((a) => a.worktreeId === worktree.id).map((a) => a.state);
-    decisions.push(decideCleanup(worktree, factoryPr(gh, worktree), states));
+    decisions.push(decideCleanup(worktree, factoryPr(ctx, gh, worktree, factory), states));
   }
 
   const results = decisions.map((d) => {
