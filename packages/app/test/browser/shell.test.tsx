@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { renderApp, resetTheme } from "./theme-helpers.tsx";
+
+describe("app shell", () => {
+  it("[shell.toolbar#layout] the toolbar spans the top and the 3D view fills the rest", async () => {
+    await resetTheme();
+    await renderApp();
+
+    expect(window.innerWidth).toBe(1280);
+    expect(window.innerHeight).toBe(800);
+    await expect.poll(() => document.title).toBe("Wargaming Simulator");
+
+    const toolbar = page.getByRole("toolbar");
+    await expect.element(toolbar.getByRole("button", { name: "Reset view" })).toBeVisible();
+    await expect.element(toolbar.getByRole("button", { name: "Theme" })).toBeVisible();
+
+    const bar = toolbar.element().getBoundingClientRect();
+    expect({ top: bar.top, left: bar.left, width: bar.width }).toEqual({
+      top: 0,
+      left: 0,
+      width: 1280,
+    });
+
+    const view = page.getByRole("main", { name: "3D view" }).element().getBoundingClientRect();
+    expect({ top: view.top, left: view.left, width: view.width, bottom: view.bottom }).toEqual({
+      top: bar.bottom,
+      left: 0,
+      width: 1280,
+      bottom: 800,
+    });
+  });
+});

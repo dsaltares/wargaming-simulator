@@ -1,8 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { App } from "./shell/app.tsx";
 
 const container = document.getElementById("root");
 if (!container) {
   throw new Error('index.html has no element with id "root"');
 }
-createRoot(container).render(<StrictMode />);
+createRoot(container).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
