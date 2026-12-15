@@ -13,18 +13,20 @@ so peers in different browsers still compute identical states.
 - **Base shapes:** rectangular (`width × depth`), round (`diameter`) and oval
   (`width × depth`) bases in the game state.
 - **Deterministic trigonometry:** the sine and cosine of every facing (0–3599 tenths of a
-  degree) come from a fixed table of correctly rounded values in `core`, identical in every
-  browser.
-- **No overlap:** two bases never overlap; touching is allowed. Moves stop where the stand
-  first touches another one, and turns stop at the last facing before contact. Moves and turns
-  keep the whole base on the table at its current facing.
+  degree) come from a table of `Math.sin`/`Math.cos` rounded to 9 decimals in `core`. A test
+  proves every value is far enough from a rounding midpoint that every browser builds the same
+  table.
+- **No overlap where a stand ends:** stands may pass over each other while moving or turning,
+  but never end overlapping; touching is allowed. A move or turn whose end is taken ends at the
+  free point (or facing) closest to it, short of the stand there. Moves and turns keep the
+  whole base on the table at its current facing.
 - **New commands:** `stand.add`, `stand.rotate`, `stands.move` (several stands as one rigid
-  group) and `stands.remove`. `stand.move` now also stops at contact.
+  group) and `stands.remove`. `stand.move` now also ends short of a stand at its target.
 - **Selection** (view state, not game state): click selects one stand, Shift+click adds or
   removes, clicking empty table or Escape clears. Selected stands are highlighted.
-- **Moving the selection:** dragging a selected stand moves every selected stand together.
-  While the pointer is over another stand, the dragged stand rests against it; once the
-  pointer is over free table, the stand jumps there, as if lifted over the obstacle.
+- **Moving the selection:** dragging a selected stand moves every selected stand together,
+  passing over other stands. While the pointer is over another stand, the dragged stand is
+  drawn just short of it.
 - **Turning:** with exactly one stand selected, a handle in front of it turns it to face the
   pointer (Shift snaps to 15°). Q and E turn it by 15° (Shift: 1°).
 - **Toolbar:** an "Add stand" menu with preset sizes (including the Triumph! 40 mm bases) and
@@ -45,10 +47,10 @@ None.
 
 ### Modified Capabilities
 - `game-state`: base shapes, distinct stand IDs, the trigonometry table, overlap, on-table
-  limits at any facing, contact-stopping moves, and the `stand.add`, `stand.rotate`,
+  limits at any facing, moves and turns that end short of an overlap, and the `stand.add`, `stand.rotate`,
   `stands.move` and `stands.remove` commands.
-- `table-view`: drawing every shape at its facing, selection, dragging the selection with
-  contact, and the rotate handle and keys.
+- `table-view`: drawing every shape at its facing, selection, dragging the selection over
+  other stands, and the rotate handle and keys.
 - `app-shell`: the toolbar's "Add stand" menu, "Custom…" dialog and "Delete".
 
 All three capabilities come from `table-walking-skeleton`, which must be archived before this
@@ -57,8 +59,8 @@ change, so that the requirements it modifies exist in `openspec/specs/`.
 ## Impact
 
 - `packages/core`: a new `geometry/` module (trigonometry table, footprints, overlap,
-  placement) and four command modules; `stand.move` changes. A generator script for the
-  trigonometry table sits outside `core/src`.
+  placement) and four command modules; `stand.move` changes. `geometry/trig.ts` is the one
+  module excluded from the determinism lint's ban on `Math.sin` and `Math.cos`.
 - `packages/app`: selection and rotation logic and their input edges, shape rendering, the
   toolbar menu, dialog and delete button.
 - No new runtime dependencies. No server, Docker or CI changes.

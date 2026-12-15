@@ -66,8 +66,8 @@ stand IDs.
 
 ### Requirement: [state.move-stand] Moving a stand keeps its base on the table
 The `stand.move` command SHALL place the stand's centre at `args.to`, clamped per axis to the
-stand's on-table limits at its facing (`state.on-table`). If the base would overlap another
-stand there, the stand SHALL instead stop where it first touches it on the way
+stand's on-table limits at its facing (`state.on-table`). The stand may pass over other stands
+on the way; if its base would overlap one where it ends, it SHALL end short of it
 (`state.contact`). Its facing never changes.
 
 #### Scenario: [state.move-stand#inside] Move within the table
@@ -94,6 +94,12 @@ stand there, the stand SHALL instead stop where it first touches it on the way
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (0, 0) and `B` (round base, 25 mm across) at (100, 0)
 - **WHEN** `A` is moved to (200, 0)
 - **THEN** `A` is centred at (200, 0) and `B` is still at (100, 0)
+
+#### Scenario: [state.move-stand#through] Ending against the stand at the target
+- **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (0, 0), `B`
+  (round base, 25 mm across) at (100, 0) and `C` (round base, 25 mm across) at (200, 0)
+- **WHEN** `A` is moved to (200, 0)
+- **THEN** `A` is centred at (175, 0), touching `C`, having passed over `B`
 
 #### Scenario: [state.move-stand#contact] A blocked target stops at contact
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (0, 0) and `B` (round base, 25 mm across) at (100, 0)
@@ -126,17 +132,17 @@ back.
   `{"shape":"round","diameter":25,"width":25}` is decoded as a game state
 - **THEN** it fails with the error code `invalid-shape` and the path `stands.0.base.width`
 
-### Requirement: [state.trig] Sines and cosines of facings are exact and the same everywhere
+### Requirement: [state.trig] Sines and cosines of facings are the same everywhere
 The game state's geometry SHALL take the sine and cosine of a facing `f` (0–3599 tenths of a
-degree) from a fixed table holding, for each `f`, the IEEE 754 double nearest to the exact
-value of sin(f/10°) and cos(f/10°), with every zero stored as 0, not −0. Every browser
-therefore computes the same geometry.
+degree) from a table of `Math.sin(f × π / 1800)` and `Math.cos(f × π / 1800)`, each rounded to 9
+decimal places as `Math.round(v × 10⁹) / 10⁹`, with every −0 stored as 0. Every value lies far
+from a rounding midpoint, so any browser's engine builds the same table.
 
 #### Scenario: [state.trig#exact] Values at notable facings
 - **WHEN** the sine and cosine of facings 0, 300, 450, 600, 900, 1800 and 2700 are read
-- **THEN** they are exactly: sin 0 = 0, cos 0 = 1; sin 300 = 0.5; sin 450 = cos 450 =
-  0.7071067811865476; sin 600 = 0.8660254037844386, cos 600 = 0.5; sin 900 = 1, cos 900 = 0;
-  sin 1800 = 0, cos 1800 = −1; sin 2700 = −1, cos 2700 = 0
+- **THEN** they are exactly: sin 0 = 0, cos 0 = 1; sin 300 = 0.5, cos 300 = 0.866025404;
+  sin 450 = cos 450 = 0.707106781; sin 600 = 0.866025404, cos 600 = 0.5; sin 900 = 1,
+  cos 900 = 0; sin 1800 = 0, cos 1800 = −1; sin 2700 = −1, cos 2700 = 0
 - **AND** none of these zeros is −0
 
 #### Scenario: [state.trig#symmetry] Symmetries hold exactly
@@ -145,10 +151,11 @@ therefore computes the same geometry.
 - **AND** sin `(f + 1800) mod 3600` equals −(sin `f`) exactly, except that both are 0 when
   either is
 
-#### Scenario: [state.trig#accuracy] Close to the engine's own sine
+#### Scenario: [state.trig#margin] Far from every rounding midpoint
 - **WHEN** every facing `f` from 0 to 3599 is checked
-- **THEN** sin `f` differs from `Math.sin(f × π / 1800)` by at most 4 × 10⁻¹⁵, and cos `f`
-  from `Math.cos(f × π / 1800)` by the same
+- **THEN** `Math.sin(f × π / 1800) × 10⁹` and `Math.cos(f × π / 1800) × 10⁹` each differ from
+  the nearest `k + 0.5` (for an integer `k`) by at least 10⁻⁴, that is 10⁻¹³ before scaling,
+  far more than engines' sines differ from each other
 
 ### Requirement: [state.footprint] A base is turned to its stand's facing
 A stand's footprint SHALL be its base turned about the stand's centre to its facing. A base's
@@ -221,29 +228,29 @@ never overlaps itself.
 - **WHEN** a stand with a round 25 mm base is added at (43, 0), and, separately, at (41, 0)
 - **THEN** the first is added, and the second fails with `stand-overlap`
 
-### Requirement: [state.contact] Moves and turns stop at contact
-When a move or turn would end with a stand overlapping another, it SHALL stop at the last step
-that overlaps nothing, before the first step that would. A move steps along the straight line
-from where it is, through whole-mm points at most 1 mm apart. A turn steps 0.1° at a time the
-shorter way round, clockwise when exactly 180°. If the first step already overlaps, nothing
-moves and the command still succeeds.
+### Requirement: [state.contact] Moves and turns end short of an overlap
+A move or turn may pass over other stands; only where it ends counts. If that would overlap
+another stand, it SHALL end at the free step closest to the target, stepping back from the
+target toward the start. A move steps along the straight line from where it was, through
+whole-mm points at most 1 mm apart; a turn steps 0.1° at a time along the shorter way round.
+If no step is free, nothing moves and the command still succeeds.
 
 #### Scenario: [state.contact#touching-moves-away] A touching stand can move away
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (75, 0) and `B` (round base, 25 mm across) at (100, 0)
 - **WHEN** `A` is moved to (0, 0)
 - **THEN** `A` is centred at (0, 0)
 
-#### Scenario: [state.contact#no-room] Blocked at once
+#### Scenario: [state.contact#no-room] No free step nearer the target
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (75, 0) and `B` (round base, 25 mm across) at (100, 0)
 - **WHEN** `A` is moved to (110, 0)
 - **THEN** the command succeeds and `A` is still centred at (75, 0)
 
 ### Requirement: [state.rotate-stand] Turning a stand
-The `stand.rotate` command SHALL turn a stand about its centre to `args.facing`. If its base
-would then be outside its on-table limits or overlap another stand, it SHALL stop at the last
-facing before that, stepping as `state.contact` says. The centre never moves. A facing that is
-not an integer from 0 to 3599 SHALL fail with `invalid-facing`; an unknown stand with
-`stand-not-found`.
+The `stand.rotate` command SHALL turn a stand about its centre to `args.facing`, passing
+through any facings in between. If its base would then be outside its on-table limits or
+overlap another stand, it SHALL end at the free facing closest to the target (`state.contact`).
+The centre never moves. A facing that is not an integer from 0 to 3599 SHALL fail with
+`invalid-facing`; an unknown stand with `stand-not-found`.
 
 #### Scenario: [state.rotate-stand#free] Free turn
 - **GIVEN** a new game
@@ -260,10 +267,10 @@ not an integer from 0 to 3599 SHALL fail with `invalid-facing`; an unknown stand
 - **WHEN** `A` is turned to facing 3150
 - **THEN** `A` faces 3577
 
-#### Scenario: [state.rotate-stand#half-turn] A half turn goes clockwise
+#### Scenario: [state.rotate-stand#half-turn] A half turn passes through blocked facings
 - **GIVEN** a 6 × 4 ft table holding only stand `A` (25 × 25 mm rect base) at (902, 0) facing 0
-- **WHEN** `A` is turned to facing 1800
-- **THEN** `A` faces 23
+- **WHEN** `A` is turned to facing 1800 (facings 24 to 1776 would put it off the table)
+- **THEN** `A` faces 1800
 
 #### Scenario: [state.rotate-stand#contact] Stopped by another stand
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (rect base 40 mm wide, 20 mm deep) at (0, 0) facing 0, and
@@ -271,6 +278,12 @@ not an integer from 0 to 3599 SHALL fail with `invalid-facing`; an unknown stand
 - **WHEN** `A` is turned to facing 900
 - **THEN** `A` faces a value from 368 to 372 (they touch at about 36.87°)
 - **AND** `A` and `B` do not overlap
+
+#### Scenario: [state.rotate-stand#through] Turning through another stand
+- **GIVEN** a 6 × 4 ft table holding only stands `A` (rect base 40 mm wide, 20 mm deep) at
+  (0, 0) facing 0, and `B` (round base, 20 mm across) at (0, 25)
+- **WHEN** `A` is turned to facing 1800 (facings from about 369 to 1431 would overlap `B`)
+- **THEN** `A` faces 1800
 
 #### Scenario: [state.rotate-stand#invalid] Invalid facings
 - **GIVEN** a new game
@@ -312,8 +325,9 @@ integer above 0, `invalid-position` or `invalid-facing` as for moves and turns.
 ### Requirement: [state.move-group] Moving several stands as one group
 The `stands.move` command SHALL move every listed stand by the offset `args.by`, keeping their
 relative positions. Each axis of the offset is clamped so every listed stand stays within its
-on-table limits. Listed stands never block each other; if one would overlap an unlisted stand,
-the group stops at contact (`state.contact`), stepping the offset from (0, 0).
+on-table limits. The group may pass over any stand; if a listed stand would end overlapping an
+unlisted one, the group ends short of it (`state.contact`), stepping the offset back toward
+(0, 0). Listed stands never block each other.
 
 #### Scenario: [state.move-group#together] Two stands move together
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (0, 0) and `B` (round base, 25 mm across) at (100, 0)

@@ -102,8 +102,7 @@ rounded to whole mm, if one stand is selected, else `stands.move` with every sel
 
 ### Requirement: [drag.clamp] A dragged stand stays on the table
 While dragging, the selection SHALL be drawn where the move command would place it: on the
-table at each stand's facing, and resting against any unselected stand in the way
-(`drag.contact`). So it stops at the table edge while the pointer keeps going.
+table at each stand's facing, and never ending over an unselected stand (`drag.contact`). So it stops at the table edge while the pointer keeps going.
 
 #### Scenario: [drag.clamp#east] Dragging past the east edge
 - **GIVEN** a drag of the stand in progress from its centre
@@ -122,13 +121,12 @@ table at each stand's facing, and resting against any unselected stand in the wa
 
 ## ADDED Requirements
 
-### Requirement: [drag.contact] A dragged stand rests against stands in its way
-While the pointer would put the selection over an unselected stand, the selection SHALL be
-drawn resting against it: stopped at contact on the line from where it is drawn toward the
-pointer's target (`state.contact`). As soon as the target is free, the selection is drawn
-there, as if lifted over what was in the way.
+### Requirement: [drag.contact] A dragged stand passes over stands but never ends on one
+While dragging, the selection SHALL be drawn where the move command from the drag's start to
+the pointer's target would leave it: at the target if that is free, even past other stands;
+otherwise at the free point on that line closest to the target, short of the stand there.
 
-#### Scenario: [drag.contact#rest] Resting against a stand
+#### Scenario: [drag.contact#rest] Short of the stand under the pointer
 - **GIVEN** the default view of a game with a 25 × 25 mm rect stand `A` at (0, 0) and a round
   stand `B` 25 mm across at (100, 0)
 - **WHEN** `A` is left-dragged from its centre to the screen point over table point (100, 0)
@@ -146,6 +144,15 @@ there, as if lifted over what was in the way.
 - **THEN** `A` is drawn at (75, 0) within 1 mm while the pointer is over (100, 0), then at
   (200, 0) within 2 mm
 - **AND** after release the game state has `A` centred at (200, 0) within 2 mm
+
+#### Scenario: [drag.contact#through] Over one stand, short of the next
+- **GIVEN** the default view of a game with a 25 × 25 mm rect stand `A` at (0, 0) and round
+  stands 25 mm across, `B` at (100, 0) and `C` at (200, 0)
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (200, 0)
+  and released
+- **THEN** while the button is held `A` is drawn centred at (175, 0) within 1 mm
+- **AND** after release the game state has `A` centred at (175, 0) within 1 mm, not
+  overlapping `C`
 
 ### Requirement: [select.click] Clicking selects one stand
 A left click (press and release without moving, Ctrl not held) on a stand SHALL make it the
