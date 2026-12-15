@@ -6,6 +6,8 @@ export type Selection = readonly EntityId[];
 export type SelectionEvent =
   /** A left click without Ctrl: on a stand, or on empty table (`standId` null). */
   | { type: "click"; standId: EntityId | null; shift: boolean }
+  /** A left drag of a stand started: the stand joins the selection as `drag.move` says. */
+  | { type: "grabbed"; standId: EntityId; shift: boolean }
   | { type: "escape" }
   | { type: "added"; standId: EntityId }
   /** The game state changed: `stateIds` are the stands it still has. */
@@ -20,6 +22,8 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
       return event.shift
         ? toggle(selection, event.standId)
         : only(selection, event.standId ?? undefined);
+    case "grabbed":
+      return grab(selection, event.standId, event.shift);
     case "escape":
       // req: select.click
       return only(selection, undefined);
@@ -44,6 +48,14 @@ function toggle(selection: Selection, standId: EntityId | null): Selection {
   return selection.includes(standId)
     ? selection.filter((id) => id !== standId)
     : [...selection, standId];
+}
+
+// req: drag.move
+function grab(selection: Selection, standId: EntityId, shift: boolean): Selection {
+  if (selection.includes(standId)) {
+    return selection;
+  }
+  return shift ? [...selection, standId] : only(selection, standId);
 }
 
 // req: select.highlight
