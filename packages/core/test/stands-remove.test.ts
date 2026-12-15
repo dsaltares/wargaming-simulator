@@ -4,8 +4,9 @@ import { encodeJson } from "../src/codec.ts";
 import type { Command } from "../src/commands/command.ts";
 import type { CommandResult } from "../src/commands/command-result.ts";
 import type { Base } from "../src/model/base.ts";
-import { type GameState, GameStateSchema, type Stand } from "../src/model/game-state.ts";
+import { GameStateSchema } from "../src/model/game-state.ts";
 import { createNewGame } from "../src/new-game.ts";
+import { okState, standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
@@ -13,24 +14,8 @@ const C = "CCCCCCCCCCCCCCCCCCCCC";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND: Base = { shape: "round", diameter: 25 };
 
-function stand(id: string, base: Base, x: number): Stand {
-  return { id, base, position: { x, y: 0 }, facing: 0 };
-}
-
-/** A 6 × 4 ft table holding only the given stands. */
-function table(...stands: Stand[]): GameState {
-  return { table: { width: 1829, depth: 1219 }, stands };
-}
-
 function remove(...standIds: string[]): Command {
   return { type: "stands.remove", args: { standIds } };
-}
-
-function okState(result: CommandResult): GameState {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${result.error.code}`);
-  }
-  return result.state;
 }
 
 function errorCode(result: CommandResult) {

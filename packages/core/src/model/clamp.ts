@@ -1,5 +1,7 @@
+import type { Base } from "./base.ts";
 import type { Stand, Table } from "./game-state.ts";
 import type { Point } from "./geometry.ts";
+import { cosF, sinF } from "./trig.ts";
 
 // req: state.integers
 /** Rounds a computed length to whole millimetres with Math.round (halves toward +∞), never -0. */
@@ -8,33 +10,56 @@ export function roundMm(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
-// req: state.move-stand
-/**
- * The position nearest to `point`, per axis, at which the stand's whole base lies on the table.
- * The one clamping function: the stand.move command and the drag preview both use it.
- */
-export function clampStandPosition(table: Table, stand: Stand, point: Point): Point {
-  const half = baseHalfExtents(stand);
+export type OnTableLimits = { minX: number; maxX: number; minY: number; maxY: number };
+
+// req: state.on-table
+/** The whole-millimetre range of centres at which the base, turned to `facing`, lies on the table. */
+export function onTableLimits(table: Table, base: Base, facing: number): OnTableLimits {
+  const { ex, ey } = baseHalfExtents(base, facing);
   return {
-    x: clampAxis(point.x, table.width / 2 - half.x),
-    y: clampAxis(point.y, table.depth / 2 - half.y),
+    minX: roundMm(-table.width / 2 + ex),
+    maxX: roundMm(table.width / 2 - ex),
+    minY: roundMm(-table.depth / 2 + ey),
+    maxY: roundMm(table.depth / 2 - ey),
   };
 }
 
-/** Half the base's unturned footprint along x and y. Facing is not yet changed by any command. */
-function baseHalfExtents(stand: Stand): { x: number; y: number } {
-  switch (stand.base.shape) {
-    case "rect":
-    case "oval":
-      return { x: stand.base.width / 2, y: stand.base.depth / 2 };
-    case "round":
-      return { x: stand.base.diameter / 2, y: stand.base.diameter / 2 };
-  }
+// req: state.move-stand
+/**
+ * The position nearest to `point`, per axis, at which the stand's whole base lies on the table
+ * at its facing. The one clamping function: the stand.move command and the drag preview use it.
+ */
+export function clampStandPosition(table: Table, stand: Stand, point: Point): Point {
+  const limits = onTableLimits(table, stand.base, stand.facing);
+  return {
+    x: roundMm(Math.min(Math.max(point.x, limits.minX), limits.maxX)),
+    y: roundMm(Math.min(Math.max(point.y, limits.minY), limits.maxY)),
+  };
 }
 
-/** Clamps `value` to [-limit, limit], with both limits and the result rounded once. */
-function clampAxis(value: number, limit: number): number {
-  const min = roundMm(-limit);
-  const max = roundMm(limit);
-  return roundMm(Math.min(Math.max(value, min), max));
+// req: state.on-table
+/** Half the width (ex) and depth (ey) of the turned footprint's axis-aligned bounding box. */
+export function baseHalfExtents(base: Base, facing: number): { ex: number; ey: number } {
+  const cos = cosF(facing);
+  const sin = sinF(facing);
+  switch (base.shape) {
+    case "rect": {
+      const u = base.width / 2;
+      const v = base.depth / 2;
+      return {
+        ex: u * Math.abs(cos) + v * Math.abs(sin),
+        ey: u * Math.abs(sin) + v * Math.abs(cos),
+      };
+    }
+    case "round":
+      return { ex: base.diameter / 2, ey: base.diameter / 2 };
+    case "oval": {
+      const a = base.width / 2;
+      const b = base.depth / 2;
+      return {
+        ex: Math.sqrt(a * cos * (a * cos) + b * sin * (b * sin)),
+        ey: Math.sqrt(a * sin * (a * sin) + b * cos * (b * cos)),
+      };
+    }
+  }
 }
