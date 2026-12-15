@@ -7,6 +7,7 @@ import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
+import { RotateHandle } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import type { SelectionStore } from "./selection-store.ts";
@@ -79,7 +80,7 @@ function useInputEdges({
   return edges;
 }
 
-// req: table.render
+// req: table.render, rotate.handle
 function GameScene(props: SceneProps) {
   const { store, selection } = props;
   const table = useTable(store);
@@ -93,6 +94,7 @@ function GameScene(props: SceneProps) {
       {standIds.map((id) => (
         <StandMesh key={id} store={store} selection={selection} id={id} />
       ))}
+      <RotateHandle />
       <SceneAccess />
       <SceneBackground />
       <FrameLoop edges={edges} />

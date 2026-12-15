@@ -1,7 +1,16 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { type Camera, type Object3D, Plane, Raycaster, type Scene, Vector2, Vector3 } from "three";
+import {
+  type Camera,
+  type Object3D,
+  Plane,
+  Raycaster,
+  type Scene,
+  Sphere,
+  Vector2,
+  Vector3,
+} from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "../logic/camera-input.ts";
 import {
   type DragEvent,
@@ -11,11 +20,13 @@ import {
   reduceDrag,
 } from "../logic/drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
+import { createRotateController, type RotateController } from "./rotate-controller.ts";
+import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { toThree } from "./three-mapping.ts";
 
 export type DragInputEdge = FrameEdge & {
-  /** Whether a stand is being dragged. */
+  /** Whether a stand is being dragged or turned. */
   busy(): boolean;
   dispose(): void;
 };
@@ -68,11 +79,12 @@ function standObjects(scene: Scene): Object3D[] {
   return scene.children.filter((child) => child.name.startsWith(STAND_PREFIX));
 }
 
-// req: drag.move, drag.cursor
+// req: drag.move, drag.cursor, rotate.drag
 function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const hit = new Vector3();
+  const handleSphere = new Sphere(new Vector3(), HANDLE_HIT_RADIUS);
   const aim = (point: ScreenPoint) => {
     const { width, height } = canvas.getBoundingClientRect();
     camera.updateMatrixWorld();
@@ -84,6 +96,15 @@ function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
       aim(point);
       const [first] = raycaster.intersectObjects(standObjects(scene), true);
       return standIdOf(first?.object ?? null);
+    },
+    handleAt(point: ScreenPoint): boolean {
+      const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
+      if (handle?.visible !== true) {
+        return false;
+      }
+      aim(point);
+      handle.getWorldPosition(handleSphere.center);
+      return raycaster.ray.intersectsSphere(handleSphere);
     },
     tableAt(point: ScreenPoint): TablePoint | null {
       aim(point);
@@ -187,9 +208,12 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
   };
 }
 
-// req: drag.cursor
+// req: drag.cursor, rotate.drag
 function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
-  return pointer !== null && picker.standAt(pointer) !== null ? "grab" : "default";
+  if (pointer === null) {
+    return "default";
+  }
+  return picker.handleAt(pointer) || picker.standAt(pointer) !== null ? "grab" : "default";
 }
 
 // req: drag.move, drag.cursor, camera.edge-pan
@@ -276,59 +300,107 @@ function isDragButton(event: PointerEvent): boolean {
   return event.button === 0 && !event.ctrlKey;
 }
 
-// req: drag.move, drag.cancel, drag.empty-table, camera.orbit, select.click, select.toggle
-function listenToDrag(
-  canvas: HTMLCanvasElement,
-  drag: DragController,
-  click: ClickWatcher,
-): Remove[] {
+type Gestures = { drag: DragController; rotate: RotateController; click: ClickWatcher };
+
+// req: drag.move, drag.empty-table, camera.orbit, select.click, select.toggle, rotate.drag
+/** A left press goes to the rotate handle first, then to the stands, then to the selection. */
+function press(canvas: HTMLCanvasElement, { drag, rotate, click }: Gestures, event: PointerEvent) {
+  if (!isDragButton(event)) {
+    click.forget();
+    return;
+  }
+  const point = pointIn(canvas, event);
+  const turning = rotate.press(point);
+  if (turning) {
+    click.forget();
+  } else {
+    click.press(point, event.shiftKey);
+  }
+  if ((turning || drag.press(point, event.shiftKey)) && event.isTrusted) {
+    // The release still arrives when it happens outside the view or the window.
+    canvas.setPointerCapture(event.pointerId);
+  }
+}
+
+// req: drag.move, drag.cancel, rotate.drag
+function release(gestures: Gestures) {
+  gestures.rotate.release();
+  gestures.drag.release();
+}
+
+// req: drag.cancel, rotate.drag
+function listenToKeys({ drag, rotate }: Gestures): Remove[] {
   return [
-    listen(canvas, "pointerdown", (event) => {
-      if (!isDragButton(event)) {
-        click.forget();
-        return;
+    listenOnWindow("keydown", (event) => {
+      if (event.key === "Escape") {
+        rotate.cancel();
+        drag.cancel();
       }
-      const point = pointIn(canvas, event);
-      click.press(point, event.shiftKey);
-      if (drag.press(point, event.shiftKey) && event.isTrusted) {
-        // The release still arrives when it happens outside the view or the window.
-        canvas.setPointerCapture(event.pointerId);
-      }
+      rotate.shift(event.shiftKey);
     }),
-    listen(canvas, "pointermove", (event) => {
-      const point = viewPoint(canvas, event);
-      click.move(point);
+    listenOnWindow("keyup", (event) => rotate.shift(event.shiftKey)),
+  ];
+}
+
+// req: drag.move, drag.cancel, drag.empty-table, camera.orbit, select.click, select.toggle
+function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures): Remove[] {
+  const { drag, rotate, click } = gestures;
+  const move = (point: ScreenPoint | null, shift: boolean) => {
+    click.move(point);
+    if (rotate.busy()) {
+      rotate.move(point, shift);
+    } else {
       drag.move(point);
-    }),
+    }
+  };
+  return [
+    listen(canvas, "pointerdown", (event) => press(canvas, gestures, event)),
+    listen(canvas, "pointermove", (event) => move(viewPoint(canvas, event), event.shiftKey)),
     listen(canvas, "pointerup", (event) => {
       if (event.button === 0) {
-        drag.release();
+        release(gestures);
         click.release();
       }
     }),
-    listen(canvas, "lostpointercapture", () => drag.release()),
-    listen(canvas, "pointerleave", () => {
-      click.move(null);
-      drag.move(null);
-    }),
-    listenOnWindow("keydown", (event) => {
-      if (event.key === "Escape") {
-        drag.cancel();
-      }
-    }),
+    listen(canvas, "lostpointercapture", () => release(gestures)),
+    listen(canvas, "pointerleave", (event) => move(null, event.shiftKey)),
+    ...listenToKeys(gestures),
   ];
 }
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
+// req: rotate.handle, rotate.drag
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
-  const picker = createPicker(options.canvas, options.camera, options.scene);
+  const { canvas, scene, selection, invalidate } = options;
+  const picker = createPicker(canvas, options.camera, scene);
   const drag = createDragController({ ...options, picker });
-  const click = createClickWatcher(picker, options.selection);
-  options.canvas.style.cursor = "default";
-  const removers = listenToDrag(options.canvas, drag, click);
+  const rotate = createRotateController({
+    ...options,
+    picker,
+    dragging: drag.busy,
+    grabbing: () => {
+      canvas.style.cursor = "grabbing";
+    },
+    hover: (point) => {
+      canvas.style.cursor = hoverCursor(picker, point);
+    },
+  });
+  const click = createClickWatcher(picker, selection);
+  canvas.style.cursor = "default";
+  const gestures = { drag, rotate, click };
+  // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
+  const removers = [
+    ...listenToDrag(canvas, gestures),
+    listen(canvas, "pointerdown", invalidate),
+    listen(canvas, "pointerup", invalidate),
+    selection.subscribe(invalidate),
+  ];
   return {
-    update: drag.frame,
-    busy: drag.busy,
+    update: () => {
+      drag.frame();
+      rotate.frame();
+    },
+    busy: () => drag.busy() || rotate.busy(),
     dispose() {
       for (const remove of removers) {
         remove();
