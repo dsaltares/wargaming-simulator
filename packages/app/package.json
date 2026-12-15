@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -b tsconfig.json tsconfig.node.json",
+    "typecheck": "tsc -b tsconfig.json tsconfig.node.json test/browser/tsconfig.json",
     "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/app.json"
   },
   "dependencies": {

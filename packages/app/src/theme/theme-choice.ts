@@ -7,9 +7,12 @@ export const ThemeChoiceSchema = z.enum(["light", "dark", "system"]);
 export type ThemeChoice = z.infer<typeof ThemeChoiceSchema>;
 
 // req: theme.persist
-/** The saved choice; a missing, unreadable or invalid value means "system". */
-export function loadThemeChoice(storage: Pick<Storage, "getItem">): ThemeChoice {
-  const text = readItem(storage);
+/**
+ * The saved choice; a missing, unreadable or invalid value means "system". Storage comes through
+ * a getter because the `localStorage` getter itself throws when site data is blocked.
+ */
+export function loadThemeChoice(getStorage: () => Pick<Storage, "getItem">): ThemeChoice {
+  const text = readItem(getStorage);
   if (text === null) {
     return "system";
   }
@@ -18,17 +21,20 @@ export function loadThemeChoice(storage: Pick<Storage, "getItem">): ThemeChoice 
 }
 
 // req: theme.storage
-export function saveThemeChoice(storage: Pick<Storage, "setItem">, choice: ThemeChoice): void {
+export function saveThemeChoice(
+  getStorage: () => Pick<Storage, "setItem">,
+  choice: ThemeChoice,
+): void {
   try {
-    storage.setItem(THEME_STORAGE_KEY, encodeJson(ThemeChoiceSchema, choice));
+    getStorage().setItem(THEME_STORAGE_KEY, encodeJson(ThemeChoiceSchema, choice));
   } catch {
     // Storage can be full or disabled; the choice still applies for this visit.
   }
 }
 
-function readItem(storage: Pick<Storage, "getItem">): string | null {
+function readItem(getStorage: () => Pick<Storage, "getItem">): string | null {
   try {
-    return storage.getItem(THEME_STORAGE_KEY);
+    return getStorage().getItem(THEME_STORAGE_KEY);
   } catch {
     return null;
   }

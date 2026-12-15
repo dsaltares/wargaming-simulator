@@ -6,8 +6,8 @@ import {
   THEME_STORAGE_KEY,
 } from "../../src/theme/theme-choice.ts";
 
-function storageWith(text: string | null): Pick<Storage, "getItem"> {
-  return { getItem: (key) => (key === THEME_STORAGE_KEY ? text : null) };
+function storageWith(text: string | null): () => Pick<Storage, "getItem"> {
+  return () => ({ getItem: (key) => (key === THEME_STORAGE_KEY ? text : null) });
 }
 
 describe("resolveTheme", () => {
@@ -41,7 +41,11 @@ describe("loadThemeChoice", () => {
         throw new Error("denied");
       },
     };
-    expect(loadThemeChoice(throwing)).toBe("system");
+    expect(loadThemeChoice(() => throwing)).toBe("system");
+    const blocked = (): Storage => {
+      throw new DOMException("site data blocked", "SecurityError");
+    };
+    expect(loadThemeChoice(blocked)).toBe("system");
   });
 });
 
@@ -53,16 +57,20 @@ describe("saveThemeChoice", () => {
         saved[key] = value;
       },
     };
-    saveThemeChoice(storage, "light");
+    saveThemeChoice(() => storage, "light");
     expect(saved).toEqual({ "wargaming.theme": '"light"' });
   });
 
-  it("ignores a storage that refuses writes", () => {
+  it("ignores a storage that refuses writes or is blocked", () => {
     const refusing: Pick<Storage, "setItem"> = {
       setItem: () => {
         throw new Error("quota");
       },
     };
-    expect(() => saveThemeChoice(refusing, "dark")).not.toThrow();
+    expect(() => saveThemeChoice(() => refusing, "dark")).not.toThrow();
+    const blocked = (): Storage => {
+      throw new DOMException("site data blocked", "SecurityError");
+    };
+    expect(() => saveThemeChoice(blocked, "dark")).not.toThrow();
   });
 });

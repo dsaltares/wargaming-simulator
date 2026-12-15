@@ -9,13 +9,16 @@
       // Applies the saved theme before first paint. Zod can't load here, so nothing is parsed:
       // the raw text is compared with the exact encodings, and anything else follows the OS.
       (() => {
+        let saved = null;
         try {
-          const saved = localStorage.getItem("wargaming.theme");
-          const dark =
-            saved === '"dark"' ||
-            (saved !== '"light"' && matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.classList.toggle("dark", dark);
-        } catch (_) {}
+          saved = localStorage.getItem("wargaming.theme");
+        } catch (_) {
+          // Site data blocked: follow the OS.
+        }
+        const dark =
+          saved === '"dark"' ||
+          (saved !== '"light"' && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
       })();
     </script>
   </head>
