@@ -56,3 +56,15 @@ export function decideCleanup(
 export function pickBranchPr(prs: PullRequest[]): PullRequest | undefined {
   return prs.find((p) => p.state === "merged") ?? prs[0];
 }
+
+/**
+ * The branch whose PR an unlinked factory worktree belongs to. A reviewer's worktree has a
+ * branch of its own, so its PR is the one on its ticket's branch.
+ */
+export function prBranch(
+  worktree: OrcaWorktree,
+  factory: FactoryWorktree,
+  ticketBranch: () => string,
+): string {
+  return factory.kind === "review" ? ticketBranch() : worktree.branch;
+}

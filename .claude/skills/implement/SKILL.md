@@ -55,8 +55,10 @@ gh pr merge --auto --squash <pr>
 
 ## 4. Stay alive until merged
 
-Loop: wait for activity (`gh pr checks <pr> --watch`, then poll reviews and comments every few
-minutes), then react:
+Loop: wait for activity (`gh pr checks <pr> --watch`, then poll every few minutes:
+`gh pr view <pr> --json state,mergeStateStatus,reviews,comments`), then react. Never block longer
+than a few minutes on one wait, `gh event listen` included: it does not fire when the PR falls
+behind main, and a conflicting PR runs no CI, so its reviewer waits on you.
 
 - **CI red** → reproduce locally, fix, commit as `fix(ci): …`, push. At `caps.ciFixAttempts`
   fixes for the same check, escalate the PR. A failure unrelated to your diff that passes on
@@ -64,7 +66,7 @@ minutes), then react:
   `<!-- factory-rerun: <check> -->`; at `caps.flakyReruns`, escalate.
 - **Review** → fix every `blocking:` comment; fix or answer each `nit:`; reply in each thread
   and resolve it. Push. Your reviewer re-reviews the new head once CI is green.
-- **Behind main / conflicts** → `git fetch && git rebase origin/main`, re-run step 3's gates,
+- **Behind main / conflicts** (`mergeStateStatus` `BEHIND` or `DIRTY`) → `git fetch && git rebase origin/main`, re-run step 3's gates,
   `git push --force-with-lease`. If you had to resolve conflicts, comment
   `<!-- factory-rebase -->`; at `caps.rebaseConflicts`, escalate.
 - **Merged** → done. **Closed or `needs-human`** → stop.
