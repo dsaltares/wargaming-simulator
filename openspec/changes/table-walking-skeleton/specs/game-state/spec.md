@@ -78,6 +78,50 @@ to move and the requested centre position in mm.
   command
 - **THEN** it fails with the error code `invalid-shape` and the path `args.to`
 
+### Requirement: [state.quantized] Stored numbers sit on a fixed grid
+Every length and position in the game state SHALL be a multiple of 0.001 mm and every angle a
+multiple of 0.001°, rounded to the nearest (ties away from zero) when a game is created, a
+command is applied or a state is decoded. Negative zero SHALL be stored as 0. This makes peers
+on different browsers hold identical states.
+
+#### Scenario: [state.quantized#move] Off-grid target is rounded
+- **GIVEN** a new game
+- **WHEN** its stand is moved to (300.0004, -0.0004)
+- **THEN** the stand is centred at exactly (300, 0), and its y is not negative zero
+
+#### Scenario: [state.quantized#tie] Ties round away from zero
+- **GIVEN** a new game
+- **WHEN** its stand is moved to (100.0005, -100.0005)
+- **THEN** the stand is centred at exactly (100.001, -100.001)
+
+#### Scenario: [state.quantized#clamp-exact] Clamped values are exact
+- **GIVEN** a new game
+- **WHEN** its stand is moved to (2000, 0)
+- **THEN** its x is exactly equal to the number 901.9
+
+#### Scenario: [state.quantized#decode] Decoding puts values on the grid
+- **WHEN** the default-game JSON with the stand's position `{"x":12.34567,"y":0}` is decoded as
+  a game state
+- **THEN** the stand is centred at exactly (12.346, 0)
+
+### Requirement: [state.canonical] Equal values encode to identical text
+Encoding a game state or a command SHALL produce one canonical JSON text: no whitespace, object
+keys in the order the data model lists them (as in `state.model#example` and
+`state.command-model#example`), and numbers in their shortest round-trip form. Two equal values
+SHALL encode byte-for-byte identically however they were built, so they can be compared or
+hashed.
+
+#### Scenario: [state.canonical#key-order] Construction order does not matter
+- **GIVEN** two equal game states, one built with each object's keys in model order and one
+  with every object's keys in reverse order
+- **WHEN** both are encoded as JSON
+- **THEN** the two texts are identical, and equal to the model-order text
+
+#### Scenario: [state.canonical#command] Command encoding is canonical
+- **GIVEN** a `stand.move` command built as `{ args: { to: { y: -200, x: 300 }, standId }, type }`
+- **WHEN** it is encoded as JSON
+- **THEN** the text lists `type` before `args`, `standId` before `to`, and `x` before `y`
+
 ### Requirement: [state.serializable] State and commands survive JSON unchanged
 Encoding a game state or a command as JSON and decoding it back SHALL yield an equal value.
 
