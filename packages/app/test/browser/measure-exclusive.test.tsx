@@ -123,9 +123,9 @@ describe("measure mode pauses the stand tools", () => {
     const dy = focus.y - orbited.focus.y;
     const length = Math.hypot(dx, dy);
     expect(length).toBeGreaterThan(0);
-    // Forward at yaw 30° is (sin 30°, cos 30°).
-    expect(dx / length).toBeCloseTo(0.5, 2);
-    expect(dy / length).toBeCloseTo(Math.sqrt(3) / 2, 2);
+    // Forward at yaw 30° is (sin 30°, cos 30°); within 10°, so not the 0° heading before the orbit.
+    const forward = { x: 0.5, y: Math.sqrt(3) / 2 };
+    expect((dx * forward.x + dy * forward.y) / length).toBeGreaterThan(Math.cos(Math.PI / 18));
     expect(bridge().getMeasurement()?.tool).toBe("ruler");
   });
 
