@@ -3,6 +3,7 @@ import { clampStandPosition } from "../model/clamp.ts";
 import type { GameState } from "../model/game-state.ts";
 import { PointSchema } from "../model/geometry.ts";
 import { EntityIdSchema } from "../model/ids.ts";
+import { moveGroup, withGroupMoved } from "../model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model
@@ -14,7 +15,7 @@ export const StandMoveSchema = z.strictObject({
 export type StandMove = z.infer<typeof StandMoveSchema>;
 
 // req: state.move-stand
-/** Centres the stand at `args.to`, clamped so its base stays on the table. */
+/** Centres the stand at `args.to`, clamped so its base stays on the table, ending short of an overlap. */
 export function apply(state: GameState, args: StandMove["args"]): CommandResult {
   // req: state.command-errors
   // A command built in code may carry NaN, Infinity or fractions (state.integers).
@@ -29,12 +30,8 @@ export function apply(state: GameState, args: StandMove["args"]): CommandResult 
   if (stand === undefined) {
     return commandError("stand-not-found", `No stand with ID ${args.standId}`);
   }
-  const position = clampStandPosition(state.table, stand, to.data);
-  return {
-    ok: true,
-    state: {
-      ...state,
-      stands: state.stands.map((s) => (s === stand ? { ...s, position } : s)),
-    },
-  };
+  const target = clampStandPosition(state.table, stand, to.data);
+  const by = { x: target.x - stand.position.x, y: target.y - stand.position.y };
+  const delta = moveGroup(state, [stand.id], by);
+  return { ok: true, state: withGroupMoved(state, [stand.id], delta) };
 }
