@@ -36,8 +36,9 @@ writes the jest-compatible format.
 
 ```
 packages/core     pure TS, zod, nanoid           game state, commands, schemas, JSON codec, store
-packages/app      vite, react, three, r3f,       src/renderer/: 3D scene, camera, drag
-                  tailwind, shadcn, zod          src/shell/: page, toolbar, theme, wiring
+packages/app      vite, react, three, r3f,       src/logic/: pure view logic (camera, drag, theme)
+                  tailwind, shadcn, zod          src/renderer/: 3D scene and input edges
+                                                 src/shell/: page, toolbar, theme, wiring
 packages/server   hono, @hono/node-server, zod   serves app/dist and /api
 ```
 
@@ -325,7 +326,7 @@ the same commands, in any browser. This change lays the groundwork:
 - Colours: the table is a flat felt green (`#4a7a46`), stand bases are neutral grey
   (`#8a8f98`) and the front edge is red (`#c0392b`). The scene background reads the CSS
   variable `--background` at mount time and again on theme change (`theme.scene`).
-- **Camera.** `camera-math.ts` holds pure functions: `poseFromParams`, `pan(params, dir, dt)`,
+- **Camera.** `app/src/logic/camera.ts` holds pure functions: `poseFromParams`, `pan(params, dir, dt)`,
   `orbit(params, dx, dy)`, `zoomAt(params, factor, rayHit | null)`, `frameTable(table,
   viewport, fov)`, `clampFocus`, plus `stepCamera(params, input, dt) → params`, which applies held keys and edge
   zones. `CameraInput` is plain data: held pan directions, pointer position, the orbit drag in
@@ -422,18 +423,37 @@ The image runs exactly the entrypoint that `server.e2e` exercises. A `.dockerign
 *Alternatives:* distroless (no shell for debugging in the homelab, and the size gain is
 small); Bun (a different runtime from the one tests run on).
 
-### 7. Testing: the trophy
+### 7. Testing: unit tests first
 
-| Layer | Tool | What | Where |
-|---|---|---|---|
-| Unit | vitest, Node | `state.*`, camera maths (`camera.model`, zoom/orbit/pan arithmetic) | `core/test`, `app/test/unit` |
-| Integration (most) | vitest browser mode, Playwright Chromium, headless | Mount `<TableView>` or `<App>` with a store; real `userEvent` pointer, wheel and keys; assert on the store, the camera parameters and named scene objects | `app/test/browser` |
-| Server | vitest, Node | `createApp` on port 0 with `fetch`; `PORT` by spawning `main.ts` | `server/test` |
-| e2e (few) | vitest, Node + `playwright` library | Builds the app once (`globalSetup`), starts `main.ts` on a free port, drives Chromium at 1280 × 800 | `server/test/e2e` |
+Every decision is a pure function (§2c), so most scenarios are proved by fast Node unit tests.
+Browser tests prove only the wiring that pure code can't observe.
+
+| Layer | Share | Tool | What | Where |
+|---|---|---|---|---|
+| Unit | Nearly every scenario | vitest, Node | `core` (state, commands, codec, quantizing) and all view logic in `app/src/logic/`: `stepCamera`, `reduceCameraInput` (key codes, wheel units, Ctrl+left, menu-open), `reduceDrag` (offset, clamp, Escape, click), `frameTable`, `zoomAt`, `parseThemeChoice` | `core/test`, `app/test/unit` |
+| Browser integration | One wiring test per edge and per thing only a browser shows | vitest browser mode, Chromium, headless | Real DOM events reach `attachCameraInput` and `attachDragInput`; the scene reflects the state (`table.render`); cursors (`drag.cursor`); pointer capture (`drag.move#release-outside`); the page not scrolling and no context menu; the theme class, menu and `theme.scene`; the WebGL fallback | `app/test/browser` |
+| Server | | vitest, Node | `createApp` on port 0 with `fetch`; `PORT` by spawning `main.ts` | `server/test` |
+| e2e | One or two | vitest, Node + `playwright` library | Builds the app once (`globalSetup`), starts `main.ts` on a free port, drives Chromium at 1280 × 800 (`server.e2e`, `theme.persist#reload`) | `server/test/e2e` |
+| Engine smoke | One file | vitest browser mode, Chromium + Firefox + WebKit | `shell.browsers#engines` | `app/test/browser/engines.test.tsx` |
+
+- **The lowest layer that can observe a scenario proves it.** For example,
+  `camera.key-pan#forward` is a unit test: `reduceCameraInput` with `{ code: "KeyW" }` held,
+  then 30 steps of `stepCamera`. `drag.cursor#states` needs a browser. `/breakdown` writes
+  which layer proves each scenario into the ticket, and the reviewer checks it.
+- **`app/src/logic/` is pure by lint.** A Biome override there denies the globals `window`,
+  `document`, `navigator`, `localStorage`, `HTMLElement`, `requestAnimationFrame` and
+  `performance`, and the imports `react`, `react-dom`, `three`, `@react-three/fiber` and
+  `@react-three/drei` (`style/noRestrictedImports`). Logic code takes DOM-derived data (for
+  example `{ code, key, ctrlKey, button, deltaY, deltaMode }`), never DOM objects.
+- **Coverage is a gate.** `yarn test` runs vitest V8 coverage over `packages/core/src/**` and
+  `packages/app/src/logic/**`, and fails below **95% of lines and functions and 90% of
+  branches**. Edges, components and the server are excluded; their wiring is proved by the
+  integration and e2e tests. Thresholds live in each package's vitest config and can only be
+  raised without a human.
 
 - Each package's `test` script writes `reports/tests/<package>.json`. Packages with both Node
   and browser tests use vitest `projects`, which write one report.
-- The browser viewport is 1280 × 800. Renderer tests mount the canvas in a sized container
+- The browser viewport is 1280 × 800. Browser tests mount the canvas in a sized container
   (for example 1280 × 720 for `camera.initial#framed`).
 - OS colour-scheme scenarios use a vitest browser command (`commands` in the config) that
   calls Playwright's `page.emulateMedia({ colorScheme })`.
