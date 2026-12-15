@@ -1,17 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import {
-  type Camera,
-  type Object3D,
-  Plane,
-  Raycaster,
-  type Scene,
-  Sphere,
-  Vector2,
-  Vector3,
-} from "three";
-import { insideView, type ScreenPoint, type TablePoint } from "../logic/camera-input.ts";
+import type { Camera, Scene } from "three";
+import type { ScreenPoint } from "../logic/camera-input.ts";
 import {
   type DragEvent,
   type DragState,
@@ -20,8 +11,9 @@ import {
   reduceDrag,
 } from "../logic/drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
+import { listen, listenOnWindow, type Remove } from "./listen.ts";
+import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
-import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
 import { toThree } from "./three-mapping.ts";
@@ -45,89 +37,8 @@ export type DragInputOptions = {
   enabled: () => boolean;
 };
 
-type Remove = () => void;
-
-const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
-
-// req: drag.cursor, measure.exclusive
-type Cursor = "default" | "grab" | "grabbing" | "crosshair";
-
-function listen<K extends keyof HTMLElementEventMap>(
-  target: HTMLElement,
-  type: K,
-  handler: (event: HTMLElementEventMap[K]) => void,
-): Remove {
-  target.addEventListener(type, handler);
-  return () => target.removeEventListener(type, handler);
-}
-
-function listenOnWindow<K extends keyof WindowEventMap>(
-  type: K,
-  handler: (event: WindowEventMap[K]) => void,
-): Remove {
-  window.addEventListener(type, handler);
-  return () => window.removeEventListener(type, handler);
-}
-
-function standIdOf(object: Object3D | null): EntityId | null {
-  for (let node = object; node !== null; node = node.parent) {
-    if (node.name.startsWith(STAND_PREFIX)) {
-      return node.name.slice(STAND_PREFIX.length);
-    }
-  }
-  return null;
-}
-
-function standObjects(scene: Scene): Object3D[] {
-  return scene.children.filter((child) => child.name.startsWith(STAND_PREFIX));
-}
-
-// req: drag.move, drag.cursor, rotate.drag
-function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
-  const raycaster = new Raycaster();
-  const ndc = new Vector2();
-  const hit = new Vector3();
-  const handleSphere = new Sphere(new Vector3(), HANDLE_HIT_RADIUS);
-  const aim = (point: ScreenPoint) => {
-    const { width, height } = canvas.getBoundingClientRect();
-    camera.updateMatrixWorld();
-    ndc.set((point.x / width) * 2 - 1, 1 - (point.y / height) * 2);
-    raycaster.setFromCamera(ndc, camera);
-  };
-  return {
-    standAt(point: ScreenPoint): EntityId | null {
-      aim(point);
-      const [first] = raycaster.intersectObjects(standObjects(scene), true);
-      return standIdOf(first?.object ?? null);
-    },
-    handleAt(point: ScreenPoint): boolean {
-      const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
-      if (handle?.visible !== true) {
-        return false;
-      }
-      aim(point);
-      handle.getWorldPosition(handleSphere.center);
-      return raycaster.ray.intersectsSphere(handleSphere);
-    },
-    tableAt(point: ScreenPoint): TablePoint | null {
-      aim(point);
-      const found = raycaster.ray.intersectPlane(TABLE_PLANE, hit);
-      return found === null ? null : { x: found.x, y: -found.z };
-    },
-  };
-}
-
-function pointIn(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint {
-  const rect = canvas.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-}
-
-// Under pointer capture, moves keep arriving from outside the view.
-function viewPoint(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint | null {
-  const point = pointIn(canvas, event);
-  const { width, height } = canvas.getBoundingClientRect();
-  return insideView(point, { width, height }) ? point : null;
-}
+// req: drag.cursor
+type Cursor = "default" | "grab" | "grabbing";
 
 type DragController = {
   press(point: ScreenPoint, shift: boolean): boolean;
@@ -143,8 +54,6 @@ type DragController = {
 type ControllerOptions = Omit<DragInputOptions, "camera"> & {
   picker: Picker;
 };
-
-type Picker = ReturnType<typeof createPicker>;
 
 type ClickWatcher = {
   press(point: ScreenPoint, shift: boolean): void;
@@ -213,11 +122,8 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
   };
 }
 
-// req: drag.cursor, rotate.drag, measure.exclusive
-function hoverCursor(picker: Picker, pointer: ScreenPoint | null, enabled: boolean): Cursor {
-  if (!enabled) {
-    return "crosshair";
-  }
+// req: drag.cursor, rotate.drag
+function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
   if (pointer === null) {
     return "default";
   }
@@ -237,7 +143,13 @@ function createDragController(options: ControllerOptions): DragController {
   const setCursor = (cursor: Cursor) => {
     canvas.style.cursor = cursor;
   };
-  const hover = () => setCursor(hoverCursor(picker, pointer, enabled()));
+  // req: measure.exclusive
+  // In measure mode the cursor belongs to the measure edge.
+  const hover = () => {
+    if (enabled()) {
+      setCursor(hoverCursor(picker, pointer));
+    }
+  };
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
     state = result.state;
@@ -398,7 +310,9 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       canvas.style.cursor = "grabbing";
     },
     hover: (point) => {
-      canvas.style.cursor = hoverCursor(picker, point, enabled());
+      if (enabled()) {
+        canvas.style.cursor = hoverCursor(picker, point);
+      }
     },
   });
   const click = createClickWatcher(picker, selection);

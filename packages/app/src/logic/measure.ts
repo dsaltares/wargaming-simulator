@@ -1,4 +1,5 @@
-import type { GameState, Table } from "@wargaming/core/model/game-state.ts";
+import { type Distance, standDistance, standToPoint } from "@wargaming/core/model/distance.ts";
+import type { GameState, Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 
@@ -28,7 +29,9 @@ export type MeasureEvent =
   | { type: "move"; pointer: PlanePoint; hoveredStand: EntityId | null }
   | { type: "release"; moved: boolean }
   | { type: "escape" }
-  | { type: "cancel" };
+  | { type: "cancel" }
+  /** The game changed: a measurement anchored on a stand that is gone is cleared. */
+  | { type: "prune" };
 
 export const MEASURE_OFF: MeasureState = { tool: null, drag: null, shown: null };
 
@@ -51,6 +54,8 @@ export function reduceMeasure(
       return clearOrLeave(state);
     case "cancel":
       return state.drag === null ? state : { ...state, drag: null, shown: null };
+    case "prune":
+      return prune(state, game);
   }
 }
 
@@ -82,9 +87,16 @@ function move(
   if (state.tool === "range") {
     return { ...state, shown: { tool: "range", from, to } };
   }
-  const end: Anchor =
-    hoveredStand === null ? { kind: "point", at: to } : { kind: "stand", standId: hoveredStand };
-  return { ...state, shown: { tool: "ruler", from, to: end } };
+  return { ...state, shown: { tool: "ruler", from, to: rulerEnd(from, to, hoveredStand) } };
+}
+
+// req: measure.ruler
+/** An end over the stand the ruler started on is the table point under the pointer. */
+function rulerEnd(start: Anchor, pointer: PlanePoint, hoveredStand: EntityId | null): Anchor {
+  const sameStand = start.kind === "stand" && start.standId === hoveredStand;
+  return hoveredStand === null || sameStand
+    ? { kind: "point", at: pointer }
+    : { kind: "stand", standId: hoveredStand };
 }
 
 // req: measure.lifetime
@@ -111,4 +123,72 @@ export function clampToTable(table: Table, { x, y }: PlanePoint): PlanePoint {
   const east = table.width / 2;
   const north = table.depth / 2;
   return { x: Math.min(Math.max(x, -east), east), y: Math.min(Math.max(y, -north), north) };
+}
+
+// req: measure.lifetime
+function prune(state: MeasureState, game: GameState): MeasureState {
+  const gone = anchorsOf(state).some(
+    (anchor) => anchor.kind === "stand" && findStand(game, anchor.standId) === undefined,
+  );
+  return gone ? { ...state, drag: null, shown: null } : state;
+}
+
+function anchorsOf({ drag, shown }: MeasureState): Anchor[] {
+  const anchors = drag === null ? [] : [drag.start];
+  if (shown !== null) {
+    anchors.push(shown.from);
+  }
+  if (shown?.tool === "ruler") {
+    anchors.push(shown.to);
+  }
+  return anchors;
+}
+
+function findStand(game: GameState, standId: EntityId): Stand | undefined {
+  return game.stands.find(({ id }) => id === standId);
+}
+
+/** A ruler's drawn ends, `from` on its start and `to` on its end, and the distance between them. */
+export type RulerEnds = { from: PlanePoint; to: PlanePoint; distance: number };
+
+type Resolved = { kind: "point"; at: PlanePoint } | { kind: "stand"; stand: Stand };
+
+// req: measure.ruler
+/**
+ * The ruler's ends against the game state: on a stand, its footprint's closest point to the other
+ * end (state.distance). Null when an anchored stand is gone.
+ */
+export function resolveRuler(game: GameState, start: Anchor, end: Anchor): RulerEnds | null {
+  const from = resolveAnchor(game, start);
+  const to = resolveAnchor(game, end);
+  if (from === undefined || to === undefined) {
+    return null;
+  }
+  const { distance, onA, onB } = closest(from, to);
+  return { from: onA, to: onB, distance };
+}
+
+// req: measure.ruler
+/** The shown ruler, live while dragging, resolved against the game; null when none is shown. */
+export function shownRuler({ shown }: MeasureState, game: GameState): RulerEnds | null {
+  return shown?.tool === "ruler" ? resolveRuler(game, shown.from, shown.to) : null;
+}
+
+function resolveAnchor(game: GameState, anchor: Anchor): Resolved | undefined {
+  if (anchor.kind === "point") {
+    return anchor;
+  }
+  const stand = findStand(game, anchor.standId);
+  return stand === undefined ? undefined : { kind: "stand", stand };
+}
+
+function closest(a: Resolved, b: Resolved): Distance {
+  if (a.kind === "stand") {
+    return b.kind === "stand" ? standDistance(a.stand, b.stand) : standToPoint(a.stand, b.at);
+  }
+  if (b.kind === "stand") {
+    const { distance, onA, onB } = standToPoint(b.stand, a.at);
+    return { distance, onA: onB, onB: onA };
+  }
+  return { distance: Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y), onA: a.at, onB: b.at };
 }

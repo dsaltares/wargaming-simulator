@@ -8,6 +8,7 @@ import { createMeasureStore } from "../../src/renderer/measure-store.ts";
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { createSelectionStore } from "../../src/renderer/selection-store.ts";
 import { TableView } from "../../src/renderer/table-view.tsx";
+import { createUnitsStore } from "../../src/renderer/units-store.ts";
 import { App } from "../../src/shell/app.tsx";
 import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
@@ -51,6 +52,7 @@ describe("camera framing", () => {
           camera={camera}
           selection={createSelectionStore()}
           measure={createMeasureStore(store.getState)}
+          units={createUnitsStore()}
         />
       </div>,
     );

@@ -1,3 +1,4 @@
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,8 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, mountedCamera, pixelOf, wheelAt } from "./view-helpers.ts";
 
 const TOLERANCE_MM = 2;
+const A = "stand-A-0000000000000";
+const B = "stand-B-0000000000000";
 const HOLD_MS = 500;
 
 function hold(ms: number): Promise<void> {
@@ -65,6 +68,34 @@ describe("browser engines", () => {
     await userEvent.keyboard("{/KeyW}");
     expect(camera.getParams().focus.y).toBeGreaterThan(zoomed.focus.y);
 
+    expect(errors).toEqual([]);
+  });
+
+  it('[shell.browsers#engines] a ruler between two stands reads 3.5"', async () => {
+    const game = {
+      table: { width: 1829, depth: 1219 },
+      stands: [
+        {
+          id: A,
+          base: { shape: "rect", width: 25, depth: 25 },
+          position: { x: 0, y: 0 },
+          facing: 0,
+        },
+        { id: B, base: { shape: "round", diameter: 25 }, position: { x: 114, y: 0 }, facing: 0 },
+      ],
+    } as GameState;
+    await render(<App store={createAppStore(game)} />);
+    const view = await mountedCamera();
+    await userEvent.keyboard("{KeyM}");
+
+    const target = canvasElement();
+    await userEvent.pointer([
+      { target, coords: pixelOf(view, { x: 0, y: 0 }), keys: "[MouseLeft>]" },
+      { target, coords: pixelOf(view, { x: 114, y: 0 }) },
+      { keys: "[/MouseLeft]" },
+    ]);
+
+    await expect.element(page.getByTestId("measure-label")).toHaveTextContent('3.5"');
     expect(errors).toEqual([]);
   });
 

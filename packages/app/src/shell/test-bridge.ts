@@ -1,7 +1,7 @@
 import type { CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { CameraParams } from "../logic/camera.ts";
-import type { Measurement, Tool } from "../logic/measure.ts";
+import { type Measurement, type RulerEnds, shownRuler, type Tool } from "../logic/measure.ts";
 import type { Selection } from "../logic/selection.ts";
 import type { CameraStore } from "../renderer/camera-store.ts";
 import type { MeasureStore } from "../renderer/measure-store.ts";
@@ -23,11 +23,19 @@ export type TestBridge = {
   commandCount(): number;
   /** The type of the last command the game store applied, or null before the first. */
   lastCommandType(): CommandType | null;
-  /** The measure tool, the shown measurement and whether a drag is in progress; null with measure mode off. */
+  /**
+   * The measure tool, the shown measurement, whether a drag is in progress and the shown ruler's
+   * resolved ends; null with measure mode off.
+   */
   getMeasurement(): BridgeMeasurement | null;
 };
 
-export type BridgeMeasurement = { tool: Tool; shown: Measurement | null; dragging: boolean };
+export type BridgeMeasurement = {
+  tool: Tool;
+  shown: Measurement | null;
+  dragging: boolean;
+  ruler: RulerEnds | null;
+};
 
 declare global {
   interface Window {
@@ -56,7 +64,7 @@ export function installTestBridge(
     getSelection: selection.getSelection,
     commandCount: () => count,
     lastCommandType: () => lastType,
-    getMeasurement: () => bridgeMeasurement(measure),
+    getMeasurement: () => bridgeMeasurement(measure, store),
   };
   window.__wargaming = bridge;
   return () => {
@@ -67,8 +75,11 @@ export function installTestBridge(
   };
 }
 
-// req: measure.mode
-function bridgeMeasurement(measure: MeasureStore): BridgeMeasurement | null {
-  const { tool, shown, drag } = measure.getMeasure();
-  return tool === null ? null : { tool, shown, dragging: drag !== null };
+// req: measure.mode, measure.ruler
+function bridgeMeasurement(measure: MeasureStore, store: AppStore): BridgeMeasurement | null {
+  const state = measure.getMeasure();
+  const { tool, shown, drag } = state;
+  return tool === null
+    ? null
+    : { tool, shown, dragging: drag !== null, ruler: shownRuler(state, store.getState()) };
 }

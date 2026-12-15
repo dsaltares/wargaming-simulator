@@ -1,4 +1,5 @@
 import { Color, type Scene, SRGBColorSpace } from "three";
+import { subscribeToHtmlTheme } from "./theme-class.ts";
 
 const BACKGROUND_VARIABLE = "--background";
 
@@ -38,7 +39,5 @@ export function attachSceneBackground(scene: Scene, invalidate: () => void): () 
     invalidate();
   };
   apply();
-  const observer = new MutationObserver(apply);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  return () => observer.disconnect();
+  return subscribeToHtmlTheme(apply);
 }
