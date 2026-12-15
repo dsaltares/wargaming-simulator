@@ -1,4 +1,4 @@
-import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
+import type { GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect, useState } from "react";
 import "../index.css";
@@ -6,12 +6,13 @@ import { type CameraStore, createCameraStore } from "../renderer/camera-store.ts
 import { TableView } from "../renderer/table-view.tsx";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "../renderer/webgl.ts";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
+import { type AppStore, createAppStore } from "./app-store.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
-  store?: GameStore;
+  store?: AppStore;
   /** The camera's view state; a fresh one when omitted. Tests pass their own to read it. */
   camera?: CameraStore;
 };
@@ -42,7 +43,7 @@ function Workspace({ store, camera }: { store: GameStore; camera: CameraStore })
 // req: table.webgl-missing
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App({ store: givenStore, camera: givenCamera }: AppProps) {
-  const [store] = useState(() => givenStore ?? createGameStore(createNewGame()));
+  const [store] = useState(() => givenStore ?? createAppStore(createNewGame()));
   const [camera] = useState(() => givenCamera ?? createCameraStore());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => installTestBridge(store, camera), [store, camera]);

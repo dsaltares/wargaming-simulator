@@ -1,0 +1,55 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
+import {
+  createGameStore,
+  type GameStore,
+  type GameStoreListener,
+} from "@wargaming/core/game-store.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+
+export type CommandListener = (command: Command) => void;
+
+/** The app's game store: core's store, plus what the test bridge needs to watch and seed it. */
+export type AppStore = GameStore & {
+  /** Test-only: swaps in a whole game state without a command, the way `setCamera` moves the view. */
+  replace(state: GameState): void;
+  /** Calls `listener` with every command the store applies. Returns the unsubscribe function. */
+  onApplied(listener: CommandListener): () => void;
+};
+
+function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {
+  const entry = { call };
+  listeners.add(entry);
+  return () => {
+    listeners.delete(entry);
+  };
+}
+
+export function createAppStore(initial: GameState): AppStore {
+  let game = createGameStore(initial);
+  const changed = new Set<{ call: GameStoreListener }>();
+  const applied = new Set<{ call: CommandListener }>();
+  const notifyChanged = () => {
+    for (const { call } of [...changed]) {
+      call();
+    }
+  };
+  return {
+    getState: () => game.getState(),
+    dispatch(command) {
+      const result = game.dispatch(command);
+      if (result.ok) {
+        notifyChanged();
+        for (const { call } of [...applied]) {
+          call(command);
+        }
+      }
+      return result;
+    },
+    subscribe: (listener) => addListener(changed, listener),
+    replace(state) {
+      game = createGameStore(state);
+      notifyChanged();
+    },
+    onApplied: (listener) => addListener(applied, listener),
+  };
+}

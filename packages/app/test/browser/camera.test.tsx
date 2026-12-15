@@ -1,4 +1,3 @@
-import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -8,6 +7,7 @@ import { type CameraStore, createCameraStore } from "../../src/renderer/camera-s
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { TableView } from "../../src/renderer/table-view.tsx";
 import { App } from "../../src/shell/app.tsx";
+import { type AppStore, createAppStore } from "../../src/shell/app-store.ts";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
 import {
   canvasElement,
@@ -40,7 +40,7 @@ const AWAY: CameraParams = { focus: { x: 300, y: -200 }, distance: 450, yaw: 130
 
 describe("camera framing", () => {
   it("[camera.initial#framed] a 1280 × 720 view frames the whole table from the south at pitch 20", async () => {
-    const store = createGameStore(createNewGame());
+    const store = createAppStore(createNewGame());
     const camera = createCameraStore();
     await render(
       <div style={{ width: 1280, height: 720 }}>
@@ -66,14 +66,14 @@ describe("camera framing", () => {
 });
 
 describe("camera input", () => {
-  let store: GameStore;
+  let store: AppStore;
   let camera: CameraStore;
   let commands: number;
   let unsubscribe: () => void;
 
   beforeEach(async () => {
     await resetTheme();
-    store = createGameStore(createNewGame());
+    store = createAppStore(createNewGame());
     camera = createCameraStore();
     commands = 0;
     unsubscribe = store.subscribe(() => {
