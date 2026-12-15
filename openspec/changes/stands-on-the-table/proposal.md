@@ -33,6 +33,8 @@ so peers in different browsers still compute identical states.
   a "Custom…" dialog, and a "Delete" button (also the Delete and Backspace keys).
 - Round and oval bases are drawn as such, every base shows its front, and stands are drawn at
   their facing.
+- **No WebGL 2:** the app shows only the error message, with no toolbar. Before this change it
+  kept a working toolbar, which would now hold stand controls with nothing to act on.
 
 **Out of scope:** units, formations and group turning (rotation needs exactly one selected
 stand); box selection; pivoting about a corner or wheeling; measuring; undo and redo; save and
@@ -49,7 +51,7 @@ None.
 - `game-state`: base shapes, distinct stand IDs, the trigonometry table, overlap, on-table
   limits at any facing, moves and turns that end short of an overlap, and the `stand.add`, `stand.rotate`,
   `stands.move` and `stands.remove` commands.
-- `table-view`: drawing every shape at its facing, selection, dragging the selection over
+- `table-view`: the no-WebGL message alone, drawing every shape at its facing, selection, dragging the selection over
   other stands, and the rotate handle and keys.
 - `app-shell`: the toolbar's "Add stand" menu, "Custom…" dialog and "Delete".
 

@@ -201,6 +201,14 @@ Only the end of a move or turn is checked; what lies between is ignored.
   runtime library beyond `sonner`, which shadcn installs).
 - "Delete" is a `Button` disabled from the selection store.
 
+### 7a. No WebGL 2 (`table.webgl-missing`)
+
+- The `canvas.getContext("webgl2")` probe in `renderer/webgl.ts` moves up from `table-view.tsx`
+  to `shell/app.tsx`, which renders either the message page or the toolbar and table view. The
+  theme provider stays outside both, so the message follows the theme.
+- The existing `[table.webgl-missing#message]` browser test in `app/test/browser/scene.test.tsx`
+  drops its theme-menu step and asserts that no toolbar buttons exist.
+
 ### 8. Testing
 
 - Core: unit tests for every `state.*` scenario, including the full-table sweeps for

@@ -22,16 +22,6 @@ The page SHALL show a toolbar across the top of the window, above the 3D view, w
 
 ## ADDED Requirements
 
-### Requirement: [shell.stand-controls] Stand controls need the 3D view
-When the 3D view is missing (`table.webgl-missing`), the "Add stand" and "Delete" buttons
-SHALL be disabled, and the rest of the toolbar SHALL keep working.
-
-#### Scenario: [shell.stand-controls#no-webgl] No WebGL 2
-- **GIVEN** a browser where creating a WebGL 2 context returns nothing
-- **WHEN** the app loads
-- **THEN** the "Add stand" and "Delete" buttons are disabled
-- **AND** the theme menu can still be opened
-
 ### Requirement: [add.menu] The "Add stand" menu lists preset bases
 The "Add stand" menu SHALL list preset bases grouped by shape, then a "Custom…" item. A rect
 label reads frontage × depth. An oval label reads long × short, and its long side runs from

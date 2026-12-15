@@ -44,6 +44,19 @@ a round or oval base, the quarter of its rim centred on the front.
   game state
 - **THEN** by the next rendered frame the stand's front marker lies on its east edge
 
+### Requirement: [table.webgl-missing] Missing 3D support is explained
+When the browser cannot create a WebGL 2 context, the app SHALL show only the message "This
+app needs WebGL 2, which your browser or device doesn't provide." in the current theme, with
+no toolbar and no 3D view.
+
+#### Scenario: [table.webgl-missing#message] No WebGL 2
+- **GIVEN** a browser where creating a WebGL 2 context returns nothing
+- **WHEN** the app loads
+- **THEN** the message "This app needs WebGL 2, which your browser or device doesn't provide."
+  is visible and no 3D canvas is shown
+- **AND** no toolbar is shown: there is no "Add stand", "Delete", "Reset view" or "Theme"
+  button
+
 ### Requirement: [drag.move] Left-dragging a stand moves it
 Pressing the left mouse button on a stand and moving the pointer SHALL drag the selection. If
 the stand was not selected, it first becomes the only selected stand, or, with Shift held, is
