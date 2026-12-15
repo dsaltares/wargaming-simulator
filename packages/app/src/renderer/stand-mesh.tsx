@@ -2,9 +2,11 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { memo } from "react";
-import { CylinderGeometry } from "three";
-import { STAND_COLOUR, STAND_FRONT_COLOUR } from "./colours.ts";
+import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
+import { SELECTION_COLOUR, STAND_COLOUR, STAND_FRONT_COLOUR } from "./colours.ts";
 import { useStand } from "./game-store-hooks.ts";
+import type { SelectionStore } from "./selection-store.ts";
+import { useIsSelected } from "./selection-store-hooks.ts";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 // req: table.render
@@ -15,6 +17,14 @@ const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, STAND_HEIGHT, 64);
 /** The rim arc that marks a round or oval base's front: a quarter turn centred on the front. */
 const FRONT_ARC_START = Math.PI / 4;
 const FRONT_ARC_LENGTH = Math.PI / 2;
+// req: select.highlight
+/** How far the highlight reaches outside the base, and how high above the table it lies. */
+const HIGHLIGHT_MARGIN = 1.5;
+const HIGHLIGHT_HEIGHT = 0.1;
+const UNIT_SQUARE = new PlaneGeometry(1, 1);
+const UNIT_DISC = new CircleGeometry(0.5, 64);
+/** The highlight never takes pointer hits: they belong to the stand under it. */
+const NO_RAYCAST = () => undefined;
 
 type PlanSizeProps = { id: EntityId; width: number; depth: number };
 
@@ -78,25 +88,79 @@ function BaseShape({ id, base }: BaseShapeProps) {
   }
 }
 
-type StandMeshProps = { store: GameStore; id: EntityId };
+/** The base's plan size: width across the front, depth toward it. */
+function planSize(base: Base): { width: number; depth: number } {
+  return base.shape === "round" ? { width: base.diameter, depth: base.diameter } : base;
+}
+
+type HighlightProps = {
+  id: EntityId;
+  base: Base;
+  position: ReturnType<typeof toThree>;
+  rotationY: number;
+  visible: boolean;
+};
+
+// req: select.highlight
+/**
+ * A flat outline of the base, the same shape scaled 1.5 mm out, lying just above the table. It
+ * is the stand group's sibling, so the stand's own bounds stay the base's.
+ */
+function Highlight({ id, base, position, rotationY, visible }: HighlightProps) {
+  const { width, depth } = planSize(base);
+  const [x, , z] = position;
+  return (
+    <group
+      name={`stand-selected:${id}`}
+      position={[x, HIGHLIGHT_HEIGHT, z]}
+      rotation={[0, rotationY, 0]}
+      visible={visible}
+    >
+      <mesh
+        geometry={base.shape === "rect" ? UNIT_SQUARE : UNIT_DISC}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[width + 2 * HIGHLIGHT_MARGIN, depth + 2 * HIGHLIGHT_MARGIN, 1]}
+        raycast={NO_RAYCAST}
+      >
+        {/* Just above the table: the offset keeps it drawn over the table at any distance. */}
+        <meshBasicMaterial
+          color={SELECTION_COLOUR}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+type StandMeshProps = { store: GameStore; selection: SelectionStore; id: EntityId };
 
 // req: table.render
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the table plane, turned to its
  * facing. It subscribes to its own slice of the state, so moving it re-renders only this.
  */
-export const StandMesh = memo(function StandView({ store, id }: StandMeshProps) {
+export const StandMesh = memo(function StandView({ store, selection, id }: StandMeshProps) {
   const stand = useStand(store, id);
+  const selected = useIsSelected(selection, id);
   if (stand === undefined) {
     return null;
   }
+  const position = toThree(stand.position);
+  const rotationY = facingToRotationY(stand.facing);
   return (
-    <group
-      name={`stand:${stand.id}`}
-      position={toThree(stand.position)}
-      rotation={[0, facingToRotationY(stand.facing), 0]}
-    >
-      <BaseShape id={stand.id} base={stand.base} />
-    </group>
+    <>
+      <group name={`stand:${stand.id}`} position={position} rotation={[0, rotationY, 0]}>
+        <BaseShape id={stand.id} base={stand.base} />
+      </group>
+      <Highlight
+        id={stand.id}
+        base={stand.base}
+        position={position}
+        rotationY={rotationY}
+        visible={selected}
+      />
+    </>
   );
 });
