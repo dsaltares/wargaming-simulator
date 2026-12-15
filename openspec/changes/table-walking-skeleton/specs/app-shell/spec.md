@@ -20,6 +20,18 @@ The page SHALL show a toolbar across the top of the window, above the 3D view, w
 - **AND** the 3D view fills the rest of the window, from the toolbar's bottom edge to the
   window's bottom edge
 
+### Requirement: [shell.browsers] The app runs in the major desktop browsers
+The app SHALL work, with the same behaviour as every other requirement specifies, in the latest
+two versions of Chrome, Edge, Firefox and Safari, on Windows, macOS and Linux, using a mouse and
+a Windows or Mac keyboard. Touch and trackpad gestures are not supported.
+
+#### Scenario: [shell.browsers#engines] Works in each browser engine
+- **GIVEN** the app served by the production server
+- **WHEN** it is opened in Chromium, Firefox and WebKit at 1280 × 800 px, and in each the stand
+  is left-dragged from its centre to the screen point over table point (300, 0)
+- **THEN** in each engine the 3D view shows with no console errors and the stand is centred at
+  (300, 0) within 2 mm in the game state
+
 ### Requirement: [theme.choice] The player picks Light, Dark or System
 The "Theme" menu SHALL offer Light, Dark and System, with the current choice marked. Light and
 Dark apply that theme; System applies the operating system's preference and follows it when

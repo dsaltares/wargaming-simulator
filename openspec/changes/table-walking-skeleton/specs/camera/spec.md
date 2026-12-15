@@ -117,7 +117,8 @@ Panning and zooming SHALL never put the focus outside the table: x stays within
 - **THEN** the focus is at (914.4, 0)
 
 ### Requirement: [camera.orbit] Right-dragging orbits the view
-Dragging with the right button SHALL change yaw by 0.3° per px moved right (wrapping into
+Dragging with the right button, or with the left button while Ctrl is held (for one-button Mac
+mice), on any operating system, SHALL change yaw by 0.3° per px moved right (wrapping into
 [0°, 360°)) and pitch by 0.3° per px moved up, with pitch clamped to [0°, 80°]. Focus and
 distance stay the same, and no context menu appears.
 
@@ -150,8 +151,19 @@ distance stay the same, and no context menu appears.
 - **WHEN** the right button is dragged 100 px right starting over the stand
 - **THEN** yaw changes by 30° and no command is applied
 
+#### Scenario: [camera.orbit#ctrl-left] Ctrl + left-drag orbits
+- **GIVEN** yaw 0°
+- **WHEN** the left button is dragged 100 px right with Ctrl held, starting over empty table
+- **THEN** yaw is 30° and no context menu opens
+
+#### Scenario: [camera.orbit#ctrl-left-on-stand] Ctrl + left-drag on a stand orbits
+- **GIVEN** a new game
+- **WHEN** the left button is dragged 100 px right with Ctrl held, starting over the stand
+- **THEN** yaw changes by 30°, the stand does not move and no command is applied
+
 ### Requirement: [camera.zoom] The wheel zooms toward the pointer
-Each wheel step SHALL scale the distance by 1.15^(deltaY / 100) px, clamped to
+Each wheel event SHALL scale the distance by 1.15^(d / 100), where d is the event's deltaY in
+pixels (`camera.wheel-units`), clamped to
 [100 mm, 2743.2 mm] (1.5 × the table's long side). The table point under the pointer stays
 under the pointer; if the pointer is not over the table plane, the zoom is about the focus.
 The page never scrolls.
@@ -182,3 +194,35 @@ The page never scrolls.
   table plane
 - **WHEN** the wheel scrolls with deltaY −100
 - **THEN** the focus stays at (0, 0) and the distance shrinks by a factor of 1.15
+
+### Requirement: [camera.wheel-units] Wheels zoom alike on every OS and mouse
+Wheel input SHALL be converted to pixels before zooming: deltaY in lines counts 40 px per line,
+and deltaY in pages counts the 3D view's height per page. Many small events (smooth-scrolling
+Mac mice) SHALL zoom exactly as far as one event with their summed deltaY (notched Windows
+mice). The sign the browser reports is kept, so the OS's scroll-direction setting is respected.
+
+#### Scenario: [camera.wheel-units#lines] Line-based wheel
+- **GIVEN** distance 1000 mm, the pointer at the centre of the 3D view
+- **WHEN** the wheel scrolls with deltaY −3 in line mode
+- **THEN** the distance is 845.6 mm within 0.1 mm
+
+#### Scenario: [camera.wheel-units#smooth] Many small events equal one big one
+- **GIVEN** distance 1000 mm, the pointer at the centre of the 3D view
+- **WHEN** the wheel sends ten events of deltaY −10 in pixel mode
+- **THEN** the distance is 869.6 mm within 0.1 mm
+
+### Requirement: [camera.key-layout] Movement keys follow physical position
+The W, A, S and D pan keys SHALL be the keys in those physical positions on a US layout,
+whatever character the keyboard layout gives them, so they form the same cluster on QWERTY,
+AZERTY, QWERTZ and Mac or Windows keyboards. Home and the arrow keys are recognised by key
+name.
+
+#### Scenario: [camera.key-layout#azerty] AZERTY keyboard
+- **GIVEN** an AZERTY layout, focus (0, 0), distance 1000 mm, yaw 0°
+- **WHEN** the key in the physical W position (labelled Z) is held for 0.5 s
+- **THEN** the focus is at (0, 500) within 5%
+
+#### Scenario: [camera.key-layout#character-ignored] Character alone does not pan
+- **GIVEN** an AZERTY layout, focus (0, 0)
+- **WHEN** the key that types "w" (in the physical Z position) is held for 0.5 s
+- **THEN** the focus is unchanged

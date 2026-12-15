@@ -58,6 +58,30 @@ Biome's `noUndeclaredDependencies` is turned on so that a package only imports w
 *Alternatives:* one package with folders (rejected: the direction would rest on discipline
 alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library builds).
 
+### 1a. Operating systems, browsers and input (`shell.browsers`, `camera.wheel-units`, `camera.key-layout`)
+
+- **Browsers:** the latest two versions of Chrome, Edge, Firefox and Safari, on Windows, macOS
+  and Linux. Vite's default production target covers them. WebGL 2 is the 3D baseline, and
+  Safari has supported it since 15.
+- **Tests run on Linux only** (the user's choice: no Windows or macOS CI runners), but in all
+  three engines. Vitest browser `instances` are `chromium`, `firefox` and `webkit` (WebKit
+  stands in for Safari), and `shell.browsers#engines` runs the production e2e once per engine.
+  A spike on macOS confirmed that headless Firefox 162 and WebKit 27.2 get WebGL 2, mount R3F and
+  deliver real pointer events.
+- **Keys:** the pan keys use `KeyboardEvent.code` (`KeyW`, `KeyA`, `KeyS`, `KeyD`), so they
+  sit in the same physical place on every layout. Arrows and `Home` use `KeyboardEvent.key`.
+  Compact Mac keyboards send `Home` for Fn+←, so no extra shortcut is needed; the Reset view
+  button covers the rest.
+- **Mouse:** right-drag, or Ctrl+left-drag on every OS, orbits. `contextmenu` is always
+  prevented on the canvas, because macOS fires it on Ctrl+click. Wheel deltas are converted to
+  pixels (`deltaMode` 1 is ×40, `deltaMode` 2 is ×view height). Because zoom is
+  `1.15^(Σd/100)`, which is multiplicative, smooth and notched wheels behave the same.
+- **Developing on any OS:** `yarn dev`, `yarn test`, `yarn start` and `yarn build` work on
+  Windows, macOS and Linux. Scripts are Node or Yarn commands only (no `VAR=x cmd`, `rm -rf`,
+  `&&` chains inside `package.json` scripts; use small `.ts` scripts run with `node` where
+  needed). Paths go through `node:path`. A `.gitattributes` with `* text=auto eol=lf` keeps
+  Biome's formatting stable on Windows checkouts. This is not tested in CI, by choice.
+
 ### 2. Core: state, commands, store (`state.*`)
 
 - Zod 4 schemas are the source of truth (see **Data model** below). TypeScript types are
@@ -307,7 +331,8 @@ small); Bun (a different runtime from the one tests run on).
   for `"webgl2"`.
 - No screenshot tests: software rendering differs between machines. Assertions read state, not
   pixels.
-- Tests that need Chromium locally: `yarn playwright install chromium` once (in the README).
+- Tests need the browsers locally: `yarn playwright install chromium firefox webkit` once (in
+  the README).
 
 ### 8. Lint and TypeScript configuration
 
@@ -327,7 +352,8 @@ small); Bun (a different runtime from the one tests run on).
 
 ### 9. CI (protected: one ticket, merged by a human)
 
-`ci.yml` changes so that the `test` job runs `yarn playwright install --with-deps chromium`
+`ci.yml` changes so that the `test` job runs
+`yarn playwright install --with-deps chromium firefox webkit`
 (caching `~/.cache/ms-playwright`) before `yarn test`. A new `docker` job runs
 `docker build -t wargaming-simulator .`, starts the container with `-p 8080:8080`, waits for
 `/api/health` to return 200 (60 s timeout) and stops it. Tickets whose tests run in the browser
@@ -347,6 +373,14 @@ Root `package.json`:
 - [SwiftShader WebGL is slow, and Chrome may drop the software fallback] → Scenes in tests are
   tiny; the headless shell version is pinned through the Playwright version; if the fallback
   goes away, pass `--enable-unsafe-swiftshader` in the provider's launch options.
+- [Firefox or WebKit may lack WebGL 2 in headless mode on Linux CI; only macOS was checked] →
+  The CI ticket proves it on the first run. The fallback is the engine's software-GL launch
+  flag (Firefox `webgl.force-enabled`, WebKit through Playwright's `--use-gl=swiftshader`
+  equivalent). If neither works, that ticket escalates instead of dropping the engine.
+- [Running each browser test three times roughly triples browser-test time] → Only the
+  integration and e2e suites run per engine; unit tests run once in Node.
+- [Windows and macOS are never exercised in CI] → Cross-platform script rules above;
+  OS-specific bugs are found by hand. Revisit if they show up.
 - [Browser tests are slower than unit tests] → Keep pure maths in unit tests, and integration
   tests to one mount per file where possible.
 - [React re-renders could hurt frame rate when there are many units] → Per-frame updates

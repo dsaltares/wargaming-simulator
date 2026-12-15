@@ -15,6 +15,10 @@ layout, commands, how rendering is tested) that every later change builds on.
   zoom toward the cursor; Home or a button to reset the view. Pitch, zoom and pan are bounded.
 - Dragging the stand with the left mouse button. The stand stays on the table, Escape cancels
   the drag, and the core state changes through one command when the button is released.
+- Works in the latest Chrome, Edge, Firefox and Safari on Windows, macOS and Linux, with Windows
+  or Mac keyboards and mice: wheels zoom the same, movement keys follow physical position on
+  any layout, and Ctrl+left-drag orbits for one-button mice. Development also works on all
+  three OSs.
 - A pure, serializable game state in millimetres that changes only through commands.
 - A toolbar with a Light / Dark / System theme menu. System is the default, and the choice is
   remembered in the browser.
