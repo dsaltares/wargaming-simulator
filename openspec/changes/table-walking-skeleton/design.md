@@ -274,22 +274,46 @@ the same commands, in any browser. This change lays the groundwork:
   the host. `apply` never generates them, which is why `createNewGame` takes `newId` and lives
   outside the command path.
 
+### 2c. Code style: pure functions over data, thin edges, no classes
+
+- **Decisions are pure functions over plain data.** In `core` they return new immutable
+  objects (`applyCommand`). In view logic they return new data (`stepCamera`, `reduceDrag`,
+  `reduceCameraInput`). Data is plain objects and tagged unions, typed from Zod schemas where
+  it's persisted or sent.
+- **Edges are factory functions.** Anything that touches the DOM, Three objects, the render
+  loop or storage is an `attach…`/`create…` function that keeps its current value in a closure,
+  calls the pure functions, applies their results, and returns a small handle
+  (`{ update(dt), dispose() }`, or the store's `{ getState, dispatch, subscribe }`). Mutation
+  is allowed only here and on Three objects (allocating new Three objects per frame would
+  hurt performance).
+- **No classes,** enforced by a Grit plugin (`biome/plugins/no-classes.grit`) over
+  `packages/{core,app,server}/src/**`. It matches class declarations, class expressions and
+  default-exported classes, and allows only `extends Error` for thrown programming errors. A
+  spike confirmed it flags `class X {}`, `class X extends Map<…> {}`, `const X = class {}` and
+  `export default class {}`, and allows `class E extends Error {}`. Why: tests drive the pure
+  functions with plain data, with no instances, DOM or canvas, which is faster and
+  deterministic. Plain data can be validated and serialized with Zod like the rest of the
+  model. And Node's type stripping rejects constructor parameter properties anyway.
+- *Alternatives:* classes for controllers (rejected: they mix state, logic and side effects,
+  and testing needs instances and mocks); a reactive library such as RxJS for input
+  (rejected: heavier than a reducer plus a closure, and less familiar).
+
 ### 3. Renderer (`app/src/renderer/`): React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
 
 - React Three Fiber 9 on Three.js r187. No drei for now: the RTS camera is custom, and drei
   can be added when a feature needs it.
 - **R3F is a thin layer,** so that switching to plain Three.js later means rewriting only
   the scene components and the render loop:
-  1. *Logic lives in plain TypeScript.* `CameraController` and `DragController` are classes
-     that take DOM events, Three objects and the stores, and expose `update(dt)` and
-     `dispose()`. Components only create them, wire them up and dispose of them. No game or
-     camera logic lives in hooks or JSX.
+  1. *Logic lives in plain TypeScript* (§2c). Pure functions decide everything, and the edge
+     factories `attachCameraInput` and `attachDragInput` connect them to DOM events, Three
+     objects and the stores, returning `{ update(dt), dispose() }`. Components only call the
+     factories and dispose of the results. No game or camera logic lives in hooks or JSX.
   2. *Input comes from DOM events on the canvas,* hit-tested with our own `THREE.Raycaster`
      against objects by name (`stand:<id>`). R3F's mesh pointer events (`onPointerDown` and
      friends) and `<Canvas>` event handling are not used (`events={() => ({ enabled: false,
      priority: 0, compute: () => {} })}`, or the equivalent option).
   3. *Per-frame work mutates Three objects directly,* in one `useFrame` that calls the
-     controllers' `update(dt)`. React state never changes per frame, and each stand component
+     edges' `update(dt)`. React state never changes per frame, and each stand component
      subscribes only to its own stand (a selector by ID), so a move re-renders one component.
   4. *Tests never touch R3F internals.* They assert on the stores, the camera parameters, and
      Three objects looked up by name in the scene.
@@ -303,18 +327,25 @@ the same commands, in any browser. This change lays the groundwork:
   variable `--background` at mount time and again on theme change (`theme.scene`).
 - **Camera.** `camera-math.ts` holds pure functions: `poseFromParams`, `pan(params, dir, dt)`,
   `orbit(params, dx, dy)`, `zoomAt(params, factor, rayHit | null)`, `frameTable(table,
-  viewport, fov)`, `clampFocus`. A `CameraController` keeps the camera parameters in a small
-  store (view state, separate from the game state). It listens to DOM events on the canvas
+  viewport, fov)`, `clampFocus`, plus `stepCamera(params, input, dt) → params`, which applies held keys and edge
+  zones. `CameraInput` is plain data: held pan directions, pointer position, the orbit drag in
+  progress. `reduceCameraInput(input, event) → input` turns DOM-derived events into it. The
+  edge factory `attachCameraInput` keeps the parameters in a small store (view state, separate
+  from the game state). It listens to DOM events on the canvas
   (pointer, wheel with `preventDefault`, `contextmenu` prevented) and to key events on
   `window`. Key events are ignored when the event target is inside a menu or form control, or
-  when a Radix menu is open (`camera.key-pan#menu-open`). Every frame, `update(dt)` applies the
-  held keys and edge zones, then writes the pose to the Three camera in `useFrame`. React state
+  when a Radix menu is open (`camera.key-pan#menu-open`). Every frame, `update(dt)` calls
+  `stepCamera` and writes the pose to the Three camera in `useFrame`. React state
   never changes per frame.
-- **Time is injected.** `update(dt)` takes the elapsed seconds. The render loop passes the real
-  delta (capped at 0.1 s). Tests call `update` with fixed steps (for example 30 × 1/60 s for
-  "held 0.5 s") instead of sleeping, so the timed scenarios are deterministic.
-- **Drag.** `DragController` handles `pointerdown` (button 0, Ctrl not held) on the canvas. If
-  the raycast hits a `stand:<id>` object, it starts a drag. It records the grab offset
+- **Time is injected.** `stepCamera` and `update(dt)` take the elapsed seconds. The render loop
+  passes the real delta (capped at 0.1 s). Unit tests call `stepCamera` with fixed steps (for
+  example 30 × 1/60 s for "held 0.5 s"), and integration tests call the edge's `update` the same
+  way, instead of sleeping, so the timed scenarios are deterministic.
+- **Drag.** `DragState` is a tagged union: `{ kind: "idle" }` or `{ kind: "dragging", standId,
+  offset, start, preview }`. `reduceDrag(state, event, game) → { state, command? }` is pure: it
+  returns the next state and, on a release that moved the stand, the `stand.move` command to
+  dispatch. The edge factory `attachDragInput` handles `pointerdown` (button 0, Ctrl not held)
+  on the canvas. If the raycast hits a `stand:<id>` object, a drag starts. It records the grab offset
   (the table point hit minus the stand centre), calls `setPointerCapture` so a release outside
   the window still arrives (`drag.move#release-outside`), and sets the cursor. Each pointer move,
   and each frame while edge-panning, casts the last pointer position onto the plane z = 0,
@@ -429,6 +460,7 @@ small); Bun (a different runtime from the one tests run on).
   (`Response.json()`, Hono's `c.json`/`c.req.json()`). Test files are not exempt: they use the
   codec too. A spike confirmed both rules fire only inside the override's folders, so the
   factory package is untouched.
+- **Class ban** for `packages/{core,app,server}/src/**` (a stricter gate), as described in §2c.
 - **Determinism ban** for `packages/core/src/**` (a stricter gate), as described in §2b.
 - Per-package `tsconfig.json` extends `tsconfig.base.json`. `app` adds
   `"lib": ["es2024", "dom", "dom.iterable"]`, `"jsx": "react-jsx"` and `"types": ["vite/client"]`.
