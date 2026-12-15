@@ -133,8 +133,51 @@
       "plugins": ["./biome/plugins/no-classes.grit"]
     },
     {
+      "includes": [
+        "packages/core/**",
+        "packages/app/**",
+        "packages/server/**",
+        "!packages/core/src/codec.ts"
+      ],
+      "plugins": ["./biome/plugins/no-json-method.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "JSON": "Use encodeJson/decodeJson from @wargaming/core/codec.ts: all JSON goes through a Zod schema."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/core/src/**"],
       "plugins": ["./biome/plugins/core-determinism.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Date": "Core is deterministic: time comes in through command args, never from the clock.",
+                  "performance": "Core is deterministic: time comes in through command args, never from the clock.",
+                  "crypto": "Core is deterministic: random values and new IDs come in through command args.",
+                  "JSON": "Use encodeJson/decodeJson from @wargaming/core/codec.ts: all JSON goes through a Zod schema."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/src/codec.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -167,7 +210,8 @@
                   "localStorage": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
                   "HTMLElement": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
                   "requestAnimationFrame": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
-                  "performance": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser."
+                  "performance": "View logic in src/logic/ is pure: take DOM-derived data as arguments; edges touch the browser.",
+                  "JSON": "Use encodeJson/decodeJson from @wargaming/core/codec.ts: all JSON goes through a Zod schema."
                 }
               }
             },
