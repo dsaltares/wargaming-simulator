@@ -3,6 +3,9 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
+// Lint-gate tests for the repo-wide biome.json (core, app and server paths) live here only
+// because core is the Node test package; add new lint fixtures to this folder.
+
 const repoRoot = resolve(import.meta.dirname, "../../../..");
 const biomeBin = join(repoRoot, "node_modules", "@biomejs", "biome", "bin", "biome");
 
