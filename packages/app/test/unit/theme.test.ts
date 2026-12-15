@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { resolveTheme } from "../../src/logic/theme.ts";
+import {
+  loadThemeChoice,
+  saveThemeChoice,
+  THEME_STORAGE_KEY,
+} from "../../src/theme/theme-choice.ts";
+
+function storageWith(text: string | null): Pick<Storage, "getItem"> {
+  return { getItem: (key) => (key === THEME_STORAGE_KEY ? text : null) };
+}
+
+describe("resolveTheme", () => {
+  it("follows the OS for System and ignores it for a fixed choice", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+  });
+});
+
+describe("loadThemeChoice", () => {
+  it("reads each valid encoding", () => {
+    expect(loadThemeChoice(storageWith('"light"'))).toBe("light");
+    expect(loadThemeChoice(storageWith('"dark"'))).toBe("dark");
+    expect(loadThemeChoice(storageWith('"system"'))).toBe("system");
+  });
+
+  it("[theme.persist#garbage] treats an unknown JSON string as System", () => {
+    expect(loadThemeChoice(storageWith('"purple"'))).toBe("system");
+  });
+
+  it("[theme.persist#not-json] treats text that is not JSON as System", () => {
+    expect(loadThemeChoice(storageWith("dark"))).toBe("system");
+  });
+
+  it("treats a missing or unreadable value as System", () => {
+    expect(loadThemeChoice(storageWith(null))).toBe("system");
+    const throwing: Pick<Storage, "getItem"> = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(loadThemeChoice(throwing)).toBe("system");
+  });
+});
+
+describe("saveThemeChoice", () => {
+  it("[theme.storage#format] writes the choice as a JSON string", () => {
+    const saved: Record<string, string> = {};
+    const storage: Pick<Storage, "setItem"> = {
+      setItem: (key, value) => {
+        saved[key] = value;
+      },
+    };
+    saveThemeChoice(storage, "light");
+    expect(saved).toEqual({ "wargaming.theme": '"light"' });
+  });
+
+  it("ignores a storage that refuses writes", () => {
+    const refusing: Pick<Storage, "setItem"> = {
+      setItem: () => {
+        throw new Error("quota");
+      },
+    };
+    expect(() => saveThemeChoice(refusing, "dark")).not.toThrow();
+  });
+});
