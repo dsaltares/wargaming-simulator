@@ -188,6 +188,37 @@ labelled `needs-human`, reporting the epic as stalled when nothing else can move
 - **WHEN** the only open ticket is labelled `needs-human`
 - **THEN** the plan's state is `stalled` and the ticket is reported as waiting
 
+### Requirement: [tick.cleanup] Worktrees of merged work are removed
+`yarn factory cleanup` SHALL consider only the worktrees `/build` creates (`ticket-<issue>` and
+`review-<pr>`), and SHALL remove one only when its PR is merged and no agent in it is
+`working`, `blocked` or `waiting`; otherwise it keeps the worktree and says why. When a
+worktree's PR is not linked, it SHALL use the branch's merged PR if there is one, else the most
+recent.
+
+#### Scenario: [tick.cleanup#names] Only factory worktrees
+- **WHEN** worktrees are named `ticket-12`, `review-27`, `main`, `break-down-table` and
+  `ticket-12-mine`
+- **THEN** only `ticket-12` (issue 12) and `review-27` (PR 27) are factory worktrees
+
+#### Scenario: [tick.cleanup#merged] Merged and idle
+- **GIVEN** worktree `ticket-2` whose PR #10 is merged and whose agent is `done`
+- **WHEN** cleanup decides
+- **THEN** it removes the worktree
+
+#### Scenario: [tick.cleanup#unmerged] Not merged
+- **WHEN** a worktree's PR is open, closed without merging, or missing
+- **THEN** cleanup keeps it, with the reason `no PR yet` when there is no PR
+
+#### Scenario: [tick.cleanup#live-agent] Live agent
+- **GIVEN** a worktree whose PR is merged
+- **WHEN** an agent in it is `working`, `blocked` or `waiting`
+- **THEN** cleanup keeps it and the reason names that state
+
+#### Scenario: [tick.cleanup#branch-pr] PR found by branch
+- **WHEN** a branch has PR #2 closed and PR #1 merged
+- **THEN** cleanup uses PR #1
+- **AND** for a branch with only PR #2 open, it uses PR #2
+
 ### Requirement: [trace.tests] Tests carry scenario IDs at the start of their name
 The factory SHALL read jest-compatible JSON test reports and SHALL count a test as carrying an
 ID only when its name starts with that bracketed ID.
