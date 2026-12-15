@@ -1,3 +1,4 @@
+import type { Base } from "./base.ts";
 import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { Point } from "./geometry.ts";
@@ -91,4 +92,62 @@ export function rotateStand(state: GameState, id: EntityId, facing: number): num
 function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
   const turned = { ...stand, facing };
   return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands);
+}
+
+const SPOT_GRID_MM = 5;
+
+type GridOffset = { i: number; j: number };
+
+// req: add.place
+/**
+ * The nearest centre, within one 5 mm grid step, at which the base lies on the table and overlaps
+ * no stand: `from` first, then grid rings of growing Chebyshev radius. `null` if none is free.
+ */
+export function findFreeSpot(
+  state: GameState,
+  base: Base,
+  facing: number,
+  from: Point,
+): Point | null {
+  const limits = onTableLimits(state.table, base, facing);
+  if (limits.minX > limits.maxX || limits.minY > limits.maxY) {
+    return null;
+  }
+  const isFreeAt = (position: Point) => {
+    const probe = { id: "", base, facing, position };
+    return isOnTable(state.table, probe) && !overlapsAnother(probe, state.stands);
+  };
+  const reach = Math.max(
+    Math.abs(limits.minX - from.x),
+    Math.abs(limits.maxX - from.x),
+    Math.abs(limits.minY - from.y),
+    Math.abs(limits.maxY - from.y),
+  );
+  const lastRing = Math.ceil(reach / SPOT_GRID_MM);
+  for (let radius = 0; radius <= lastRing; radius++) {
+    const spot = ringOffsets(radius)
+      .map(({ i, j }) => ({ x: from.x + i * SPOT_GRID_MM, y: from.y + j * SPOT_GRID_MM }))
+      .find(isFreeAt);
+    if (spot !== undefined) {
+      return spot;
+    }
+  }
+  return null;
+}
+
+/** The grid offsets at Chebyshev distance `radius`, nearest first; ties: lower y, then lower x. */
+function ringOffsets(radius: number): GridOffset[] {
+  if (radius === 0) {
+    return [{ i: 0, j: 0 }];
+  }
+  const offsets: GridOffset[] = [];
+  for (let k = -radius; k <= radius; k++) {
+    offsets.push({ i: k, j: -radius }, { i: k, j: radius });
+    if (Math.abs(k) < radius) {
+      offsets.push({ i: -radius, j: k }, { i: radius, j: k });
+    }
+  }
+  return offsets.sort(
+    (p, q) => p.i * p.i + p.j * p.j - (q.i * q.i + q.j * q.j) || p.j - q.j || p.i - q.i,
+  );
 }

@@ -2621,10 +2621,12 @@ __metadata:
     class-variance-authority: "npm:^0.7.1"
     clsx: "npm:^2.1.1"
     lucide-react: "npm:^1.91.0"
+    nanoid: "npm:^5.1.6"
     playwright: "npm:^1.66.0"
     radix-ui: "npm:^1.8.4"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"
+    sonner: "npm:^2.0.8"
     tailwind-merge: "npm:^3.7.3"
     tailwindcss: "npm:^4.3.5"
     three: "npm:~0.187.0"
@@ -3756,6 +3758,20 @@ __metadata:
     add-skill: bin/cli.mjs
     skills: bin/cli.mjs
   checksum: 10c0/d7ead4ecc582aec044e07d2a4c4dfe10c3c271e16711355527cbb787fc910abff0048060079ce666d323e285e3e5dd2c1eb23bbeb6b2b6aebe256cb84ffefcc7
+  languageName: node
+  linkType: hard
+
+"sonner@npm:^2.0.8":
+  version: 2.0.8
+  resolution: "sonner@npm:2.0.8"
+  peerDependencies:
+    "@types/react": ^18.0.0 || ^19.0.0
+    react: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+    react-dom: ^18.0.0 || ^19.0.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/cc271f78dca7e7d7ce34a724883f3292ba671b5ed3d41732430df28c38a8f6a47e8e59da5fdd0b258ac07136db0cdaf02f8cda9afb9cc9f12d81b6c319b427f7
   languageName: node
   linkType: hard
 
