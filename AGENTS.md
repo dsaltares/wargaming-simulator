@@ -15,5 +15,7 @@ yarn openspec …       # OpenSpec CLI
 ```
 
 - Requirement/scenario IDs: code cites `// req: area.slug`; test names start with `[area.slug#case]`.
+- Code explains itself: name things with the spec's terms. Comment only a non-obvious
+  workaround, in one or two lines. No comments or doc comments that restate the code.
 - Never edit `openspec/` from an implementation PR, never weaken a gate. When unsure:
   `yarn factory escalate <issue|pr> "<why>"`.
