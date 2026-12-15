@@ -186,7 +186,9 @@ export class GhCli implements GitHub {
   }
 
   openPullRequests(): PullRequest[] {
-    return this.json<RawPr[]>([
+    // Listing with commits and reviews exceeds GitHub's GraphQL node limit at any useful
+    // --limit, so list numbers only and fetch each open PR in full.
+    return this.json<{ number: number }[]>([
       "pr",
       "list",
       "--repo",
@@ -196,8 +198,8 @@ export class GhCli implements GitHub {
       "--limit",
       "200",
       "--json",
-      PR_FIELDS,
-    ]).map(toPr);
+      "number",
+    ]).map((pr) => this.pullRequest(pr.number));
   }
 
   pullRequestFiles(number: number): string[] {
