@@ -53,6 +53,12 @@ function drawnFacing(id: string): number {
   return (Math.round((-rotationY * 1800) / Math.PI) + 3600) % 3600;
 }
 
+/** Where the new game's stand puts its handle at `facing`: 27.5 mm out along it. */
+function handleCentreAt(facing: number): TablePoint {
+  const angle = (facing / 1800) * Math.PI;
+  return { x: 27.5 * Math.sin(angle), y: 27.5 * Math.cos(angle) };
+}
+
 function cursor(): string {
   return getComputedStyle(canvasElement()).cursor;
 }
@@ -252,6 +258,28 @@ describe("the rotate handle", () => {
     seen.push(cursor());
 
     expect(seen).toEqual(["grab", "grabbing", "default"]);
+  });
+
+  it("the handle follows a turn with E", async () => {
+    const id = await showNewGame();
+    await select(id);
+
+    await userEvent.keyboard("e");
+
+    expect(stand(id).facing).toBe(150);
+    await expect.poll(() => handleOffFrom(handleCentreAt(150))).toBeLessThanOrEqual(0.5);
+  });
+
+  it("E does nothing while the handle is dragged", async () => {
+    const id = await showNewGame();
+    await select(id);
+    await turnTowards({ x: 100, y: 0 });
+    await expect.poll(() => drawnFacing(id)).toBe(900);
+
+    await userEvent.keyboard("e");
+
+    expect(commandCount()).toBe(0);
+    expect(drawnFacing(id)).toBe(900);
   });
 
   it("[rotate.drag#edge] a turn toward (912, 10) stops at 23 by the table edge", async () => {

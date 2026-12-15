@@ -106,13 +106,14 @@ describe("rotate handle", () => {
 });
 
 describe("rotate drag", () => {
-  it("[rotate.drag#east] turning to face (100, 0) applies one stand.rotate to 900", () => {
+  it("[rotate.drag#east] turning to face (100, 0) applies one stand.rotate to 900, no change none", () => {
     const game = newGame();
     const { state, commands } = run(game, PRESS, move(100, 0), RELEASE);
 
     expect(state).toEqual(IDLE_ROTATE);
     expect(commands).toEqual([{ type: "stand.rotate", args: { standId: STAND_ID, facing: 900 } }]);
     expect(facingAfter(game, commands)).toBe(900);
+    expect(run(game, PRESS, move(0, 100), RELEASE).commands).toEqual([]);
   });
 
   it("[rotate.drag#east] faces west and south-west across the 0/3600 wrap", () => {
@@ -144,12 +145,6 @@ describe("rotate drag", () => {
     expect(cancelled.drawn).toBe(0);
     expect(cancelled.state).toEqual(IDLE_ROTATE);
     expect(cancelled.commands).toEqual([]);
-  });
-
-  it("[rotate.drag#escape] a release with no change applies no command", () => {
-    const { commands } = run(newGame(), PRESS, move(0, 100), RELEASE);
-
-    expect(commands).toEqual([]);
   });
 
   it("[rotate.drag#edge] a turn stops at the table edge, as the command does", () => {

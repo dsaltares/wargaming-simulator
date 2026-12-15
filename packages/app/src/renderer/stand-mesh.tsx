@@ -11,6 +11,8 @@ import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 // req: table.render
 export const STAND_HEIGHT = 3;
+export const STAND_PREFIX = "stand:";
+export const HIGHLIGHT_PREFIX = "stand-selected:";
 /** How deep the front marker reaches into the base from its front edge, in mm. */
 const FRONT_MARKER_DEPTH = 2;
 const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, STAND_HEIGHT, 64);
@@ -111,7 +113,7 @@ function Highlight({ id, base, position, rotationY, visible }: HighlightProps) {
   const [x, , z] = position;
   return (
     <group
-      name={`stand-selected:${id}`}
+      name={`${HIGHLIGHT_PREFIX}${id}`}
       position={[x, HIGHLIGHT_HEIGHT, z]}
       rotation={[0, rotationY, 0]}
       visible={visible}
@@ -151,7 +153,7 @@ export const StandMesh = memo(function StandView({ store, selection, id }: Stand
   const rotationY = facingToRotationY(stand.facing);
   return (
     <>
-      <group name={`stand:${stand.id}`} position={position} rotation={[0, rotationY, 0]}>
+      <group name={`${STAND_PREFIX}${stand.id}`} position={position} rotation={[0, rotationY, 0]}>
         <BaseShape id={stand.id} base={stand.base} />
       </group>
       <Highlight

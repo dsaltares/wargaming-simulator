@@ -13,6 +13,7 @@ import {
 } from "../logic/rotate.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
+import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 export type RotateController = {
@@ -43,9 +44,6 @@ export type RotateControllerOptions = {
   grabbing: () => void;
   hover: (point: ScreenPoint | null) => void;
 };
-
-const STAND_PREFIX = "stand:";
-const HIGHLIGHT_PREFIX = "stand-selected:";
 
 // req: rotate.drag
 // The highlight is the stand group's sibling, so it is turned along with it.

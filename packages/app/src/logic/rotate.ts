@@ -84,7 +84,7 @@ export function drawnFacing(state: RotateState, stand: Stand): number {
 
 // req: rotate.drag
 /** The facing toward `point` from `centre`, to the tenth, or to 15° with Shift. */
-export function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
+function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
   const degrees = (Math.atan2(point.x - centre.x, point.y - centre.y) * 180) / Math.PI;
   const tenths = shift ? Math.round(degrees / 15) * SHIFT_STEP : Math.round(degrees * 10);
   return (((tenths % FULL_TURN) + FULL_TURN) % FULL_TURN) + 0;

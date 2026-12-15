@@ -23,6 +23,7 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
+import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
 import { toThree } from "./three-mapping.ts";
 
 export type DragInputEdge = FrameEdge & {
@@ -42,8 +43,6 @@ export type DragInputOptions = {
 
 type Remove = () => void;
 
-const STAND_PREFIX = "stand:";
-const HIGHLIGHT_PREFIX = "stand-selected:";
 const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 
 // req: drag.cursor
