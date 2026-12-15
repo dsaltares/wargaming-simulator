@@ -65,7 +65,7 @@ function useInputEdges({
     let dragBusy = () => false;
     // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
     // still in progress, and leaves the selection alone.
-    const removeStandKeys = attachStandKeys({ selection, busy: () => dragBusy() });
+    const removeStandKeys = attachStandKeys({ store, selection, busy: () => dragBusy() });
     const dragEdge = attachDragInput({ canvas, camera, scene, store, selection, invalidate });
     dragBusy = dragEdge.busy;
     setEdges([cameraEdge, dragEdge]);
