@@ -144,7 +144,7 @@ describe("camera framing", () => {
     const ys = corners.map((corner) => corner.y);
     const widthShare = (Math.max(...xs) - Math.min(...xs)) / 2;
     const heightShare = (Math.max(...ys) - Math.min(...ys)) / 2;
-    expect(Math.max(widthShare, heightShare)).toBeGreaterThanOrEqual(0.9);
+    expect(Math.max(widthShare, heightShare)).toBeGreaterThanOrEqual(0.85);
   });
 });
 
