@@ -1,7 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { isDeleteKey } from "../logic/delete-selected.ts";
 import { turnForKey } from "../logic/turn-keys.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
-import type { SelectionStore } from "./selection-store.ts";
+import { deleteSelected, type SelectionStore } from "./selection-store.ts";
 
 export type StandKeysOptions = {
   store: GameStore;
@@ -10,7 +11,7 @@ export type StandKeysOptions = {
   busy: () => boolean;
 };
 
-// req: select.click, rotate.keys
+// req: select.click, rotate.keys, delete.selected
 /** Keys that act on the selected stands; returns the function that removes the listener. */
 export function attachStandKeys({ store, selection, busy }: StandKeysOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -19,6 +20,11 @@ export function attachStandKeys({ store, selection, busy }: StandKeysOptions): (
     }
     if (event.key === "Escape") {
       selection.dispatch({ type: "escape" });
+      return;
+    }
+    if (isDeleteKey(event.key)) {
+      event.preventDefault();
+      deleteSelected(selection, store);
       return;
     }
     const turn = turnForKey(
