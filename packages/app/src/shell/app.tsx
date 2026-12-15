@@ -3,6 +3,11 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect, useState } from "react";
 import "../index.css";
 import { type CameraStore, createCameraStore } from "../renderer/camera-store.ts";
+import {
+  createSelectionStore,
+  followGame,
+  type SelectionStore,
+} from "../renderer/selection-store.ts";
 import { TableView } from "../renderer/table-view.tsx";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "../renderer/webgl.ts";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
@@ -15,7 +20,11 @@ type AppProps = {
   store?: AppStore;
   /** The camera's view state; a fresh one when omitted. Tests pass their own to read it. */
   camera?: CameraStore;
+  /** The selection's view state; a fresh one when omitted. */
+  selection?: SelectionStore;
 };
+
+type WorkspaceProps = { store: GameStore; camera: CameraStore; selection: SelectionStore };
 
 // req: table.webgl-missing
 /** The whole page when the browser can't draw 3D: the message alone, no toolbar. */
@@ -29,12 +38,12 @@ function WebglMissing() {
 
 // req: shell.toolbar, table.render, camera.reset
 /** The toolbar on top, and the 3D view filling the rest of the window. */
-function Workspace({ store, camera }: { store: GameStore; camera: CameraStore }) {
+function Workspace({ store, camera, selection }: WorkspaceProps) {
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar onResetView={camera.requestReset} />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
-        <TableView store={store} camera={camera} />
+        <TableView store={store} camera={camera} selection={selection} />
       </main>
     </div>
   );
@@ -42,15 +51,17 @@ function Workspace({ store, camera }: { store: GameStore; camera: CameraStore })
 
 // req: table.webgl-missing
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
-export function App({ store: givenStore, camera: givenCamera }: AppProps) {
-  const [store] = useState(() => givenStore ?? createAppStore(createNewGame()));
-  const [camera] = useState(() => givenCamera ?? createCameraStore());
+export function App(props: AppProps) {
+  const [store] = useState(() => props.store ?? createAppStore(createNewGame()));
+  const [camera] = useState(() => props.camera ?? createCameraStore());
+  const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [webgl] = useState(supportsWebgl2);
-  useEffect(() => installTestBridge(store, camera), [store, camera]);
+  useEffect(() => followGame(selection, store), [selection, store]);
+  useEffect(() => installTestBridge(store, camera, selection), [store, camera, selection]);
   return (
     <ThemeProvider>
       <title>Wargaming Simulator</title>
-      {webgl ? <Workspace store={store} camera={camera} /> : <WebglMissing />}
+      {webgl ? <Workspace store={store} camera={camera} selection={selection} /> : <WebglMissing />}
     </ThemeProvider>
   );
 }

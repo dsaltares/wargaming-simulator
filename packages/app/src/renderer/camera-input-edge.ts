@@ -11,6 +11,7 @@ import {
 } from "../logic/camera-input.ts";
 import type { CameraStore } from "./camera-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
+import { keyBelongsElsewhere } from "./key-owners.ts";
 import { applyPose } from "./three-mapping.ts";
 
 export type CameraInputEdge = FrameEdge & { dispose(): void };
@@ -55,24 +56,6 @@ function listenOnWindow<K extends keyof WindowEventMap>(
 ): Remove {
   window.addEventListener(type, handler);
   return () => window.removeEventListener(type, handler);
-}
-
-// req: camera.key-pan
-/** Inside these, keys belong to the menu or the control (a Radix menu is `role="menu"`). */
-const KEY_OWNERS = '[role="menu"], [role="menubar"], [role="listbox"], input, textarea, select';
-const OPEN_MENU = '[role="menu"][data-state="open"]';
-
-// req: camera.key-pan
-/** Whether a key press belongs to an open menu or a form control rather than the camera. */
-function keyBelongsElsewhere(event: KeyboardEvent): boolean {
-  const target = event.target;
-  if (target instanceof Element && target.closest(KEY_OWNERS) !== null) {
-    return true;
-  }
-  if (target instanceof HTMLElement && target.isContentEditable) {
-    return true;
-  }
-  return document.querySelector(OPEN_MENU) !== null;
 }
 
 // req: camera.key-pan, camera.key-layout, camera.reset

@@ -9,6 +9,8 @@ import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
+import type { SelectionStore } from "./selection-store.ts";
+import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
 
@@ -37,11 +39,15 @@ function SceneBackground() {
   return null;
 }
 
-type SceneProps = { store: GameStore; camera: CameraStore };
+type SceneProps = { store: GameStore; camera: CameraStore; selection: SelectionStore };
 
-// req: camera.initial, camera.edge-pan, drag.move
+// req: camera.initial, camera.edge-pan, drag.move, select.click
 // The camera edge goes first, so the drag recasts the pointer against this frame's pose.
-function useInputEdges(store: GameStore, cameraStore: CameraStore): readonly FrameEdge[] {
+function useInputEdges({
+  store,
+  camera: cameraStore,
+  selection,
+}: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
@@ -56,29 +62,36 @@ function useInputEdges(store: GameStore, cameraStore: CameraStore): readonly Fra
       getTable,
       invalidate,
     });
-    const dragEdge = attachDragInput({ canvas, camera, scene, store, invalidate });
+    let dragBusy = () => false;
+    // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
+    // still in progress, and leaves the selection alone.
+    const removeStandKeys = attachStandKeys({ selection, busy: () => dragBusy() });
+    const dragEdge = attachDragInput({ canvas, camera, scene, store, selection, invalidate });
+    dragBusy = dragEdge.busy;
     setEdges([cameraEdge, dragEdge]);
     return () => {
       dragEdge.dispose();
+      removeStandKeys();
       cameraEdge.dispose();
       setEdges(NO_EDGES);
     };
-  }, [canvas, camera, scene, invalidate, store, cameraStore]);
+  }, [canvas, camera, scene, invalidate, store, cameraStore, selection]);
   return edges;
 }
 
 // req: table.render
-function GameScene({ store, camera }: SceneProps) {
+function GameScene(props: SceneProps) {
+  const { store, selection } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
-  const edges = useInputEdges(store, camera);
+  const edges = useInputEdges(props);
   return (
     <>
       <ambientLight intensity={1.5} />
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
       {standIds.map((id) => (
-        <StandMesh key={id} store={store} id={id} />
+        <StandMesh key={id} store={store} selection={selection} id={id} />
       ))}
       <SceneAccess />
       <SceneBackground />
@@ -87,11 +100,9 @@ function GameScene({ store, camera }: SceneProps) {
   );
 }
 
-type TableViewProps = { store: GameStore; camera: CameraStore };
-
 // req: table.render
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
-export function TableView({ store, camera }: TableViewProps) {
+export function TableView({ store, camera, selection }: SceneProps) {
   // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
   // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
   // costs nothing, which matters under software WebGL and on battery.
@@ -101,7 +112,7 @@ export function TableView({ store, camera }: TableViewProps) {
       frameloop="demand"
       events={noEvents}
     >
-      <GameScene store={store} camera={camera} />
+      <GameScene store={store} camera={camera} selection={selection} />
     </Canvas>
   );
 }
