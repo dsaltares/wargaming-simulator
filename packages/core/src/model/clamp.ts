@@ -24,6 +24,14 @@ export function onTableLimits(table: Table, base: Base, facing: number): OnTable
   };
 }
 
+// req: state.on-table
+/** Whether the stand's centre lies within its on-table limits at its facing. */
+export function isOnTable(table: Table, stand: Stand): boolean {
+  const { x, y } = stand.position;
+  const limits = onTableLimits(table, stand.base, stand.facing);
+  return x >= limits.minX && x <= limits.maxX && y >= limits.minY && y <= limits.maxY;
+}
+
 // req: state.move-stand
 /**
  * The position nearest to `point`, per axis, at which the stand's whole base lies on the table

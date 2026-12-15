@@ -1,4 +1,4 @@
-import { onTableLimits, roundMm } from "./clamp.ts";
+import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
@@ -89,10 +89,6 @@ export function rotateStand(state: GameState, id: EntityId, facing: number): num
 }
 
 function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
-  const { minX, maxX, minY, maxY } = onTableLimits(state.table, stand.base, facing);
-  const { x, y } = stand.position;
-  if (x < minX || x > maxX || y < minY || y > maxY) {
-    return false;
-  }
-  return !overlapsAnother({ ...stand, facing }, state.stands);
+  const turned = { ...stand, facing };
+  return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands);
 }
