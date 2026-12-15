@@ -2672,6 +2672,7 @@ __metadata:
     "@types/node": "npm:^24"
     "@wargaming/core": "workspace:*"
     hono: "npm:^5.0.3"
+    playwright: "npm:^1.66.0"
     typescript: "npm:7.0.2"
     vitest: "npm:5.1.2"
     zod: "npm:^4.6.7"

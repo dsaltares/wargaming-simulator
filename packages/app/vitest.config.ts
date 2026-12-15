@@ -50,8 +50,25 @@ export default mergeConfig(
             },
           },
         },
+        {
+          extends: true,
+          test: {
+            name: "engines",
+            include: ["test/browser/engines.test.tsx"],
+            browser: {
+              enabled: true,
+              provider: playwright(),
+              headless: true,
+              viewport: { width: 1280, height: 800 },
+              instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
+              commands: { emulateColorScheme },
+            },
+          },
+        },
       ],
       passWithNoTests: true,
+      // V8 coverage refuses Firefox and WebKit, so scripts/test.ts runs `engines` on its own
+      // with coverage off.
       coverage: {
         enabled: hasLogic,
         provider: "v8",
