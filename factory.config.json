@@ -6,7 +6,7 @@
     "implement": "claude-opus-5-5",
     "review": "claude-opus-5-5"
   },
-  "concurrency": 1,
+  "concurrency": 3,
   "caps": {
     "reviewRounds": 3,
     "ciFixAttempts": 3,

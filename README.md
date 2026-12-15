@@ -33,7 +33,9 @@ current one.
 
 ## Working on the project
 
-Behaviour is specified in `openspec/specs/` and changes go through the factory:
+Behaviour is specified in `openspec/specs/` and changes go through the factory. The full
+walkthrough is in [`docs/workflow.md`](docs/workflow.md); what to build next is in
+[`docs/roadmap.md`](docs/roadmap.md).
 
 1. **`/intent`**: in Claude Code, describe what you want. The agent questions you, writes an
    OpenSpec change (proposal, spec deltas with IDs, design) and opens a PR. You review and merge it.
@@ -63,6 +65,8 @@ never auto-merged: you merge them.
 | `openspec/constitution.md` | Project-wide principles every change is checked against |
 | `openspec/specs/` | The living specs; `factory/` specifies the factory itself |
 | `openspec/changes/` | In-flight changes; `archive/` holds merged ones |
+| `docs/workflow.md` | How to drive a change from idea to `main` |
+| `docs/roadmap.md` | What to spec next: Now, Next, Later, Done |
 | `docs/factory/conventions.md` | Issue formats, labels, review protocol |
 | `packages/factory/` | The `yarn factory` CLI |
 | `factory.config.json` | Models per role, concurrency, caps, protected paths |
