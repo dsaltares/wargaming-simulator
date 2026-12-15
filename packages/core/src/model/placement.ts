@@ -8,11 +8,7 @@ type Range = { min: number; max: number };
 
 // req: state.move-group
 // req: state.contact
-/**
- * The offset the listed stands actually move by when asked to move by `by`: clamped per axis so
- * each stays on the table, then stepped back toward (0, 0) until no listed stand overlaps an
- * unlisted one. Zero if no step is free.
- */
+/** The offset the listed stands end up moving by. */
 export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point): Point {
   const listed = new Set(ids);
   const members = state.stands.filter(({ id }) => listed.has(id));
