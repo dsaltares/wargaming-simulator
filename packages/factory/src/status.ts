@@ -8,9 +8,9 @@ import {
   type SpecRepo,
 } from "./specs.ts";
 
-export type Level = "defined" | "implemented" | "proved";
+type Level = "defined" | "implemented" | "proved";
 
-export interface RequirementStatus {
+interface RequirementStatus {
   id: string;
   name: string;
   /** `specs` or the in-flight change that adds/modifies it. */

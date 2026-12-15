@@ -137,6 +137,7 @@ describe("factory check pr", () => {
     tests: [
       testCase("[los.clear#open] sees through open ground"),
       testCase("[los.clear#edge] sees along an edge"),
+      testCase("[measure.distance#units] shows 10 cm"),
     ],
     citations: [{ id: "los.clear", file: "packages/app/src/los.ts", line: 3 }],
   };
@@ -150,7 +151,7 @@ describe("factory check pr", () => {
   it("[gate.pr-trace#untested] fails an untested or failing scenario", () => {
     const result = checkPr(repo, config, {
       ...base,
-      tests: [testCase("[los.clear#open] sees", "failed")],
+      tests: [testCase("[los.clear#open] sees", "failed"), testCase("[measure.distance#units] a")],
     });
     expect(result.findings.map((f) => f.message)).toEqual([
       'Scenario "los.clear#open" (ticket #2) has tests, but none passed',
@@ -165,6 +166,41 @@ describe("factory check pr", () => {
       tests: [...(base.tests ?? []), testCase("[los.ghost#x] haunts")],
     });
     expect(rulesOf(result)).toEqual(["citation-unknown", "citation-unknown"]);
+  });
+
+  it("[gate.pr-living#lost] fails when a living scenario has no passing test", () => {
+    const result = checkPr(repo, config, {
+      ...base,
+      tests: (base.tests ?? []).filter((t) => !t.ids.includes("measure.distance#units")),
+    });
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        rule: "living-unproved",
+        message: expect.stringContaining('"measure.distance#units"'),
+      }),
+    ]);
+  });
+
+  it("[gate.pr-living#changing] spares requirements an in-flight change modifies", () => {
+    const changing = specRepo({
+      "openspec/specs/measure/spec.md": MEASURE_SPEC,
+      "openspec/changes/rework-measure/specs/measure/spec.md": `# Spec Delta
+
+## MODIFIED Requirements
+
+${requirement("measure.distance", ["measure.distance#inches"])}`,
+    });
+    const result = checkPr(changing, config, {
+      subject: "PR #11",
+      files: ["packages/app/src/measure.ts"],
+      ticket: {
+        number: 4,
+        fields: parseTicket("Implements: measure.distance\nScenarios: measure.distance#inches"),
+      },
+      tests: [testCase("[measure.distance#inches] shows 4 in")],
+      citations: [],
+    });
+    expect(rulesOf(result)).toEqual([]);
   });
 
   it("[gate.pr-human#protected] requires a human merge for protected paths", () => {

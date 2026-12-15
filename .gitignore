@@ -9,3 +9,4 @@ reports/
 .env.*
 dist/
 .vitest/
+.stryker-tmp/

@@ -1,6 +1,7 @@
 {
   "name": "wargaming-simulator",
   "private": true,
+  "type": "module",
   "packageManager": "yarn@4.19.0",
   "engines": {
     "node": ">=24"
@@ -14,18 +15,22 @@
     "dev": "yarn workspace @wargaming/app dev",
     "start": "node packages/server/scripts/start.ts",
     "build": "yarn workspace @wargaming/app build",
-    "check": "yarn typecheck && yarn lint && yarn test && yarn spec",
+    "check": "yarn typecheck && yarn lint && yarn knip && yarn test && yarn spec",
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test",
-    "spec": "yarn factory check spec"
+    "spec": "yarn factory check spec",
+    "knip": "knip",
+    "mutation": "stryker run packages/core/stryker.config.json && stryker run packages/app/stryker.config.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@fission-ai/openspec": "2.4.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24",
-    "playwright": "^1.66.0",
+    "knip": "^6.56.0",
     "typescript": "7.0.2"
   }
 }

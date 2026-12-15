@@ -8,9 +8,9 @@ import { closingIssues, slugify, ticketFromBranch } from "./tickets.ts";
 // tick decides.
 
 /** First line of every review the reviewer posts. */
-export const REVIEW_MARKER = /^<!--\s*factory-review:\s*(pass|changes-requested)\b/;
+const REVIEW_MARKER = /^<!--\s*factory-review:\s*(pass|changes-requested)\b/;
 
-export type Action =
+type Action =
   | { kind: "start-implementer"; issue: number; title: string; branch: string; worktree: string }
   | {
       kind: "ensure-implementer";
@@ -30,7 +30,7 @@ export type Action =
   | { kind: "escalate"; target: number; reason: string }
   | { kind: "check-epic"; epic: number; change: string };
 
-export type EpicState = "not-ready" | "building" | "stalled" | "complete";
+type EpicState = "not-ready" | "building" | "stalled" | "complete";
 
 export interface TickPlan {
   epic: number;
@@ -56,11 +56,11 @@ export function branchFor(
   return `${config.branches.ticket}${ticket.number}-${slugify(ticket.title)}`;
 }
 
-export function worktreeFor(ticket: { number: number }): string {
+function worktreeFor(ticket: { number: number }): string {
   return `issue-${ticket.number}`;
 }
 
-export function reviewWorktreeFor(ticket: { number: number }): string {
+function reviewWorktreeFor(ticket: { number: number }): string {
   return `reviewer-issue-${ticket.number}`;
 }
 
@@ -76,7 +76,7 @@ export function prForTicket(
   );
 }
 
-export function reviewRounds(pr: PullRequest): number {
+function reviewRounds(pr: PullRequest): number {
   return pr.reviews.filter((r) => REVIEW_MARKER.exec(r.body)?.[1] === "changes-requested").length;
 }
 

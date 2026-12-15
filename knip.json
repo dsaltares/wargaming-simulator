@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["packages/server/test/fixtures/**"],
+  "ignoreBinaries": ["orca"],
+  "workspaces": {
+    "packages/app": { "entry": ["vitest.unit.config.ts"] }
+  }
+}

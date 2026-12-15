@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CannotRun } from "./result.ts";
 
-export type Role = "intent" | "breakdown" | "build" | "implement" | "review";
+type Role = "intent" | "breakdown" | "build" | "implement" | "review";
 
 export interface FactoryConfig {
   /** `owner/name`. Optional: read from `gh repo view` when absent. */
@@ -117,7 +117,7 @@ export function loadConfig(root: string): FactoryConfig {
 }
 
 /** True when `file` is `pattern` or lies under it (for patterns ending in `/`). */
-export function matchesPath(file: string, pattern: string): boolean {
+function matchesPath(file: string, pattern: string): boolean {
   return pattern.endsWith("/") ? file.startsWith(pattern) : file === pattern;
 }
 

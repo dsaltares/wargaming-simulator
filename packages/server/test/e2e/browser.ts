@@ -2,7 +2,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { inject } from "vitest";
 
-export const VIEWPORT = { width: 1280, height: 800 };
+const VIEWPORT = { width: 1280, height: 800 };
 
 /** The camera parameters the app reports (its `camera.model`). */
 export type CameraParams = {

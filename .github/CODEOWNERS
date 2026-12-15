@@ -1,0 +1,22 @@
+# Protected paths and specs (factory.config.json → protectedPaths, specPaths): GitHub reads
+# this file from the base branch, so a PR cannot edit its way past the human merge.
+# packages/factory/test/codeowners.test.ts keeps the two lists in step.
+/packages/factory/ @dsaltares
+/.claude/ @dsaltares
+/.github/ @dsaltares
+/factory.config.json @dsaltares
+/AGENTS.md @dsaltares
+/CLAUDE.md @dsaltares
+/openspec/constitution.md @dsaltares
+/openspec/schemas/ @dsaltares
+/openspec/config.yaml @dsaltares
+/package.json @dsaltares
+/tsconfig.base.json @dsaltares
+/biome.json @dsaltares
+/biome/ @dsaltares
+/vitest.shared.ts @dsaltares
+/knip.json @dsaltares
+/packages/core/stryker.config.json @dsaltares
+/packages/app/stryker.config.json @dsaltares
+/packages/app/scripts/test.ts @dsaltares
+/openspec/ @dsaltares

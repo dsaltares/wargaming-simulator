@@ -23,14 +23,28 @@
     "CLAUDE.md",
     "openspec/constitution.md",
     "openspec/schemas/",
-    "openspec/config.yaml"
+    "openspec/config.yaml",
+    "package.json",
+    "tsconfig.base.json",
+    "biome.json",
+    "biome/",
+    "vitest.shared.ts",
+    "knip.json",
+    "packages/core/stryker.config.json",
+    "packages/app/stryker.config.json",
+    "packages/app/scripts/test.ts"
   ],
   "specPaths": ["openspec/"],
-  "tests": { "command": "yarn test", "reports": "reports/tests" },
+  "tests": {
+    "command": "yarn test",
+    "reports": "reports/tests"
+  },
   "traceability": {
     "ignore": ["openspec/", "docs/", "packages/factory/", ".claude/", ".github/", "AGENTS.md"]
   },
-  "branches": { "ticket": "ticket/" },
+  "branches": {
+    "ticket": "ticket/"
+  },
   "labels": {
     "epic": "epic",
     "ticket": "ticket",

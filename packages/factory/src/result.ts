@@ -44,7 +44,7 @@ export function exitCodeOf(outcome: Outcome): number {
   }
 }
 
-export function formatFinding(f: Finding): string {
+function formatFinding(f: Finding): string {
   const where = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}: ` : "";
   return `  - ${where}${f.message} [${f.rule}]`;
 }
