@@ -102,7 +102,7 @@ while a stand is being dragged.
 - **THEN** the focus stops moving
 
 #### Scenario: [camera.edge-pan#while-dragging] Edge pan during a stand drag
-- **GIVEN** a drag of `stand-1` in progress, distance 1000 mm, yaw 0°
+- **GIVEN** a drag of the stand in progress, distance 1000 mm, yaw 0°
 - **WHEN** the pointer rests in the right edge zone for 0.5 s with the button held
 - **THEN** the focus has moved east
 - **AND** the stand is drawn under the table point now under the pointer, clamped to the table

@@ -18,27 +18,77 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 - **WHEN** its corners are computed from the state
 - **THEN** they are (-914.4, -609.6), (914.4, -609.6), (914.4, 609.6) and (-914.4, 609.6)
 
+### Requirement: [state.model] The game state has a fixed shape
+The game state SHALL be an object with exactly two fields. `table` is `{ width, depth }`, both
+greater than 0. `stands` is a list whose items are exactly
+`{ id, base: { width, depth }, position: { x, y }, facing }`: `id` is an entity ID, base sizes
+are greater than 0, and `facing` is degrees in [0, 360) (0 north, 90 east). Every number is
+finite.
+
+#### Scenario: [state.model#example] Default game as JSON
+- **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT`
+- **WHEN** it is encoded as JSON
+- **THEN** the text is exactly
+  `{"table":{"width":1828.8,"depth":1219.2},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}`
+
+#### Scenario: [state.model#extra-field] Unknown fields are rejected
+- **WHEN** the default-game JSON with an added top-level field `"turn": 1` is decoded as a game
+  state
+- **THEN** it fails with the error code `invalid-shape` and the path `turn`
+
+#### Scenario: [state.model#facing-range] Facing outside [0, 360)
+- **WHEN** the default-game JSON with the stand's `"facing": 360` is decoded as a game state
+- **THEN** it fails with the error code `invalid-shape` and the path `stands.0.facing`
+
+### Requirement: [state.ids] Entity IDs are opaque random strings
+Every entity in the game state SHALL get an ID when it is created: a random string of 21
+characters from `A–Z`, `a–z`, `0–9`, `_` and `-`. IDs carry no meaning; nothing parses them or
+derives them from names, positions or order.
+
+#### Scenario: [state.ids#format] Generated stand ID
+- **WHEN** a new game is created
+- **THEN** its stand's ID matches `^[A-Za-z0-9_-]{21}$`
+
+#### Scenario: [state.ids#unique] New games get new IDs
+- **WHEN** two new games are created
+- **THEN** their stands' IDs differ
+
 ### Requirement: [state.initial] A new game has a 6 × 4 ft table and one stand
-A new game SHALL have a table 1828.8 mm wide and 1219.2 mm deep, and exactly one stand with id
-`stand-1`, a square base 25 mm × 25 mm, its centre at (0, 0) and facing 0° (toward north).
+A new game SHALL have a table 1828.8 mm wide and 1219.2 mm deep, and exactly one stand with a
+square base 25 mm × 25 mm, its centre at (0, 0) and facing 0° (toward north).
 
 #### Scenario: [state.initial#default] Default game
 - **WHEN** a new game is created
 - **THEN** the table is 1828.8 mm × 1219.2 mm
-- **AND** the only stand is `stand-1`, 25 mm × 25 mm, centred at (0, 0), facing 0°
+- **AND** there is exactly one stand: 25 mm × 25 mm, centred at (0, 0), facing 0°
 
-### Requirement: [state.serializable] State and commands are plain data
-The game state and every command SHALL be plain data: converting them to JSON and back yields
-an equal value, with no functions, class instances, `undefined` values or non-finite numbers.
+### Requirement: [state.command-model] A command is a type and typed arguments
+A command SHALL be an object with exactly two fields: `type`, a string `<entity>.<verb>` naming
+the command, and `args`, an object whose exact shape is fixed by `type`. This change defines one
+command, `stand.move`, whose `args` are exactly `{ standId, to: { x, y } }`: the ID of the stand
+to move and the requested centre position in mm.
+
+#### Scenario: [state.command-model#example] A move command as JSON
+- **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
+- **THEN** the text is exactly
+  `{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}`
+
+#### Scenario: [state.command-model#args-by-type] Arguments must match the type
+- **WHEN** `{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT"}}` is decoded as a
+  command
+- **THEN** it fails with the error code `invalid-shape` and the path `args.to`
+
+### Requirement: [state.serializable] State and commands survive JSON unchanged
+Encoding a game state or a command as JSON and decoding it back SHALL yield an equal value.
 
 #### Scenario: [state.serializable#state-roundtrip] State survives JSON
 - **GIVEN** a new game whose stand was then moved to (120.5, -33)
-- **WHEN** the state is converted to JSON and parsed back
+- **WHEN** the state is encoded as JSON and decoded back
 - **THEN** the result deep-equals the original state
 
 #### Scenario: [state.serializable#command-roundtrip] Command survives JSON
-- **GIVEN** a command moving `stand-1` to (300, -200)
-- **WHEN** it is converted to JSON, parsed back and applied to a new game
+- **GIVEN** a `stand.move` command moving a new game's stand to (300, -200)
+- **WHEN** it is encoded as JSON, decoded back and applied to that game
 - **THEN** the resulting state equals the result of applying the original command
 
 ### Requirement: [state.commands] State changes only through commands
@@ -48,37 +98,37 @@ to change the game state.
 
 #### Scenario: [state.commands#immutable] Previous state is untouched
 - **GIVEN** a new game `s0` and a deep copy of it
-- **WHEN** a command moving `stand-1` to (300, -200) is applied to `s0`
-- **THEN** the result has `stand-1` at (300, -200)
-- **AND** `s0` still deep-equals its copy, with `stand-1` at (0, 0)
+- **WHEN** a `stand.move` command moving its stand to (300, -200) is applied to `s0`
+- **THEN** the result has the stand at (300, -200)
+- **AND** `s0` still deep-equals its copy, with the stand at (0, 0)
 
 #### Scenario: [state.commands#deterministic] Same input, same output
 - **WHEN** the same command is applied twice to the same state
 - **THEN** both results deep-equal each other
 
 ### Requirement: [state.move-stand] Moving a stand keeps its base on the table
-The move-stand command SHALL place the stand's centre at the requested position, clamped
-per axis so that the whole base stays within the table edges.
+The `stand.move` command SHALL place the stand's centre at `args.to`, clamped per axis so that
+the whole base stays within the table edges.
 
 #### Scenario: [state.move-stand#inside] Move within the table
 - **GIVEN** a new game
-- **WHEN** `stand-1` is moved to (300, -200)
-- **THEN** `stand-1` is centred at (300, -200)
+- **WHEN** its stand is moved to (300, -200)
+- **THEN** the stand is centred at (300, -200)
 
 #### Scenario: [state.move-stand#clamp-east] Past the east edge
 - **GIVEN** a new game
-- **WHEN** `stand-1` is moved to (2000, 100)
-- **THEN** `stand-1` is centred at (901.9, 100)
+- **WHEN** its stand is moved to (2000, 100)
+- **THEN** the stand is centred at (901.9, 100)
 
 #### Scenario: [state.move-stand#clamp-corner] Past the south-west corner
 - **GIVEN** a new game
-- **WHEN** `stand-1` is moved to (-5000, -5000)
-- **THEN** `stand-1` is centred at (-901.9, -597.1)
+- **WHEN** its stand is moved to (-5000, -5000)
+- **THEN** the stand is centred at (-901.9, -597.1)
 
 #### Scenario: [state.move-stand#edge-exact] Exactly at the limit
 - **GIVEN** a new game
-- **WHEN** `stand-1` is moved to (901.9, 597.1)
-- **THEN** `stand-1` is centred at (901.9, 597.1)
+- **WHEN** its stand is moved to (901.9, 597.1)
+- **THEN** the stand is centred at (901.9, 597.1)
 
 ### Requirement: [state.command-errors] Invalid commands are rejected without effect
 A command that cannot be applied SHALL return an error with a stable code and leave the state
@@ -87,36 +137,39 @@ that is not a pair of finite numbers SHALL fail with `invalid-position`.
 
 #### Scenario: [state.command-errors#unknown-stand] Unknown stand
 - **GIVEN** a new game
-- **WHEN** a command moves `stand-99` to (0, 0)
+- **WHEN** a `stand.move` command with `standId` `AAAAAAAAAAAAAAAAAAAAA` (no such stand) is
+  applied
 - **THEN** it returns the error code `stand-not-found`
 - **AND** no new state is produced
 
 #### Scenario: [state.command-errors#non-finite] Non-finite position
 - **GIVEN** a new game
-- **WHEN** a command moves `stand-1` to (NaN, 10), and another to (Infinity, 10)
+- **WHEN** a `stand.move` command moves its stand to (NaN, 10), and another to (Infinity, 10)
 - **THEN** each returns the error code `invalid-position`
-- **AND** `stand-1` remains at (0, 0)
+- **AND** the stand remains at (0, 0)
 
 ### Requirement: [state.decode] Decoding JSON validates it
-Reading a game state or a command from JSON text SHALL check it against the expected shape. Text
-that is not JSON SHALL fail with `invalid-json`; JSON that does not match the shape (missing fields or
-fields of the wrong type, an unknown command type, non-finite numbers) SHALL fail with `invalid-shape`,
-naming the path of the first offending field. Decoding never throws.
+Reading a game state or a command from JSON text SHALL check it against its shape. Text that is
+not JSON SHALL fail with `invalid-json`; JSON that does not match (missing or unknown fields,
+wrong field types, an unknown command type, non-finite numbers) SHALL fail with
+`invalid-shape`, naming the path of the first offending field. Decoding never throws.
 
 #### Scenario: [state.decode#not-json] Not JSON
 - **WHEN** the text `{"type": "stand.move",` is decoded as a command
 - **THEN** it fails with the error code `invalid-json`
 
-#### Scenario: [state.decode#wrong-shape] Wrong shape
-- **WHEN** the text `{"type":"stand.move","standId":"stand-1","to":{"x":"10","y":0}}` is decoded
-  as a command
-- **THEN** it fails with the error code `invalid-shape` and the path `to.x`
+#### Scenario: [state.decode#wrong-shape] Wrong field type
+- **WHEN** the text
+  `{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":"10","y":0}}}` is
+  decoded as a command
+- **THEN** it fails with the error code `invalid-shape` and the path `args.to.x`
 
 #### Scenario: [state.decode#unknown-type] Unknown command type
-- **WHEN** the text `{"type":"stand.fly","standId":"stand-1"}` is decoded as a command
+- **WHEN** the text `{"type":"stand.fly","args":{}}` is decoded as a command
 - **THEN** it fails with the error code `invalid-shape` and the path `type`
 
 #### Scenario: [state.decode#valid] Valid command
-- **WHEN** the text `{"type":"stand.move","standId":"stand-1","to":{"x":10,"y":-5}}` is decoded
-  as a command
-- **THEN** it succeeds with a move of `stand-1` to (10, -5)
+- **WHEN** the text
+  `{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":10,"y":-5}}}` is
+  decoded as a command
+- **THEN** it succeeds with a `stand.move` of stand `V1StGXR8_Z5jdHi6B-myT` to (10, -5)

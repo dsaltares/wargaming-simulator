@@ -35,7 +35,7 @@ writes the jest-compatible format.
 ### 1. Packages and dependency direction
 
 ```
-packages/core       pure TS, zod                     game state, commands, schemas, JSON codec, store
+packages/core       pure TS, zod, nanoid             game state, commands, schemas, JSON codec, store
 packages/renderer   react, three, @react-three/fiber 3D scene, camera, drag
 packages/app        vite, react, tailwind, shadcn    page, toolbar, theme, wiring
 packages/server     hono, @hono/node-server          serves app/dist and /api
@@ -59,16 +59,8 @@ alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library bu
 
 ### 2. Core: state, commands, store (`state.*`)
 
-- Zod 4 schemas are the source of truth, and TypeScript types are `z.infer` of them, never
-  written by hand. `GameStateSchema` describes `{ table: { width, depth }, stands: Stand[] }`,
-  with `Stand = { id, base: { width, depth }, position: { x, y }, facing }`. All values are in mm
-  or degrees, and every number is `z.number().finite()`.
-- `CommandSchema` is a `z.discriminatedUnion("type", …)` that later changes extend. Today it has
-  one member: `{ type: "stand.move", standId: string, to: { x, y } }`.
-- `applyCommand(state, command): { ok: true; state } | { ok: false; error: { code, message } }`
-  is pure and returns new objects through structural sharing. Error codes are the literal
-  strings `stand-not-found` and `invalid-position`. Switches over `type` are exhaustive (Biome
-  `useExhaustiveSwitchCases`).
+- Zod 4 schemas are the source of truth (see **Data model** below). TypeScript types are
+  `z.infer` of them and are never written by hand.
 - **All JSON goes through Zod.** `codec.ts` is the only module that touches `JSON`:
   `encodeJson(schema, value): string` validates with `schema.parse` before stringifying (a
   failure is a programming error, so it throws), and `decodeJson(schema, text)` returns
@@ -77,6 +69,9 @@ alone); Nx or Turborepo (rejected: Yarn workspaces are enough with no library bu
   bodies and `localStorage` values all use these two functions. Lint enforces this (§8).
 - `clampStandPosition(table, stand, point)` is the one clamping function. The command uses it,
   and so does the drag preview (`drag.clamp`), so the preview always equals the result.
+- `createNewGame({ newId })` builds the default game. `newId` defaults to `nanoid()` (21
+  characters, URL-safe alphabet, works in Node and browsers); tests pass a fixed generator. The
+  game's commands never generate IDs inside `apply`, so applying stays deterministic.
 - `createGameStore(initial)` exposes `getState()`, `dispatch(command)` (returns the result, and
   notifies subscribers only on `ok`) and `subscribe(listener)`. This is the single choke point
   where the command log, undo and networking will attach later. React reads it through
@@ -87,6 +82,68 @@ the command funnel); Immer (not needed yet, since the state is small). For valid
 or ArkType (rejected: Zod is the most widely known, and Zod 4's `z.toJSONSchema` will give the
 data-pack format a published JSON Schema); hand-written type guards (rejected: they drift from
 the types).
+
+### 2a. Data model (`state.model`, `state.command-model`, `state.ids`)
+
+All in `packages/core/src/model/`. These are the schemas the code uses verbatim.
+
+```ts
+// ids.ts
+export const EntityIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/);
+
+// geometry.ts: millimetres, origin at table centre, x east, y north
+const Mm = z.number().finite();
+export const PointSchema = z.strictObject({ x: Mm, y: Mm });
+export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.positive() });
+export const FacingSchema = z.number().finite().min(0).lt(360); // degrees, 0 north, 90 east
+
+// game-state.ts
+export const StandSchema = z.strictObject({
+  id: EntityIdSchema,
+  base: SizeSchema,
+  position: PointSchema, // centre of the base
+  facing: FacingSchema,
+});
+export const TableSchema = SizeSchema; // width along x, depth along y
+export const GameStateSchema = z.strictObject({
+  table: TableSchema,
+  stands: z.array(StandSchema),
+});
+export type GameState = z.infer<typeof GameStateSchema>;
+
+// commands/stand-move.ts
+export const StandMoveSchema = z.strictObject({
+  type: z.literal("stand.move"),
+  args: z.strictObject({ standId: EntityIdSchema, to: PointSchema }),
+});
+
+// commands/command.ts: one entry per command type
+export const CommandSchema = z.discriminatedUnion("type", [StandMoveSchema]);
+export type Command = z.infer<typeof CommandSchema>;
+export type CommandType = Command["type"];
+export type CommandArgs<T extends CommandType> = Extract<Command, { type: T }>["args"];
+
+// apply-command.ts
+export type CommandErrorCode = "stand-not-found" | "invalid-position";
+export type CommandResult =
+  | { ok: true; state: GameState }
+  | { ok: false; error: { code: CommandErrorCode; message: string } };
+```
+
+Conventions every later change follows:
+
+- **Objects are strict.** Unknown fields are rejected (`z.strictObject`), so a typo in a saved
+  game or network message is an error, not silently dropped data.
+- **Command names are `<entity>.<verb>`** (`stand.move`, later `unit.wheel`, `marker.place`).
+  `args` holds everything the command needs. A command never carries derived values (the
+  clamped position, for example), only the player's intent.
+- **References are by ID.** Entities refer to each other with `EntityIdSchema` values, never by
+  array index or name. Lists are arrays in state order; lookups go by ID.
+- **No envelope yet.** The command log (the "Next" roadmap item) will wrap a command as
+  `{ id, seq, issuer, at, command }` without changing `CommandSchema`.
+- **Renderer view state is not game state.** Camera parameters, the drag preview and the theme
+  have their own small schemas where they are persisted or sent (`ThemeChoiceSchema`), and
+  never enter `GameState`.
 
 ### 3. Renderer: React Three Fiber, 1 unit = 1 mm (`table.*`, `drag.*`, `camera.*`)
 

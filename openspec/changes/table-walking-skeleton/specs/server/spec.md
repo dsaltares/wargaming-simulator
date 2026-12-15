@@ -72,4 +72,4 @@ table and a stand can be dragged across it.
 - **WHEN** a Chromium browser opens it at 1280 × 800 px and left-drags the stand from its centre
   to the screen point over table point (300, 0)
 - **THEN** the page shows the 3D view with no console errors
-- **AND** the app's game state has `stand-1` centred at (300, 0) within 2 mm
+- **AND** the app's game state has the stand centred at (300, 0) within 2 mm

@@ -28,7 +28,7 @@ coloured differently to mark the stand's front (the edge it faces).
 
 #### Scenario: [table.render#follows-state] View follows state changes
 - **GIVEN** the app is showing a new game
-- **WHEN** a command moving `stand-1` to (300, -200) is applied to the app's game state
+- **WHEN** a `stand.move` command moving the stand to (300, -200) is applied to the app's game state
 - **THEN** the stand is drawn centred at (300, -200) by the next rendered frame
 
 ### Requirement: [table.webgl-missing] Missing 3D support is explained
@@ -46,52 +46,52 @@ the toolbar SHALL still work.
 ### Requirement: [drag.move] Left-dragging a stand moves it
 Pressing the left mouse button on a stand and moving the pointer SHALL slide the stand across
 the table so that the table point grabbed stays under the pointer. Releasing the button SHALL
-apply exactly one move-stand command with the stand's final position.
+apply exactly one `stand.move` command with the stand's final position.
 
 #### Scenario: [drag.move#centre] Drag from the centre
 - **GIVEN** a new game and the default view
 - **WHEN** the left button is pressed over the stand's centre, the pointer moves to the screen
   point over table point (300, 0) and the button is released
-- **THEN** exactly one move-stand command for `stand-1` is applied
-- **AND** `stand-1` is centred at (300, 0) within 2 mm
+- **THEN** exactly one `stand.move` command for the stand is applied
+- **AND** the stand is centred in the game state at (300, 0) within 2 mm
 
 #### Scenario: [drag.move#offset] Grabbed point stays under the pointer
 - **GIVEN** a new game and the default view
 - **WHEN** the left button is pressed over table point (10, 10) (inside the stand, off its
   centre), the pointer moves to the screen point over table point (200, 100) and is released
-- **THEN** `stand-1` is centred at (190, 90) within 2 mm
+- **THEN** the stand is centred in the game state at (190, 90) within 2 mm
 
 #### Scenario: [drag.move#preview] The stand follows the pointer before release
-- **GIVEN** a drag of `stand-1` in progress from its centre
+- **GIVEN** a drag of the stand in progress from its centre
 - **WHEN** the pointer is over table point (150, 50) and the button is still held
 - **THEN** the stand is drawn centred at (150, 50) within 2 mm
-- **AND** the game state still has `stand-1` at (0, 0) and no command has been applied
+- **AND** the game state still has the stand at (0, 0) and no command has been applied
 
 #### Scenario: [drag.move#release-outside] Release outside the window
-- **GIVEN** a drag of `stand-1` in progress whose stand is drawn at (150, 50)
+- **GIVEN** a drag of the stand in progress whose stand is drawn at (150, 50)
 - **WHEN** the pointer leaves the browser window and the button is released there
-- **THEN** exactly one move-stand command is applied and `stand-1` is centred at (150, 50)
+- **THEN** exactly one `stand.move` command is applied and the stand is centred in the game state at (150, 50)
   within 2 mm
 
 ### Requirement: [drag.clamp] A dragged stand stays on the table
-While dragging, the stand SHALL be drawn where the move-stand command would place it, so it
+While dragging, the stand SHALL be drawn where the `stand.move` command would place it, so it
 stops at the table edge while the pointer keeps going.
 
 #### Scenario: [drag.clamp#east] Dragging past the east edge
-- **GIVEN** a drag of `stand-1` in progress from its centre
+- **GIVEN** a drag of the stand in progress from its centre
 - **WHEN** the pointer moves to the screen point over table plane point (950, 0), beyond the
   table, and the button is released
 - **THEN** during the drag the stand is drawn centred at (901.9, 0) within 2 mm
-- **AND** after release `stand-1` is centred at (901.9, 0) within 2 mm
+- **AND** after release the stand is centred in the game state at (901.9, 0) within 2 mm
 
 ### Requirement: [drag.cancel] A drag can be cancelled or come to nothing
 Pressing Escape during a drag SHALL put the stand back where it started and apply no command.
 A press and release with no pointer movement SHALL apply no command.
 
 #### Scenario: [drag.cancel#escape] Escape cancels
-- **GIVEN** a drag of `stand-1` in progress whose stand is drawn at (150, 50)
+- **GIVEN** a drag of the stand in progress whose stand is drawn at (150, 50)
 - **WHEN** Escape is pressed, then the button is released
-- **THEN** the stand is drawn at (0, 0), `stand-1` is at (0, 0) in the state and no command
+- **THEN** the stand is drawn at (0, 0), the stand is at (0, 0) in the game state and no command
   has been applied
 
 #### Scenario: [drag.cancel#click] Click without moving
