@@ -7,13 +7,7 @@ import { checkEpic } from "./checks/epic.ts";
 import { checkPr, type PrInput, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
 import { checkTickets } from "./checks/tickets.ts";
-import {
-  type CleanupDecision,
-  decideCleanup,
-  type FactoryWorktree,
-  factoryWorktree,
-  pickBranchPr,
-} from "./cleanup.ts";
+import { type CleanupDecision, decideCleanup, factoryWorktree, pickBranchPr } from "./cleanup.ts";
 import { type FactoryConfig, loadConfig } from "./config.ts";
 import { loadEpic } from "./epic.ts";
 import { GhCli, type GitHub, type PullRequest } from "./github.ts";
@@ -43,7 +37,7 @@ Usage:
   factory next <epic>                           what this tick of /build should do, as JSON
   factory status [<epic>] [--run-tests]         requirement coverage, and the epic's ticket graph
   factory escalate <issue|pr> "<why>"           label needs-human and explain why
-  factory cleanup [--dry-run]                   remove ticket-/review- worktrees whose PR is merged
+  factory cleanup [--dry-run]                   remove issue-/reviewer-issue- worktrees whose PR is merged
 
 Options:
   --json   print machine-readable JSON instead of text
@@ -296,15 +290,8 @@ function cmdEscalate(ctx: Context, target: string, why: string): number {
   return EXIT.pass;
 }
 
-/** The PR a factory worktree belongs to: its number for reviewers, its branch's for tickets. */
-function factoryPr(
-  gh: GitHub,
-  worktree: OrcaWorktree,
-  kind: FactoryWorktree,
-): PullRequest | undefined {
-  if (kind.kind === "review") {
-    return gh.pullRequest(kind.pr);
-  }
+/** The PR a factory worktree belongs to: its linked PR, else its branch's. */
+function factoryPr(gh: GitHub, worktree: OrcaWorktree): PullRequest | undefined {
   if (worktree.linkedPr !== null) {
     return gh.pullRequest(worktree.linkedPr);
   }
@@ -318,12 +305,15 @@ function cmdCleanup(ctx: Context, dryRun: boolean): number {
   const agents = orca.agents();
   const decisions: CleanupDecision[] = [];
   for (const worktree of orca.worktrees()) {
-    const kind = factoryWorktree(worktree.name);
-    if (worktree.isMain || worktree.projectId.toLowerCase() !== project || !kind) {
+    if (
+      worktree.isMain ||
+      worktree.projectId.toLowerCase() !== project ||
+      !factoryWorktree(worktree.name)
+    ) {
       continue;
     }
     const states = agents.filter((a) => a.worktreeId === worktree.id).map((a) => a.state);
-    decisions.push(decideCleanup(worktree, factoryPr(gh, worktree, kind), states));
+    decisions.push(decideCleanup(worktree, factoryPr(gh, worktree), states));
   }
 
   const results = decisions.map((d) => {

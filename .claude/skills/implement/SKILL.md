@@ -63,7 +63,7 @@ minutes), then react:
   rerun is flaky: rerun it (`gh run rerun <run-id> --failed`), comment
   `<!-- factory-rerun: <check> -->`; at `caps.flakyReruns`, escalate.
 - **Review** → fix every `blocking:` comment; fix or answer each `nit:`; reply in each thread
-  and resolve it. Push. The new head needs a new review; `/build` starts it.
+  and resolve it. Push. Your reviewer re-reviews the new head once CI is green.
 - **Behind main / conflicts** → `git fetch && git rebase origin/main`, re-run step 3's gates,
   `git push --force-with-lease`. If you had to resolve conflicts, comment
   `<!-- factory-rebase -->`; at `caps.rebaseConflicts`, escalate.

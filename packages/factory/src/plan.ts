@@ -19,7 +19,14 @@ export type Action =
       branch: string;
       worktree: string;
     }
-  | { kind: "start-reviewer"; pr: number; issue: number; sha: string; round: number }
+  | {
+      kind: "ensure-reviewer";
+      pr: number;
+      issue: number;
+      sha: string;
+      round: number;
+      worktree: string;
+    }
   | { kind: "escalate"; target: number; reason: string }
   | { kind: "check-epic"; epic: number; change: string };
 
@@ -50,7 +57,11 @@ export function branchFor(
 }
 
 export function worktreeFor(ticket: { number: number }): string {
-  return `ticket-${ticket.number}`;
+  return `issue-${ticket.number}`;
+}
+
+export function reviewWorktreeFor(ticket: { number: number }): string {
+  return `reviewer-issue-${ticket.number}`;
 }
 
 export function prForTicket(
@@ -97,7 +108,7 @@ const step = (partial: Partial<TicketStep>): TicketStep => ({
   ...partial,
 });
 
-/** A ticket with an open PR: escalate on caps, keep the implementer alive, ask for review. */
+/** A ticket with an open PR: escalate on caps, keep the implementer and reviewer alive. */
 function planPr(ticket: Ticket, state: PrState, config: FactoryConfig): TicketStep {
   const { pr } = state;
   const wait = (reason: string) =>
@@ -138,11 +149,12 @@ function planPr(ticket: Ticket, state: PrState, config: FactoryConfig): TicketSt
     });
   }
   const review: Action = {
-    kind: "start-reviewer",
+    kind: "ensure-reviewer",
     pr: pr.number,
     issue: ticket.number,
     sha: pr.headSha,
     round: rounds + 1,
+    worktree: reviewWorktreeFor(ticket),
   };
   return step({ inFlight: true, actions: [ensure, review] });
 }

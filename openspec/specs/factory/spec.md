@@ -147,8 +147,9 @@ every scenario the change adds or modifies has a passing test, listing the unpro
 
 ### Requirement: [tick.plan] Each tick is planned mechanically
 The tick planner SHALL do nothing for an epic not labelled ready, start unblocked tickets up to
-the concurrency limit, keep implementers of in-progress tickets alive, request one review per
-head commit once CI is green, and request the epic gate when every ticket is closed.
+the concurrency limit, keep implementers of in-progress tickets alive, keep a reviewer alive for
+each head commit without a review once CI is green, and request the epic gate when every
+ticket is closed.
 
 #### Scenario: [tick.plan#not-ready] Epic not ready
 - **WHEN** the epic lacks the `ready` label
@@ -161,15 +162,15 @@ head commit once CI is green, and request the epic gate when every ticket is clo
 
 #### Scenario: [tick.plan#review] Review after green CI
 - **WHEN** a ticket's PR head has green CI and no `factory/review` status
-- **THEN** the plan keeps the implementer alive and starts a reviewer for that head
+- **THEN** the plan keeps the implementer alive and keeps a reviewer alive for that head
 
 #### Scenario: [tick.plan#ci-running] No review while CI runs
 - **WHEN** CI on the PR head is still running
-- **THEN** no reviewer is started and the ticket waits on CI
+- **THEN** the plan asks for no reviewer and the ticket waits on CI
 
 #### Scenario: [tick.plan#reviewed] One review per head
 - **WHEN** the PR head already has a `factory/review` status
-- **THEN** no reviewer is started
+- **THEN** the plan asks for no reviewer
 
 #### Scenario: [tick.plan#complete] Epic complete
 - **WHEN** every ticket is closed
@@ -189,19 +190,21 @@ labelled `needs-human`, reporting the epic as stalled when nothing else can move
 - **THEN** the plan's state is `stalled` and the ticket is reported as waiting
 
 ### Requirement: [tick.cleanup] Worktrees of merged work are removed
-`yarn factory cleanup` SHALL consider only the worktrees `/build` creates (`ticket-<issue>` and
-`review-<pr>`), and SHALL remove one only when its PR is merged and no agent in it is
-`working`, `blocked` or `waiting`; otherwise it keeps the worktree and says why. When a
+`yarn factory cleanup` SHALL consider only the worktrees `/build` creates (`issue-<issue>` for
+implementers and `reviewer-issue-<issue>` for reviewers), and SHALL remove one only when its PR
+is merged and no agent in it is `working`, `blocked` or `waiting`; otherwise it keeps the
+worktree and says why. When a
 worktree's PR is not linked, it SHALL use the branch's merged PR if there is one, else the most
 recent.
 
 #### Scenario: [tick.cleanup#names] Only factory worktrees
-- **WHEN** worktrees are named `ticket-12`, `review-27`, `main`, `break-down-table` and
-  `ticket-12-mine`
-- **THEN** only `ticket-12` (issue 12) and `review-27` (PR 27) are factory worktrees
+- **WHEN** worktrees are named `issue-12`, `reviewer-issue-27`, `main`, `break-down-table` and
+  `issue-12-mine`
+- **THEN** only `issue-12` (implementer, issue 12) and `reviewer-issue-27` (reviewer, issue 27)
+  are factory worktrees
 
 #### Scenario: [tick.cleanup#merged] Merged and idle
-- **GIVEN** worktree `ticket-2` whose PR #10 is merged and whose agent is `done`
+- **GIVEN** worktree `issue-2` whose PR #10 is merged and whose agent is `done`
 - **WHEN** cleanup decides
 - **THEN** it removes the worktree
 
