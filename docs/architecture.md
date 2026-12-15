@@ -8,11 +8,13 @@ Kept current by the archive step: every archive PR updates this file with what i
 added or replaced (`docs/factory/conventions.md`). A change's own `design.md` describes only
 what that change adds. Read this file first, then the design.
 
-Decisions from: [walking skeleton] (WS), [stands on the table] (SOT). The factory itself is
+Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA). The
+factory itself is
 in [add-software-factory] and `docs/factory/conventions.md`.
 
 [walking skeleton]: ../openspec/changes/archive/2026-12-15-table-walking-skeleton/design.md
 [stands on the table]: ../openspec/changes/archive/2026-12-15-stands-on-the-table/design.md
+[measuring]: ../openspec/changes/archive/2026-12-15-measuring/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -49,8 +51,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **All JSON goes through `core/src/codec.ts`** (`encodeJson`, `decodeJson`, which never
   throws), including `localStorage` and HTTP bodies. Lint bans `JSON` and `.json()` everywhere
   else. (WS §2, §8)
-- **View state is not game state.** Camera, selection, drag and turn previews and the theme
-  live in app stores and never enter `GameState`. (WS §2a)
+- **View state is not game state.** Camera, selection, drag and turn previews, measurements,
+  the theme and the units live in app stores and never enter `GameState`. (WS §2a; MEA)
 
 ## Core (`packages/core`)
 
@@ -74,8 +76,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `model/footprint.ts`: a stand's base turned to its facing: `polygon`, `circle` or
     `ellipse`.
   - `model/clamp.ts`: `baseHalfExtents`, `onTableLimits`, `clampStandPosition`.
+  - `model/support.ts`: `support(footprint, slack)`, the support function per shape, shared
+    by overlap and distance. (MEA §1)
   - `model/overlap.ts`: GJK boolean test on footprints shrunk by 0.05 mm, with a
     bounding-circle broad phase.
+  - `model/distance.ts`: GJK distance with closest points (`{ distance, onA, onB }`):
+    `footprintDistance`, `pointDistance`, and the stand wrappers `standDistance` and
+    `standToPoint`. Distance 0 when touching or overlapping. Only `+ − × ÷` and `Math.sqrt`,
+    so it needs no determinism exception. (MEA §1)
   - `model/placement.ts`: `moveGroup` and `rotateStand` step back from a taken end to the
     closest free one, and `findFreeSpot` searches a 5 mm grid. Commands and previews both call
     these, so a preview always equals the command's result.
@@ -87,7 +95,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
-  `delete-selected.ts`, `custom-stand.ts` and `theme.ts`. (WS §7; SOT §5)
+  `delete-selected.ts`, `custom-stand.ts`, `theme.ts`, `measure.ts` (`reduceMeasure`,
+  `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7; SOT §5; MEA §2, §5)
 - **R3F is a thin layer.** (WS §3)
   - Input comes from DOM events on the canvas, hit-tested with our own `Raycaster` against
     named objects. R3F pointer events are off.
@@ -100,22 +109,41 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `drag-input-edge.ts` moves stands and the selection group, and hit-tests the rotate handle
     via `rotate-controller.ts`.
   - `stand-keys-edge.ts` handles Q/E, Delete/Backspace and Escape.
+  - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
+    mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
+    M/R by `event.code` and Escape in measure mode. (MEA §3)
+  - **Measure mode pauses the stand tools.** The drag and stand-keys edges take an `enabled()`
+    callback that reads the measure store, so they are switched off rather than rewritten. The
+    camera edge is untouched. The rotate handle and the "Delete" button also read the store.
+    (MEA §3)
   - Key handlers skip events that belong to menus, dialogs or form controls
     (`key-owners.ts`). (WS §3; SOT §5)
-- **Stores.** Each store sits next to the game store: `camera-store.ts`, and
-  `selection-store.ts`, which prunes stands that leave the game. (SOT §5)
+- **Stores.** Each store sits next to the game store: `camera-store.ts`,
+  `selection-store.ts`, which prunes stands that leave the game, `measure-store.ts` and
+  `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
+  resolved against the game state on each render. (SOT §5; MEA §2)
+- **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
+  range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
+  0.5 mm above the table in the theme's `measure` colour. The label is a DOM element
+  (`measure-label.tsx`, `data-testid="measure-label"`) projected over the canvas each frame,
+  so it stays crisp and tests can read it. (MEA §4)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
-  `stand-front:<id>`, `stand-selected:<id>`, `rotate-handle`. (WS §3; SOT §6)
+  `stand-front:<id>`, `stand-selected:<id>`, `rotate-handle`, `measure-ruler`,
+  `measure-ring`. (WS §3; SOT §6; MEA §4)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`, `add-stand-menu.tsx` (presets in `base-presets.ts`),
-    `custom-stand-dialog.tsx` and `theme-menu.tsx` build the toolbar.
+    `custom-stand-dialog.tsx`, `units-menu.tsx` and `theme-menu.tsx` build the toolbar. "Ruler"
+    and "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme".
+    (MEA §6)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
-    `index.html` applies it before first paint. (WS §4; SOT §7, §7a)
+    `index.html` applies it before first paint. The units are saved in
+    `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
+    §7a; MEA §5)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
-  `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection`, `commandCount` and
-  `lastCommandType`. (WS §4; SOT §8)
+  `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection`, `getMeasurement`,
+  `commandCount` and `lastCommandType`. (WS §4; SOT §8; MEA §7)
 
 ## Server (`packages/server`)
 
