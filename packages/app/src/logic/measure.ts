@@ -1,7 +1,9 @@
 import { type Distance, standDistance, standToPoint } from "@wargaming/core/model/distance.ts";
+import { footprint } from "@wargaming/core/model/footprint.ts";
 import type { GameState, Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { support } from "@wargaming/core/model/support.ts";
 
 export type Tool = "ruler" | "range";
 
@@ -191,4 +193,61 @@ function closest(a: Resolved, b: Resolved): Distance {
     return { distance, onA: onB, onB: onA };
   }
   return { distance: Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y), onA: a.at, onB: b.at };
+}
+
+/** How many points the range ring runs through. */
+export const RING_POINTS = 256;
+
+/** A range ring's outline, its radius, and the pointer's end, where the label sits. */
+export type RangeRing = { points: PlanePoint[]; distance: number; to: PlanePoint };
+
+// req: measure.range
+/**
+ * Around a stand, its footprint grown by the distance to `to` (the support point plus r·d for
+ * each direction d); from a point, a circle. Null when the anchored stand is gone.
+ */
+export function resolveRange(game: GameState, start: Anchor, to: PlanePoint): RangeRing | null {
+  const from = resolveAnchor(game, start);
+  if (from === undefined) {
+    return null;
+  }
+  const distance = radius(from, to);
+  const farthest = from.kind === "stand" ? support(footprint(from.stand), 0) : () => from.at;
+  const points = Array.from({ length: RING_POINTS }, (_, i) => {
+    const angle = (2 * Math.PI * i) / RING_POINTS;
+    const d = { x: Math.cos(angle), y: Math.sin(angle) };
+    const edge = farthest(d);
+    return { x: edge.x + distance * d.x, y: edge.y + distance * d.y };
+  });
+  return { points, distance, to };
+}
+
+// req: measure.range
+/** The shown ring, live while dragging, resolved against the game; null when none is shown. */
+export function shownRange({ shown }: MeasureState, game: GameState): RangeRing | null {
+  return shown?.tool === "range" ? resolveRange(game, shown.from, shown.to) : null;
+}
+
+/** What the label reads and where it sits: the ruler's midpoint, or the range's pointer end. */
+export type MeasureLabelSpot = { distance: number; at: PlanePoint };
+
+// req: measure.ruler, measure.range
+/** The shown measurement's label; null when none is shown. */
+export function shownLabel(state: MeasureState, game: GameState): MeasureLabelSpot | null {
+  const ruler = shownRuler(state, game);
+  if (ruler !== null) {
+    const { from, to, distance } = ruler;
+    return { distance, at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } };
+  }
+  const { shown } = state;
+  if (shown?.tool !== "range") {
+    return null;
+  }
+  // The label is placed every frame: it needs the radius, not the ring's points.
+  const from = resolveAnchor(game, shown.from);
+  return from === undefined ? null : { distance: radius(from, shown.to), at: shown.to };
+}
+
+function radius(from: Resolved, to: PlanePoint): number {
+  return closest(from, { kind: "point", at: to }).distance;
 }

@@ -1,10 +1,14 @@
 import type { CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { LineLoop, Vector3 } from "three";
 import type { CameraParams } from "../logic/camera.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "../logic/measure.ts";
 import type { Selection } from "../logic/selection.ts";
 import type { CameraStore } from "../renderer/camera-store.ts";
+import { MEASURE_RING_NAME } from "../renderer/measure-mesh.tsx";
 import type { MeasureStore } from "../renderer/measure-store.ts";
+import { getScene } from "../renderer/scene-access.ts";
 import type { SelectionStore } from "../renderer/selection-store.ts";
 import type { AppStore } from "./app-store.ts";
 
@@ -24,8 +28,8 @@ export type TestBridge = {
   /** The type of the last command the game store applied, or null before the first. */
   lastCommandType(): CommandType | null;
   /**
-   * The measure tool, the shown measurement, whether a drag is in progress and the shown ruler's
-   * resolved ends; null with measure mode off.
+   * The measure tool, the shown measurement, whether a drag is in progress, the shown ruler's
+   * resolved ends and the drawn `measure-ring`'s vertices on the table; null with measure mode off.
    */
   getMeasurement(): BridgeMeasurement | null;
 };
@@ -35,6 +39,7 @@ export type BridgeMeasurement = {
   shown: Measurement | null;
   dragging: boolean;
   ruler: RulerEnds | null;
+  ring: PlanePoint[] | null;
 };
 
 declare global {
@@ -75,11 +80,28 @@ export function installTestBridge(
   };
 }
 
-// req: measure.mode, measure.ruler
+// req: measure.mode, measure.ruler, measure.range
 function bridgeMeasurement(measure: MeasureStore, store: AppStore): BridgeMeasurement | null {
   const state = measure.getMeasure();
   const { tool, shown, drag } = state;
-  return tool === null
-    ? null
-    : { tool, shown, dragging: drag !== null, ruler: shownRuler(state, store.getState()) };
+  if (tool === null) {
+    return null;
+  }
+  const ruler = shownRuler(state, store.getState());
+  return { tool, shown, dragging: drag !== null, ruler, ring: drawnRing() };
+}
+
+// req: measure.range
+/** The drawn ring's vertices back on the table plane, or null with no ring drawn. */
+function drawnRing(): PlanePoint[] | null {
+  const ring = getScene()?.getObjectByName(MEASURE_RING_NAME);
+  if (!(ring instanceof LineLoop)) {
+    return null;
+  }
+  ring.updateMatrixWorld();
+  const position = ring.geometry.getAttribute("position");
+  return Array.from({ length: position.count }, (_, i) => {
+    const world = ring.localToWorld(new Vector3().fromBufferAttribute(position, i));
+    return { x: world.x, y: -world.z };
+  });
 }

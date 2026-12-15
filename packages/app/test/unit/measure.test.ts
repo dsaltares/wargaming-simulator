@@ -5,9 +5,12 @@ import {
   MEASURE_OFF,
   type MeasureEvent,
   type MeasureState,
+  RING_POINTS,
   type RulerEnds,
   reduceMeasure,
+  resolveRange,
   resolveRuler,
+  shownLabel,
 } from "../../src/logic/measure.ts";
 
 const GAME: GameState = { table: { width: 1829, depth: 1219 }, stands: [] } as GameState;
@@ -309,5 +312,76 @@ describe("resolveRuler", () => {
       drag: null,
       shown: null,
     });
+  });
+});
+
+/** How far a 256-point ring's chords can sit inside the true outline at this size. */
+const CHORD_MM = 0.05;
+
+describe("resolveRange", () => {
+  const square = {
+    id: "stand-A-0000000000000",
+    base: { shape: "rect", width: 25, depth: 25 },
+    position: { x: 0, y: 0 },
+    facing: 0,
+  };
+  const game = { ...GAME, stands: [square] } as GameState;
+  const stand: Anchor = { kind: "stand", standId: square.id };
+
+  /** How close the closed line through the points passes to (x, y). */
+  function closestTo(points: readonly { x: number; y: number }[], x: number, y: number): number {
+    return Math.min(
+      ...points.map((a, i) => {
+        const b = points[(i + 1) % points.length] ?? a;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const length = dx * dx + dy * dy;
+        const t = length === 0 ? 0 : ((x - a.x) * dx + (y - a.y) * dy) / length;
+        const along = Math.min(Math.max(t, 0), 1);
+        return Math.hypot(x - (a.x + along * dx), y - (a.y + along * dy));
+      }),
+    );
+  }
+
+  it("[measure.range] from a point, every ring point is the radius away", () => {
+    const ring = resolveRange(GAME, point(10, 20), { x: 10, y: 120 });
+
+    expect(ring?.distance).toBeCloseTo(100, 9);
+    expect(ring?.points).toHaveLength(RING_POINTS);
+    for (const { x, y } of ring?.points ?? []) {
+      expect(Math.hypot(x - 10, y - 20)).toBeCloseTo(100, 9);
+    }
+  });
+
+  it("[measure.range] around a square, straight sides and round corners at the distance", () => {
+    const ring = resolveRange(game, stand, { x: 0, y: 114.1 });
+    const points = ring?.points ?? [];
+
+    expect(ring?.distance).toBeCloseTo(101.6, 9);
+    expect(closestTo(points, 0, 114.1)).toBeLessThan(CHORD_MM);
+    expect(closestTo(points, -114.1, 0)).toBeLessThan(CHORD_MM);
+    const corner = 12.5 + 101.6 / Math.SQRT2;
+    expect(closestTo(points, corner, corner)).toBeLessThan(CHORD_MM);
+  });
+
+  it("[measure.range] a ring whose stand is gone resolves to null", () => {
+    expect(resolveRange(GAME, stand, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("[measure.range] the label sits at the range's pointer end, and at the ruler's midpoint", () => {
+    const range: MeasureState = {
+      tool: "range",
+      drag: null,
+      shown: { tool: "range", from: stand, to: { x: 50, y: 0 } },
+    };
+    const ruler: MeasureState = {
+      tool: "ruler",
+      drag: null,
+      shown: { tool: "ruler", from: point(0, 0), to: point(100, 40) },
+    };
+
+    expect(shownLabel(range, game)).toEqual({ distance: 37.5, at: { x: 50, y: 0 } });
+    expect(shownLabel(ruler, game)?.at).toEqual({ x: 50, y: 20 });
+    expect(shownLabel(MEASURE_OFF, game)).toBeNull();
   });
 });
