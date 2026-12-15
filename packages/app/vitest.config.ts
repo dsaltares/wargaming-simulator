@@ -19,6 +19,15 @@ const emulateColorScheme: BrowserCommand<[colorScheme: "light" | "dark"]> = asyn
   await page.emulateMedia({ colorScheme });
 };
 
+/**
+ * Moves the mouse out of the browser window, above its top-left corner, and releases the left
+ * button there (`drag.move#release-outside`): `userEvent` only moves within elements.
+ */
+const releaseOutsideWindow: BrowserCommand<[]> = async ({ page }) => {
+  await page.mouse.move(-20, -20);
+  await page.mouse.up();
+};
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -40,7 +49,7 @@ export default mergeConfig(
               headless: true,
               viewport: { width: 1280, height: 800 },
               instances: [{ browser: "chromium" }],
-              commands: { emulateColorScheme },
+              commands: { emulateColorScheme, releaseOutsideWindow },
             },
           },
         },

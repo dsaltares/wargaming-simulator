@@ -1,17 +1,25 @@
 import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { CameraParams } from "../../src/logic/camera.ts";
 import { type CameraStore, createCameraStore } from "../../src/renderer/camera-store.ts";
-import { getScene, getViewCamera } from "../../src/renderer/scene-access.ts";
+import { getScene } from "../../src/renderer/scene-access.ts";
 import { TableView } from "../../src/renderer/table-view.tsx";
 import { App } from "../../src/shell/app.tsx";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
-
-type ScreenPoint = { x: number; y: number };
+import {
+  canvasElement,
+  drag,
+  frames,
+  mountedCamera,
+  pixelOf,
+  project,
+  tablePointAt,
+  watchContextMenus,
+  wheelAt,
+} from "./view-helpers.ts";
 
 const CORNERS = [
   { x: -914.5, y: -609.5 },
@@ -19,97 +27,6 @@ const CORNERS = [
   { x: -914.5, y: 609.5 },
   { x: 914.5, y: 609.5 },
 ];
-
-function frames(count: number): Promise<void> {
-  return new Promise((resolve) => {
-    const step = (left: number) => {
-      if (left === 0) {
-        resolve();
-      } else {
-        requestAnimationFrame(() => step(left - 1));
-      }
-    };
-    step(count);
-  });
-}
-
-function canvasElement(): HTMLCanvasElement {
-  const canvas = document.querySelector("canvas");
-  if (canvas === null) {
-    throw new Error("No canvas mounted");
-  }
-  return canvas;
-}
-
-/** The view's Three camera once the camera edge has framed the table. */
-async function mountedCamera(): Promise<Camera> {
-  await expect.poll(() => getViewCamera(), { timeout: 5000 }).not.toBeNull();
-  const camera = getViewCamera();
-  if (camera === null) {
-    throw new Error("No camera mounted");
-  }
-  camera.updateMatrixWorld();
-  return camera;
-}
-
-/** Normalised device coordinates of a table point (core x, y at height 0). */
-function project(camera: Camera, point: { x: number; y: number }): Vector3 {
-  camera.updateMatrixWorld();
-  return new Vector3(point.x, 0, -point.y).project(camera);
-}
-
-/** The view pixel (from the canvas's top-left corner) showing a table point. */
-function pixelOf(camera: Camera, point: { x: number; y: number }): ScreenPoint {
-  const { width, height } = canvasElement().getBoundingClientRect();
-  const ndc = project(camera, point);
-  return { x: ((ndc.x + 1) / 2) * width, y: ((1 - ndc.y) / 2) * height };
-}
-
-/** The table point (core x, y) under a view pixel, or null above the horizon. */
-function tablePointAt(camera: Camera, pixel: ScreenPoint): { x: number; y: number } | null {
-  const { width, height } = canvasElement().getBoundingClientRect();
-  camera.updateMatrixWorld();
-  const raycaster = new Raycaster();
-  raycaster.setFromCamera(
-    new Vector2((pixel.x / width) * 2 - 1, 1 - (pixel.y / height) * 2),
-    camera,
-  );
-  const hit = raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
-  return hit === null ? null : { x: hit.x, y: -hit.z };
-}
-
-/** Dispatches a wheel event at a view pixel; returns whether its default was prevented. */
-function wheelAt(pixel: ScreenPoint, init: WheelEventInit): boolean {
-  const canvas = canvasElement();
-  const rect = canvas.getBoundingClientRect();
-  const event = new WheelEvent("wheel", {
-    clientX: rect.left + pixel.x,
-    clientY: rect.top + pixel.y,
-    bubbles: true,
-    cancelable: true,
-    ...init,
-  });
-  canvas.dispatchEvent(event);
-  return event.defaultPrevented;
-}
-
-/** Records every contextmenu event that reaches the window, and whether it was prevented. */
-function watchContextMenus() {
-  const prevented: boolean[] = [];
-  const record = (event: MouseEvent) => prevented.push(event.defaultPrevented);
-  window.addEventListener("contextmenu", record);
-  return { prevented, stop: () => window.removeEventListener("contextmenu", record) };
-}
-
-/** A real mouse drag across the canvas with `button`, starting at a view pixel. */
-async function drag(button: "MouseLeft" | "MouseRight", from: ScreenPoint, dx: number, dy = 0) {
-  const target = canvasElement();
-  await userEvent.pointer([
-    { target, coords: from, keys: `[${button}>]` },
-    { target, coords: { x: from.x + dx, y: from.y + dy } },
-    { keys: `[/${button}]` },
-  ]);
-}
 
 function expectParamsClose(actual: CameraParams, expected: CameraParams, digits = 3) {
   expect(actual.focus.x).toBeCloseTo(expected.focus.x, digits);

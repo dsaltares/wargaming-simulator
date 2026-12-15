@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FIELD_OF_VIEW } from "../logic/camera.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
+import { attachDragInput } from "./drag-input-edge.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { setScene } from "./scene-access.ts";
@@ -39,22 +40,34 @@ function SceneBackground() {
 
 type SceneProps = { store: GameStore; camera: CameraStore };
 
-// req: camera.initial
-/** Attaches the camera input edge to the canvas; returns the edges for the frame loop. */
-function useCameraEdges(store: GameStore, cameraStore: CameraStore): readonly FrameEdge[] {
+// req: camera.initial, camera.edge-pan, drag.move
+/**
+ * Attaches the camera and drag input edges to the canvas; returns them for the frame loop. The
+ * camera steps first, so the drag recasts the pointer against the pose drawn this frame.
+ */
+function useInputEdges(store: GameStore, cameraStore: CameraStore): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);
   const [edges, setEdges] = useState<readonly FrameEdge[]>(NO_EDGES);
   useEffect(() => {
     const getTable = () => store.getState().table;
-    const edge = attachCameraInput({ canvas, camera, store: cameraStore, getTable, invalidate });
-    setEdges([edge]);
+    const cameraEdge = attachCameraInput({
+      canvas,
+      camera,
+      store: cameraStore,
+      getTable,
+      invalidate,
+    });
+    const dragEdge = attachDragInput({ canvas, camera, scene, store, invalidate });
+    setEdges([cameraEdge, dragEdge]);
     return () => {
-      edge.dispose();
+      dragEdge.dispose();
+      cameraEdge.dispose();
       setEdges(NO_EDGES);
     };
-  }, [canvas, camera, invalidate, store, cameraStore]);
+  }, [canvas, camera, scene, invalidate, store, cameraStore]);
   return edges;
 }
 
@@ -62,7 +75,7 @@ function useCameraEdges(store: GameStore, cameraStore: CameraStore): readonly Fr
 function GameScene({ store, camera }: SceneProps) {
   const table = useTable(store);
   const standIds = useStandIds(store);
-  const edges = useCameraEdges(store, camera);
+  const edges = useInputEdges(store, camera);
   return (
     <>
       <ambientLight intensity={1.5} />

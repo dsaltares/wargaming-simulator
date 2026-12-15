@@ -129,9 +129,20 @@ function pointerDown(
   return { ...input, orbiting: { button: event.button, x: event.x, y: event.y } };
 }
 
-// req: camera.orbit
+// req: camera.edge-pan
+/** Whether a screen point lies inside the view (edges included). */
+export function insideView(point: ScreenPoint, viewport: Viewport): boolean {
+  return point.x >= 0 && point.y >= 0 && point.x <= viewport.width && point.y <= viewport.height;
+}
+
+// req: camera.orbit, camera.edge-pan
+/**
+ * While the canvas holds pointer capture (an orbit or a stand drag), moves keep arriving from
+ * outside the view: they still orbit, but the pointer counts as having left the view.
+ */
 function pointerMove(input: CameraInput, event: ScreenPoint): CameraInput {
-  const pointer = { x: event.x, y: event.y };
+  const point = { x: event.x, y: event.y };
+  const pointer = insideView(point, input.viewport) ? point : null;
   const { orbiting, orbit } = input;
   if (orbiting === null) {
     return { ...input, pointer };
@@ -139,8 +150,8 @@ function pointerMove(input: CameraInput, event: ScreenPoint): CameraInput {
   return {
     ...input,
     pointer,
-    orbiting: { ...orbiting, ...pointer },
-    orbit: { dx: orbit.dx + pointer.x - orbiting.x, dy: orbit.dy + pointer.y - orbiting.y },
+    orbiting: { ...orbiting, ...point },
+    orbit: { dx: orbit.dx + point.x - orbiting.x, dy: orbit.dy + point.y - orbiting.y },
   };
 }
 
