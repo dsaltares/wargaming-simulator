@@ -12,6 +12,7 @@
     "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/app.json"
   },
   "dependencies": {
+    "@wargaming/core": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

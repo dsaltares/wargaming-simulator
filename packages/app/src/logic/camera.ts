@@ -1,0 +1,178 @@
+import type { Size } from "@wargaming/core/model/geometry.ts";
+import {
+  type CameraInput,
+  type PanDirection,
+  panDirection,
+  type Viewport,
+} from "./camera-input.ts";
+
+/** A point on the table plane, in mm (core coordinates: x east, y north). */
+export type Vec2 = { x: number; y: number };
+/** A point in space, in mm: the table plane is z = 0 and z is up. */
+export type Vec3 = { x: number; y: number; z: number };
+
+// req: camera.model
+/** Focus on the table plane, distance from it (mm), yaw and pitch (degrees). */
+export type CameraParams = { focus: Vec2; distance: number; yaw: number; pitch: number };
+export type CameraPose = { eye: Vec3; target: Vec3 };
+
+// req: camera.model
+export const FIELD_OF_VIEW = 45;
+// req: camera.initial
+export const INITIAL_YAW = 0;
+export const INITIAL_PITCH = 20;
+
+const RADIANS = Math.PI / 180;
+
+/** The unit vector on the table plane the camera looks toward. */
+function forwardOf(yaw: number): Vec2 {
+  return { x: Math.sin(yaw * RADIANS), y: Math.cos(yaw * RADIANS) };
+}
+
+/** The unit vector on the table plane to the camera's right. */
+function rightOf(yaw: number): Vec2 {
+  return { x: Math.cos(yaw * RADIANS), y: -Math.sin(yaw * RADIANS) };
+}
+
+// req: camera.model
+export function poseFromParams(params: CameraParams): CameraPose {
+  const { focus, distance, yaw, pitch } = params;
+  const forward = forwardOf(yaw);
+  const back = distance * Math.sin(pitch * RADIANS);
+  return {
+    eye: {
+      x: focus.x - forward.x * back,
+      y: focus.y - forward.y * back,
+      z: distance * Math.cos(pitch * RADIANS),
+    },
+    target: { x: focus.x, y: focus.y, z: 0 },
+  };
+}
+
+// req: camera.key-pan
+/** Moves the focus along `direction` (at most unit length) at `distance` mm/s for `dt` s. */
+export function pan(params: CameraParams, direction: PanDirection, dt: number): CameraParams {
+  const forward = forwardOf(params.yaw);
+  const right = rightOf(params.yaw);
+  const step = params.distance * dt;
+  return {
+    ...params,
+    focus: {
+      x: params.focus.x + (right.x * direction.right + forward.x * direction.forward) * step,
+      y: params.focus.y + (right.y * direction.right + forward.y * direction.forward) * step,
+    },
+  };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// req: camera.pan-bounds
+/** Keeps the focus over a table centred on the origin. */
+export function clampFocus(params: CameraParams, table: Size): CameraParams {
+  const east = table.width / 2;
+  const north = table.depth / 2;
+  return {
+    ...params,
+    focus: { x: clamp(params.focus.x, -east, east), y: clamp(params.focus.y, -north, north) },
+  };
+}
+
+function subtract(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+/** The camera's view axes: right and up on screen, and forward into the screen. */
+function viewAxes(params: CameraParams): { right: Vec3; up: Vec3; ahead: Vec3 } {
+  const forward = forwardOf(params.yaw);
+  const sin = Math.sin(params.pitch * RADIANS);
+  const cos = Math.cos(params.pitch * RADIANS);
+  const right = rightOf(params.yaw);
+  return {
+    right: { x: right.x, y: right.y, z: 0 },
+    up: { x: forward.x * cos, y: forward.y * cos, z: sin },
+    ahead: { x: forward.x * sin, y: forward.y * sin, z: -cos },
+  };
+}
+
+/** Whether `point` projects inside the view (and in front of the camera). */
+function projectsInside(params: CameraParams, point: Vec3, viewport: Viewport, fov: number) {
+  const axes = viewAxes(params);
+  const offset = subtract(point, poseFromParams(params).eye);
+  const depth = dot(offset, axes.ahead);
+  const halfHeight = depth * Math.tan((fov / 2) * RADIANS);
+  const halfWidth = (halfHeight * viewport.width) / viewport.height;
+  return (
+    depth > 0 &&
+    Math.abs(dot(offset, axes.right)) <= halfWidth &&
+    Math.abs(dot(offset, axes.up)) <= halfHeight
+  );
+}
+
+function tableFits(params: CameraParams, table: Size, viewport: Viewport, fov: number) {
+  const east = table.width / 2;
+  const north = table.depth / 2;
+  return [-1, 1].every((sx) =>
+    [-1, 1].every((sy) =>
+      projectsInside(params, { x: sx * east, y: sy * north, z: 0 }, viewport, fov),
+    ),
+  );
+}
+
+const FRAME_ITERATIONS = 60;
+
+// req: camera.initial
+/** The smallest distance at which the whole table fits the view from the initial yaw and pitch. */
+export function frameTable(table: Size, viewport: Viewport, fov: number): number {
+  const at = (distance: number): CameraParams => ({
+    focus: { x: 0, y: 0 },
+    distance,
+    yaw: INITIAL_YAW,
+    pitch: INITIAL_PITCH,
+  });
+  let low = 0;
+  let high = Math.max(table.width, table.depth);
+  while (!tableFits(at(high), table, viewport, fov)) {
+    high *= 2;
+  }
+  for (let i = 0; i < FRAME_ITERATIONS; i++) {
+    const middle = (low + high) / 2;
+    if (tableFits(at(middle), table, viewport, fov)) {
+      high = middle;
+    } else {
+      low = middle;
+    }
+  }
+  return high;
+}
+
+// req: camera.initial, camera.reset
+export function initialCamera(table: Size, viewport: Viewport): CameraParams {
+  return {
+    focus: { x: 0, y: 0 },
+    distance: frameTable(table, viewport, FIELD_OF_VIEW),
+    yaw: INITIAL_YAW,
+    pitch: INITIAL_PITCH,
+  };
+}
+
+// req: camera.key-pan, camera.edge-pan, camera.pan-bounds, camera.reset
+/** The camera after `dt` seconds of `input`: the one place time enters camera logic. */
+export function stepCamera(
+  params: CameraParams,
+  input: CameraInput,
+  dt: number,
+  table: Size,
+): CameraParams {
+  const start = input.reset ? initialCamera(table, input.viewport) : params;
+  const direction = panDirection(input);
+  if (direction.right === 0 && direction.forward === 0) {
+    return start;
+  }
+  return clampFocus(pan(start, direction, dt), table);
+}
