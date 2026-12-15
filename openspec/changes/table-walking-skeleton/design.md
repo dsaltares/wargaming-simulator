@@ -278,6 +278,23 @@ the same commands, in any browser. This change lays the groundwork:
 
 - React Three Fiber 9 on Three.js r187. No drei for now: the RTS camera is custom, and drei
   can be added when a feature needs it.
+- **R3F is a thin layer,** so that switching to plain Three.js later means rewriting only
+  the scene components and the render loop:
+  1. *Logic lives in plain TypeScript.* `CameraController` and `DragController` are classes
+     that take DOM events, Three objects and the stores, and expose `update(dt)` and
+     `dispose()`. Components only create them, wire them up and dispose of them. No game or
+     camera logic lives in hooks or JSX.
+  2. *Input comes from DOM events on the canvas,* hit-tested with our own `THREE.Raycaster`
+     against objects by name (`stand:<id>`). R3F's mesh pointer events (`onPointerDown` and
+     friends) and `<Canvas>` event handling are not used (`events={() => ({ enabled: false,
+     priority: 0, compute: () => {} })}`, or the equivalent option).
+  3. *Per-frame work mutates Three objects directly,* in one `useFrame` that calls the
+     controllers' `update(dt)`. React state never changes per frame, and each stand component
+     subscribes only to its own stand (a selector by ID), so a move re-renders one component.
+  4. *Tests never touch R3F internals.* They assert on the stores, the camera parameters, and
+     Three objects looked up by name in the scene.
+  The scene graph is reached through one `getScene()` accessor that both the test bridge and
+  the tests use.
 - Mapping from core to Three: core `(x, y)` → Three `(x, 0, -y)`, with Three's y axis up. Heights
   are in mm. Camera `near = 1`, `far = 20000`.
 - Objects carry stable names for tests: `table`, `stand:<id>`, `stand-front:<id>`.
@@ -296,11 +313,12 @@ the same commands, in any browser. This change lays the groundwork:
 - **Time is injected.** `update(dt)` takes the elapsed seconds. The render loop passes the real
   delta (capped at 0.1 s). Tests call `update` with fixed steps (for example 30 × 1/60 s for
   "held 0.5 s") instead of sleeping, so the timed scenarios are deterministic.
-- **Drag.** `pointerdown` (button 0) on a stand mesh starts a drag. It records the grab offset
+- **Drag.** `DragController` handles `pointerdown` (button 0, Ctrl not held) on the canvas. If
+  the raycast hits a `stand:<id>` object, it starts a drag. It records the grab offset
   (the table point hit minus the stand centre), calls `setPointerCapture` so a release outside
   the window still arrives (`drag.move#release-outside`), and sets the cursor. Each pointer move,
   and each frame while edge-panning, casts the last pointer position onto the plane z = 0,
-  subtracts the offset, clamps and writes the preview into the mesh's ref. `pointerup`
+  subtracts the offset, clamps and writes the preview straight into the stand's Three object. `pointerup`
   dispatches a single `stand.move` only if the position changed. Escape restores the start
   position and ends the drag without dispatching. Right-button presses never start a drag.
 - `WebGL2RenderingContext` support is probed with `canvas.getContext("webgl2")` before mounting
@@ -450,8 +468,11 @@ Root `package.json`:
 - [Browser tests are slower than unit tests] → Keep pure maths in unit tests, and integration
   tests to one mount per file where possible.
 - [React re-renders could hurt frame rate when there are many units] → Per-frame updates
-  mutate refs in `useFrame`; React state changes only when a command is applied or the theme
-  changes.
+  mutate Three objects; React state changes only when a command is applied or the theme
+  changes, and per-stand selectors keep a move to one re-render. If R3F still proves too
+  costly, the thin-layer rules make a switch to plain Three.js a rewrite of the scene
+  components and loop only. Draw calls (instancing for armies) are the bigger
+  performance issue, and they cost the same either way.
 - [Hand-written camera controls are more code than drei's] → The maths is pure and covered by
   unit tests, and the input wiring by integration tests.
 - [The test bridge exists in production builds] → It is read-only apart from the view, and the
