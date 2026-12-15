@@ -12,6 +12,7 @@ import {
 } from "../renderer/selection-store.ts";
 import { useHasSelection } from "../renderer/selection-store-hooks.ts";
 import { TableView } from "../renderer/table-view.tsx";
+import { createUnitsStore, type UnitsStore } from "../renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "../renderer/webgl.ts";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
 import { addStandAtFocus } from "./add-stand.ts";
@@ -26,9 +27,16 @@ type AppProps = {
   camera?: CameraStore;
   /** The selection's view state; a fresh one when omitted. */
   selection?: SelectionStore;
+  /** The chosen units; loaded from this browser when omitted. */
+  units?: UnitsStore;
 };
 
-type WorkspaceProps = { store: GameStore; camera: CameraStore; selection: SelectionStore };
+type WorkspaceProps = {
+  store: GameStore;
+  camera: CameraStore;
+  selection: SelectionStore;
+  units: UnitsStore;
+};
 
 // req: table.webgl-missing
 /** The whole page when the browser can't draw 3D: the message alone, no toolbar. */
@@ -42,7 +50,7 @@ function WebglMissing() {
 
 // req: shell.toolbar, table.render, camera.reset, add.place, delete.selected
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
-function Workspace({ store, camera, selection }: WorkspaceProps) {
+function Workspace({ store, camera, selection, units }: WorkspaceProps) {
   const canDelete = useHasSelection(selection);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
@@ -51,6 +59,7 @@ function Workspace({ store, camera, selection }: WorkspaceProps) {
         onAddStand={(base) => addStandAtFocus({ store, camera, selection }, base)}
         canDelete={canDelete}
         onDelete={() => deleteSelected(selection, store)}
+        units={units}
       />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
         <TableView store={store} camera={camera} selection={selection} />
@@ -66,13 +75,18 @@ export function App(props: AppProps) {
   const [store] = useState(() => props.store ?? createAppStore(createNewGame()));
   const [camera] = useState(() => props.camera ?? createCameraStore());
   const [selection] = useState(() => props.selection ?? createSelectionStore());
+  const [units] = useState(() => props.units ?? createUnitsStore());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
   useEffect(() => installTestBridge(store, camera, selection), [store, camera, selection]);
   return (
     <ThemeProvider>
       <title>Wargaming Simulator</title>
-      {webgl ? <Workspace store={store} camera={camera} selection={selection} /> : <WebglMissing />}
+      {webgl ? (
+        <Workspace store={store} camera={camera} selection={selection} units={units} />
+      ) : (
+        <WebglMissing />
+      )}
     </ThemeProvider>
   );
 }
