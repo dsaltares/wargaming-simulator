@@ -5,7 +5,7 @@ import { type FactoryConfig, matchesAny } from "../config.ts";
 import { citationsIn } from "../ids.ts";
 import { coverageOf, type TestCase } from "../reports.ts";
 import { type CheckResult, type Finding, outcomeOf } from "../result.ts";
-import { knownIds, type SpecRepo } from "../specs.ts";
+import { changingRequirements, knownIds, mainRequirements, type SpecRepo } from "../specs.ts";
 import type { TicketFields } from "../tickets.ts";
 
 export interface Citation {
@@ -134,10 +134,32 @@ function untested(input: PrInput): { findings: Finding[]; missing: string[] } {
   return { findings, missing };
 }
 
+// req: gate.pr-living
+function livingUnproved(repo: SpecRepo, tests: TestCase[] | undefined): Finding[] {
+  if (!tests) {
+    return [];
+  }
+  const { passing } = coverageOf(tests);
+  const changing = changingRequirements(repo);
+  return mainRequirements(repo)
+    .filter((req) => !changing.has(req.id))
+    .flatMap((req) => req.scenarios)
+    .filter((sc) => !passing.has(sc.id))
+    .map((sc) => ({
+      rule: "living-unproved",
+      message: `Living scenario "${sc.id}" (${sc.name}) has no passing test: the test that proved it was removed, renamed or fails`,
+    }));
+}
+
 export function checkPr(repo: SpecRepo, config: FactoryConfig, input: PrInput): CheckResult {
   const paths = scope(config, input);
   const tests = untested(input);
-  const findings = [...paths.findings, ...citations(input, knownIds(repo)), ...tests.findings];
+  const findings = [
+    ...paths.findings,
+    ...citations(input, knownIds(repo)),
+    ...tests.findings,
+    ...livingUnproved(repo, input.tests),
+  ];
   return {
     check: "pr",
     outcome: outcomeOf(findings),

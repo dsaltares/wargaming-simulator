@@ -27,9 +27,10 @@ gh api --method PATCH "repos/$repo" \
 echo "  merge settings ok"
 
 # Ruleset on the default branch: PRs only, squash, resolved conversations, and the required
-# checks: the CI checks and the reviewer's commit status. Repository admins may bypass, but only
-# through a pull request: that is how protected and spec PRs (which fail factory-pr on purpose)
-# get merged by the human.
+# checks: the CI checks and the reviewer's commit status. Code-owner review makes GitHub, not the
+# factory, hold PRs that touch protected paths or specs (.github/CODEOWNERS) for the human.
+# Repository admins may bypass, but only through a pull request: that is how protected and spec
+# PRs (which fail factory-pr on purpose) get merged by the human.
 ruleset=$(cat <<'JSON'
 {
   "name": "main",
@@ -45,7 +46,7 @@ ruleset=$(cat <<'JSON'
       "parameters": {
         "required_approving_review_count": 0,
         "dismiss_stale_reviews_on_push": false,
-        "require_code_owner_review": false,
+        "require_code_owner_review": true,
         "require_last_push_approval": false,
         "required_review_thread_resolution": true,
         "allowed_merge_methods": ["squash"]
@@ -58,6 +59,7 @@ ruleset=$(cat <<'JSON'
         "required_status_checks": [
           { "context": "typecheck" },
           { "context": "lint" },
+          { "context": "knip" },
           { "context": "test" },
           { "context": "spec" },
           { "context": "factory-pr" },

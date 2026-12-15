@@ -15,7 +15,7 @@ export interface Epic {
 }
 
 /** `12`, `#12` or a change ID → the epic issue. */
-export function resolveEpic(gh: GitHub, config: FactoryConfig, ref: string): Issue {
+function resolveEpic(gh: GitHub, config: FactoryConfig, ref: string): Issue {
   const number = /^#?(\d+)$/.exec(ref)?.[1];
   if (number) {
     return gh.issue(Number(number));

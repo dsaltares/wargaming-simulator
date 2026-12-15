@@ -61,8 +61,8 @@ jobs:
           done <<< "$files"
           printf 'code=%s\nspec=%s\ndocker=%s\n' "$code" "$spec" "$docker" | tee -a "$GITHUB_OUTPUT"
 
-  # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
-  # `yarn factory check spec`). `test` has its own job below. A task with nothing to check skips
+  # One check per task: typecheck, lint, knip (dead code), spec (the spec gate: openspec validate
+  # --strict plus `yarn factory check spec`). `test` has its own job below. A task with nothing to check skips
   # its steps, not the job: a matrix job skipped whole reports under an unexpanded name.
   check:
     needs: changes
@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, spec]
+        task: [typecheck, lint, knip, spec]
     name: ${{ matrix.task }}
     env:
       NEEDED: ${{ matrix.task == 'spec' && needs.changes.outputs.spec || needs.changes.outputs.code }}

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, mergeConfig } from "vitest/config";
 import type { BrowserCommand } from "vitest/node";
+import { coverageThresholds } from "../../vitest.shared.ts";
 import viteConfig from "./vite.config.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -80,7 +81,7 @@ export default mergeConfig(
         provider: "v8",
         include: ["src/logic/**"],
         reporter: ["text-summary"],
-        thresholds: { lines: 95, functions: 95, branches: 90 },
+        thresholds: coverageThresholds,
       },
     },
   }),

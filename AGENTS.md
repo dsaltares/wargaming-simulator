@@ -9,7 +9,8 @@ Yarn 4 workspaces, Biome, vitest. The current architecture is in
 
 ```
 yarn install          # setup
-yarn check            # typecheck, lint, test, spec gate: run before pushing
+yarn check            # typecheck, lint, dead code, test, spec gate: run before pushing
+yarn mutation         # Stryker on core and app logic; nightly in CI
 yarn format           # format and safe lint fixes
 yarn factory --help   # the gates; never decide pass/fail yourself
 yarn openspec …       # OpenSpec CLI

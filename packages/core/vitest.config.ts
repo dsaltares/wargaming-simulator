@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { coverageThresholds } from "../../vitest.shared.ts";
 
 export default defineConfig({
   test: {
@@ -9,7 +10,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**"],
       reporter: ["text-summary"],
-      thresholds: { lines: 95, functions: 95, branches: 90 },
+      thresholds: coverageThresholds,
     },
   },
 });

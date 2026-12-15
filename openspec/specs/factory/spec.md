@@ -108,6 +108,21 @@ no in-flight change.
 - **WHEN** code cites `req: los.ghost` and a test name starts with `[los.ghost#x]`
 - **THEN** the PR gate fails with `citation-unknown` findings
 
+### Requirement: [gate.pr-living] Living scenarios stay proved
+The PR gate SHALL fail when a scenario in `openspec/specs/` has no passing test, unless an
+in-flight change modifies or removes its requirement. It applies only when there are test
+reports.
+
+#### Scenario: [gate.pr-living#lost] A living scenario loses its test
+- **GIVEN** `measure.distance#units` is in `openspec/specs/`
+- **WHEN** no passing test carries `measure.distance#units`
+- **THEN** the PR gate fails with a `living-unproved` finding for `measure.distance#units`
+
+#### Scenario: [gate.pr-living#changing] Requirement an in-flight change modifies
+- **GIVEN** an in-flight change that modifies `measure.distance`
+- **WHEN** no passing test carries `measure.distance#units`
+- **THEN** the PR gate reports no `living-unproved` finding
+
 ### Requirement: [gate.pr-human] Some PRs need a human merge
 The PR gate SHALL fail, and report that a human must merge, for a PR touching a protected path
 or a spec PR (touching `openspec/` without a ticket). It SHALL fail an implementation PR that

@@ -14,7 +14,7 @@ export interface Issue {
   labels: string[];
 }
 
-export interface Review {
+interface Review {
   body: string;
   state: string;
 }

@@ -3,8 +3,8 @@
 const SEGMENT = "[a-z0-9][a-z0-9-]*";
 const AREA = "[a-z][a-z0-9-]*";
 
-export const REQUIREMENT_ID = new RegExp(`^${AREA}\\.${SEGMENT}$`);
-export const SCENARIO_ID = new RegExp(`^${AREA}\\.${SEGMENT}#${SEGMENT}$`);
+const REQUIREMENT_ID = new RegExp(`^${AREA}\\.${SEGMENT}$`);
+const SCENARIO_ID = new RegExp(`^${AREA}\\.${SEGMENT}#${SEGMENT}$`);
 
 /** Any ID, requirement or scenario, anywhere in a line of text. */
 const ANY_ID_SOURCE = `${AREA}\\.${SEGMENT}(?:#${SEGMENT})?`;

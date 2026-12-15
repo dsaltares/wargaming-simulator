@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "packages/app/vitest.unit.config.ts",
+    "dir": "packages/app",
+    "related": false
+  },
+  "mutate": ["packages/app/src/logic/**/*.ts"],
+  "ignorePatterns": ["reports", "docs", "openspec", "packages/factory", "packages/server"],
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": { "fileName": "reports/mutation/app.html" },
+  "jsonReporter": { "fileName": "reports/mutation/app.json" },
+  "thresholds": { "high": 90, "low": 80, "break": 80 }
+}

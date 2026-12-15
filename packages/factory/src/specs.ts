@@ -6,7 +6,7 @@ import { parseHeaderId } from "./ids.ts";
 // structure of the documents; the factory only needs IDs, sections and line numbers, and it
 // also needs them from archived changes, which `openspec show` does not serve.
 
-export type Section = "MAIN" | "ADDED" | "MODIFIED" | "REMOVED" | "RENAMED";
+type Section = "MAIN" | "ADDED" | "MODIFIED" | "REMOVED" | "RENAMED";
 
 export interface Scenario {
   id: string | undefined;
@@ -267,7 +267,7 @@ export function knownIds(repo: SpecRepo): Set<string> {
   return known;
 }
 
-export interface ScenarioRef {
+interface ScenarioRef {
   id: string;
   requirement: string;
   name: string;
@@ -306,6 +306,18 @@ export function changeRequirements(change: Change): RequirementRef[] {
 
 export function mainRequirements(repo: SpecRepo): RequirementRef[] {
   return requirementsOf(repo.main, ["MAIN"]);
+}
+
+/** Requirements an in-flight change modifies or removes: their living scenarios may change. */
+export function changingRequirements(repo: SpecRepo): Set<string> {
+  const changing = repo.changes.flatMap((c) =>
+    c.deltas.flatMap((d) =>
+      d.requirements.flatMap((r) =>
+        r.id && (r.section === "MODIFIED" || r.section === "REMOVED") ? [r.id] : [],
+      ),
+    ),
+  );
+  return new Set(changing);
 }
 
 export function findChange(repo: SpecRepo, id: string): Change | undefined {
