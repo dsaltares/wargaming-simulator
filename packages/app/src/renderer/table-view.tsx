@@ -11,7 +11,6 @@ import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
-import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "./webgl.ts";
 
 const NO_EDGES: readonly FrameEdge[] = [];
 
@@ -90,17 +89,9 @@ function GameScene({ store, camera }: SceneProps) {
 
 type TableViewProps = { store: GameStore; camera: CameraStore };
 
-// req: table.render, table.webgl-missing
-/** The 3D view of the game, or the WebGL 2 message where the browser can't draw it. */
+// req: table.render
+/** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
 export function TableView({ store, camera }: TableViewProps) {
-  const [webgl] = useState(supportsWebgl2);
-  if (!webgl) {
-    return (
-      <div className="flex h-full items-center justify-center p-6 text-center">
-        <p role="alert">{WEBGL_MISSING_MESSAGE}</p>
-      </div>
-    );
-  }
   // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
   // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
   // costs nothing, which matters under software WebGL and on battery.

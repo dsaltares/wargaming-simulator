@@ -2,11 +2,11 @@ import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { Box3, type Object3D, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { getScene } from "../../src/renderer/scene-access.ts";
 import { App } from "../../src/shell/app.tsx";
-import { resetTheme } from "./theme-helpers.tsx";
+import { emulateOs, htmlIsDark, resetTheme } from "./theme-helpers.tsx";
 
 /** Core coordinates of a Three box: x east, y north (Three -z), h up (Three y). */
 function extent(box: Box3) {
@@ -117,7 +117,8 @@ describe("without WebGL 2", () => {
     vi.restoreAllMocks();
   });
 
-  it("[table.webgl-missing#message] shows the message instead of a canvas and the toolbar still works", async () => {
+  it("[table.webgl-missing#message] shows only the message, in the current theme, with no canvas or toolbar", async () => {
+    await emulateOs("dark");
     await render(<App />);
 
     await expect
@@ -125,9 +126,11 @@ describe("without WebGL 2", () => {
         page.getByText("This app needs WebGL 2, which your browser or device doesn't provide."),
       )
       .toBeVisible();
+    expect(htmlIsDark()).toBe(true);
     expect(document.querySelector("canvas")).toBeNull();
-
-    await userEvent.click(page.getByRole("button", { name: "Theme" }));
-    await expect.element(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
+    expect(document.querySelector('[role="toolbar"]')).toBeNull();
+    for (const name of ["Add stand", "Delete", "Reset view", "Theme"]) {
+      expect(page.getByRole("button", { name }).elements()).toHaveLength(0);
+    }
   });
 });

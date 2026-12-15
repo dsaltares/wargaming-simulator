@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import "../index.css";
 import { type CameraStore, createCameraStore } from "../renderer/camera-store.ts";
 import { TableView } from "../renderer/table-view.tsx";
+import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "../renderer/webgl.ts";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -15,21 +16,40 @@ type AppProps = {
   camera?: CameraStore;
 };
 
+// req: table.webgl-missing
+/** The whole page when the browser can't draw 3D: the message alone, no toolbar. */
+function WebglMissing() {
+  return (
+    <main className="flex h-dvh w-full items-center justify-center p-6 text-center">
+      <p role="alert">{WEBGL_MISSING_MESSAGE}</p>
+    </main>
+  );
+}
+
 // req: shell.toolbar, table.render, camera.reset
-/** The page: the toolbar on top, and the 3D view filling the rest of the window. */
+/** The toolbar on top, and the 3D view filling the rest of the window. */
+function Workspace({ store, camera }: { store: GameStore; camera: CameraStore }) {
+  return (
+    <div className="flex h-dvh w-full flex-col overflow-hidden">
+      <Toolbar onResetView={camera.requestReset} />
+      <main aria-label="3D view" className="relative min-h-0 flex-1">
+        <TableView store={store} camera={camera} />
+      </main>
+    </div>
+  );
+}
+
+// req: table.webgl-missing
+/** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App({ store: givenStore, camera: givenCamera }: AppProps) {
   const [store] = useState(() => givenStore ?? createGameStore(createNewGame()));
   const [camera] = useState(() => givenCamera ?? createCameraStore());
+  const [webgl] = useState(supportsWebgl2);
   useEffect(() => installTestBridge(store, camera), [store, camera]);
   return (
     <ThemeProvider>
       <title>Wargaming Simulator</title>
-      <div className="flex h-dvh w-full flex-col overflow-hidden">
-        <Toolbar onResetView={camera.requestReset} />
-        <main aria-label="3D view" className="relative min-h-0 flex-1">
-          <TableView store={store} camera={camera} />
-        </main>
-      </div>
+      {webgl ? <Workspace store={store} camera={camera} /> : <WebglMissing />}
     </ThemeProvider>
   );
 }
