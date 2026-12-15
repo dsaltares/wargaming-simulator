@@ -140,6 +140,27 @@ describe("edge panning", () => {
     expect(hold(panned, left, 0.25).focus).toEqual(panned.focus);
   });
 
+  it("[camera.edge-pan#left-view] a captured pointer outside the view does not pan", () => {
+    const start = camera({ x: 0, y: 0 }, 1000);
+    const outside = inputAfter(
+      { type: "pointermove", x: 1270, y: midHeight },
+      { type: "pointermove", x: 1300, y: midHeight },
+    );
+
+    expect(outside.pointer).toBeNull();
+    expect(hold(start, outside, 0.5).focus).toEqual(start.focus);
+  });
+
+  it("an orbit keeps counting moves outside the view", () => {
+    const input = inputAfter(
+      { type: "pointerdown", button: 2, ctrlKey: false, x: 1270, y: midHeight },
+      { type: "pointermove", x: 1300, y: midHeight },
+    );
+
+    expect(input.orbit).toEqual({ dx: 30, dy: 0 });
+    expect(input.pointer).toBeNull();
+  });
+
   it("top-left corner pans forward and left at the key-pan speed", () => {
     const input = inputAfter({ type: "pointermove", x: 5, y: 5 });
 
