@@ -152,7 +152,11 @@ export function wheelPixels(deltaY: number, deltaMode: number, viewport: Viewpor
 }
 
 // req: camera.zoom, camera.wheel-units
-/** Wheel events add up, so many small ones zoom as far as one with their summed deltaY. */
+/**
+ * Wheel events add up, so many small ones zoom as far as one with their summed deltaY. The sum
+ * is clamped once per frame, not per event: deliberately, since it only differs when one frame
+ * mixes signs at a zoom limit, and summing is what makes smooth and notched wheels agree.
+ */
 function wheel(
   input: CameraInput,
   event: { deltaY: number; deltaMode: number; hit: TablePoint | null },
