@@ -109,12 +109,12 @@ while a stand is being dragged.
 
 ### Requirement: [camera.pan-bounds] The focus stays over the table
 Panning and zooming SHALL never put the focus outside the table: x stays within
-[−914.4, 914.4] and y within [−609.6, 609.6] mm for the 6 × 4 ft table.
+[−914.5, 914.5] and y within [−609.5, 609.5] mm for the 1829 × 1219 mm table.
 
 #### Scenario: [camera.pan-bounds#east] Panning past the east edge
 - **GIVEN** focus (900, 0), distance 1000 mm, yaw 0°
 - **WHEN** D is held for 1 s
-- **THEN** the focus is at (914.4, 0)
+- **THEN** the focus is at (914.5, 0)
 
 ### Requirement: [camera.orbit] Right-dragging orbits the view
 Dragging with the right button, or with the left button while Ctrl is held (for one-button Mac
@@ -164,7 +164,7 @@ distance stay the same, and no context menu appears.
 ### Requirement: [camera.zoom] The wheel zooms toward the pointer
 Each wheel event SHALL scale the distance by 1.15^(d / 100), where d is the event's deltaY in
 pixels (`camera.wheel-units`), clamped to
-[100 mm, 2743.2 mm] (1.5 × the table's long side). The table point under the pointer stays
+[100 mm, 2743.5 mm] (1.5 × the table's long side). The table point under the pointer stays
 under the pointer; if the pointer is not over the table plane, the zoom is about the focus.
 The page never scrolls.
 
@@ -181,7 +181,7 @@ The page never scrolls.
 #### Scenario: [camera.zoom#limits] Zoom limits
 - **GIVEN** distance 110 mm
 - **WHEN** the wheel scrolls with deltaY −100, and then from distance 2700 mm with deltaY +100
-- **THEN** the distance is 100 mm after the first and 2743.2 mm after the second
+- **THEN** the distance is 100 mm after the first and 2743.5 mm after the second
 
 #### Scenario: [camera.zoom#toward-cursor] Zoom toward the pointer
 - **GIVEN** the initial overview and the pointer over table point (400, 200)

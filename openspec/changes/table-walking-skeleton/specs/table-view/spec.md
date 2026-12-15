@@ -16,8 +16,8 @@ coloured differently to mark the stand's front (the edge it faces).
 #### Scenario: [table.render#table] Table size and placement
 - **GIVEN** a new game
 - **WHEN** the app loads
-- **THEN** the scene contains a table whose top face spans x from -914.4 to 914.4 mm and y from
-  -609.6 to 609.6 mm at height 0
+- **THEN** the scene contains a table whose top face spans x from -914.5 to 914.5 mm and y from
+  -609.5 to 609.5 mm at height 0
 
 #### Scenario: [table.render#stand] Stand size and placement
 - **GIVEN** a new game
@@ -46,7 +46,7 @@ the toolbar SHALL still work.
 ### Requirement: [drag.move] Left-dragging a stand moves it
 Pressing the left mouse button on a stand and moving the pointer SHALL slide the stand across
 the table so that the table point grabbed stays under the pointer. Releasing the button SHALL
-apply exactly one `stand.move` command with the stand's final position.
+apply exactly one `stand.move` command with the stand's final position, rounded to whole mm.
 
 #### Scenario: [drag.move#centre] Drag from the centre
 - **GIVEN** a new game and the default view
@@ -81,8 +81,8 @@ stops at the table edge while the pointer keeps going.
 - **GIVEN** a drag of the stand in progress from its centre
 - **WHEN** the pointer moves to the screen point over table plane point (950, 0), beyond the
   table, and the button is released
-- **THEN** during the drag the stand is drawn centred at (901.9, 0) within 2 mm
-- **AND** after release the stand is centred in the game state at (901.9, 0) within 2 mm
+- **THEN** during the drag the stand is drawn centred at (902, 0) within 2 mm
+- **AND** after release the stand is centred in the game state at (902, 0) within 2 mm
 
 ### Requirement: [drag.cancel] A drag can be cancelled or come to nothing
 Pressing Escape during a drag SHALL put the stand back where it started and apply no command.

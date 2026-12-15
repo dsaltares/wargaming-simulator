@@ -9,7 +9,7 @@ layout, commands, how rendering is tested) that every later change builds on.
 
 ## What Changes
 
-- A web app that opens a fixed 6 × 4 ft table (1828.8 × 1219.2 mm) in 3D, with one 25 × 25 mm
+- A web app that opens a fixed 6 × 4 ft table (1829 × 1219 mm) in 3D, with one 25 × 25 mm
   stand at its centre.
 - An RTS-style camera: WASD, arrow keys and screen-edge panning; right-drag to orbit; wheel to
   zoom toward the cursor; Home or a button to reset the view. Pitch, zoom and pan are bounded.

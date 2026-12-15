@@ -14,22 +14,22 @@ table plane, with the origin at the table's centre, `x` increasing toward the ea
 edge and `y` increasing toward the north (far) edge, as seen from the south long edge.
 
 #### Scenario: [state.coords#corners] Table corners
-- **GIVEN** a table 1828.8 mm wide (x) and 1219.2 mm deep (y)
+- **GIVEN** a table 1829 mm wide (x) and 1219 mm deep (y)
 - **WHEN** its corners are computed from the state
-- **THEN** they are (-914.4, -609.6), (914.4, -609.6), (914.4, 609.6) and (-914.4, 609.6)
+- **THEN** they are (-914.5, -609.5), (914.5, -609.5), (914.5, 609.5) and (-914.5, 609.5)
 
 ### Requirement: [state.model] The game state has a fixed shape
 The game state SHALL be an object with exactly two fields. `table` is `{ width, depth }`, both
 greater than 0. `stands` is a list whose items are exactly `{ id, base, position: { x, y },
 facing }`: `id` is an entity ID; `base` is tagged by `shape`, and the only shape is
-`{ shape: "rect", width, depth }` with sizes greater than 0; `facing` is degrees in [0, 360)
-(0 north). Every number is finite.
+`{ shape: "rect", width, depth }` with sizes greater than 0; `facing` is in tenths of a degree,
+0–3599 (0 north, 900 east). Every number is an integer (`state.integers`).
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT`
 - **WHEN** it is encoded as JSON
 - **THEN** the text is exactly
-  `{"table":{"width":1828.8,"depth":1219.2},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}`
+  `{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}`
 
 #### Scenario: [state.model#extra-field] Unknown fields are rejected
 - **WHEN** the default-game JSON with an added top-level field `"turn": 1` is decoded as a game
@@ -41,8 +41,8 @@ facing }`: `id` is an entity ID; `base` is tagged by `shape`, and the only shape
   `{"shape":"round","diameter":25}` is decoded as a game state
 - **THEN** it fails with the error code `invalid-shape` and the path `stands.0.base.shape`
 
-#### Scenario: [state.model#facing-range] Facing outside [0, 360)
-- **WHEN** the default-game JSON with the stand's `"facing": 360` is decoded as a game state
+#### Scenario: [state.model#facing-range] Facing outside 0–3599
+- **WHEN** the default-game JSON with the stand's `"facing": 3600` is decoded as a game state
 - **THEN** it fails with the error code `invalid-shape` and the path `stands.0.facing`
 
 ### Requirement: [state.ids] Entity IDs are opaque random strings
@@ -59,12 +59,12 @@ derives them from names, positions or order.
 - **THEN** their stands' IDs differ
 
 ### Requirement: [state.initial] A new game has a 6 × 4 ft table and one stand
-A new game SHALL have a table 1828.8 mm wide and 1219.2 mm deep, and exactly one stand with a
+A new game SHALL have a table 1829 mm wide and 1219 mm deep (6 × 4 ft to the nearest mm), and exactly one stand with a
 square base 25 mm × 25 mm, its centre at (0, 0) and facing 0° (toward north).
 
 #### Scenario: [state.initial#default] Default game
 - **WHEN** a new game is created
-- **THEN** the table is 1828.8 mm × 1219.2 mm
+- **THEN** the table is 1829 mm × 1219 mm
 - **AND** there is exactly one stand: 25 mm × 25 mm, centred at (0, 0), facing 0°
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
@@ -83,31 +83,33 @@ to move and the requested centre position in mm.
   command
 - **THEN** it fails with the error code `invalid-shape` and the path `args.to`
 
-### Requirement: [state.quantized] Stored numbers sit on a fixed grid
-Every length and position in the game state SHALL be a multiple of 0.001 mm and every angle a
-multiple of 0.001°, rounded to the nearest (ties away from zero) when a game is created, a
-command is applied or a state is decoded. Negative zero SHALL be stored as 0. This makes peers
-on different browsers hold identical states.
+### Requirement: [state.integers] All stored numbers are integers
+Every length and position in the game state and in commands SHALL be a whole number of
+millimetres, and every angle a whole number of tenths of a degree. Values a command computes
+(such as a clamped position) SHALL be rounded with JavaScript's `Math.round` (halves round up,
+toward +∞), and negative zero SHALL be stored as 0. Then peers in any browser hold identical
+states.
 
-#### Scenario: [state.quantized#move] Off-grid target is rounded
+#### Scenario: [state.integers#non-integer-command] Fractional target is rejected
 - **GIVEN** a new game
-- **WHEN** its stand is moved to (300.0004, -0.0004)
-- **THEN** the stand is centred at exactly (300, 0), and its y is not negative zero
+- **WHEN** a `stand.move` command moves its stand to (300.4, 0)
+- **THEN** it returns the error code `invalid-position` and the stand stays at (0, 0)
 
-#### Scenario: [state.quantized#tie] Ties round away from zero
+#### Scenario: [state.integers#decode] Fractional values don't decode
+- **WHEN** the default-game JSON with the stand's position `{"x":12.5,"y":0}` is decoded as a
+  game state
+- **THEN** it fails with the error code `invalid-shape` and the path `stands.0.position.x`
+
+#### Scenario: [state.integers#clamp-round] Clamped half millimetres use Math.round
+- **GIVEN** a game state like a new game's, but whose stand's base is 24 mm × 24 mm
+- **WHEN** the stand is moved to (2000, 0), and then to (-2000, 0)
+- **THEN** it is centred at (903, 0) after the first move (914.5 − 12 = 902.5, rounded up) and
+  at (-902, 0) after the second (−902.5, rounded up)
+
+#### Scenario: [state.integers#negative-zero] No negative zero
 - **GIVEN** a new game
-- **WHEN** its stand is moved to (100.0005, -100.0005)
-- **THEN** the stand is centred at exactly (100.001, -100.001)
-
-#### Scenario: [state.quantized#clamp-exact] Clamped values are exact
-- **GIVEN** a new game
-- **WHEN** its stand is moved to (2000, 0)
-- **THEN** its x is exactly equal to the number 901.9
-
-#### Scenario: [state.quantized#decode] Decoding puts values on the grid
-- **WHEN** the default-game JSON with the stand's position `{"x":12.34567,"y":0}` is decoded as
-  a game state
-- **THEN** the stand is centred at exactly (12.346, 0)
+- **WHEN** a `stand.move` command built in code moves its stand to (-0, 5)
+- **THEN** the stand's x is 0, not negative zero
 
 ### Requirement: [state.canonical] Equal values encode to identical text
 Encoding a game state or a command SHALL produce one canonical JSON text: no whitespace, object
@@ -131,7 +133,7 @@ hashed.
 Encoding a game state or a command as JSON and decoding it back SHALL yield an equal value.
 
 #### Scenario: [state.serializable#state-roundtrip] State survives JSON
-- **GIVEN** a new game whose stand was then moved to (120.5, -33)
+- **GIVEN** a new game whose stand was then moved to (120, -33)
 - **WHEN** the state is encoded as JSON and decoded back
 - **THEN** the result deep-equals the original state
 
@@ -167,22 +169,22 @@ the whole base stays within the table edges.
 #### Scenario: [state.move-stand#clamp-east] Past the east edge
 - **GIVEN** a new game
 - **WHEN** its stand is moved to (2000, 100)
-- **THEN** the stand is centred at (901.9, 100)
+- **THEN** the stand is centred at (902, 100)
 
 #### Scenario: [state.move-stand#clamp-corner] Past the south-west corner
 - **GIVEN** a new game
 - **WHEN** its stand is moved to (-5000, -5000)
-- **THEN** the stand is centred at (-901.9, -597.1)
+- **THEN** the stand is centred at (-902, -597)
 
 #### Scenario: [state.move-stand#edge-exact] Exactly at the limit
 - **GIVEN** a new game
-- **WHEN** its stand is moved to (901.9, 597.1)
-- **THEN** the stand is centred at (901.9, 597.1)
+- **WHEN** its stand is moved to (902, 597)
+- **THEN** the stand is centred at (902, 597)
 
 ### Requirement: [state.command-errors] Invalid commands are rejected without effect
 A command that cannot be applied SHALL return an error with a stable code and leave the state
 unchanged. Moving a stand that does not exist SHALL fail with `stand-not-found`; a position
-that is not a pair of finite numbers SHALL fail with `invalid-position`.
+that is not a pair of integers SHALL fail with `invalid-position`.
 
 #### Scenario: [state.command-errors#unknown-stand] Unknown stand
 - **GIVEN** a new game

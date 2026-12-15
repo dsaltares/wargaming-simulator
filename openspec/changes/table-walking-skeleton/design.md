@@ -150,7 +150,7 @@ verbatim.
 export const EntityIdSchema = z.string().regex(/^[A-Za-z0-9_-]{21}$/);
 
 // geometry.ts: millimetres, origin at table centre, x east, y north
-const Mm = z.number().finite();
+const Mm = z.number().int(); // whole millimetres (state.integers)
 export const PointSchema = z.strictObject({ x: Mm, y: Mm });
 export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.positive() });
 
@@ -161,7 +161,7 @@ export const RectBaseSchema = z.strictObject({
   depth: Mm.positive(), // along its facing
 });
 export const BaseSchema = z.discriminatedUnion("shape", [RectBaseSchema]);
-export const FacingSchema = z.number().finite().min(0).lt(360); // degrees, 0 north, 90 east
+export const FacingSchema = z.number().int().min(0).max(3599); // tenths of a degree, 0 north, 900 east
 
 // game-state.ts
 // req: state.model
@@ -244,18 +244,24 @@ Conventions every later change follows:
   never enter `GameState`. The camera is never persisted or sent, so it has no schema; its
   parameters are defined in `camera.model`.
 
-### 2b. Ready for online play (`state.quantized`, `state.canonical`)
+### 2b. Ready for online play (`state.integers`, `state.canonical`)
 
 Networked play (a later change) will be host-authoritative. Clients send commands, the host
 checks them with `applyCommand`, gives each a sequence number and broadcasts them, and every
 peer applies them in that order. That works only if every peer computes the same state from
 the same commands, in any browser. This change lays the groundwork:
 
-- **Quantizing.** `quantize.ts` rounds lengths to 0.001 mm and angles to 0.001°
-  (`sign(v) * Math.round(Math.abs(v) * 1000) / 1000`, with `-0` turned into `0`).
-  `quantizeState` runs once at the end of `applyCommand` for every command, in
-  `createNewGame`, and in the game-state decoder. It's applied centrally, so a command author
-  can't forget it. It also cleans up float residue such as `914.4 - 12.5`.
+- **Integers only.** Lengths are whole millimetres and angles whole tenths of a degree, in
+  the state and in commands (`Mm = z.number().int()`), so state is exact and identical on every
+  engine. The input edges round before building a command: the drag rounds its final position
+  with `Math.round`. Inside `apply`, anything computed from half-sizes (an odd base, or the
+  table's ±914.5 edges) is rounded once with `roundMm(v)`, which is `Math.round(v)` with `-0`
+  turned into `0`. That includes the clamp limits and the clamped result. Commands whose
+  arguments aren't integers fail with `invalid-position` (`PointSchema` check), and decoding
+  fails with `invalid-shape`. Angles use the same rule when rotation arrives.
+- **Display units are a view concern.** Inches and centimetres are converted only for display.
+  A 6″ move stores 152 mm (152.4 rounded), and the 0.4 mm difference disappears at display
+  precision.
 - **Canonical encoding.** `encodeJson` stringifies the output of `schema.parse`. Zod rebuilds
   objects in the schema's key order, and `JSON.stringify` writes numbers in their shortest
   round-trip form and `-0` as `0`, so the encoding is canonical with no extra code. The
@@ -430,7 +436,7 @@ Browser tests prove only the wiring that pure code can't observe.
 
 | Layer | Share | Tool | What | Where |
 |---|---|---|---|---|
-| Unit | Nearly every scenario | vitest, Node | `core` (state, commands, codec, quantizing) and all view logic in `app/src/logic/`: `stepCamera`, `reduceCameraInput` (key codes, wheel units, Ctrl+left, menu-open), `reduceDrag` (offset, clamp, Escape, click), `frameTable`, `zoomAt`, `parseThemeChoice` | `core/test`, `app/test/unit` |
+| Unit | Nearly every scenario | vitest, Node | `core` (state, commands, codec, integer rounding) and all view logic in `app/src/logic/`: `stepCamera`, `reduceCameraInput` (key codes, wheel units, Ctrl+left, menu-open), `reduceDrag` (offset, clamp, Escape, click), `frameTable`, `zoomAt`, `parseThemeChoice` | `core/test`, `app/test/unit` |
 | Browser integration | One wiring test per edge and per thing only a browser shows | vitest browser mode, Chromium, headless | Real DOM events reach `attachCameraInput` and `attachDragInput`; the scene reflects the state (`table.render`); cursors (`drag.cursor`); pointer capture (`drag.move#release-outside`); the page not scrolling and no context menu; the theme class, menu and `theme.scene`; the WebGL fallback | `app/test/browser` |
 | Server | | vitest, Node | `createApp` on port 0 with `fetch`; `PORT` by spawning `main.ts` | `server/test` |
 | e2e | One or two | vitest, Node + `playwright` library | Builds the app once (`globalSetup`), starts `main.ts` on a free port, drives Chromium at 1280 × 800 (`server.e2e`, `theme.persist#reload`) | `server/test/e2e` |
