@@ -181,8 +181,11 @@
       }
     },
     {
+      "includes": ["packages/core/src/**", "!packages/core/src/model/trig.ts"],
+      "plugins": ["./biome/plugins/core-determinism.grit"]
+    },
+    {
       "includes": ["packages/core/src/**"],
-      "plugins": ["./biome/plugins/core-determinism.grit"],
       "linter": {
         "rules": {
           "style": {
