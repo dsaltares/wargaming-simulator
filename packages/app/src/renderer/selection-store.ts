@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { removeSelected } from "../logic/delete-selected.ts";
 import {
   NOTHING_SELECTED,
   reduceSelection,
@@ -43,4 +44,13 @@ export function followGame(selection: SelectionStore, game: GameStore): () => vo
     selection.dispatch({ type: "pruned", stateIds: game.getState().stands.map(({ id }) => id) });
   prune();
   return game.subscribe(prune);
+}
+
+// req: delete.selected
+/** Applies one `stands.remove` with every selected stand; pruning then empties the selection. */
+export function deleteSelected(selection: SelectionStore, game: GameStore): void {
+  const command = removeSelected(selection.getSelection());
+  if (command !== null) {
+    game.dispatch(command);
+  }
 }

@@ -30,4 +30,20 @@ describe("app shell", () => {
       bottom: 800,
     });
   });
+
+  it("[shell.toolbar#stand-controls] Add stand and Delete sit left of Reset view", async () => {
+    await resetTheme();
+    await renderApp();
+
+    const toolbar = page.getByRole("toolbar");
+    const right = (name: string) =>
+      toolbar.getByRole("button", { name, exact: true }).element().getBoundingClientRect().right;
+    const resetLeft = toolbar
+      .getByRole("button", { name: "Reset view" })
+      .element()
+      .getBoundingClientRect().left;
+
+    expect(right("Add stand")).toBeLessThan(resetLeft);
+    expect(right("Delete")).toBeLessThan(resetLeft);
+  });
 });
