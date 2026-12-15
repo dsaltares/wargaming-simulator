@@ -32,24 +32,15 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Walking skeleton: a 3D table** (`table-walking-skeleton`). One command opens a 3D table of a given size (e.g. 6 × 4
-  ft) that you can orbit, pan and zoom, and one generic stand you can drag across it. The same
-  build runs as a Docker image.
-  - Decides the stack, the package layout (core / renderer / app / server) and how
-    rendering is tested.
-  - Sets the core architecture: a pure state, changed only through commands.
+- **Measuring** (`measuring`). A ruler between points and base edges, and a range ring
+  around a stand, in inches or centimetres. Game units such as Triumph!'s base widths wait for
+  data packs.
 
 ## Next: a solo sandbox
 
 Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
 possible, before regiments.
 
-- **Stands on the table** (`stands-on-the-table`). Several stands; select, move and rotate them; round and oval bases;
-  stands can't overlap. No units yet. Rotation brings in the reviewed deterministic sin/cos
-  module in `core` that every later movement tool depends on.
-- **Measuring.** A ruler between points and between base edges, in inches or centimetres. The
-  game decides which (Triumph! measures in base widths). Needs only bases and rotation, so it
-  can be specced and built alongside units.
 - **Units and formations.** A game-agnostic unit model: a top-level `units` list referencing
   stands, with a tagged `formation` covering single stands, ranks and files (close order) and
   skirmish (round bases, coherency). A unit moves and rotates as one block. Decides whether a
@@ -100,3 +91,5 @@ possible, before regiments.
 ## Done
 
 <!-- - Change title (change-id, #epic) -->
+- Walking skeleton: a 3D table (`table-walking-skeleton`, #5)
+- Stands on the table (`stands-on-the-table`, #41)
