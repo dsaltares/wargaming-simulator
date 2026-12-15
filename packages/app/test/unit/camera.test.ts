@@ -214,4 +214,17 @@ describe("reset", () => {
     expect(narrow).toBeGreaterThan(2 * Math.max(TABLE.width, TABLE.depth));
     expect(narrow).toBeGreaterThan(wide);
   });
+
+  it("frames a collapsed 0 × 0 view at a finite distance instead of hanging", () => {
+    const collapsed = frameTable(TABLE, { width: 0, height: 0 }, FIELD_OF_VIEW);
+
+    expect(Number.isFinite(collapsed)).toBe(true);
+    expect(collapsed).toBe(frameTable(TABLE, { width: 1, height: 1 }, FIELD_OF_VIEW));
+  });
+
+  it("gives up doubling when nothing can fit, such as a NaN view size", () => {
+    const distance = frameTable(TABLE, { width: Number.NaN, height: 720 }, FIELD_OF_VIEW);
+
+    expect(distance).toBeGreaterThan(0);
+  });
 });

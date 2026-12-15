@@ -125,9 +125,14 @@ function tableFits(params: CameraParams, table: Size, viewport: Viewport, fov: n
 }
 
 const FRAME_ITERATIONS = 60;
+/** Enough to frame any table in a 1 px wide view, and a bound when nothing fits (NaN sizes). */
+const MAX_DOUBLINGS = 64;
 
 // req: camera.initial
-/** The smallest distance at which the whole table fits the view from the initial yaw and pitch. */
+/**
+ * The smallest distance at which the whole table fits the view from the initial yaw and pitch.
+ * Total: a collapsed (0 × 0) view counts as 1 px on each side, so a reset never hangs.
+ */
 export function frameTable(table: Size, viewport: Viewport, fov: number): number {
   const at = (distance: number): CameraParams => ({
     focus: { x: 0, y: 0 },
@@ -135,14 +140,16 @@ export function frameTable(table: Size, viewport: Viewport, fov: number): number
     yaw: INITIAL_YAW,
     pitch: INITIAL_PITCH,
   });
+  const view = { width: Math.max(1, viewport.width), height: Math.max(1, viewport.height) };
+  const fits = (distance: number) => tableFits(at(distance), table, view, fov);
   let low = 0;
   let high = Math.max(table.width, table.depth);
-  while (!tableFits(at(high), table, viewport, fov)) {
+  for (let i = 0; i < MAX_DOUBLINGS && !fits(high); i++) {
     high *= 2;
   }
   for (let i = 0; i < FRAME_ITERATIONS; i++) {
     const middle = (low + high) / 2;
-    if (tableFits(at(middle), table, viewport, fov)) {
+    if (fits(middle)) {
       high = middle;
     } else {
       low = middle;
