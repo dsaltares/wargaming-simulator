@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BaseSchema, FacingSchema } from "#/model/base.ts";
 import { isOnTable } from "#/model/clamp.ts";
+import { checkCloseOrder } from "#/model/formation.ts";
 import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
@@ -24,6 +25,7 @@ export function apply(state: GameState, args: UnitAdd["args"]): CommandResult {
     repeatedId(state, unit, stands) ??
     invalidUnit(unit) ??
     firstDefined(stands, invalidStand) ??
+    brokenCloseOrder(unit, stands) ??
     misplacedStands(state, unit, stands);
   if (invalid !== undefined) {
     return invalid;
@@ -102,6 +104,22 @@ function invalidStand(stand: Stand): CommandResult | undefined {
 }
 
 // req: state.add-unit-errors
+// req: state.close-order
+function brokenCloseOrder(unit: Unit, stands: readonly Stand[]): CommandResult | undefined {
+  const issue = checkCloseOrder(unit, stands);
+  if (issue?.code === "mixed-bases") {
+    return commandError("mixed-bases", "Every stand in close order must have the same base");
+  }
+  if (issue?.code === "formation-mismatch") {
+    return commandError(
+      "formation-mismatch",
+      `Stand ${issue.standId} is not at its slot's ${issue.field}`,
+    );
+  }
+  return undefined;
+}
+
+// req: state.add-unit-errors
 // req: state.overlap
 function misplacedStands(
   state: GameState,
@@ -116,8 +134,8 @@ function misplacedStands(
   const judgedAmongThemselves = unit.formation.type !== "close-order";
   const overlapping = stands.find(
     (stand, index) =>
-      overlapsAnother(stand, state.stands) ||
-      (judgedAmongThemselves && overlapsAnother(stand, stands.slice(0, index))),
+      overlapsAnother(stand, state.stands, state) ||
+      (judgedAmongThemselves && overlapsAnother(stand, stands.slice(0, index), state)),
   );
   if (overlapping !== undefined) {
     const { x, y } = overlapping.position;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BaseSchema, FacingSchema } from "./base.ts";
+import { checkCloseOrder } from "./formation.ts";
 import { PointSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
@@ -19,7 +20,12 @@ export const GameStateSchema = z
     units: z.array(UnitSchema),
   })
   .superRefine(({ stands, units }, ctx) => {
-    for (const issue of [...repeatedIds(stands, units), ...membershipIssues(stands, units)]) {
+    const issues = [
+      ...repeatedIds(stands, units),
+      ...membershipIssues(stands, units),
+      ...closeOrderIssues(stands, units),
+    ];
+    for (const issue of issues) {
       ctx.addIssue({ code: "custom", ...issue });
     }
   });
@@ -65,4 +71,24 @@ function membershipIssues(stands: readonly Stand[], units: readonly Unit[]): Iss
     }
   });
   return issues;
+}
+
+// req: state.close-order
+function closeOrderIssues(stands: readonly Stand[], units: readonly Unit[]): Issue[] {
+  const indexById = new Map(stands.map(({ id }, index) => [id, index]));
+  const byId = new Map(stands.map((stand) => [stand.id, stand]));
+  return units.flatMap((unit, i): Issue[] => {
+    const members = unit.standIds.flatMap((id) => byId.get(id) ?? []);
+    const issue =
+      members.length === unit.standIds.length ? checkCloseOrder(unit, members) : undefined;
+    if (issue === undefined) {
+      return [];
+    }
+    if (issue.code === "mixed-bases") {
+      return [{ path: ["units", i, "formation"], message: "Close order needs one base for all" }];
+    }
+    const { standId, field } = issue;
+    const path = ["stands", indexById.get(standId) ?? 0, field];
+    return [{ path, message: `Stand ${standId} is not at its slot's ${field}` }];
+  });
 }

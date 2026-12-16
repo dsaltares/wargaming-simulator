@@ -6,7 +6,15 @@ import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import { moveGroup } from "#/model/placement.ts";
-import { okState, standAt as stand, tableWith as table } from "./fixtures.ts";
+import {
+  okState,
+  REGIMENT_STAND_IDS,
+  regimentOfSeven,
+  standAt as stand,
+  tableWith as table,
+  tableWithUnits,
+  unitOf,
+} from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
@@ -103,6 +111,27 @@ describe("stand.move between stands", () => {
   });
 });
 
+describe("stand.move in close order", () => {
+  it("[state.move-stand#close-order] refuses S5 of the regiment and moves no stand", () => {
+    const s0 = regimentOfSeven();
+    const [, , , , s5] = REGIMENT_STAND_IDS;
+
+    const result = applyCommand(s0, move(s5 ?? "", 300));
+
+    expect(errorCode(result)).toBe("stand-in-close-order");
+    expect(s0).toEqual(regimentOfSeven());
+  });
+
+  it("[state.move-stand#close-order-single] moves the only stand of a one-file unit", () => {
+    const s0 = tableWithUnits({
+      unit: unitOf(C, [A], { type: "close-order", files: 1 }),
+      stands: [stand(A, SQUARE, 0)],
+    });
+
+    expect(positionOf(okState(applyCommand(s0, move(A, 300))), A)).toEqual({ x: 300, y: 0 });
+  });
+});
+
 describe("stands.move", () => {
   it("[state.move-group#together] moves A and B by (50, 20)", () => {
     const s0 = table(stand(A, SQUARE, 0), stand(B, ROUND, 100));
@@ -169,6 +198,18 @@ describe("stands.move", () => {
 
     expect(positionOf(s1, A)).toEqual({ x: -10, y: 5 });
     expect(positionOf(s1, B)).toEqual({ x: 15, y: 5 });
+  });
+});
+
+describe("stands.move in close order", () => {
+  it("[state.move-group#close-order] refuses S1 and S2 of the regiment and moves no stand", () => {
+    const s0 = regimentOfSeven();
+    const [s1, s2] = REGIMENT_STAND_IDS;
+
+    const result = applyCommand(s0, moveAll([s1 ?? "", s2 ?? ""], 10));
+
+    expect(errorCode(result)).toBe("stand-in-close-order");
+    expect(s0).toEqual(regimentOfSeven());
   });
 });
 

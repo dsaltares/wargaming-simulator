@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { closeOrderUnitHolding } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
@@ -22,6 +23,11 @@ export function apply(state: GameState, args: StandsMove["args"]): CommandResult
   const missing = args.standIds.find((id) => !state.stands.some((stand) => stand.id === id));
   if (missing !== undefined) {
     return commandError("stand-not-found", `No stand with ID ${missing}`);
+  }
+  // req: state.close-order
+  const held = args.standIds.find((id) => closeOrderUnitHolding(state, id) !== undefined);
+  if (held !== undefined) {
+    return commandError("stand-in-close-order", `Stand ${held} is held in close order`);
   }
   // req: state.command-errors
   // A command built in code may carry NaN, Infinity or fractions (state.integers).

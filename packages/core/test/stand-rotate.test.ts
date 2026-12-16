@@ -5,7 +5,13 @@ import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import { createNewGame as newGame } from "#/new-game.ts";
-import { okState, standAt as stand, tableWith as table } from "./fixtures.ts";
+import {
+  okState,
+  REGIMENT_STAND_IDS,
+  regimentOfSeven,
+  standAt as stand,
+  tableWith as table,
+} from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
@@ -80,6 +86,17 @@ describe("stand.rotate", () => {
 
     expect(result.ok ? undefined : result.error.code).toBe("invalid-facing");
     expect(standOf(s0, id).facing).toBe(0);
+  });
+
+  it("[state.rotate-stand#close-order] refuses S1 of the regiment and turns no stand", () => {
+    const s0 = regimentOfSeven();
+    const [s1] = REGIMENT_STAND_IDS;
+
+    const result = applyCommand(s0, turn(s1 ?? "", 900));
+
+    expect(result.ok ? undefined : result.error.code).toBe("stand-in-close-order");
+    expect(s0.stands.every(({ facing }) => facing === 0)).toBe(true);
+    expect(s0).toEqual(regimentOfSeven());
   });
 
   it("[state.rotate-stand#unknown] fails with stand-not-found", () => {

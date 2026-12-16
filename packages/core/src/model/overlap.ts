@@ -1,6 +1,7 @@
 import type { Base } from "./base.ts";
 import { type Footprint, footprint } from "./footprint.ts";
-import type { Stand } from "./game-state.ts";
+import type { GameState, Stand } from "./game-state.ts";
+import type { EntityId } from "./ids.ts";
 import { type Support, support } from "./support.ts";
 import { cross, dot, isZero, neg, sub, type Vector } from "./vector.ts";
 
@@ -18,8 +19,27 @@ export function standsOverlap(a: Stand, b: Stand): boolean {
 }
 
 // req: state.overlap
-export function overlapsAnother(stand: Stand, stands: readonly Stand[]): boolean {
-  return stands.some((other) => standsOverlap(stand, other));
+/** Whether an overlap of the two stands counts: never for one stand, or within a close-order unit. */
+export function blocks(a: Stand, b: Stand, state: GameState): boolean {
+  return a.id !== b.id && !sameCloseOrderUnit(a.id, b.id, state);
+}
+
+// req: state.overlap
+/** Whether the stand overlaps any of `stands` whose overlap with it counts (`blocks`). */
+export function overlapsAnother(stand: Stand, stands: readonly Stand[], state: GameState): boolean {
+  const partners = closeOrderPartners(stand.id, state);
+  return stands.some((other) => !partners.has(other.id) && standsOverlap(stand, other));
+}
+
+function sameCloseOrderUnit(a: EntityId, b: EntityId, state: GameState): boolean {
+  return closeOrderPartners(a, state).has(b);
+}
+
+function closeOrderPartners(id: EntityId, state: GameState): ReadonlySet<EntityId> {
+  const unit = state.units.find(
+    ({ formation, standIds }) => formation.type === "close-order" && standIds.includes(id),
+  );
+  return new Set(unit?.standIds ?? []);
 }
 
 // req: state.overlap

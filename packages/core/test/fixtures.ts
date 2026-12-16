@@ -74,3 +74,37 @@ export function okState(result: CommandResult): GameState {
   }
   return result.state;
 }
+
+const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
+
+/** `S1` to `S7` of the regiment of `state.close-order#layout`. */
+export const REGIMENT_STAND_IDS = [1, 2, 3, 4, 5, 6, 7].map((n) => `S${n}`.padEnd(21, "X"));
+export const REGIMENT_UNIT_ID = "RegimentXXXXXXXXXXXXX";
+
+// req: state.close-order
+/**
+ * The 7-stand regiment of `state.close-order#layout`: 3 files of 25 × 25 mm stands facing 0,
+ * `S1` at (0, 0), alone on a 6 × 4 ft table.
+ */
+export function regimentOfSeven(): GameState {
+  const slots: [number, number][] = [
+    [0, 0],
+    [25, 0],
+    [50, 0],
+    [0, -25],
+    [25, -25],
+    [50, -25],
+    [0, -50],
+  ];
+  const stands = REGIMENT_STAND_IDS.map((id, i) => {
+    const [x, y] = slots[i] ?? [0, 0];
+    return standAt(id, SQUARE_25, x, y);
+  });
+  const unit = unitOf(
+    REGIMENT_UNIT_ID,
+    [...REGIMENT_STAND_IDS],
+    { type: "close-order", files: 3 },
+    "Regiment",
+  );
+  return tableWithUnits({ unit, stands });
+}

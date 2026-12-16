@@ -92,6 +92,7 @@ describe("dragging the selection", () => {
       overlapsAnother(
         stand,
         stands.filter((each) => each !== stand),
+        store.getState(),
       )
     );
   }
