@@ -88,8 +88,8 @@ export function installTestBridge({
     commandCount: () => count,
     lastCommandType: () => lastType,
     getMeasurement: () => bridgeMeasurement(measure, store),
-    // req: drag.ghost, drag.distance
     getHistory: () => bridgeHistory(store),
+    // req: drag.ghost, drag.distance
     getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
   };
   window.__wargaming = bridge;

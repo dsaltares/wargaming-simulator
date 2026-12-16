@@ -28,9 +28,9 @@ describe("game shortcuts", () => {
     ).toEqual(["undo", "redo", null, null]);
   });
 
-  it("[history.keys] letters follow the layout: the key typing z undoes, whatever its position", () => {
-    expect(gameShortcut(ctrl("z"), false)).toBe("undo");
-    expect(gameShortcut(ctrl("w"), false)).toBeNull();
+  it("[history.keys] letters match upper or lower case: Ctrl+Z with Caps Lock undoes", () => {
+    expect(gameShortcut(ctrl("Z"), false)).toBe("undo");
+    expect(gameShortcut(cmd("Z"), true)).toBe("undo");
   });
 
   it("[history.keys] Ctrl+S saves and Ctrl+O loads, Cmd on macOS", () => {
