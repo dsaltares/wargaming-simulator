@@ -2,8 +2,8 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type GameShortcut, gameShortcut } from "#/logic/game-keys.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 
-/** What Ctrl+S and Ctrl+O do; a shortcut with no action is left to the browser. */
-export type FileShortcuts = { onSave?: () => void; onLoad?: () => void };
+/** What Ctrl+S, Ctrl+O and Ctrl+A do; a shortcut with no action is left to the browser. */
+export type ShellShortcuts = { onSave?: () => void; onLoad?: () => void; onSelectAll?: () => void };
 
 export type GameKeysOptions = {
   store: GameStore;
@@ -13,8 +13,8 @@ export type GameKeysOptions = {
   busy: () => boolean;
   /** Whether measure mode is on: undo and redo then do nothing. */
   measureOn: () => boolean;
-  /** The current save and load actions. */
-  files: () => FileShortcuts;
+  /** The current save, load and select-all actions. */
+  actions: () => ShellShortcuts;
 };
 
 /** The platform the browser reports, which picks Ctrl or Cmd for the shortcuts. */
@@ -24,21 +24,23 @@ export function browserPlatform(): string {
 }
 
 function shortcutAction(shortcut: GameShortcut, options: GameKeysOptions): (() => void) | null {
-  const { store, measureOn, files } = options;
+  const { store, measureOn, actions } = options;
   switch (shortcut) {
     case "undo":
       return () => !measureOn() && store.undo();
     case "redo":
       return () => !measureOn() && store.redo();
     case "save":
-      return files().onSave ?? null;
+      return actions().onSave ?? null;
     case "load":
-      return files().onLoad ?? null;
+      return actions().onLoad ?? null;
+    case "select-all":
+      return actions().onSelectAll ?? null;
   }
 }
 
-// req: history.keys
-/** Undo, redo, save and load shortcuts; returns the function that removes the listener. */
+// req: history.keys, select.all-keys
+/** Undo, redo, save, load and select-all shortcuts; returns the function that removes the listener. */
 export function attachGameKeys(options: GameKeysOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (keyBelongsElsewhere(event) || options.busy()) {

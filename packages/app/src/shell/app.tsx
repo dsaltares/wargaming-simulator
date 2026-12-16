@@ -220,6 +220,8 @@ function Workspace(props: WorkspaceProps) {
           platform={platform}
           onSave={gameMenu.onSave}
           onLoad={gameMenu.onLoad}
+          // req: select.all-keys
+          onSelectAll={selectMenu.onSelectAll}
         />
       </main>
       <DiscardDialog
