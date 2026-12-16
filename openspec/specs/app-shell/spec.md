@@ -9,9 +9,10 @@ light and dark themes every panel and control follows.
 
 ### Requirement: [shell.toolbar] A toolbar sits above the 3D view
 The page SHALL show a toolbar across the top of the window, above the 3D view. At its left end
-are the "Add unit" button, the "Group" button, the "Edit unit" menu, the "Delete" button and the
-"Ruler" and "Range" buttons. At its right end are the "Reset view" button, a "Units" menu and a
-"Theme" menu. The page title SHALL be "Wargaming Simulator".
+are the "Game" menu, the "Add unit" button, the "Group" button, the "Edit unit" menu, the
+"Delete" button and the "Ruler" and "Range" buttons. At its right end are the "Undo" and "Redo"
+buttons, the "Reset view" button, a "Units" menu and a "Theme" menu. The page title SHALL be
+"Wargaming Simulator".
 
 #### Scenario: [shell.toolbar#layout] Toolbar contents
 - **WHEN** the app loads in a window 1280 × 800 px
@@ -28,8 +29,8 @@ are the "Add unit" button, the "Group" button, the "Edit unit" menu, the "Delete
 
 #### Scenario: [shell.toolbar#measure-controls] Measure controls
 - **WHEN** the app loads in a window 1280 × 800 px
-- **THEN** the toolbar's buttons read, from left to right, "Add unit", "Group", "Edit unit",
-  "Delete", "Ruler", "Range", "Reset view", "Units" and "Theme"
+- **THEN** the toolbar's buttons read, from left to right, "Game", "Add unit", "Group",
+  "Edit unit", "Delete", "Ruler", "Range", "Undo", "Redo", "Reset view", "Units" and "Theme"
 
 ### Requirement: [shell.browsers] The app runs in the major desktop browsers
 The app SHALL work, with the same behaviour as every other requirement specifies, in the latest

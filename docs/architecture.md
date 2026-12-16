@@ -9,7 +9,8 @@ added or replaced (`docs/factory/conventions.md`). A change's own `design.md` de
 what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
-[units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV). The factory
+[units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
+[undo and redo] (UR). The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
@@ -19,6 +20,7 @@ itself is in [add-software-factory] and
 [units and formations]: ../openspec/changes/archive/2026-12-16-units-and-formations/design.md
 [regiment composition]: ../openspec/changes/archive/2026-12-16-regiment-composition/design.md
 [movement feedback]: ../openspec/changes/archive/2026-12-16-movement-feedback/design.md
+[undo and redo]: ../openspec/changes/archive/2026-12-16-undo-redo/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -90,9 +92,27 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and "Add unit" uses it for new skirmish units.
   - `model/coherency.ts`: `inCoherency`, by `standDistance` with a 0.01 mm allowance.
     `model/leave-units.ts` prunes removed stands from their units.
-- **Store.** `game-store.ts` (`getState`, `dispatch`, `subscribe`) is the single funnel where
-  the command log, undo and networking will attach. The app wraps it in `shell/app-store.ts`
-  (adds `onApplied` and the test-only `replace`). (WS §2)
+- **Store.** `game-store.ts` is the single funnel for every change; networking will attach
+  here too. Besides `getState`, `dispatch` and `subscribe` it has `undo`, `redo` (false and
+  no notification when there is nothing to do), `getHistory`, `markSaved` and
+  `load(replayed)`. Only successful commands are recorded. Subscribers hear every dispatch,
+  undo, redo, load and `markSaved`. The app wraps it in `shell/app-store.ts`: `onApplied`
+  fires only for dispatched commands, and the test-only `replace` is a `load` of a fresh
+  history. (WS §2; UR §2)
+- **History.** `history.ts` holds `History = { initial, commands, step, saved }` and pure
+  operations on it: `startHistory`, `record` (drops the redo steps, and clears `saved` when it
+  pointed past `step`), `undo`, `redo`, `canUndo`, `canRedo`, `markSaved`, `isUnsaved`
+  (`saved !== step`). The store keeps a parallel `states` array, where `states[i]` is the
+  state after `i` commands, so undo and redo just index into it and return the same object
+  shown before. States share unchanged parts. Inverse commands and replay-on-undo were
+  rejected; checkpoints plus replay are the fallback if memory ever matters. (UR §1)
+- **Game files.** `game-file.ts`: `GameFileSchema` (`format: "wargaming-game"`, `version: 1`,
+  `initial`, `commands`, `step`) and `AutosaveSchema` (`{ file, saved }`), both encoded through
+  the codec (`encodeGameFile`, `encodeAutosave`). `readGameFile` and `readAutosave` never trust
+  their input. A loose probe tells `unsupported-version` from `not-a-game`, then they decode
+  fully and replay every command through `applyCommand`, returning `{ history, states }` or an
+  error `not-a-game | unsupported-version | damaged` (with `step`). The file name, which needs
+  a date, comes from the app. (UR §3)
 - **Determinism, so peers in any browser compute identical states.** Integers only (mm, tenths
   of a degree). `roundMm` is `Math.round` with `-0` turned into 0. Canonical encoding comes from
   Zod key order. `core/src/**` bans `Date`, `crypto`, `Math.random` and non-IEEE-exact `Math`
@@ -133,8 +153,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
   `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
-  (`reduceMeasure`, `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7;
-  SOT §5; MEA §2, §5; UAF §7)
+  (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
+  `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
+  (`wargame-YYYY-MM-DD-HHmm.json` from local fields). (WS §7; SOT §5; MEA §2, §5; UAF §7;
+  UR §4, §6)
 - **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
   `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
   `formation-…`. (UAF Context)
@@ -167,6 +189,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     state to `drag-store.ts`. (MOV §2, §3)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove` or
     `stands.remove`) and Escape. (UAF §6)
+  - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
+    Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
+    redo off macOS, S save, O load. It prevents the browser's own action. Undo and redo are
+    off in measure mode and while `busy()`; save and load are not. `onSave` and `onLoad` come
+    from the shell through `TableView`. (UR §4)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
     M/R by `event.code` and Escape in measure mode. (MEA §3)
@@ -207,6 +234,18 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
+  - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
+    and the "Undo" and "Redo" buttons just left of "Reset view", enabled by `useHistory`
+    (`renderer/game-store-hooks.ts`). `game-actions.ts` holds `newGame`, `saveGame`,
+    `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx` ("Discard unsaved
+    changes?") when the history `isUnsaved`. Replacing the game loads the store, resets the
+    camera, clears the selection and turns measuring `off`. Messages are `sonner` toasts.
+    (UR §5)
+  - File I/O is injected: `App` takes optional `files: { download, pick, now }`, defaulting to
+    `file-io.ts` (`downloadText` through a `Blob` and a temporary `<a download>`;
+    `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
+    tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
+    (UR §6)
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
     `base-presets.ts`, placement in `add-unit.ts`), `group-dialog.tsx` (`group-selected.ts`),
     `edit-unit-menu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`
@@ -220,10 +259,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
     §7a; MEA §5)
+  - **Autosave is opt-in.** `autosave.ts`: `main.tsx` restores
+    `localStorage["wargaming.game"]` (`storeFromAutosave`; missing → new game, unreadable →
+    new game and a message) and passes `autosave: window.localStorage` to `App`, which then
+    attaches `attachAutosave`: a synchronous write of the whole history on every store
+    notification, warning once if storage is full. Browser tests omit the prop, so they never
+    touch the player's autosave. IndexedDB and debounced writes were rejected for now. (UR §7)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
-  `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection` (the tagged units-or-stands
-  selection), `getMeasurement`, `getMoveFeedback`, `commandCount` and `lastCommandType`. (WS §4; SOT §8;
-  MEA §7; UAF §5; MOV §5)
+  `getState`, `setGame` (a fresh history at step 0, never unsaved), `getCamera`, `setCamera`,
+  `getSelection` (the tagged units-or-stands selection), `getMeasurement`, `getMoveFeedback`,
+  `getHistory` (`{ commands, step, saved }`), `commandCount` and `lastCommandType`. (WS §4;
+  SOT §8; MEA §7; UAF §5; MOV §5; UR §8)
 
 ## Server (`packages/server`)
 
