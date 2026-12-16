@@ -101,8 +101,9 @@ function packedBlocks(members: readonly Stand[], files: number): { slot: Slot; b
     }
     return span;
   });
-  const blocks = packBlocks(spans, files).map((front, i): Block => {
-    const span = spans[i] ?? { files: 1, ranks: 1 };
+  const fronts = packBlocks(spans, files);
+  const blocks = spans.map((span, i): Block => {
+    const front = fronts[i] as number;
     return {
       slot: front,
       span,

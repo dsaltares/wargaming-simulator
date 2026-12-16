@@ -201,7 +201,7 @@ function formationOf(fields: FormationFormFields, units: Units): Formation {
 }
 
 // req: unit.mixed-bases
-/** Whether the stands can form up in close order: every one on the same base. */
+/** Whether the stands can form up in close order: every base fits the slots. */
 export function closeOrderAllowed(stands: readonly Stand[]): boolean {
   return !closeOrderMisfit(stands);
 }
