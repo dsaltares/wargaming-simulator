@@ -129,6 +129,66 @@ nothing.
   is `default`, and no command has been applied
 - **AND** after release the unit is selected and the rotate handle is drawn
 
+### Requirement: [select.menu] The "Select" menu
+The toolbar's "Select" menu SHALL hold "Select all", reading the hint "Ctrl+A" (or "⌘A" on
+macOS), and "Deselect all", reading "Esc". "Select all" makes every unit of the game, in game
+order, the selection; it is disabled when the game has no units. "Deselect all" clears the
+selection; it is disabled when nothing is selected. Both work in measure mode and apply no
+command.
+
+#### Scenario: [select.menu#items] Select all, then deselect all
+- **GIVEN** the app on Windows with a game whose units, in this order, hold the 25 × 25 mm rect
+  stands `A` at (0, 0), `B` at (-200, 0) and `C` at (200, 0), with the stand `A` selected with
+  Alt
+- **WHEN** the "Select" menu is opened, "Select all" is chosen, the menu is opened again and
+  "Deselect all" is chosen
+- **THEN** the first time the menu shows "Select all" with "Ctrl+A" and "Deselect all" with
+  "Esc", both enabled
+- **AND** after "Select all" the selection is the units of `A`, `B` and `C`, in that order, and
+  after "Deselect all" nothing is selected, and no command has been applied
+
+#### Scenario: [select.menu#disabled] Nothing to select or deselect
+- **GIVEN** a game with no stands, and separately a new game with nothing selected
+- **WHEN** the "Select" menu is opened in each
+- **THEN** "Select all" is disabled in the first and enabled in the second, and "Deselect all"
+  is disabled in both
+
+#### Scenario: [select.menu#measure] Selecting all while measuring
+- **GIVEN** a new game in the default view with nothing selected and the Ruler tool on
+- **WHEN** "Select all" is chosen in the "Select" menu
+- **THEN** the unit is selected and its stand has a highlight, and the Ruler tool is still on
+
+#### Scenario: [select.menu#mac] The hint on macOS
+- **GIVEN** the app on macOS
+- **WHEN** the "Select" menu is opened
+- **THEN** "Select all" reads the hint "⌘A"
+
+### Requirement: [select.all-keys] Ctrl+A selects every unit
+Ctrl+A (Cmd+A on macOS) SHALL do what "Select all" does (`select.menu`) and replace the
+browser's own select-all. The letter follows whatever the keyboard layout
+types, upper or lower case. It works in measure mode, and does nothing during a drag, turn or
+box, or while a menu or dialog is open or a form control has focus.
+
+#### Scenario: [select.all-keys#windows] Ctrl+A on Windows
+- **GIVEN** the app on Windows with the game of `select.menu#items`, nothing selected
+- **WHEN** Ctrl+A is pressed
+- **THEN** the selection is the units of `A`, `B` and `C`, in that order, and the key press's
+  default action is prevented
+
+#### Scenario: [select.all-keys#mac] Cmd+A on macOS
+- **GIVEN** the app on macOS with a new game, nothing selected
+- **WHEN** Ctrl+A is pressed, then Cmd+A
+- **THEN** nothing is selected after Ctrl+A, and the unit is selected after Cmd+A
+
+#### Scenario: [select.all-keys#paused] Ctrl+A paused
+- **GIVEN** the app on Windows with the game of `select.menu#items` in the default view, and
+  `A`'s unit selected
+- **WHEN** "Rename…" is chosen in "Edit unit" and Ctrl+A is pressed in the Name field; then the
+  dialog is cancelled, a box is dragged from the screen point over table point (-500, 300) to
+  the one over (-300, 100), and Ctrl+A is pressed with the button still held
+- **THEN** the key press's default action is not prevented in the field, and after each press
+  the selection is still `A`'s unit alone
+
 ## RENAMED Requirements
 
 - FROM: `### Requirement: [drag.empty-table] Left-dragging empty table does nothing`

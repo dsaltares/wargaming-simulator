@@ -123,6 +123,26 @@ MOV §2) and the DOM labels projected over the canvas (MEA §4). The parts this 
   compare the corners with the camera's projection of the scenario's table points, and read
   highlights from the `stand-selected:<id>` objects as before.
 
+### 7. Select all and deselect all (`select.menu`, `select.all-keys`, `shell.toolbar`)
+
+- `SelectionEvent` gains `{ type: "all"; unitIds: readonly EntityId[] }` (the game's unit IDs
+  in `state.units` order), giving `{ kind: "units", ids }`. "Deselect all" dispatches the
+  existing `cleared` event; nothing new is needed for Escape.
+- `shell/select-menu.tsx` is a shadcn `DropdownMenu` like `game-menu.tsx`, placed after it in
+  `toolbar.tsx`. Its items read `useHasSelection` and a new `useHasUnits(game)` hook for their
+  disabled state, and never read the measure store. The hint is a small muted `<span>` at the
+  item's end ("Ctrl+A" or "⌘A" from `isMac`, and "Esc"); shadcn's `DropdownMenuShortcut` is
+  that same span, so it is vendored into `components/ui/dropdown-menu.tsx`.
+- `logic/game-keys.ts`: `GameShortcut` gains `"select-all"` for the letter `a` without Shift,
+  so it follows the same Cmd-or-Ctrl and character rules as undo (`history.keys`).
+  `game-keys-edge.ts` already skips menus, dialogs, form controls and `busy()` (which now
+  includes a box, §4), so Ctrl+A in a form field still selects its text. `measureOn` is
+  checked only in the undo and redo cases, and the new case leaves it out, so select-all works
+  in measure mode. The case calls an `onSelectAll` callback passed from the shell through
+  `TableView`, like `onSave`.
+- *Alternative:* select all through the drag edge or the stand keys. Rejected: those are
+  paused in measure mode, and the human wants select-all to work there.
+
 ### Testing by scenario
 
 | Scenarios | Layer |
@@ -131,6 +151,7 @@ MOV §2) and the DOM labels projected over the canvas (MEA §4). The parts this 
 | `select.box-catch#screen` | unit: `caughtStandIds` with a top-down projection turned by yaw 45°; browser |
 | `select.box#*`, `select.box-preview#*`, `drag.empty-table#noop`, `select.click#empty-drag`, `drag.cursor#states` | browser (pointer, keys, edge pan, DOM box) |
 | `select.highlight#*` | browser, unchanged |
+| `select.menu#*`, `select.all-keys#*`, `shell.toolbar#measure-controls` | unit: `gameShortcut` and `reduceSelection` with `all`; browser: menu, keys and toolbar order |
 
 `reduceBox` gets unit tests for click-vs-box, Escape and moves outside the view.
 
@@ -153,4 +174,5 @@ corepack enable && yarn install && yarn dev     # http://localhost:5173
 Add a few units ("Add unit"), then left-drag on empty table around some of them: they are
 highlighted as the box grows and selected on release. Hold Shift to add to the selection, or
 Alt to select single stands. Push the pointer against a screen edge while dragging to grow
-the box past the view.
+the box past the view. Press Ctrl+A (Cmd+A on macOS), or use the "Select" menu, to select every
+unit; Escape or "Deselect all" clears.

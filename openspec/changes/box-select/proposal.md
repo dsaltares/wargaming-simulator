@@ -26,6 +26,10 @@ box instead.
 - **Live preview.** While the box is dragged, the highlight shows the selection a release
   would make. The selection itself changes only on release, and Escape cancels the box and
   leaves the selection as it was.
+- **Select all and deselect all.** A new "Select" menu, right after "Game", holds "Select all"
+  (every unit, in game order) and "Deselect all", each showing its shortcut. Ctrl+A (Cmd+A on
+  macOS) selects all, replacing the browser's own select-all; Escape already deselects all
+  (`select.click`). Both work in measure mode, where the selection is kept and highlighted.
 - A box drag is a drag: no rotate handle, unit label, turn keys, Delete or undo while it lasts.
   It applies no command.
 - `drag.empty-table` is renamed: a left-drag on empty table still never moves the camera
@@ -36,12 +40,14 @@ box instead.
 
 ## Out of scope
 
-- Lasso or free-form selection, and select all (Ctrl+A).
+- Lasso or free-form selection.
+- Selecting terrain. When a terrain mode comes, "Select all" there should select all terrain
+  instead of all units; that change will modify `select.menu` and `select.all-keys`.
 - Selecting by unit type, name or side.
 - Box select in measure mode: the left button only measures there (`measure.exclusive`).
 - Toggling with the box (Shift removes nothing) and boxes that catch only stands wholly
   inside or merely touched.
-- Selecting terrain, tokens or anything other than stands, which don't exist yet.
+- Selecting tokens or anything else other than stands, which don't exist yet.
 
 ## Capabilities
 
@@ -51,8 +57,10 @@ None.
 
 ### Modified Capabilities
 
-- `table-view`: the selection box, what it catches, its live preview, and the requirements it
-  changes: `drag.empty-table`, `select.click`, `select.highlight` and `drag.cursor`.
+- `table-view`: the selection box, what it catches, its live preview, the "Select" menu and
+  Ctrl+A, and the requirements the box changes: `drag.empty-table`, `select.click`,
+  `select.highlight` and `drag.cursor`.
+- `app-shell`: `shell.toolbar` gains the "Select" menu after "Game".
 
 ## Impact
 
@@ -60,7 +68,8 @@ None.
   selection it makes) and a `boxed` selection event. `drag-input-edge.ts` starts a box on an
   empty-table press, keeps it through edge pans and ends it on release or Escape. A new DOM
   overlay draws the rectangle, the stand highlights read a preview selection, and the test
-  bridge exposes the box.
+  bridge exposes the box. `shell/` gains the "Select" menu, and `logic/game-keys.ts` the
+  select-all shortcut.
 - No change to `packages/core` or `GameState`: selection is view state.
 - Browser tests for `drag.empty-table#noop` and `select.click#empty-drag` change with their
   scenarios.
