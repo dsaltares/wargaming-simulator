@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import type { Command } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
-import { refill } from "#/model/formation.ts";
+import { laidOutInCloseOrder, refill } from "#/model/formation.ts";
 import { GameStateSchema } from "#/model/game-state.ts";
 import {
+  LONE_SKIRMISH,
+  MIXED_IDS,
+  monsterUnit,
   okState,
   REGIMENT_STAND_IDS,
   regimentOfSeven,
+  rejectedCode,
   standAt as stand,
   tableWithUnits,
   unitOf,
@@ -56,12 +60,7 @@ function positionsOf(state: ReturnType<typeof regimentOfSeven>, ids: readonly st
 describe("close-order refill", () => {
   it("[state.refill#order] fills gaps front to back: E, B, D at (0, 0), (25, 0), (0, -25)", () => {
     const s0 = fiveInTwoFiles();
-    const [unit] = s0.units;
-    if (unit === undefined) {
-      throw new Error("no unit");
-    }
-
-    expect(refill(unit, new Set([A, C]))).toEqual([E, B, D]);
+    expect(refill(s0.stands, 2, new Set([A, C]))).toEqual([E, B, D]);
 
     const s1 = okState(applyCommand(s0, remove(A, C)));
 
@@ -74,12 +73,7 @@ describe("close-order refill", () => {
   });
 
   it("leaves the stand IDs as they are when nothing leaves", () => {
-    const [unit] = fiveInTwoFiles().units;
-    if (unit === undefined) {
-      throw new Error("no unit");
-    }
-
-    expect(refill(unit, new Set())).toEqual([A, B, C, D, E]);
+    expect(refill(fiveInTwoFiles().stands, 2, new Set())).toEqual([A, B, C, D, E]);
   });
 
   it("[state.remove-stands#refill] S7 fills S2's slot at (25, 0); the rest stay put", () => {
@@ -122,5 +116,60 @@ describe("close-order refill", () => {
       facing: 900,
     });
     expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+});
+
+describe("refill over blocks", () => {
+  const { a: Ma, m: M, b: Mb, c: Mc, d: Md } = MIXED_IDS;
+
+  it("[state.refill#mixed] losing M: A, D, C, B at (0, 0), (20, 0), (40, 0), (0, -20)", () => {
+    const s1 = okState(applyCommand(monsterUnit(), remove(M)));
+
+    expect(s1.units[0]?.standIds).toEqual([Ma, Md, Mc, Mb]);
+    expect(positionsOf(s1, [Ma, Md, Mc, Mb])).toEqual([
+      { x: 0, y: 0 },
+      { x: 20, y: 0 },
+      { x: 40, y: 0 },
+      { x: 0, y: -20 },
+    ]);
+    expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+
+  it("[state.refill#big-stays] losing A: D, M, B, C with D at (0, 0) and M still at (30, -10)", () => {
+    const s1 = okState(applyCommand(monsterUnit(), remove(Ma)));
+
+    expect(s1.units[0]?.standIds).toEqual([Md, M, Mb, Mc]);
+    expect(positionsOf(s1, [Md, M])).toEqual([
+      { x: 0, y: 0 },
+      { x: 30, y: -10 },
+    ]);
+    expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+});
+
+describe("stands leaving a mixed unit", () => {
+  const square = (size: number): Base => ({ shape: "rect", width: size, depth: size });
+
+  function closeOrder(files: number, sizes: number[]) {
+    const ids = sizes.map((_, i) => `Mix${i}`.padEnd(21, "X"));
+    const placed = ids.map((id, i) => stand(id, square(sizes[i] ?? 20), 0, 0));
+    const stands = laidOutInCloseOrder(placed, files);
+    return {
+      ids,
+      state: tableWithUnits({ unit: unitOf(UNIT, ids, { type: "close-order", files }), stands }),
+    };
+  }
+
+  it("fails with base-misfit when grouping away the stands that set the slot size", () => {
+    const { ids, state } = closeOrder(3, [20, 20, 20, 40, 40, 60]);
+    const unit = unitOf("GGGGGGGGGGGGGGGGGGGGG", ids.slice(0, 3), LONE_SKIRMISH);
+
+    expect(rejectedCode(state, { type: "unit.group", args: { unit } })).toBe("base-misfit");
+  });
+
+  it("fails with base-misfit when a tie leaves a block wider than the files", () => {
+    const { ids, state } = closeOrder(1, [20, 40, 40]);
+
+    expect(rejectedCode(state, remove(ids[2] ?? ""))).toBe("base-misfit");
   });
 });
