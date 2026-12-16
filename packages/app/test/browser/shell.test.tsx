@@ -64,6 +64,7 @@ describe("app shell", () => {
 
     expect(names).toEqual([
       "Game",
+      "Select",
       "Add unit",
       "Group",
       "Edit unit",

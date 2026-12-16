@@ -50,3 +50,9 @@ export function useHistory(store: GameStore): HistoryControls {
   const canRedo = useSyncExternalStore(store.subscribe, () => historyCanRedo(store.getHistory()));
   return { canUndo, canRedo };
 }
+
+// req: select.menu
+/** Whether the game has at least one unit. */
+export function useHasUnits(store: GameStore): boolean {
+  return useSyncExternalStore(store.subscribe, () => store.getState().units.length > 0);
+}

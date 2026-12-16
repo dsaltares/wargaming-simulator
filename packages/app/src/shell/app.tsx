@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
+import { isMac } from "#/logic/platform.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
-import { type HistoryControls, useHistory } from "#/renderer/game-store-hooks.ts";
+import { browserPlatform } from "#/renderer/game-keys-edge.ts";
+import { type HistoryControls, useHasUnits, useHistory } from "#/renderer/game-store-hooks.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
 import {
@@ -41,6 +43,7 @@ import {
 } from "./game-actions.ts";
 import type { GameMenuProps } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
+import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
 
@@ -72,7 +75,7 @@ type WorkspaceProps = {
   units: UnitsStore;
   measure: MeasureStore;
   drag: DragStore;
-  platform?: string;
+  platform: string;
   files: GameFiles;
 };
 
@@ -148,6 +151,22 @@ function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuAction
   };
 }
 
+// req: select.menu
+/** What the "Select" menu does: it reads neither the measure store nor the drag. */
+function useSelectMenu(
+  { store, selection, platform }: Pick<WorkspaceProps, "store" | "selection" | "platform">,
+  hasSelection: boolean,
+): SelectMenuProps {
+  return {
+    hasUnits: useHasUnits(store),
+    hasSelection,
+    mac: isMac(platform),
+    onSelectAll: () =>
+      selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
+    onDeselectAll: () => selection.dispatch({ type: "cleared" }),
+  };
+}
+
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, measure, drag, platform, files } = props;
@@ -158,10 +177,12 @@ function Workspace(props: WorkspaceProps) {
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu({ store, camera, selection, measure }, files);
+  const selectMenu = useSelectMenu({ store, selection, platform }, hasSelection);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
         game={gameMenu.game}
+        select={selectMenu}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
@@ -236,6 +257,7 @@ export function App(props: AppProps) {
   const [units] = useState(() => props.units ?? createUnitsStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [drag] = useState(createDragStore);
+  const [platform] = useState(() => props.platform ?? browserPlatform());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
   // req: measure.lifetime
@@ -256,7 +278,7 @@ export function App(props: AppProps) {
           units={units}
           measure={measure}
           drag={drag}
-          platform={props.platform}
+          platform={platform}
           files={props.files ?? BROWSER_FILES}
         />
       ) : (
