@@ -150,6 +150,18 @@ describe("the Group dialog", () => {
     expect(store.getState().units.at(-1)?.standIds).toEqual([C, A, B]);
   });
 
+  it("[unit.formation-fields] the Group dialog's Skirmish shows no Files", async () => {
+    await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)));
+    select([A, B]);
+
+    await userEvent.click(groupButton());
+    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
+
+    await expect.element(dialog().getByLabelText("Chain")).toBeVisible();
+    await expect.element(dialog().getByLabelText("Files")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+  });
+
   it("[unit.mixed-bases#group] mixed bases disable Close order, choose Skirmish and say why", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, ROUND_32, 100)));
     select([A, B]);

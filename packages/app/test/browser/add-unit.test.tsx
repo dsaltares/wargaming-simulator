@@ -172,6 +172,37 @@ describe("the Add unit dialog", () => {
     });
   });
 
+  it("[unit.formation-fields#skirmish-files] Files reads 3 in Skirmish and 5 back in Close order", async () => {
+    await show();
+    await openDialog();
+
+    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
+    await expect.element(field("Files")).toHaveValue("3");
+
+    await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
+    await expect.element(field("Files")).toHaveValue("5");
+  });
+
+  it("[unit.skirmish-layout#files] five Round 25 mm skirmishers in Files 2 go in rows of 2 and 3", async () => {
+    await show(tableWith());
+    focusOn(0, 0);
+
+    await addUnit("Round 25 mm", "5", "Skirmish", "2");
+
+    expect(store.getState().units[0]?.formation).toEqual({
+      type: "skirmish",
+      chain: 25,
+      spread: 229,
+    });
+    expect(store.getState().stands.map(({ position }) => position)).toEqual([
+      { x: -18, y: 19 },
+      { x: 19, y: 19 },
+      { x: -37, y: -13 },
+      { x: 0, y: -13 },
+      { x: 37, y: -13 },
+    ]);
+  });
+
   it("[unit.bases#presets] lists the presets in order, then Custom, each giving its base", async () => {
     await show(tableWith());
     await openDialog();
@@ -187,7 +218,7 @@ describe("the Add unit dialog", () => {
 
     for (const [label, base] of PRESETS) {
       const before = store.getState();
-      await addUnit(label, "1", "Skirmish");
+      await addUnit(label, "1", "Skirmish", "1");
       expect(addedStands(before, store.getState()).map((stand) => stand.base)).toEqual([base]);
     }
   });
@@ -246,7 +277,7 @@ describe("the Add unit dialog", () => {
     await show(tableWith());
     focusOn(300.4, 199.6);
 
-    await addUnit("Round 32 mm", "1", "Skirmish");
+    await addUnit("Round 32 mm", "1", "Skirmish", "1");
 
     expect(store.getState().stands).toMatchObject([
       { base: { shape: "round", diameter: 32 }, position: { x: 300, y: 200 } },
@@ -270,7 +301,7 @@ describe("the Add unit dialog", () => {
       tableWith(standAt("stand-A-0000000000000", { shape: "rect", width: 1829, depth: 1219 }, 0)),
     );
 
-    await addUnit("Round 25 mm", "1", "Skirmish");
+    await addUnit("Round 25 mm", "1", "Skirmish", "1");
 
     await expect.element(page.getByText("No free space on the table for this unit.")).toBeVisible();
     expect(bridge().commandCount()).toBe(0);

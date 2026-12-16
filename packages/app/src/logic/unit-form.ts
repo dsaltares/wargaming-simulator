@@ -45,8 +45,14 @@ export type UnitFormFields = GroupFormFields & {
 export type UnitFormField = keyof UnitFormFields;
 export type UnitFormErrors = Partial<Record<UnitFormField, string>>;
 
-/** A unit the form describes, in whole mm. */
-export type UnitSpec = { name: string; base: Base; count: number; formation: Formation };
+/** A unit the form describes, in whole mm, with the Files it is laid out in. */
+export type UnitSpec = {
+  name: string;
+  base: Base;
+  count: number;
+  formation: Formation;
+  files: number;
+};
 
 export type UnitFormResult = { errors: UnitFormErrors; unit: UnitSpec | null };
 
@@ -70,13 +76,29 @@ export const MAX_NAME_LENGTH = 40;
 const MAX_SIZE_MM = 300;
 const MAX_STANDS = 100;
 const DEFAULT_FILES = 5;
-const NEW_SKIRMISH_FILES = 3;
 const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
 const MIN_DISTANCE = 0.1;
 const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
   in: { chain: "1", spread: "9" },
   cm: { chain: "2.5", spread: "22.9" },
 };
+
+// req: unit.formation-fields
+/** The Files "Add unit" resets to when a formation is chosen. */
+export const NEW_UNIT_FILES: Readonly<Record<FormationType, string>> = {
+  "close-order": "5",
+  skirmish: "3",
+};
+
+// req: unit.formation-fields
+/** The fields with `formation` chosen and Files reset to that formation's default. */
+export function withFormation<F extends FormationFormFields>(
+  fields: F,
+  formation: FormationType,
+  filesDefaults: Readonly<Record<FormationType, string>>,
+): F {
+  return { ...fields, formation, files: filesDefaults[formation] };
+}
 
 // req: unit.add-dialog
 // req: unit.formation-fields
@@ -91,7 +113,7 @@ export function unitFormDefaults(name: string, base: Base, units: Units): UnitFo
     diameter: "25",
     stands: "10",
     formation: "close-order",
-    files: "5",
+    files: NEW_UNIT_FILES["close-order"],
     ...DEFAULT_COHERENCY[units],
   };
 }
@@ -189,6 +211,7 @@ export function readUnitForm(fields: UnitFormFields, units: Units): UnitFormResu
       base: baseOf(fields),
       count: Number(fields.stands),
       formation: formationOf(fields, units),
+      files: Number(fields.files),
     },
   };
 }
@@ -205,10 +228,12 @@ function baseErrors(fields: UnitFormFields): UnitFormErrors {
 }
 
 // req: unit.form-validation
+// req: unit.formation-fields
 function formationErrors(fields: UnitFormFields, units: Units): UnitFormErrors {
+  const files = { files: filesError(fields.files, fields.stands) };
   return fields.formation === "close-order"
-    ? { files: filesError(fields.files, fields.stands) }
-    : coherencyErrors(fields.chain, fields.spread, units);
+    ? files
+    : { ...files, ...coherencyErrors(fields.chain, fields.spread, units) };
 }
 
 function baseOf(fields: UnitFormFields): Base {
@@ -380,10 +405,10 @@ function withoutUndefined(errors: UnitFormErrors): UnitFormErrors {
 /** The stand centres of a new unit facing 0, with the layout's centre on `centre`. */
 export function newUnitLayout(unit: UnitSpec, centre: PlanePoint): Point[] {
   return unit.formation.type === "close-order"
-    ? newCloseOrderLayout(unit, unit.formation.files, centre)
+    ? newCloseOrderLayout(unit, unit.files, centre)
     : staggeredLayout(
         Array.from({ length: unit.count }, () => ({ base: unit.base })),
-        NEW_SKIRMISH_FILES,
+        unit.files,
         unit.formation.chain,
         0,
         centre,

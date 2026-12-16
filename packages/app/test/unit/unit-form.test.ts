@@ -2,12 +2,14 @@ import type { Base } from "@wargaming/core/model/base.ts";
 import { idsFrom } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  NEW_UNIT_FILES,
   newUnitLayout,
   readUnitForm,
   type UnitFormFields,
   type UnitSpec,
   unitAddArgs,
   unitFormDefaults,
+  withFormation,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 
@@ -40,7 +42,17 @@ describe("unit form defaults", () => {
         base: SQUARE_25,
         count: 10,
         formation: { type: "close-order", files: 5 },
+        files: 5,
       },
+    });
+  });
+
+  it("[unit.formation-fields#skirmish-files] choosing Skirmish resets Files to 3, Close order to 5", () => {
+    const skirmish = withFormation(form({ files: "7" }), "skirmish", NEW_UNIT_FILES);
+    expect(skirmish).toMatchObject({ formation: "skirmish", files: "3" });
+    expect(withFormation(skirmish, "close-order", NEW_UNIT_FILES)).toMatchObject({
+      formation: "close-order",
+      files: "5",
     });
   });
 
@@ -109,11 +121,14 @@ describe("unit form validation", () => {
     });
   });
 
-  it("rejects Files 0, 2.5 and empty, and ignores Files in skirmish", () => {
-    for (const files of ["0", "2.5", ""]) {
-      expect(errorsOf({ files }).errors).toEqual({ files: "Enter a whole number from 1 to 10." });
+  it("rejects Files 0, 2.5 and empty, in close order and in skirmish", () => {
+    for (const formation of ["close-order", "skirmish"] as const) {
+      for (const files of ["0", "2.5", ""]) {
+        expect(errorsOf({ formation, files }).errors).toEqual({
+          files: "Enter a whole number from 1 to 10.",
+        });
+      }
     }
-    expect(errorsOf({ formation: "skirmish", files: "0" }).errors).toEqual({});
   });
 
   it("checks a custom base's sizes for its shape", () => {
@@ -180,22 +195,28 @@ describe("coherency validation", () => {
 });
 
 function spec(changes: Partial<UnitSpec>): UnitSpec {
+  const formation = changes.formation ?? { type: "close-order", files: 5 };
   return {
     name: "Unit 2",
     base: SQUARE_25,
     count: 10,
-    formation: { type: "close-order", files: 5 },
+    formation,
+    files: formation.type === "close-order" ? formation.files : 3,
     ...changes,
   };
 }
 
 describe("new unit layout", () => {
   it("[unit.skirmish-layout#gaps] staggers 10 round 25 mm stands in rows of 3, 4 and 3", () => {
-    const { unit } = errorsOf({ base: ROUND_25, formation: "skirmish" });
+    const { unit } = readUnitForm(
+      withFormation(form({ base: ROUND_25 }), "skirmish", NEW_UNIT_FILES),
+      "in",
+    );
     if (unit === null) {
       throw new Error("the form should be valid");
     }
     expect(unit.formation).toEqual({ type: "skirmish", chain: 25, spread: 229 });
+    expect(unit.files).toBe(3);
     expect(newUnitLayout(unit, { x: 0, y: 0 })).toEqual([
       { x: -37, y: 32 },
       { x: 0, y: 32 },
@@ -207,6 +228,25 @@ describe("new unit layout", () => {
       { x: -37, y: -32 },
       { x: 0, y: -32 },
       { x: 37, y: -32 },
+    ]);
+  });
+
+  it("[unit.skirmish-layout#files] staggers 5 round 25 mm stands in Files 2 as rows of 2 and 3", () => {
+    const { unit } = errorsOf({
+      base: ROUND_25,
+      stands: "5",
+      formation: "skirmish",
+      files: "2",
+    });
+    if (unit === null) {
+      throw new Error("the form should be valid");
+    }
+    expect(newUnitLayout(unit, { x: 0, y: 0 })).toEqual([
+      { x: -18, y: 19 },
+      { x: 19, y: 19 },
+      { x: -37, y: -13 },
+      { x: 0, y: -13 },
+      { x: 37, y: -13 },
     ]);
   });
 
