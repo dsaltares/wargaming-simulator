@@ -117,7 +117,7 @@ describe("autosave.storage", () => {
     expect(states).toHaveLength(2);
   });
 
-  it("[autosave.storage#format] rejects a saved step past the last command", () => {
+  it("rejects an autosave whose saved step is past the last command", () => {
     const result = decodeJson(AutosaveSchema, `{"file":${EXAMPLE_FILE},"saved":2}`);
     expect(result).toMatchObject({ ok: false, error: { code: "invalid-shape", path: "saved" } });
   });
