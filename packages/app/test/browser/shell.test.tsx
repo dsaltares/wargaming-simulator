@@ -63,6 +63,7 @@ describe("app shell", () => {
       .map(({ name }) => name);
 
     expect(names).toEqual([
+      "Game",
       "Add unit",
       "Group",
       "Edit unit",

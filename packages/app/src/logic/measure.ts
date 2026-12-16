@@ -32,6 +32,8 @@ export type MeasureEvent =
   | { type: "release"; moved: boolean }
   | { type: "escape" }
   | { type: "cancel" }
+  /** The game was replaced: measure mode turns off. */
+  | { type: "off" }
   /** The game changed: a measurement anchored on a stand that is gone is cleared. */
   | { type: "prune" };
 
@@ -58,6 +60,9 @@ export function reduceMeasure(
       return state.drag === null ? state : { ...state, drag: null, shown: null };
     case "prune":
       return prune(state, game);
+    case "off":
+      // req: file.new-game
+      return state.tool === null ? state : MEASURE_OFF;
   }
 }
 

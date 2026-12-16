@@ -25,6 +25,8 @@ export type SelectionEvent =
   /** A left drag of a stand started: the stand joins the selection as `drag.move` says. */
   | { type: "grabbed"; hit: StandHit; shift: boolean; alt: boolean }
   | { type: "escape" }
+  /** The game was replaced: nothing stays selected. */
+  | { type: "cleared" }
   | { type: "added"; unitId: EntityId }
   /** A unit was ungrouped: its new units are all that's selected. */
   | { type: "ungrouped"; unitIds: readonly EntityId[] }
@@ -42,6 +44,9 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
       return grab(selection, event);
     case "escape":
       // req: select.click
+      return only(selection, "units", undefined);
+    case "cleared":
+      // req: file.new-game
       return only(selection, "units", undefined);
     case "added":
       return only(selection, "units", event.unitId);
