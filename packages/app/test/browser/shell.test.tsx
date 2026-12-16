@@ -71,6 +71,7 @@ describe("app shell", () => {
       "Delete",
       "Ruler",
       "Range",
+      "Dice",
       "Undo",
       "Redo",
       "Reset view",

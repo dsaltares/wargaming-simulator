@@ -15,6 +15,7 @@ import { render } from "vitest-browser-react";
 import type { CameraParams } from "#/logic/camera.ts";
 import type { Selection } from "#/logic/selection.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createDiceStore } from "#/renderer/dice-store.ts";
 import { createDragStore } from "#/renderer/drag-store.ts";
 import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
@@ -227,7 +228,8 @@ describe("the selection box", () => {
     const selection = createSelectionStore();
     const measure = createMeasureStore(store.getState);
     const drag = createDragStore();
-    removeBridge = installTestBridge({ store, camera, selection, measure, drag });
+    const dice = createDiceStore();
+    removeBridge = installTestBridge({ store, camera, selection, measure, drag, dice });
     await render(
       <div style={{ width: 1280, height: 720 }}>
         <TableView
