@@ -120,3 +120,46 @@ export function regimentOfSeven(): GameState {
   );
   return tableWithUnits({ unit, stands });
 }
+
+const SQUARE_20: Base = { shape: "rect", width: 20, depth: 20 };
+const SQUARE_40: Base = { shape: "rect", width: 40, depth: 40 };
+
+/** The stands `A`, `M`, `B`, `C` and `D` of the mixed units of `state.packing`. */
+export const MIXED_IDS = {
+  a: "MixedAXXXXXXXXXXXXXXX",
+  m: "MixedMXXXXXXXXXXXXXXX",
+  b: "MixedBXXXXXXXXXXXXXXX",
+  c: "MixedCXXXXXXXXXXXXXXX",
+  d: "MixedDXXXXXXXXXXXXXXX",
+} as const;
+export const MIXED_UNIT_ID = "MixedUnitXXXXXXXXXXXX";
+
+// req: state.packing
+/**
+ * The unit of `state.packing#monster`: 3 files of `A`, `M`, `B`, `C` and `D` facing 0, `M` on a
+ * 40 × 40 mm rect base and the rest on 20 × 20 mm, laid out with `A` at (0, 0).
+ */
+export function monsterUnit(): GameState {
+  const { a: A, m: M, b: B, c: C, d: D } = MIXED_IDS;
+  const stands = [
+    standAt(A, SQUARE_20, 0, 0),
+    standAt(M, SQUARE_40, 30, -10),
+    standAt(B, SQUARE_20, 0, -20),
+    standAt(C, SQUARE_20, 0, -40),
+    standAt(D, SQUARE_20, 20, -40),
+  ];
+  const unit = unitOf(MIXED_UNIT_ID, [A, M, B, C, D], { type: "close-order", files: 3 }, "Mixed");
+  return tableWithUnits({ unit, stands });
+}
+
+// req: state.packing
+/**
+ * The unit of `state.packing#gap`: 2 files of a 20 × 20 mm rect stand `A` at (0, 0) and a
+ * 40 × 40 mm rect stand `M` at (10, -30), facing 0.
+ */
+export function gapUnit(): GameState {
+  const { a: A, m: M } = MIXED_IDS;
+  const stands = [standAt(A, SQUARE_20, 0, 0), standAt(M, SQUARE_40, 10, -30)];
+  const unit = unitOf(MIXED_UNIT_ID, [A, M], { type: "close-order", files: 2 }, "Mixed");
+  return tableWithUnits({ unit, stands });
+}

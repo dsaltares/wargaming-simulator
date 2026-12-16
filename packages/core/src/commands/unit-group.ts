@@ -5,7 +5,7 @@ import { withStandsLeavingUnits } from "#/model/leave-units.ts";
 import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { formationError, mixedBases, nameError, repeatedId } from "./unit-checks.ts";
+import { baseMisfit, formationError, nameError, repeatedId } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Group stands into a new unit: the whole unit, naming stands already in the game. */
@@ -50,6 +50,6 @@ function invalidGroup(state: GameState, unit: Unit): CommandResult | undefined {
     repeatedId(state, [unit.id]) ??
     nameError(unit.name) ??
     formationError(unit.formation) ??
-    mixedBases(state, unit)
+    baseMisfit(state, unit)
   );
 }

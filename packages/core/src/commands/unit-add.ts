@@ -7,7 +7,13 @@ import { PointSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { firstDefined, formationError, nameError, repeatedId } from "./unit-checks.ts";
+import {
+  BASE_MISFIT_MESSAGE,
+  firstDefined,
+  formationError,
+  nameError,
+  repeatedId,
+} from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Add a unit: the whole unit and its stands, as in the game state. */
@@ -84,8 +90,8 @@ function invalidStand(stand: Stand): CommandResult | undefined {
 // req: state.close-order
 function brokenCloseOrder(unit: Unit, stands: readonly Stand[]): CommandResult | undefined {
   const issue = checkCloseOrder(unit, stands);
-  if (issue?.code === "mixed-bases") {
-    return commandError("mixed-bases", "Every stand in close order must have the same base");
+  if (issue?.code === "base-misfit") {
+    return commandError("base-misfit", BASE_MISFIT_MESSAGE);
   }
   if (issue?.code === "formation-mismatch") {
     return commandError(

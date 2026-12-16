@@ -5,7 +5,7 @@ import { EntityIdSchema } from "#/model/ids.ts";
 import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
 import { FormationSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { formationError, mixedBases } from "./unit-checks.ts";
+import { baseMisfit, formationError } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Change a unit's formation. */
@@ -27,7 +27,7 @@ export function apply(state: GameState, args: UnitFormation["args"]): CommandRes
     return commandError("unit-not-found", `No unit with ID ${args.unitId}`);
   }
   const reformed = { ...unit, formation: args.formation };
-  const invalid = formationError(args.formation) ?? mixedBases(state, reformed);
+  const invalid = formationError(args.formation) ?? baseMisfit(state, reformed);
   if (invalid !== undefined) {
     return invalid;
   }

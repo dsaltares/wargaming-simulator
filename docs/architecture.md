@@ -72,7 +72,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     are in the `GameStateSchema` `superRefine`.
   - Stands keep their own integer `position` and `facing`, even in close order, so footprints,
     overlap, distance, measuring and rendering work on stands unchanged.
-  - `model/formation.ts`: `slotCentres` (rounded with `roundMm`), `unitCentre`, `unitFacing`,
+  - `model/formation.ts`: `closeOrderLayout` (packs mixed bases into slots, rounded with
+    `roundMm`), `closeOrderMisfit`, `unitCentre`, `unitFacing`,
     `layoutCloseOrder` (re-seats every stand from slot 0), `checkCloseOrder` and `refill`
     (casualties are refilled from the rear rank). The `stand.*` commands refuse a stand of a
     close-order unit with more than one stand.

@@ -105,10 +105,16 @@ describe("unit.formation", () => {
       "invalid-formation",
     ],
     [
-      "mixed bases",
+      "a base that doesn't fit",
       setFormation(SKINKS, { type: "close-order", files: 2 }),
-      skinks({ shape: "rect", width: 20, depth: 20 }),
-      "mixed-bases",
+      skinks({ shape: "rect", width: 30, depth: 30 }),
+      "base-misfit",
+    ],
+    [
+      "a base wider than the files",
+      setFormation(SKINKS, { type: "close-order", files: 1 }),
+      skinks({ shape: "rect", width: 50, depth: 50 }),
+      "base-misfit",
     ],
     [
       "no room",
