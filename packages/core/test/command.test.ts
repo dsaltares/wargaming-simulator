@@ -80,7 +80,14 @@ describe("command model", () => {
 
   it("types commands from the schema", () => {
     expectTypeOf<CommandType>().toEqualTypeOf<
-      "stand.move" | "stand.rotate" | "stands.move" | "stands.remove" | "unit.add"
+      | "stand.move"
+      | "stand.rotate"
+      | "stands.move"
+      | "stands.remove"
+      | "unit.add"
+      | "units.remove"
+      | "unit.rename"
+      | "unit.ungroup"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

@@ -5,8 +5,9 @@ import { checkCloseOrder } from "#/model/formation.ts";
 import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
-import { FormationSchema, type Unit, UnitNameSchema, UnitSchema } from "#/model/unit.ts";
+import { FormationSchema, type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
+import { firstDefined, nameError, repeatedId } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Add a unit: the whole unit and its stands, as in the game state. */
@@ -22,7 +23,10 @@ export function apply(state: GameState, args: UnitAdd["args"]): CommandResult {
   const { unit, stands } = args;
   const invalid =
     mismatchedStands(unit, stands) ??
-    repeatedId(state, unit, stands) ??
+    repeatedId(
+      state,
+      [unit, ...stands].map(({ id }) => id),
+    ) ??
     invalidUnit(unit) ??
     firstDefined(stands, invalidStand) ??
     brokenCloseOrder(unit, stands) ??
@@ -49,30 +53,11 @@ function mismatchedStands(unit: Unit, stands: readonly Stand[]): CommandResult |
 }
 
 // req: state.add-unit-errors
-function repeatedId(
-  state: GameState,
-  unit: Unit,
-  stands: readonly Stand[],
-): CommandResult | undefined {
-  const seen = new Set([...state.stands, ...state.units].map(({ id }) => id));
-  for (const { id } of [unit, ...stands]) {
-    if (seen.has(id)) {
-      return commandError("duplicate-id", `The ID ${id} is already in use`);
-    }
-    seen.add(id);
-  }
-  return undefined;
-}
-
-// req: state.add-unit-errors
 // A command built in code skips the schema (state.integers), so apply checks every field.
 function invalidUnit(unit: Unit): CommandResult | undefined {
-  const name = UnitNameSchema.safeParse(unit.name);
-  if (!name.success) {
-    return commandError(
-      "invalid-name",
-      `A name is 1 to 40 characters with no space at either end: ${z.prettifyError(name.error)}`,
-    );
+  const name = nameError(unit.name);
+  if (name !== undefined) {
+    return name;
   }
   const formation = FormationSchema.safeParse(unit.formation);
   if (!formation.success) {
@@ -140,16 +125,6 @@ function misplacedStands(
   if (overlapping !== undefined) {
     const { x, y } = overlapping.position;
     return commandError("stand-overlap", `The base at (${x}, ${y}) would overlap another stand`);
-  }
-  return undefined;
-}
-
-function firstDefined<T, R>(items: readonly T[], check: (item: T) => R | undefined): R | undefined {
-  for (const item of items) {
-    const result = check(item);
-    if (result !== undefined) {
-      return result;
-    }
   }
   return undefined;
 }

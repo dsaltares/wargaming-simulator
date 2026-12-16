@@ -14,7 +14,9 @@ export type CommandErrorCode =
   | "invalid-formation"
   | "mixed-bases"
   | "formation-mismatch"
-  | "stand-in-close-order";
+  | "stand-in-close-order"
+  | "unit-not-found"
+  | "invalid-unit-list";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands
