@@ -88,6 +88,8 @@ describe("command model", () => {
       | "units.remove"
       | "unit.rename"
       | "unit.ungroup"
+      | "units.move"
+      | "unit.rotate"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

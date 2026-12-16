@@ -1,9 +1,12 @@
 import type { Base } from "./base.ts";
 import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
+import { slotCentres, unitCentre, unitFacing, unitStands } from "./formation.ts";
 import type { GameState, Stand } from "./game-state.ts";
-import type { Point } from "./geometry.ts";
+import type { PlanePoint, Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
 import { overlapsAnother } from "./overlap.ts";
+import { cosF, sinF } from "./trig.ts";
+import type { Unit } from "./unit.ts";
 
 type Range = { min: number; max: number };
 
@@ -76,22 +79,98 @@ export function rotateStand(state: GameState, id: EntityId, facing: number): num
   if (stand === undefined) {
     return facing;
   }
-  const diff = (facing - stand.facing + 3600) % 3600;
-  const clockwise = diff <= 1800;
-  const steps = clockwise ? diff : 3600 - diff;
-  const direction = clockwise ? 1 : -1;
-  for (let k = steps; k > 0; k--) {
-    const step = (stand.facing + direction * k + 3600) % 3600;
-    if (isFreeFacing(state, stand, step)) {
-      return step;
-    }
-  }
-  return stand.facing;
+  const delta = closestFreeTurn(stand.facing, facing, (step) =>
+    isFreeFacing(state, stand, turnedFacing(stand.facing, step)),
+  );
+  return turnedFacing(stand.facing, delta);
 }
 
 function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
   const turned = { ...stand, facing };
   return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands, state);
+}
+
+// req: state.rotate-stand
+// req: state.rotate-unit
+/**
+ * The turn Δ, in 0.1° steps the shorter way from `from` toward `to`, closest to the target for
+ * which `isFree` holds; 0 if none does.
+ */
+function closestFreeTurn(from: number, to: number, isFree: (delta: number) => boolean): number {
+  const diff = (to - from + 3600) % 3600;
+  const clockwise = diff <= 1800;
+  const steps = clockwise ? diff : 3600 - diff;
+  const direction = clockwise ? 1 : -1;
+  for (let k = steps; k > 0; k--) {
+    if (isFree(direction * k)) {
+      return direction * k;
+    }
+  }
+  return 0;
+}
+
+function turnedFacing(facing: number, delta: number): number {
+  return (((facing + delta) % 3600) + 3600) % 3600;
+}
+
+// req: state.turn-point
+/** `point` turned about `centre` by Δ tenths of a degree, clockwise, rounded to whole mm. */
+export function turnPoint(point: Point, centre: PlanePoint, delta: number): Point {
+  const sin = sinF(turnedFacing(0, delta));
+  const cos = cosF(turnedFacing(0, delta));
+  const x = point.x - centre.x;
+  const y = point.y - centre.y;
+  return {
+    x: roundMm(centre.x + x * cos + y * sin),
+    y: roundMm(centre.y - x * sin + y * cos),
+  };
+}
+
+// req: state.rotate-unit
+// req: state.contact
+/**
+ * The unit's stands, in `standIds` order, turned about its centre toward `facing`: at the free
+ * step closest to it, or unturned if none is free. The unit's own stands never block it.
+ */
+export function rotateUnit(state: GameState, unitId: EntityId, facing: number): Stand[] {
+  const unit = state.units.find(({ id }) => id === unitId);
+  if (unit === undefined) {
+    throw new Error(`No unit with ID ${unitId}`);
+  }
+  const members = unitStands(unit, state.stands);
+  const listed = new Set(unit.standIds);
+  const others = state.stands.filter(({ id }) => !listed.has(id));
+  const centre = unitCentre(unit, state.stands);
+  const isFree = (stands: readonly Stand[]) =>
+    stands.every(
+      (stand) => isOnTable(state.table, stand) && !overlapsAnother(stand, others, state),
+    );
+  const delta = closestFreeTurn(unitFacing(unit, state.stands), facing, (step) =>
+    isFree(turnedStands(unit, members, centre, step)),
+  );
+  return delta === 0 ? members : turnedStands(unit, members, centre, delta);
+}
+
+// req: state.rotate-unit
+/** Close order turns slot 0 and lays the block out from it; skirmish turns every centre. */
+function turnedStands(
+  unit: Unit,
+  members: readonly Stand[],
+  centre: PlanePoint,
+  delta: number,
+): Stand[] {
+  const [first] = members;
+  if (unit.formation.type === "skirmish" || first === undefined) {
+    return members.map((stand) => ({
+      ...stand,
+      position: turnPoint(stand.position, centre, delta),
+      facing: turnedFacing(stand.facing, delta),
+    }));
+  }
+  const facing = turnedFacing(first.facing, delta);
+  const anchor = turnPoint(first.position, centre, delta);
+  const slots = slotCentres(anchor, facing, first.base, unit.formation.files, members.length);
+  return members.map((stand, i) => ({ ...stand, facing, position: slots[i] ?? anchor }));
 }
 
 const SPOT_GRID_MM = 5;
