@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { canRedo as historyCanRedo, canUndo as historyCanUndo } from "@wargaming/core/history.ts";
+import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { useCallback, useSyncExternalStore } from "react";
@@ -55,4 +56,10 @@ export function useHistory(store: GameStore): HistoryControls {
 /** Whether the game has at least one unit. */
 export function useHasUnits(store: GameStore): boolean {
   return useSyncExternalStore(store.subscribe, () => store.getState().units.length > 0);
+}
+
+// req: dice.result, dice.log
+/** The game's rolls, oldest first; stable while no roll is added or removed. */
+export function useRolls(store: GameStore): readonly Roll[] {
+  return useSyncExternalStore(store.subscribe, () => store.getState().rolls);
 }
