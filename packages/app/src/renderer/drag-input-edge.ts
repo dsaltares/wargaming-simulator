@@ -52,7 +52,9 @@ type Modifiers = { shift: boolean; alt: boolean };
 
 type DragController = {
   press(point: ScreenPoint, modifiers: Modifiers): boolean;
-  move(point: ScreenPoint | null): void;
+  move(point: ScreenPoint | null, shift: boolean): void;
+  /** Shift pressed or released without the pointer moving. */
+  shift(held: boolean): void;
   release(): void;
   cancel(): void;
   frame(): void;
@@ -160,6 +162,16 @@ function swapCandidate(picker: Picker, state: DragState, at: ScreenPoint): Entit
     : null;
 }
 
+// req: drag.move
+/** The press on the stand at a screen point, or null over empty table. */
+function pressEvent(picker: Picker, point: ScreenPoint, modifiers: Modifiers): DragEvent | null {
+  const standId = picker.standAt(point);
+  const grabbed = standId === null ? null : picker.tableAt(point);
+  return standId === null || grabbed === null
+    ? null
+    : { type: "press", standId, point: grabbed, ...modifiers };
+}
+
 // req: drag.ghost, drag.swap
 /** Publishes a drag step: the drag state, the swap target, and the selection change to apply. */
 function publish({ dragStore, hover, selection }: ControllerOptions, result: DragResult) {
@@ -177,19 +189,22 @@ function createDragController(options: ControllerOptions): DragController {
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
+  // req: drag.straight
+  let shift = false;
   // Stepping back from a taken end can be costly: moves only mark the preview stale, and it
   // runs once per frame (and once more on release, to end where the pointer last was).
   let stale = false;
 
-  const setCursor = (cursor: Cursor) => {
-    canvas.style.cursor = cursor;
-  };
   // req: measure.exclusive
   // In measure mode the cursor belongs to the measure edge.
   const hover = () => {
     if (enabled()) {
-      setCursor(hoverCursor(picker, pointer));
+      canvas.style.cursor = hoverCursor(picker, pointer);
     }
+  };
+  const markStale = () => {
+    stale = true;
+    invalidate();
   };
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
@@ -203,7 +218,7 @@ function createDragController(options: ControllerOptions): DragController {
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && pointer !== null && point !== null) {
       const hoverStandId = swapCandidate(picker, state, pointer);
-      reduce({ type: "move", point, shift: false, hoverStandId });
+      reduce({ type: "move", point, shift, hoverStandId });
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }
@@ -228,26 +243,27 @@ function createDragController(options: ControllerOptions): DragController {
   return {
     press(point, modifiers) {
       pointer = point;
-      const standId = picker.standAt(point);
-      const grabbed = standId === null ? null : picker.tableAt(point);
-      if (standId === null || grabbed === null) {
+      const event = pressEvent(picker, point, modifiers);
+      if (event === null || reduce(event).state.kind !== "dragging") {
         return false;
       }
-      reduce({ type: "press", standId, point: grabbed, ...modifiers });
-      if (state.kind !== "dragging") {
-        return false;
-      }
-      setCursor("grabbing");
+      canvas.style.cursor = "grabbing" satisfies Cursor;
       return true;
     },
-    move(point) {
+    move(point, held) {
       pointer = point;
+      shift = held;
       if (state.kind !== "dragging") {
         hover();
       } else {
-        stale = true;
-        invalidate();
+        markStale();
       }
+    },
+    shift(held) {
+      if (held !== shift && state.kind === "dragging") {
+        markStale();
+      }
+      shift = held;
     },
     release: () => end({ type: "release" }),
     cancel: () => end({ type: "cancel" }),
@@ -298,17 +314,21 @@ function release(gestures: Gestures) {
   gestures.drag.release();
 }
 
-// req: drag.cancel, rotate.drag
+// req: drag.cancel, drag.straight, rotate.drag
 function listenToKeys({ drag, rotate }: Gestures): Remove[] {
+  const shift = (held: boolean) => {
+    rotate.shift(held);
+    drag.shift(held);
+  };
   return [
     listenOnWindow("keydown", (event) => {
       if (event.key === "Escape") {
         rotate.cancel();
         drag.cancel();
       }
-      rotate.shift(event.shiftKey);
+      shift(event.shiftKey);
     }),
-    listenOnWindow("keyup", (event) => rotate.shift(event.shiftKey)),
+    listenOnWindow("keyup", (event) => shift(event.shiftKey)),
   ];
 }
 
@@ -341,7 +361,7 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures): Remove[] {
     if (rotate.busy()) {
       rotate.move(point, shift);
     } else {
-      drag.move(point);
+      drag.move(point, shift);
     }
   };
   return [

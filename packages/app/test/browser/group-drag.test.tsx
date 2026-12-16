@@ -184,7 +184,7 @@ describe("dragging the selection", () => {
     await click(B);
 
     await userEvent.keyboard("{Shift>}");
-    await grab(A, { x: 100, y: 100 });
+    await grab(A, { x: 0, y: 100 });
     await release();
     await userEvent.keyboard("{/Shift}");
 
@@ -192,8 +192,8 @@ describe("dragging the selection", () => {
     expect(applied).toHaveLength(1);
     const [command] = applied;
     expect(command?.type === "units.move" && command.args.unitIds).toEqual([unitOf(B), unitOf(A)]);
-    expect(offBy(standAt(A), { x: 100, y: 100 })).toBeLessThanOrEqual(2);
-    expect(offBy(standAt(B), { x: -100, y: 100 })).toBeLessThanOrEqual(2);
+    expect(offBy(standAt(A), { x: 0, y: 100 })).toBeLessThanOrEqual(2);
+    expect(offBy(standAt(B), { x: -200, y: 100 })).toBeLessThanOrEqual(2);
   });
 
   it("[drag.clamp#group] a group dragged past the east edge stops together", async () => {

@@ -326,7 +326,7 @@ describe("dragging the selection", () => {
   it("[drag.move#shift-adds] Shift-dragging an unselected stand adds it to the group", () => {
     const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B), [
       grab(A, 0, 0, true),
-      move(100, 100),
+      move(0, 100, true),
       RELEASE,
     ]);
 
@@ -334,12 +334,12 @@ describe("dragging the selection", () => {
     expect(commands).toEqual([
       {
         type: "units.move",
-        args: { unitIds: unitsOf(twoStands, B, A).ids, by: { x: 100, y: 100 } },
+        args: { unitIds: unitsOf(twoStands, B, A).ids, by: { x: 0, y: 100 } },
       },
     ]);
     expect(positionsAfter(twoStands, commands)).toEqual({
-      [A]: { x: 100, y: 100 },
-      [B]: { x: -100, y: 100 },
+      [A]: { x: 0, y: 100 },
+      [B]: { x: -200, y: 100 },
     });
   });
 
