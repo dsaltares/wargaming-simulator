@@ -9,26 +9,40 @@ you merge its archive PR.
 A web app for playing miniature wargames on a 3D table, built for wargames rather than as a
 generic tabletop. You install nothing, and it's played on desktop.
 
-- **Game-agnostic core.** Tables, bases, units, measuring, markers and terrain work for any
-  game. Game systems add facilities through **data packs**: base sizes, unit types, measuring
-  conventions, movement tools and list importers. Packs for Warhammer: The Old World, Triumph!,
-  and OPR's Age of Fantasy and Grimdark Future come first; anyone can contribute others (Age of
-  Sigmar, 40k, …).
+- **Game-agnostic core.** Tables, bases, units, measuring, dice, tokens and terrain work for
+  any game. The engine implements every variation the supported games need (line-of-sight
+  models, turn structures, dice, terrain setup procedures, list formats), and **game packs**
+  are data that pick a strategy and tune it: base sizes, unit types, deployment types and mat
+  sizes, which dice, which line of sight, which turn structure, terrain setup tables, unit
+  info and which list importers. A pack holds no code, so it can be validated by a schema and
+  loaded at runtime.
+- **Game systems,** each a pack, with editions side by side where a game has them:
+  Warhammer: The Old World, Warhammer Armies Project (more than one version), Triumph!, and
+  OPR's Age of Fantasy and Grimdark Future. Others (Age of Sigmar, 40k, …) can follow.
 - **Three kinds of unit:**
   - single stands (OPR);
-  - regiments of bases in ranks and files, moved as one block (The Old World);
-  - multi-model elements (Triumph!).
+  - regiments of bases in ranks and files, moved as one block (The Old World, Warhammer
+    Armies Project);
+  - multi-model elements moved in blocks of elements in contact (Triumph!).
 - **3D from the start,** with placeholder models (bases, simple shapes) until real models are
   sourced.
-- **Multiplayer:** local first, then networked peer to peer. The server stays light: static
-  files plus signalling, one Docker container in the homelab.
+- **Online play through a light server.** A player creates a game, optionally with a
+  password, and another joins it. The server validates every command with `core`, stores the
+  command log and sends it to the players. A dropped player rejoins and catches up from the
+  log. Stored logs make every game rewatchable. Still one Docker container in the homelab,
+  now with a database volume.
 - **AI opponents last,** one per game system.
-- **Lists** are built in other apps (New Recruit, the Triumph! army builder) and imported from
-  their text exports.
+- **Lists** are built in other apps (New Recruit, Army Forge, the Triumph! army builder) and
+  imported, which spawns the army's units on the table.
 - **Closest reference:** warhall.eu, with tools to move, pivot and wheel units, remove stands,
-  and place deployment zones, objectives and terrain.
-- **Licensing:** packs carry game mechanics (base sizes, movement values), not copyrighted
-  rules text or art.
+  place deployment zones, objectives and terrain, and a battle report of screenshots and
+  casualties.
+- **Licensing:** packs in this repo carry game mechanics (base sizes, movement values), not
+  copyrighted rules text, stats or art. Special rules link to the game's online rules index,
+  and stats come from the imported list where its export carries them. **Content packs**
+  hold what can't be published (Triumph! stats, rules text to show inline). They live outside
+  this repo, in a private one, and the server loads them at runtime; the app shows their text
+  inline when one is installed and falls back to links when not.
 
 ## Now
 
@@ -42,45 +56,102 @@ generic tabletop. You install nothing, and it's played on desktop.
 ## Next: a solo sandbox
 
 Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
-possible, before regiments.
+possible, before game packs and regiment moves.
 
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
-  and loads from one.
+  and loads from one. The log is what online play, replays and battle reports build on.
+- **Selecting and moving many units.** Left-drag on empty table draws a selection box;
+  Shift+click adds and removes units. Selected units move together, each keeping its offset
+  and following the same rules as a single move.
+- **Movement feedback.** While moving, a ghost marks where the unit started and an overlay
+  shows the distance moved. Holding Shift while dragging keeps the move straight ahead along
+  the unit's facing.
+- **Dice.** Roll a pool of D6 from a dice tray and keep a roll log. Dice are 3D but use no
+  physics: the result is drawn first, and a scripted tumble lands on it, so every player and
+  every replay sees the same roll. A die is data (faces, labels, art), so packs can add their
+  own later. A roll is a command, so it goes in the log.
+- **Tokens.** Objective and status tokens from a small generic set. A token sits on the table
+  or attaches to a unit and moves with it.
+- **Terrain, placed by hand.** Place, move, turn and delete terrain pieces from a gallery:
+  woods, hills, buildings, fields, rivers, as footprints with a height. One generic theme.
+- **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
+  with their distance from the table edge shown.
 
 ## Later
 
-**Wargame movement tools**
-- Regiment moves: advance, pivot, wheel (showing the distance wheeled), reform, and remove
-  stands or models. Geometry over the formation model, so it follows units.
-- A ghost of where a unit started, and the distance it moved.
-- Markers and table setup: objectives, deployment zones, status tokens, table size presets.
-- Dice: roll pools and keep a shared log.
-- Terrain: woods, hills, buildings and rivers as footprints, then line of sight (needs
-  terrain footprints and heights first).
+**Regiment and block movement**
+- Wheeling a unit from handles at its front corners, showing the distance the outer corner
+  travels.
+- Wheeling a block of several units as one.
+- Pivot, reform, and removing casualties (stands or models).
+- Contact snapping: a moved unit snaps into contact front to front, side to side or back to
+  back with another, aligned edge to edge. Triumph! moves blocks of elements in contact; it
+  also helps charges and deployment.
 - Arcs and templates: a generic arc from a base edge may sit with measuring; game-specific
-  templates (blasts, breath weapons) come through data packs.
+  templates (blasts, breath weapons) come through packs.
 
-**Local multiplayer**
-- Two sides on one screen: ownership of units, whose turn it is, a round counter, and a
-  camera per side.
-
-**Data packs and lists**
-- A versioned pack format, validated by a schema and loaded at runtime.
-- The first packs: OPR (Age of Fantasy, including Regiments, and Grimdark Future), Triumph!,
-  The Old World.
-- List import: a generic text format, then New Recruit exports, then the Triumph! army
-  builder.
+**Game packs**
+- The pack format: its data schema, loading and validating packs at runtime, and choosing a
+  game (and edition) when creating a game. Each later engine strategy (dice, line of sight,
+  turns, terrain setup) adds the pack fields that select and tune it.
+- Content packs: loading private packs from the server's disk, layered over the public pack
+  of the same game.
+- The first packs, one change each: OPR (Age of Fantasy, including Regiments, and Grimdark
+  Future), The Old World, Warhammer Armies Project, Triumph!.
+- Sides: who owns which units, and the army each side brings.
+- Deployment types per game, each with its mat size and its deployment aids placed for you:
+  The Old World's pitched battle, close encounter and the rest, Triumph!'s, OPR's.
+- Dice per game: The Old World and Warhammer Armies Project add D3, the Scatter die and the
+  Artillery die; Triumph! uses D6 only.
 - How to contribute a pack.
 
-**Networked multiplayer**
-- P2P over WebRTC, with one peer as host. Players join through a link or code.
-- A light server for signalling (with TURN only if NAT traversal needs it), deployed to the
-  homelab.
-- Reconnecting and catching up from the command log; spectators.
+**List import** (one change per source)
+- Army Forge (OPR), New Recruit (The Old World, Warhammer Armies Project), the Triumph! army
+  builder. Importing a list spawns every unit on its side, with the right bases and
+  formation, ready to deploy.
+
+**Unit info**
+- Clicking a unit shows its stats and special rules. A rule's text shows inline when a
+  content pack has it, and otherwise links to the game's rules index (The Old World and
+  Warhammer Armies Project have online ones). Stats come from the imported list, or from a
+  content pack for Triumph!.
+
+**Online play**
+- Creating a game, optionally with a password, and joining it from a lobby or a link.
+- The server keeps each game's command log, validates every command with `core` and sends
+  it to the players. Dice are rolled on the server.
+- A dropped player rejoins and catches up from the log. Spectators.
+- A load test of the homelab container (simulated games over WebSockets) that states how
+  many concurrent games it holds, so the limit is measured, not guessed.
+
+**Turns and battle reports**
+- Turn tracking per game: rounds and player turns (The Old World, Triumph!) or alternating
+  activations (OPR), from the pack.
+- A screenshot of the table at the end of each turn.
+- A battle report: the turn-by-turn screenshots and, at the end, which units of each imported
+  list were destroyed.
+
+**Replays**
+- The list of a player's past games on the server.
+- Rewatching a game command by command, or jumping turn by turn.
+
+**Line of sight**
+- Selecting a unit shows what it can see. The core offers line-of-sight models (an arc from
+  the front edge, blocking by unit and terrain footprints, blocking by height), and each pack
+  picks and tunes one.
+
+**More terrain**
+- More themes for the gallery: fields and farms, mountains, elven and other fantasy
+  structures, real-world historical buildings.
+- Terrain setup procedures: the engine runs a table-driven procedure (dice rolls against
+  tables, piece sizes, placement zones) that a pack fills in. Triumph! comes first: from the
+  two armies' home topographies and the dice rolls, it picks the terrain and places pieces of
+  the right size in the right places.
 
 **Polish**
 - Placeholder models, then sourced ones (CC0 packs, user uploads).
-- Scenarios and missions, and replays from the command log.
+- Thematic tokens per game.
+- Scenarios and missions: objectives and special rules placed with the deployment.
 
 **AI**
 - A bot is just a player that issues commands.
