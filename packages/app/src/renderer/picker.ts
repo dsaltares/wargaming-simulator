@@ -8,10 +8,12 @@ import {
   Sphere,
   Vector2,
   Vector3,
+  Vector4,
 } from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "#/logic/camera-input.ts";
 import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { STAND_PREFIX } from "./stand-mesh.tsx";
+import { toThree } from "./three-mapping.ts";
 
 const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -31,11 +33,12 @@ function standObjects(scene: Scene, except: EntityId | undefined): Object3D[] {
   );
 }
 
-// req: drag.move, drag.cursor, rotate.drag, measure.ruler
+// req: drag.move, drag.cursor, rotate.drag, measure.ruler, select.box
 export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const hit = new Vector3();
+  const clip = new Vector4();
   const handleSphere = new Sphere(new Vector3(), HANDLE_HIT_RADIUS);
   const aim = (point: ScreenPoint) => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -63,6 +66,22 @@ export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: S
       aim(point);
       const found = raycaster.ray.intersectPlane(TABLE_PLANE, hit);
       return found === null ? null : { x: found.x, y: -found.z };
+    },
+    /** The screen point showing a table point, or null when it is behind the camera. */
+    screenAt(point: TablePoint): ScreenPoint | null {
+      camera.updateMatrixWorld();
+      clip
+        .set(...toThree(point), 1)
+        .applyMatrix4(camera.matrixWorldInverse)
+        .applyMatrix4(camera.projectionMatrix);
+      if (clip.w <= 0) {
+        return null;
+      }
+      const { width, height } = canvas.getBoundingClientRect();
+      return {
+        x: ((clip.x / clip.w + 1) / 2) * width,
+        y: ((1 - clip.y / clip.w) / 2) * height,
+      };
     },
   };
 }

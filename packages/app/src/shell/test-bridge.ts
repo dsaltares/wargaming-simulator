@@ -11,6 +11,7 @@ import type { DragStore } from "#/renderer/drag-store.ts";
 import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
+import { getDrawnSelectionBox, type SelectionBoxCorners } from "#/renderer/selection-box.tsx";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import type { AppStore } from "./app-store.ts";
 
@@ -38,6 +39,8 @@ export type TestBridge = {
   getHistory(): BridgeHistory;
   /** What the drag in progress shows: its ghosts and move line; null when it shows none. */
   getMoveFeedback(): MoveFeedback | null;
+  /** The selection box shown: its pressed corner and the pointer, in CSS px from the canvas. */
+  getSelectionBox(): SelectionBoxCorners | null;
 };
 
 export type BridgeHistory = { commands: Command[]; step: number; saved: number | null };
@@ -91,6 +94,8 @@ export function installTestBridge({
     getHistory: () => bridgeHistory(store),
     // req: drag.ghost, drag.distance
     getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
+    // req: select.box
+    getSelectionBox: getDrawnSelectionBox,
   };
   window.__wargaming = bridge;
   return () => {

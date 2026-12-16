@@ -21,6 +21,7 @@ import { attachMoveLabel, MoveLabel } from "./move-label.tsx";
 import { RotateHandle } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
+import { SelectionBox } from "./selection-box.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
@@ -63,6 +64,7 @@ type SceneProps = {
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
   moveLabelRef: RefObject<HTMLDivElement | null>;
+  selectionBoxRef: RefObject<HTMLDivElement | null>;
   keys: GameKeysContext;
 };
 
@@ -75,7 +77,7 @@ type GameKeysContext = {
 
 type TableViewProps = Omit<
   SceneProps,
-  "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef" | "keys"
+  "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef" | "selectionBoxRef" | "keys"
 > &
   FileShortcuts & {
     units: UnitsStore;
@@ -121,6 +123,7 @@ function useInputEdges({
   measure,
   drag,
   hover,
+  selectionBoxRef,
   keys,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
@@ -151,6 +154,7 @@ function useInputEdges({
       dragStore: drag,
       invalidate,
       enabled,
+      selectionBox: () => selectionBoxRef.current,
     });
     dragBusy = dragEdge.busy;
     const unsubscribeMeasure = measure.subscribe(dragEdge.refresh);
@@ -182,6 +186,7 @@ function useInputEdges({
     measure,
     drag,
     hover,
+    selectionBoxRef,
     keys,
   ]);
   return edges;
@@ -245,6 +250,7 @@ export function TableView({ units, platform, onSave, onLoad, ...props }: TableVi
   const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), files }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
+  const selectionBoxRef = useRef<HTMLDivElement>(null);
   const [hover] = useState(createHoverStore);
   // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
   // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
@@ -263,8 +269,10 @@ export function TableView({ units, platform, onSave, onLoad, ...props }: TableVi
           labelRef={labelRef}
           unitLabelRef={unitLabelRef}
           moveLabelRef={moveLabelRef}
+          selectionBoxRef={selectionBoxRef}
         />
       </Canvas>
+      <SelectionBox boxRef={selectionBoxRef} />
       <UnitLabel labelRef={unitLabelRef} />
       <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
       <MoveLabel drag={props.drag} store={props.store} units={units} labelRef={moveLabelRef} />

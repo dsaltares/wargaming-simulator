@@ -150,7 +150,7 @@ describe("dragging a stand", () => {
     expect(applied).toBe(1);
   });
 
-  it("[drag.empty-table#noop] a left-drag on empty table moves neither the camera nor a stand", async () => {
+  it("[drag.empty-table#noop] a left-drag on empty table moves nothing: no command, no camera change", async () => {
     const start = over({ x: -500, y: 300 });
     expect(tablePointAt(view, start)?.x).toBeCloseTo(-500, 0);
     const before = camera.getParams();
