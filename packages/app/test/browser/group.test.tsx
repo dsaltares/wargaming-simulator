@@ -1,0 +1,162 @@
+import type { Base } from "@wargaming/core/model/base.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWith, unitOf } from "@wargaming/core/test/fixtures.ts";
+import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+import { createSelectionStore, type SelectionStore } from "#/renderer/selection-store.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { resetTheme } from "./theme-helpers.tsx";
+import { mountedCamera } from "./view-helpers.ts";
+
+const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
+const ROUND_32: Base = { shape: "round", diameter: 32 };
+const A = "stand-A-0000000000000";
+const B = "stand-B-0000000000000";
+const C = "stand-C-0000000000000";
+const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
+
+function bridge() {
+  const found = window.__wargaming;
+  if (found === undefined) {
+    throw new Error("No test bridge");
+  }
+  return found;
+}
+
+/** One-stand units named "Unit 1", "Unit 2", … holding the stands, in that order. */
+function namedUnits(...stands: ReturnType<typeof standAt>[]): GameState {
+  const game = tableWith(...stands);
+  return {
+    ...game,
+    units: game.units.map((unit, i) =>
+      unitOf(unit.id, unit.standIds, unit.formation, `Unit ${i + 1}`),
+    ),
+  };
+}
+
+const groupButton = () => page.getByRole("toolbar").getByRole("button", { name: "Group" });
+const dialog = () => page.getByRole("dialog", { name: "Group" });
+const confirm = () => dialog().getByRole("button", { name: "Group", exact: true });
+
+describe("the Group dialog", () => {
+  let store: AppStore;
+  let selection: SelectionStore;
+
+  async function show(game: GameState) {
+    await resetTheme();
+    store = createAppStore(game);
+    selection = createSelectionStore();
+    await render(<App store={store} selection={selection} />);
+    await mountedCamera();
+  }
+
+  /** Clicks the stands in turn, as the selection's click path does, with Shift after the first. */
+  function select(standIds: string[], alt = false) {
+    standIds.forEach((standId, i) => {
+      const unitId = store.getState().units.find(({ standIds: ids }) => ids.includes(standId))?.id;
+      const hit = { standId, unitId: unitId ?? "" };
+      selection.dispatch({ type: "click", hit, shift: i > 0 || alt, alt });
+    });
+  }
+
+  it("[unit.group-dialog#regiment] two units grouped in close order with 2 files make Unit 3, selected", async () => {
+    await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
+    select([A, B]);
+
+    await userEvent.click(groupButton());
+    await expect.element(dialog()).toBeVisible();
+    await expect.element(dialog().getByLabelText("Name")).toHaveValue("Unit 3");
+    await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
+    await userEvent.fill(dialog().getByLabelText("Files"), "2");
+    await userEvent.click(confirm());
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(bridge().commandCount()).toBe(1);
+    expect(bridge().lastCommandType()).toBe("unit.group");
+    const { units, stands } = store.getState();
+    expect(units).toHaveLength(1);
+    const [unit] = units;
+    expect(unit).toMatchObject({ name: "Unit 3", standIds: [A, B] });
+    expect(unit?.id).toMatch(NEW_ID);
+    expect(stands.find(({ id }) => id === B)?.position).toEqual({ x: 25, y: 0 });
+    expect(bridge().getSelection()).toEqual({ kind: "units", ids: [unit?.id] });
+  });
+
+  it("[unit.group-dialog#disabled] Group is disabled with a new game's unit selected", async () => {
+    await show(createNewGame());
+    const [unit] = store.getState().units;
+    selection.dispatch({ type: "added", unitId: unit?.id ?? "" });
+    await expect.element(groupButton()).toBeDisabled();
+  });
+
+  it("Group is disabled with nothing selected and in measure mode, enabled for two stands", async () => {
+    await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
+    await expect.element(groupButton()).toBeDisabled();
+
+    select([A, B]);
+    await expect.element(groupButton()).toBeEnabled();
+
+    await userEvent.click(page.getByRole("button", { name: "Ruler" }));
+    await expect.element(groupButton()).toBeDisabled();
+  });
+
+  it("sits after Add unit", async () => {
+    await show(createNewGame());
+    const rect = (name: string) =>
+      page
+        .getByRole("toolbar")
+        .getByRole("button", { name, exact: true })
+        .element()
+        .getBoundingClientRect();
+    expect(rect("Add unit").right).toBeLessThanOrEqual(rect("Group").left);
+    expect(rect("Group").right).toBeLessThanOrEqual(rect("Delete").left);
+  });
+
+  it("Cancel, then Escape, group nothing", async () => {
+    await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
+    select([A, B]);
+
+    await userEvent.click(groupButton());
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    await userEvent.click(groupButton());
+    await expect.element(dialog()).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    expect(bridge().commandCount()).toBe(0);
+    expect(store.getState().units).toHaveLength(2);
+  });
+
+  it("[unit.group-order#stands] stands Alt+Shift-selected C, A, B are grouped as [C, A, B]", async () => {
+    await show(
+      namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100), standAt(C, SQUARE_25, 200)),
+    );
+    select([C, A, B], true);
+
+    await userEvent.click(groupButton());
+    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
+    await userEvent.click(confirm());
+
+    expect(bridge().lastCommandType()).toBe("unit.group");
+    expect(store.getState().units.at(-1)?.standIds).toEqual([C, A, B]);
+  });
+
+  it("[unit.mixed-bases#group] mixed bases disable Close order, choose Skirmish and say why", async () => {
+    await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, ROUND_32, 100)));
+    select([A, B]);
+
+    await userEvent.click(groupButton());
+
+    await expect.element(dialog().getByRole("radio", { name: "Close order" })).toBeDisabled();
+    await expect.element(dialog().getByRole("radio", { name: "Skirmish" })).toBeChecked();
+    await expect
+      .element(dialog().getByText("Close order needs every stand on the same base."))
+      .toBeVisible();
+    await userEvent.keyboard("{Escape}");
+  });
+});

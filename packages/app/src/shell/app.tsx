@@ -14,13 +14,14 @@ import {
   followGame,
   type SelectionStore,
 } from "#/renderer/selection-store.ts";
-import { useHasSelection } from "#/renderer/selection-store-hooks.ts";
+import { useHasSelection, useSelectedStandCount } from "#/renderer/selection-store-hooks.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
+import { groupSelected, selectedStands } from "./group-selected.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
 
@@ -56,12 +57,14 @@ function WebglMissing() {
 }
 
 // req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
+// req: unit.group-dialog
 // req: measure.exclusive
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
+  const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -69,6 +72,14 @@ function Workspace({ store, camera, selection, units, measure }: WorkspaceProps)
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
           if (!addUnitAtFocus({ store, camera, selection }, unit)) {
+            toast(NO_ROOM_MESSAGE);
+          }
+        }}
+        canGroup={canGroup}
+        selectedStands={() => selectedStands({ store, selection })}
+        onGroup={(group) => {
+          const result = groupSelected({ store, selection }, group);
+          if (!result.ok && result.error.code === "no-room") {
             toast(NO_ROOM_MESSAGE);
           }
         }}

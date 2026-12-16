@@ -49,7 +49,11 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
 }
 
 // req: select.click
-/** The stands a selection covers: every stand of each selected unit, or the selected stands. */
+// req: unit.group-order
+/**
+ * The stands a selection covers, in selection order: every stand of each selected unit, in its
+ * own order, or the selected stands.
+ */
 export function selectedStandIds(selection: Selection, state: GameState): EntityId[] {
   if (selection.kind === "stands") {
     return [...selection.ids];

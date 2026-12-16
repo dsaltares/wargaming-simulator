@@ -1,9 +1,11 @@
+import type { Stand } from "@wargaming/core/model/game-state.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
-import type { UnitSpec } from "#/logic/unit-form.ts";
+import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
+import { GroupDialog } from "./group-dialog.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
 
@@ -14,6 +16,12 @@ type ToolbarProps = {
   defaultUnitName: () => string;
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
+  /** Whether the selection covers at least two stands outside measure mode. */
+  canGroup: boolean;
+  /** The stands the selection covers, in selection order. */
+  selectedStands: () => readonly Stand[];
+  /** Groups the selected stands into the unit the "Group" dialog describes. */
+  onGroup: (group: GroupSpec) => void;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -31,13 +39,16 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "range", label: "Range" },
 ];
 
-// req: shell.toolbar, camera.reset, unit.add-dialog, delete.selected, measure.mode, measure.units
+// req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 /** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
     onResetView,
     defaultUnitName,
     onAddUnit,
+    canGroup,
+    selectedStands,
+    onGroup,
     canDelete,
     onDelete,
     tool,
@@ -52,6 +63,13 @@ export function Toolbar(props: ToolbarProps) {
       className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
       <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
+      <GroupDialog
+        enabled={canGroup}
+        defaultName={defaultUnitName}
+        selectedStands={selectedStands}
+        units={currentUnits}
+        onGroup={onGroup}
+      />
       <Button variant="ghost" size="sm" disabled={!canDelete} onClick={onDelete}>
         Delete
       </Button>
