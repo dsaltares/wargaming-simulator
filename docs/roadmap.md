@@ -46,12 +46,9 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Regiment composition** (`regiment-composition`). Rearrange stands inside a close-order
-  unit by Alt-dragging one onto another to swap them. Mixed bases in close order: a base that
-  is a whole multiple of the slot size takes a block of slots, first fit in unit order, and a
-  smaller base sits centred in one slot. Slot size comes from the most common base. Feedback
-  from units and formations: switching to skirmish re-lays the unit in staggered rows, and a
-  new skirmish unit's rows have a chosen number of files.
+- **Movement feedback** (`movement-feedback`). While moving, a ghost marks where the unit
+  started and a line and label show the distance moved. Holding Shift while dragging keeps the
+  move straight ahead or back along the grabbed unit's facing.
 
 ## Next: a solo sandbox
 
@@ -63,9 +60,6 @@ without them.
   and loads from one. The log is what online play, replays and battle reports build on.
 - **Box select.** Left-drag on empty table draws a selection box. (Shift+click and moving
   every selected unit as one group already exist.)
-- **Movement feedback.** While moving, a ghost marks where the unit started and an overlay
-  shows the distance moved. Holding Shift while dragging keeps the move straight ahead along
-  the unit's facing.
 - **Wheeling.** Wheel a unit from handles at its front corners, showing the distance the
   outer corner travels.
 - **Block moves.** Wheel a block of several units as one.
@@ -164,3 +158,4 @@ without them.
 - Stands on the table (`stands-on-the-table`, #41)
 - Measuring: ruler, range ring and units (`measuring`, #78)
 - Units and formations (`units-and-formations`, #96)
+- Regiment composition (`regiment-composition`, #127)
