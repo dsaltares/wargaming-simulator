@@ -3,7 +3,7 @@ import type { Object3D } from "three";
 import { type DiePose, restPose } from "#/logic/dice-tray.ts";
 import { DICE_GROUP_NAME, DIE_PREFIX } from "./die-mesh.tsx";
 import type { FrameEdge } from "./frame-loop.tsx";
-import { quaternionToThree, vec3ToThree } from "./three-mapping.ts";
+import { quaternionToThree, toThree } from "./three-mapping.ts";
 
 /** Where die `i` of the latest roll is drawn now, in core coordinates; undefined with no such die. */
 export type DicePoseSource = (index: number) => DiePose | undefined;
@@ -30,7 +30,7 @@ export function attachDicePoses(scene: Object3D, poses: DicePoseSource): FrameEd
       for (const die of scene.getObjectByName(DICE_GROUP_NAME)?.children ?? []) {
         const pose = poses(dieIndex(die));
         if (pose !== undefined) {
-          die.position.set(...vec3ToThree(pose.position));
+          die.position.set(...toThree(pose.position, pose.position.z));
           die.quaternion.set(...quaternionToThree(pose.rotation));
         }
       }

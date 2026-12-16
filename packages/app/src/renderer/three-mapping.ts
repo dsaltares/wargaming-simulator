@@ -23,11 +23,6 @@ export function applyPose(camera: Camera, pose: CameraPose): void {
 }
 
 // req: dice.tray
-/** A core point (z up) as Three coordinates. */
-export function vec3ToThree({ x, y, z }: Vec3): [x: number, y: number, z: number] {
-  return [x, z, -y];
-}
-
 export function vec3FromThree({ x, y, z }: Vec3): Vec3 {
   return { x, y: -z, z: y };
 }
