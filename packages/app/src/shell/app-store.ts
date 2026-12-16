@@ -33,6 +33,12 @@ export function createAppStore(initial: GameState): AppStore {
       call();
     }
   };
+  const notifyIf = (moved: boolean) => {
+    if (moved) {
+      notifyChanged();
+    }
+    return moved;
+  };
   return {
     getState: () => game.getState(),
     dispatch(command) {
@@ -44,6 +50,17 @@ export function createAppStore(initial: GameState): AppStore {
         }
       }
       return result;
+    },
+    undo: () => notifyIf(game.undo()),
+    redo: () => notifyIf(game.redo()),
+    getHistory: () => game.getHistory(),
+    markSaved() {
+      game.markSaved();
+      notifyChanged();
+    },
+    load(replayed) {
+      game.load(replayed);
+      notifyChanged();
     },
     subscribe: (listener) => addListener(changed, listener),
     replace(state) {
