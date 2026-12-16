@@ -10,11 +10,7 @@ export const NO_ROOM_MESSAGE = "No free space on the table for this unit.";
 export type AddUnitStores = { store: GameStore; camera: CameraStore; selection: SelectionStore };
 
 // req: unit.add-place, unit.no-room
-/**
- * Adds the unit with its layout centred on the camera's focus, or moved aside as
- * `state.placement` says, and selects it alone. Returns false, applying nothing, when no
- * place on the table is free.
- */
+/** Returns false, applying nothing, when the table has no room. */
 export function addUnitAtFocus(
   { store, camera, selection }: AddUnitStores,
   unit: UnitSpec,

@@ -1,4 +1,3 @@
-import type { Base } from "./base.ts";
 import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
 import {
   laidOutInCloseOrder,
@@ -176,21 +175,6 @@ function turnedStands(
 const SPOT_GRID_MM = 5;
 
 type GridOffset = { i: number; j: number };
-
-// req: add.place
-/**
- * The nearest centre, within one 5 mm grid step, at which the base lies on the table and overlaps
- * no stand: `from` first, then grid rings of growing Chebyshev radius. `null` if none is free.
- */
-export function findFreeSpot(
-  state: GameState,
-  base: Base,
-  facing: number,
-  from: Point,
-): Point | null {
-  const offset = findFreeOffset(state, [{ id: "", base, facing, position: from }]);
-  return offset === null ? null : { x: from.x + offset.x, y: from.y + offset.y };
-}
 
 // req: state.placement
 /**

@@ -85,7 +85,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `standToPoint`. Distance 0 when touching or overlapping. Only `+ − × ÷` and `Math.sqrt`,
     so it needs no determinism exception. (MEA §1)
   - `model/placement.ts`: `moveGroup` and `rotateStand` step back from a taken end to the
-    closest free one, and `findFreeSpot` searches a 5 mm grid. Commands and previews both call
+    closest free one, and `placeNewUnit` searches a 5 mm grid (`findFreeOffset`). Commands and previews both call
     these, so a preview always equals the command's result.
 
 ## App (`packages/app`)

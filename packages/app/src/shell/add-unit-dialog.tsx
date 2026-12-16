@@ -31,7 +31,7 @@ type AddUnitDialogProps = {
 };
 
 function defaultBase() {
-  const preset = BASE_PRESETS.find(({ label }) => label === DEFAULT_PRESET) ?? BASE_PRESETS[0];
+  const preset = BASE_PRESETS.find(({ label }) => label === DEFAULT_PRESET);
   if (preset === undefined) {
     throw new Error("No base presets");
   }
