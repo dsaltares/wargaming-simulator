@@ -14,7 +14,9 @@ import {
 import {
   closeOrderAllowed,
   type FormationFormFields,
+  formationFilesDefaults,
   formationFormDefaults,
+  laysOutSkirmish,
   readFormationForm,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
@@ -29,8 +31,8 @@ type FormationDialogProps = {
   /** The units Chain and Spread are typed in. */
   units: Units;
   onClose: () => void;
-  /** Called with the new formation once "Apply" closes the dialog. */
-  onApply: (unit: Unit, formation: Formation) => void;
+  /** Called with the new formation, and any `stagger`, once "Apply" closes the dialog. */
+  onApply: (unit: Unit, formation: Formation, stagger?: number) => void;
 };
 
 // req: unit.formation-dialog
@@ -43,9 +45,9 @@ export function FormationDialog({ editing, units, onClose, onApply }: FormationD
           <FormationForm
             editing={editing}
             units={units}
-            onApply={(formation) => {
+            onApply={(formation, stagger) => {
               onClose();
-              onApply(editing.unit, formation);
+              onApply(editing.unit, formation, stagger);
             }}
           />
         )}
@@ -63,10 +65,11 @@ function FormationForm({
 }: {
   editing: UnitToEdit;
   units: Units;
-  onApply: (formation: Formation) => void;
+  onApply: (formation: Formation, stagger?: number) => void;
 }) {
   const [fields, setFields] = useState(() => formationFormDefaults(unit, stands, units));
-  const { errors, formation } = readFormationForm(fields, stands, units);
+  const layoutSkirmish = laysOutSkirmish(unit);
+  const { errors, formation, stagger } = readFormationForm(fields, stands, units, layoutSkirmish);
   const props = {
     fields,
     errors,
@@ -75,7 +78,7 @@ function FormationForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (formation !== null) {
-      onApply(formation);
+      onApply(formation, stagger);
     }
   };
   return (
@@ -86,7 +89,13 @@ function FormationForm({
           How the {stands.length} stands of "{unit.name}" form up.
         </DialogDescription>
       </DialogHeader>
-      <FormationFields props={props} units={units} closeOrder={closeOrderAllowed(stands)} />
+      <FormationFields
+        props={props}
+        units={units}
+        closeOrder={closeOrderAllowed(stands)}
+        layoutSkirmish={layoutSkirmish}
+        filesDefaults={formationFilesDefaults(unit, stands)}
+      />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">

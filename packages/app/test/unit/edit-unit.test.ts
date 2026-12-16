@@ -11,12 +11,15 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  formationFilesDefaults,
   formationFormDefaults,
+  laysOutSkirmish,
   MIXED_BASES_MESSAGE,
   NAME_ERROR,
   readFormationForm,
   readRenameForm,
   unitFormationArgs,
+  withFormation,
 } from "#/logic/unit-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -105,7 +108,7 @@ describe("rename form", () => {
 });
 
 describe("formation form", () => {
-  it("[unit.formation-dialog#skirmish] a close-order regiment switched to skirmish gets chain 25 and spread 229", () => {
+  it("[unit.formation-dialog#skirmish] a close-order regiment switched to skirmish staggers in its 3 files", () => {
     const state = regimentOfSeven();
     const unit = state.units[0];
     if (unit === undefined) {
@@ -113,18 +116,46 @@ describe("formation form", () => {
     }
     const stands = state.stands;
     const fields = formationFormDefaults(unit, stands, "in");
+    const skirmish = withFormation(fields, "skirmish", formationFilesDefaults(unit, stands));
 
-    expect(fields).toEqual({ formation: "close-order", files: "3", chain: "1", spread: "9" });
-    expect(readFormationForm({ ...fields, formation: "skirmish" }, stands, "in")).toEqual({
+    expect(laysOutSkirmish(unit)).toBe(true);
+    expect(skirmish).toEqual({ formation: "skirmish", files: "3", chain: "1", spread: "9" });
+    expect(readFormationForm(skirmish, stands, "in", true)).toEqual({
       errors: {},
       formation: { type: "skirmish", chain: 25, spread: 229 },
+      stagger: 3,
     });
     expect(
-      unitFormationArgs(REGIMENT_UNIT_ID, { type: "skirmish", chain: 25, spread: 229 }),
+      unitFormationArgs(REGIMENT_UNIT_ID, { type: "skirmish", chain: 25, spread: 229 }, 3),
     ).toEqual({
       unitId: REGIMENT_UNIT_ID,
       formation: { type: "skirmish", chain: 25, spread: 229 },
+      stagger: 3,
     });
+  });
+
+  it("limits a close-order unit's skirmish Files from 1 to its stand count", () => {
+    const { stands } = regimentOfSeven();
+    const fields = { formation: "skirmish", files: "8", chain: "1", spread: "9" } as const;
+    expect(readFormationForm(fields, stands, "in", true)).toEqual({
+      errors: { files: "Enter a whole number from 1 to 7." },
+      formation: null,
+    });
+  });
+
+  it("[unit.formation-dialog#skirmish-stays] a skirmish unit's new spread sends no stagger", () => {
+    const unit = unitOf(SPEARMEN, [A, B], { type: "skirmish", chain: 25, spread: 229 });
+    const stands = [standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)];
+    const fields = { ...formationFormDefaults(unit, stands, "in"), spread: "10" };
+
+    expect(laysOutSkirmish(unit)).toBe(false);
+    expect(readFormationForm(fields, stands, "in", false)).toEqual({
+      errors: {},
+      formation: { type: "skirmish", chain: 25, spread: 254 },
+    });
+    expect(
+      unitFormationArgs(SPEARMEN, { type: "skirmish", chain: 25, spread: 254 }),
+    ).not.toHaveProperty("stagger");
   });
 
   it("starts a skirmish unit from its chain and spread in the chosen units", () => {

@@ -1,3 +1,4 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
@@ -19,8 +20,11 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { mountedCamera } from "./view-helpers.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
+const ROUND_25: Base = { shape: "round", diameter: 25 };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
+const C = "stand-C-0000000000000";
+const SKIRMISHERS = "SkirmishersXXXXXXXXXX";
 const SPEARMEN = "SpearmenXXXXXXXXXXXXX";
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 
@@ -45,6 +49,12 @@ describe("the Edit unit menu", () => {
     selection = createSelectionStore({ kind: "units", ids: selected });
     await render(<App store={store} selection={selection} />);
     await mountedCamera();
+  }
+
+  function recordCommands(): Command[] {
+    const applied: Command[] = [];
+    store.onApplied((command) => applied.push(command));
+    return applied;
   }
 
   function selectUnits(...unitIds: string[]) {
@@ -119,23 +129,69 @@ describe("the Edit unit menu", () => {
     expect(bridge().commandCount()).toBe(0);
   });
 
-  it("[unit.formation-dialog#skirmish] switches the regiment to skirmish without moving a stand", async () => {
-    const game = regimentOfSeven();
-    await show(game, [REGIMENT_UNIT_ID]);
+  it("[unit.formation-dialog#skirmish] staggers the regiment into skirmish in its 3 files", async () => {
+    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
+    const applied = recordCommands();
 
     await userEvent.click(editButton());
     await userEvent.click(menuItem("Formation…"));
     const dialog = page.getByRole("dialog", { name: "Formation" });
     await expect.element(dialog.getByRole("radio", { name: "Close order" })).toBeChecked();
-    await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
     await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
+    await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
     await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
 
     await expect.element(dialog).not.toBeInTheDocument();
-    expect(bridge().commandCount()).toBe(1);
-    expect(bridge().lastCommandType()).toBe("unit.formation");
+    expect(applied).toEqual([
+      {
+        type: "unit.formation",
+        args: {
+          unitId: REGIMENT_UNIT_ID,
+          formation: { type: "skirmish", chain: 25, spread: 229 },
+          stagger: 3,
+        },
+      },
+    ]);
     const { units, stands } = store.getState();
     expect(units[0]?.formation).toEqual({ type: "skirmish", chain: 25, spread: 229 });
+    expect(stands.map(({ position, facing }) => ({ ...position, facing }))).toEqual(
+      [
+        [-12, -7],
+        [25, -7],
+        [62, -7],
+        [-30, -39],
+        [7, -39],
+        [44, -39],
+        [81, -39],
+      ].map(([x, y]) => ({ x, y, facing: 0 })),
+    );
+  });
+
+  it("[unit.formation-dialog#skirmish-stays] changes a skirmish unit's spread without moving a stand", async () => {
+    const game = tableWithUnits({
+      unit: unitOf(SKIRMISHERS, [A, B, C], { type: "skirmish", chain: 25, spread: 229 }),
+      stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 40), standAt(C, ROUND_25, 80)],
+    });
+    await show(game, [SKIRMISHERS]);
+    const applied = recordCommands();
+
+    await userEvent.click(editButton());
+    await userEvent.click(menuItem("Formation…"));
+    const dialog = page.getByRole("dialog", { name: "Formation" });
+    await expect.element(dialog.getByLabelText("Spread")).toBeVisible();
+    await expect.element(dialog.getByLabelText("Files")).not.toBeInTheDocument();
+    await userEvent.fill(dialog.getByLabelText("Spread"), "10");
+    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(applied).toEqual([
+      {
+        type: "unit.formation",
+        args: { unitId: SKIRMISHERS, formation: { type: "skirmish", chain: 25, spread: 254 } },
+      },
+    ]);
+    const { units, stands } = store.getState();
+    expect(units[0]?.formation).toEqual({ type: "skirmish", chain: 25, spread: 254 });
     expect(stands).toEqual(game.stands);
   });
 
