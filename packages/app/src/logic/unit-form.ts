@@ -1,0 +1,300 @@
+import type { UnitAdd } from "@wargaming/core/commands/unit-add.ts";
+import type { Base } from "@wargaming/core/model/base.ts";
+import { roundMm } from "@wargaming/core/model/clamp.ts";
+import { slotCentres, unitCentre } from "@wargaming/core/model/formation.ts";
+import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Formation } from "@wargaming/core/model/unit.ts";
+import { add, scale, sub } from "@wargaming/core/model/vector.ts";
+import { toWholeMm, type Units } from "./units.ts";
+
+export type CustomShape = Base["shape"];
+export type FormationType = Formation["type"];
+
+/** A unit form's fields as typed. `base` is a preset's base, or "custom" for the sizes. */
+export type UnitFormFields = {
+  name: string;
+  base: Base | "custom";
+  shape: CustomShape;
+  width: string;
+  depth: string;
+  diameter: string;
+  stands: string;
+  formation: FormationType;
+  files: string;
+  chain: string;
+  spread: string;
+};
+
+export type UnitFormField = keyof UnitFormFields;
+export type UnitFormErrors = Partial<Record<UnitFormField, string>>;
+
+/** A unit the form describes, in whole mm. */
+export type UnitSpec = { name: string; base: Base; count: number; formation: Formation };
+
+export type UnitFormResult = { errors: UnitFormErrors; unit: UnitSpec | null };
+
+export const NAME_ERROR = "Enter a name of 1 to 40 characters.";
+export const SIZE_ERROR = "Enter a whole number from 1 to 300.";
+export const STANDS_ERROR = "Enter a whole number from 1 to 100.";
+export const SPREAD_BELOW_CHAIN_ERROR = "Spread must be at least the chain distance.";
+
+const MAX_NAME_LENGTH = 40;
+const MAX_SIZE_MM = 300;
+const MAX_STANDS = 100;
+const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
+const MIN_DISTANCE = 0.1;
+const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
+  in: { chain: "1", spread: "9" },
+  cm: { chain: "2.5", spread: "22.9" },
+};
+
+// req: unit.add-dialog
+// req: unit.formation-fields
+/** The "Add unit" fields before anything is typed. */
+export function unitFormDefaults(name: string, base: Base, units: Units): UnitFormFields {
+  return {
+    name,
+    base,
+    shape: "rect",
+    width: "25",
+    depth: "25",
+    diameter: "25",
+    stands: "10",
+    formation: "close-order",
+    files: "5",
+    ...DEFAULT_COHERENCY[units],
+  };
+}
+
+// req: unit.form-validation
+export function nameError(name: string): string | undefined {
+  const trimmed = name.trim();
+  return trimmed.length >= 1 && trimmed.length <= MAX_NAME_LENGTH ? undefined : NAME_ERROR;
+}
+
+// req: unit.form-validation
+export function sizeError(text: string): string | undefined {
+  return wholeNumberIn(text, MAX_SIZE_MM) === undefined ? SIZE_ERROR : undefined;
+}
+
+// req: unit.form-validation
+export function standsError(text: string): string | undefined {
+  return wholeNumberIn(text, MAX_STANDS) === undefined ? STANDS_ERROR : undefined;
+}
+
+// req: unit.form-validation
+/** Files must be from 1 to the stand count; unchecked while Stands is invalid. */
+export function filesError(files: string, stands: string): string | undefined {
+  const count = wholeNumberIn(stands, MAX_STANDS);
+  if (count === undefined || wholeNumberIn(files, count) !== undefined) {
+    return undefined;
+  }
+  return `Enter a whole number from 1 to ${count}.`;
+}
+
+// req: unit.coherency-validation
+export function distanceError(text: string, units: Units): string | undefined {
+  return distanceIn(text, units) === undefined
+    ? `Enter a distance from ${MIN_DISTANCE} to ${MAX_DISTANCE[units]} ${units}.`
+    : undefined;
+}
+
+// req: unit.coherency-validation
+/** The errors of Chain and Spread, in the chosen measuring units. */
+export function coherencyErrors(chain: string, spread: string, units: Units): UnitFormErrors {
+  const errors: UnitFormErrors = {
+    chain: distanceError(chain, units),
+    spread: distanceError(spread, units),
+  };
+  const chainValue = distanceIn(chain, units);
+  const spreadValue = distanceIn(spread, units);
+  if (chainValue !== undefined && spreadValue !== undefined && spreadValue < chainValue) {
+    errors.spread = SPREAD_BELOW_CHAIN_ERROR;
+  }
+  return withoutUndefined(errors);
+}
+
+// req: unit.form-validation
+/** The form's field errors, and the unit it describes when there are none. */
+export function readUnitForm(fields: UnitFormFields, units: Units): UnitFormResult {
+  const errors = withoutUndefined({
+    name: nameError(fields.name),
+    ...baseErrors(fields),
+    stands: standsError(fields.stands),
+    ...formationErrors(fields, units),
+  });
+  if (Object.keys(errors).length > 0) {
+    return { errors, unit: null };
+  }
+  return {
+    errors,
+    unit: {
+      name: fields.name.trim(),
+      base: baseOf(fields),
+      count: Number(fields.stands),
+      formation: formationOf(fields, units),
+    },
+  };
+}
+
+// req: unit.form-validation
+function baseErrors(fields: UnitFormFields): UnitFormErrors {
+  if (fields.base !== "custom") {
+    return {};
+  }
+  if (fields.shape === "round") {
+    return { diameter: sizeError(fields.diameter) };
+  }
+  return { width: sizeError(fields.width), depth: sizeError(fields.depth) };
+}
+
+// req: unit.form-validation
+function formationErrors(fields: UnitFormFields, units: Units): UnitFormErrors {
+  return fields.formation === "close-order"
+    ? { files: filesError(fields.files, fields.stands) }
+    : coherencyErrors(fields.chain, fields.spread, units);
+}
+
+function baseOf(fields: UnitFormFields): Base {
+  if (fields.base !== "custom") {
+    return fields.base;
+  }
+  return fields.shape === "round"
+    ? { shape: "round", diameter: Number(fields.diameter) }
+    : { shape: fields.shape, width: Number(fields.width), depth: Number(fields.depth) };
+}
+
+// req: unit.formation-fields
+function formationOf(fields: UnitFormFields, units: Units): Formation {
+  return fields.formation === "close-order"
+    ? { type: "close-order", files: Number(fields.files) }
+    : {
+        type: "skirmish",
+        chain: toWholeMm(Number(fields.chain), units),
+        spread: toWholeMm(Number(fields.spread), units),
+      };
+}
+
+/** The whole number from 1 to `max` that `text` holds, if it holds one. */
+function wholeNumberIn(text: string, max: number): number | undefined {
+  if (!/^[0-9]+$/.test(text)) {
+    return undefined;
+  }
+  const value = Number(text);
+  return value >= 1 && value <= max ? value : undefined;
+}
+
+/** The distance with at most one decimal, within the units' range, that `text` holds. */
+function distanceIn(text: string, units: Units): number | undefined {
+  if (!/^[0-9]+(\.[0-9])?$/.test(text)) {
+    return undefined;
+  }
+  const value = Number(text);
+  return value >= MIN_DISTANCE && value <= MAX_DISTANCE[units] ? value : undefined;
+}
+
+function withoutUndefined(errors: UnitFormErrors): UnitFormErrors {
+  return Object.fromEntries(
+    Object.entries(errors).filter(([, message]) => message !== undefined),
+  ) as UnitFormErrors;
+}
+
+// req: unit.add-place
+// req: unit.skirmish-layout
+/** The stand centres of a new unit facing 0, with the layout's centre on `centre`. */
+export function newUnitLayout(unit: UnitSpec, centre: PlanePoint): Point[] {
+  return unit.formation.type === "close-order"
+    ? closeOrderLayout(unit, unit.formation.files, centre)
+    : skirmishLayout(unit, unit.formation.chain, centre);
+}
+
+// req: unit.add-place
+// req: state.unit-centre
+function closeOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint): Point[] {
+  const origin = { x: 0, y: 0 };
+  const slots = slotCentres(origin, 0, unit.base, files, unit.count);
+  const stands: Stand[] = slots.map((position, i) => ({
+    id: String(i),
+    base: unit.base,
+    position,
+    facing: 0,
+  }));
+  const offset = unitCentre(
+    {
+      id: "layout",
+      name: unit.name,
+      formation: unit.formation,
+      standIds: stands.map(({ id }) => id),
+    },
+    stands,
+  );
+  const anchor = sub(centre, offset);
+  return slotCentres(
+    { x: roundMm(anchor.x), y: roundMm(anchor.y) },
+    0,
+    unit.base,
+    files,
+    unit.count,
+  );
+}
+
+const SKIRMISH_ROWS = [3, 4] as const;
+
+// req: unit.skirmish-layout
+function skirmishLayout(unit: UnitSpec, chain: number, centre: PlanePoint): Point[] {
+  const { width, depth } = footprintSize(unit.base);
+  const gap = Math.floor(chain / 2);
+  const pitch = width + gap;
+  const rowPitch = Math.max(depth, Math.round(((depth + gap) * Math.sqrt(3)) / 2));
+  const centres = Array.from({ length: unit.count }, (_, i) => skirmishSlot(i, pitch, rowPitch));
+  const mean = scale(
+    centres.reduce((sum, point) => add(sum, point), { x: 0, y: 0 }),
+    1 / centres.length,
+  );
+  return centres.map((point) => {
+    const placed = add(centre, sub(point, mean));
+    return { x: roundMm(placed.x), y: roundMm(placed.y) };
+  });
+}
+
+/** The i-th stand's centre, relative to the front row's first stand: rows of 3 and 4 in turn. */
+function skirmishSlot(i: number, pitch: number, rowPitch: number): PlanePoint {
+  const perPair = SKIRMISH_ROWS[0] + SKIRMISH_ROWS[1];
+  const pair = Math.floor(i / perPair);
+  const inPair = i % perPair;
+  const row = 2 * pair + (inPair < SKIRMISH_ROWS[0] ? 0 : 1);
+  const file = inPair < SKIRMISH_ROWS[0] ? inPair : inPair - SKIRMISH_ROWS[0];
+  const shift = row % 2 === 0 ? 0 : -pitch / 2;
+  return { x: shift + file * pitch, y: -row * rowPitch };
+}
+
+function footprintSize(base: Base): { width: number; depth: number } {
+  return base.shape === "round" ? { width: base.diameter, depth: base.diameter } : base;
+}
+
+// req: unit.add-place
+/** The `unit.add` args for the unit with its stands at `positions`, all facing 0. */
+export function unitAddArgs(
+  unit: UnitSpec,
+  positions: readonly Point[],
+  newId: () => EntityId,
+): UnitAdd["args"] {
+  const unitId = newId();
+  const stands = positions.map((position) => ({
+    id: newId(),
+    base: unit.base,
+    position,
+    facing: 0,
+  }));
+  return {
+    unit: {
+      id: unitId,
+      name: unit.name,
+      formation: unit.formation,
+      standIds: stands.map(({ id }) => id),
+    },
+    stands,
+  };
+}
