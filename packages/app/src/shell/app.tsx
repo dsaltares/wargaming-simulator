@@ -27,8 +27,12 @@ import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
+import { DiscardDialog } from "./discard-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
+import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
+import { type GameActionStores, newGame, requestReplace, saveGame } from "./game-actions.ts";
+import type { GameMenuProps } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -46,6 +50,8 @@ type AppProps = {
   measure?: MeasureStore;
   /** The platform name, as the browser reports it; the browser's own when omitted. */
   platform?: string;
+  /** Downloads and the clock; the browser's own when omitted. Tests pass fakes. */
+  files?: GameFiles;
 };
 
 type WorkspaceProps = {
@@ -56,6 +62,7 @@ type WorkspaceProps = {
   measure: MeasureStore;
   drag: DragStore;
   platform?: string;
+  files: GameFiles;
 };
 
 const NO_HISTORY_CONTROLS: HistoryControls = { canUndo: false, canRedo: false };
@@ -94,18 +101,51 @@ function useEditUnit(
   };
 }
 
+type GameMenuActions = {
+  game: GameMenuProps;
+  onSave: () => void;
+  /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
+  pending: (() => void) | null;
+  onDiscard: () => void;
+  onCancel: () => void;
+};
+
+// req: file.menu, file.save, file.new-game, file.unsaved
+/** What the "Game" menu and Ctrl+S do, and the discard dialog they may open. */
+function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuActions {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const askDiscard = (action: () => void) => setPending(() => action);
+  const onSave = () => saveGame(stores.store, files);
+  return {
+    game: {
+      onNewGame: () => requestReplace(stores.store, () => newGame(stores), askDiscard),
+      onSaveGame: onSave,
+      onLoadGame: () => {},
+    },
+    onSave,
+    pending,
+    onDiscard: () => {
+      setPending(null);
+      pending?.();
+    },
+    onCancel: () => setPending(null),
+  };
+}
+
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, drag, platform } = props;
+  const { store, camera, selection, units, measure, drag, platform, files } = props;
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
+  const gameMenu = useGameMenu({ store, camera, selection, measure }, files);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
+        game={gameMenu.game}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
@@ -141,8 +181,14 @@ function Workspace(props: WorkspaceProps) {
           drag={drag}
           units={units}
           platform={platform}
+          onSave={gameMenu.onSave}
         />
       </main>
+      <DiscardDialog
+        open={gameMenu.pending !== null}
+        onDiscard={gameMenu.onDiscard}
+        onCancel={gameMenu.onCancel}
+      />
       <Toaster />
     </div>
   );
@@ -177,6 +223,7 @@ export function App(props: AppProps) {
           measure={measure}
           drag={drag}
           platform={props.platform}
+          files={props.files ?? BROWSER_FILES}
         />
       ) : (
         <WebglMissing />

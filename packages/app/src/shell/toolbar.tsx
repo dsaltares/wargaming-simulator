@@ -7,11 +7,14 @@ import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
+import { GameMenu, type GameMenuProps } from "./game-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
 
 type ToolbarProps = {
+  /** What the "Game" menu's items do. */
+  game: GameMenuProps;
   /** Returns the camera to the initial overview. */
   onResetView: () => void;
   /** The name the "Add unit" dialog offers when it opens. */
@@ -48,10 +51,11 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 ];
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
-// req: unit.edit-menu, history.controls
-/** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
+// req: unit.edit-menu, history.controls, file.menu
+/** The fixed 48 px bar across the top: the game menu, stand and measure tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
+    game,
     onResetView,
     defaultUnitName,
     onAddUnit,
@@ -75,6 +79,7 @@ export function Toolbar(props: ToolbarProps) {
       aria-label="App toolbar"
       className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
+      <GameMenu {...game} />
       <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
       <GroupDialog
         enabled={canGroup}
