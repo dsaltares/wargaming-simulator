@@ -2,6 +2,7 @@ import { z } from "zod";
 import { closeOrderMisfit, unitStands } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
+import { unitMisfitAfterLeaving } from "#/model/leave-units.ts";
 import { type Formation, FormationSchema, type Unit, UnitNameSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
@@ -49,6 +50,17 @@ export function baseMisfit(state: GameState, unit: Unit): CommandResult | undefi
     closeOrderMisfit(unitStands(unit, state.stands), unit.formation.files)
     ? commandError("base-misfit", BASE_MISFIT_MESSAGE)
     : undefined;
+}
+
+// req: state.slot-span
+/** `base-misfit` if a close-order unit the stands leave would no longer fit its slots. */
+export function leavingMisfit(
+  state: GameState,
+  leaving: ReadonlySet<EntityId>,
+): CommandResult | undefined {
+  return unitMisfitAfterLeaving(state, leaving) === undefined
+    ? undefined
+    : commandError("base-misfit", BASE_MISFIT_MESSAGE);
 }
 
 export function firstDefined<T, R>(

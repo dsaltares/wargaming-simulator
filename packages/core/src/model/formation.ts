@@ -216,31 +216,33 @@ export function unitFacing(unit: Unit, stands: readonly Stand[]): number {
 // req: state.close-order
 /** The stands, in slot order, re-seated from slot 0: same facing, each at its slot's centre. */
 export function laidOutInCloseOrder(members: readonly Stand[], files: number): Stand[] {
-  const [first] = members;
-  if (first === undefined) {
-    return [];
-  }
-  const slots = closeOrderLayout(first.position, first.facing, members, files);
-  return members.map((stand, i) => ({
-    ...stand,
-    facing: first.facing,
-    position: slots[i] ?? stand.position,
-  }));
+  return relayFromSlot0(members, members, files);
 }
 
-// req: state.close-order
-/** The state with every stand of the close-order unit re-seated in its slot, from slot 0. */
-export function layoutCloseOrder(state: GameState, unit: Unit): GameState {
-  if (unit.formation.type !== "close-order") {
-    return state;
+// req: state.relayout
+/**
+ * `newOrder` laid out in close order with slot 0's centre where it was for `previousMembers`:
+ * the new first stand at its block's centre from that point, rounded, the rest from it.
+ */
+export function relayFromSlot0(
+  previousMembers: readonly Stand[],
+  newOrder: readonly Stand[],
+  files: number,
+): Stand[] {
+  const [previousFirst] = previousMembers;
+  if (previousFirst === undefined || newOrder.length === 0) {
+    return [...newOrder];
   }
-  const seated = new Map(
-    laidOutInCloseOrder(unitStands(unit, state.stands), unit.formation.files).map((stand) => [
-      stand.id,
-      stand,
-    ]),
-  );
-  return { ...state, stands: state.stands.map((stand) => seated.get(stand.id) ?? stand) };
+  const { facing } = previousFirst;
+  const axes = axesAt(facing);
+  const before = packedBlocks(previousMembers, files);
+  const origin = slotZero(previousFirst.position, axes, before.slot, before.blocks[0] as Block);
+  const after = packedBlocks(newOrder, files);
+  const first = after.blocks[0] as Block;
+  const centre = offsetFrom(origin, axes, first.across * after.slot.w, first.back * after.slot.d);
+  const firstCentre = { x: roundMm(centre.x), y: roundMm(centre.y) };
+  const slots = closeOrderLayout(firstCentre, facing, newOrder, files);
+  return newOrder.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
 }
 
 export type CloseOrderIssue =
@@ -299,19 +301,59 @@ export function closeOrderUnitHolding(state: GameState, standId: EntityId): Unit
   );
 }
 
+type Seat = { id: EntityId; slot: number; single: boolean };
+
 // req: state.refill
 /**
- * The close-order unit's `standIds` once `removedIds` leave it: survivors keep their slots, then
- * each empty slot, in order, takes the stand in the last occupied slot if that slot is later.
+ * The close-order unit's `standIds` once `removedIds` leave it: survivors keep their packed
+ * slots, then each empty slot, in order, takes the one-slot stand in the last slot held by a
+ * one-slot stand if that slot is later. Larger blocks never move. Ordered by front-left slot.
  */
-export function refill(unit: Unit, removedIds: ReadonlySet<EntityId>): EntityId[] {
-  const slots = unit.standIds.map((id) => (removedIds.has(id) ? undefined : id));
-  for (const [i, id] of slots.entries()) {
-    const last = slots.findLastIndex((occupant) => occupant !== undefined);
-    if (id === undefined && last > i) {
-      slots[i] = slots[last];
-      slots[last] = undefined;
+export function refill(
+  members: readonly Stand[],
+  files: number,
+  removedIds: ReadonlySet<EntityId>,
+): EntityId[] {
+  const { seats, taken } = survivingSeats(members, files, removedIds);
+  for (let slot = 0; ; slot++) {
+    const last = lastSingle(seats);
+    if (last === undefined || last.slot <= slot) {
+      break;
+    }
+    if (!taken.has(slot)) {
+      taken.delete(last.slot);
+      taken.add(slot);
+      last.slot = slot;
     }
   }
-  return slots.filter((id) => id !== undefined);
+  return seats.toSorted((p, q) => p.slot - q.slot).map(({ id }) => id);
+}
+
+function survivingSeats(
+  members: readonly Stand[],
+  files: number,
+  removedIds: ReadonlySet<EntityId>,
+): { seats: Seat[]; taken: Set<number> } {
+  const { blocks } = packedBlocks(members, files);
+  const seats: Seat[] = [];
+  const taken = new Set<number>();
+  for (const [i, { id }] of members.entries()) {
+    const { slot, span } = blocks[i] as Block;
+    if (!removedIds.has(id)) {
+      seats.push({ id, slot, single: span.files * span.ranks === 1 });
+      for (const index of blockSlots(slot, span, files)) {
+        taken.add(index);
+      }
+    }
+  }
+  return { seats, taken };
+}
+
+function lastSingle(seats: readonly Seat[]): Seat | undefined {
+  return seats
+    .filter(({ single }) => single)
+    .reduce<Seat | undefined>(
+      (last, seat) => (last && last.slot > seat.slot ? last : seat),
+      undefined,
+    );
 }

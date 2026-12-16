@@ -8,6 +8,7 @@ import { UnitFormationSchema } from "./unit-formation.ts";
 import { UnitGroupSchema } from "./unit-group.ts";
 import { UnitRenameSchema } from "./unit-rename.ts";
 import { UnitRotateSchema } from "./unit-rotate.ts";
+import { UnitSwapSchema } from "./unit-swap.ts";
 import { UnitUngroupSchema } from "./unit-ungroup.ts";
 import { UnitsMoveSchema } from "./units-move.ts";
 import { UnitsRemoveSchema } from "./units-remove.ts";
@@ -27,6 +28,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitRotateSchema,
   UnitGroupSchema,
   UnitFormationSchema,
+  UnitSwapSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

@@ -9,6 +9,7 @@ import * as unitFormation from "./commands/unit-formation.ts";
 import * as unitGroup from "./commands/unit-group.ts";
 import * as unitRename from "./commands/unit-rename.ts";
 import * as unitRotate from "./commands/unit-rotate.ts";
+import * as unitSwap from "./commands/unit-swap.ts";
 import * as unitUngroup from "./commands/unit-ungroup.ts";
 import * as unitsMove from "./commands/units-move.ts";
 import * as unitsRemove from "./commands/units-remove.ts";
@@ -45,5 +46,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unitGroup.apply(state, command.args);
     case "unit.formation":
       return unitFormation.apply(state, command.args);
+    case "unit.swap":
+      return unitSwap.apply(state, command.args);
   }
 }
