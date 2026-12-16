@@ -5,6 +5,7 @@ import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
   closeOrderAllowed,
+  filesRange,
   groupFormDefaults,
   MIXED_BASES_MESSAGE,
   readGroupForm,
@@ -15,6 +16,9 @@ import { groupSelected, selectedStands } from "#/shell/group-selected.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_32: Base = { shape: "round", diameter: 32 };
+const SQUARE_20: Base = { shape: "rect", width: 20, depth: 20 };
+const SQUARE_40: Base = { shape: "rect", width: 40, depth: 40 };
+const M = "stand-M-0000000000000";
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -75,7 +79,58 @@ describe("group form", () => {
       errors: { formation: MIXED_BASES_MESSAGE },
       group: null,
     });
-    expect(MIXED_BASES_MESSAGE).toBe("Close order needs every stand on the same base.");
+    expect(MIXED_BASES_MESSAGE).toBe(
+      "Close order needs bases that fill one slot or a whole block of slots.",
+    );
+  });
+
+  const monsterAndTwo = () => [
+    standAt(A, SQUARE_20, 0),
+    standAt(B, SQUARE_20, 100),
+    standAt(M, SQUARE_40, 200),
+  ];
+
+  it("[unit.files-range#monster] Files around a monster run from 2 to 4", () => {
+    const stands = monsterAndTwo();
+    const fields = groupFormDefaults("Unit 4", stands, "in");
+    const message = "Enter a whole number from 2 to 4.";
+
+    expect(filesRange(stands)).toEqual({ min: 2, max: 4 });
+    expect(readGroupForm({ ...fields, files: "1" }, stands, "in")).toEqual({
+      errors: { files: message },
+      group: null,
+    });
+    expect(readGroupForm({ ...fields, files: "5" }, stands, "in")).toEqual({
+      errors: { files: message },
+      group: null,
+    });
+    expect(readGroupForm({ ...fields, files: "4" }, stands, "in")).toEqual({
+      errors: {},
+      group: { name: "Unit 4", formation: { type: "close-order", files: 4 } },
+    });
+  });
+
+  it("[unit.files-range#monster] with one base, Files run from 1 to the number of stands", () => {
+    const stands = [0, 1, 2].map((i) => standAt(`S${i}`, SQUARE_25, i * 30));
+    expect(filesRange(stands)).toEqual({ min: 1, max: 3 });
+  });
+
+  it("[unit.files-range#monster] a default Files below the widest span is raised to it", () => {
+    const stands = [
+      standAt(A, SQUARE_20, 0),
+      standAt(M, { shape: "rect", width: 60, depth: 20 }, 100),
+    ];
+    expect(filesRange(stands)).toEqual({ min: 3, max: 4 });
+    expect(groupFormDefaults("Unit 3", stands, "in").files).toBe("3");
+  });
+
+  it("[unit.mixed-bases#fits] bases that fit default to close order in 3 files, with no message", () => {
+    const stands = monsterAndTwo();
+    const fields = groupFormDefaults("Unit 4", stands, "in");
+
+    expect(closeOrderAllowed(stands)).toBe(true);
+    expect(fields).toMatchObject({ formation: "close-order", files: "3" });
+    expect(readGroupForm(fields, stands, "in").errors).toEqual({});
   });
 
   it("builds the unit.group args with the stands in the order given", () => {
