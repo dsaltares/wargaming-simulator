@@ -1,0 +1,43 @@
+import { z } from "zod";
+import type { GameState } from "#/model/game-state.ts";
+import type { EntityId } from "#/model/ids.ts";
+import { UnitNameSchema } from "#/model/unit.ts";
+import { type CommandResult, commandError } from "./command-result.ts";
+
+// req: state.command-errors
+/** `duplicate-id` for the first new ID already in the state or repeated among `ids`. */
+export function repeatedId(state: GameState, ids: readonly EntityId[]): CommandResult | undefined {
+  const seen = new Set([...state.stands, ...state.units].map(({ id }) => id));
+  for (const id of ids) {
+    if (seen.has(id)) {
+      return commandError("duplicate-id", `The ID ${id} is already in use`);
+    }
+    seen.add(id);
+  }
+  return undefined;
+}
+
+// req: state.unit-shape
+// A command built in code skips the schema (state.integers), so apply checks the name.
+export function nameError(name: string): CommandResult | undefined {
+  const parsed = UnitNameSchema.safeParse(name);
+  return parsed.success
+    ? undefined
+    : commandError(
+        "invalid-name",
+        `A name is 1 to 40 characters with no space at either end: ${z.prettifyError(parsed.error)}`,
+      );
+}
+
+export function firstDefined<T, R>(
+  items: readonly T[],
+  check: (item: T) => R | undefined,
+): R | undefined {
+  for (const item of items) {
+    const result = check(item);
+    if (result !== undefined) {
+      return result;
+    }
+  }
+  return undefined;
+}

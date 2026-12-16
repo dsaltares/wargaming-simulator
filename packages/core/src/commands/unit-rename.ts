@@ -3,6 +3,7 @@ import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { UnitNameSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
+import { nameError } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Rename a unit. */
@@ -29,16 +30,4 @@ export function apply(state: GameState, args: UnitRename["args"]): CommandResult
       units: state.units.map((unit) => (unit.id === unitId ? { ...unit, name } : unit)),
     },
   };
-}
-
-// req: state.unit-shape
-// A command built in code skips the schema (state.integers), so apply checks the name.
-export function nameError(name: string): CommandResult | undefined {
-  const parsed = UnitNameSchema.safeParse(name);
-  return parsed.success
-    ? undefined
-    : commandError(
-        "invalid-name",
-        `A name is 1 to 40 characters with no space at either end: ${z.prettifyError(parsed.error)}`,
-      );
 }

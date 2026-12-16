@@ -6,7 +6,6 @@ import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import {
-  LONE_SKIRMISH,
   NEW_GAME_STAND_ID,
   NEW_GAME_UNIT_ID,
   newGame,
@@ -148,7 +147,7 @@ describe("unit.ungroup", () => {
     expect(s1.units.map(({ id }) => id)).toEqual([LONER, ONE, TWO]);
     expect(s1.units[0]).toBe(s0.units[0]);
     expect(s1.units[1]?.formation).toEqual(skirmish);
-    expect(s1.units[0]?.formation).toEqual(LONE_SKIRMISH);
+    expect(s1.units[2]?.formation).toEqual(skirmish);
   });
 
   it.each([
