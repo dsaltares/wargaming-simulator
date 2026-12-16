@@ -8,13 +8,14 @@ Kept current by the archive step: every archive PR updates this file with what i
 added or replaced (`docs/factory/conventions.md`). A change's own `design.md` describes only
 what that change adds. Read this file first, then the design.
 
-Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA). The
-factory itself is
-in [add-software-factory] and `docs/factory/conventions.md`.
+Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
+[units and formations] (UAF). The factory itself is in [add-software-factory] and
+`docs/factory/conventions.md`.
 
 [walking skeleton]: ../openspec/changes/archive/2026-12-15-table-walking-skeleton/design.md
 [stands on the table]: ../openspec/changes/archive/2026-12-15-stands-on-the-table/design.md
 [measuring]: ../openspec/changes/archive/2026-12-15-measuring/design.md
+[units and formations]: ../openspec/changes/archive/2026-12-16-units-and-formations/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -56,12 +57,27 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 ## Core (`packages/core`)
 
-- **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table`, `stands`),
-  `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid). One module per
-  command in `commands/` (`stand-move`, `stand-rotate`, `stand-add`, `stands-move`,
-  `stands-remove`), each exporting its args schema and `apply`. `apply-command.ts` dispatches
-  with an exhaustive switch. Commands carry intent only; new IDs and random results travel in
-  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1)
+- **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table`, `stands`,
+  `units`), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
+  One module per command in `commands/`, each exporting its args schema and `apply`:
+  `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
+  `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename` and
+  `unit-formation` (shared checks in `unit-checks.ts`). `apply-command.ts` dispatches with an
+  exhaustive switch. Commands carry intent only; new IDs, names and random results travel in
+  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3)
+- **Units.** (UAF §1, §2, §4)
+  - `model/unit.ts` holds `UnitSchema`, `UnitNameSchema` and `FormationSchema`, a union on
+    `type`: `close-order` (with `files`) or `skirmish` (with coherency distances). Every stand
+    belongs to exactly one unit; cross-field rules (unique IDs, membership, close-order layout)
+    are in the `GameStateSchema` `superRefine`.
+  - Stands keep their own integer `position` and `facing`, even in close order, so footprints,
+    overlap, distance, measuring and rendering work on stands unchanged.
+  - `model/formation.ts`: `slotCentres` (rounded with `roundMm`), `unitCentre`, `unitFacing`,
+    `layoutCloseOrder` (re-seats every stand from slot 0), `checkCloseOrder` and `refill`
+    (casualties are refilled from the rear rank). The `stand.*` commands refuse a stand of a
+    close-order unit with more than one stand.
+  - `model/coherency.ts`: `inCoherency`, by `standDistance` with a 0.01 mm allowance.
+    `model/leave-units.ts` prunes removed stands from their units.
 - **Store.** `game-store.ts` (`getState`, `dispatch`, `subscribe`) is the single funnel where
   the command log, undo and networking will attach. The app wraps it in `shell/app-store.ts`
   (adds `onApplied` and the test-only `replace`). (WS §2)
@@ -79,14 +95,18 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `model/support.ts`: `support(footprint, slack)`, the support function per shape, shared
     by overlap and distance. (MEA §1)
   - `model/overlap.ts`: GJK boolean test on footprints shrunk by 0.05 mm, with a
-    bounding-circle broad phase.
+    bounding-circle broad phase. `blocks(a, b, state)` says whether two stands' overlap counts:
+    pairs in the same close-order unit never do, because slot rounding lets them cross by
+    under 1 mm. (UAF §2)
   - `model/distance.ts`: GJK distance with closest points (`{ distance, onA, onB }`):
     `footprintDistance`, `pointDistance`, and the stand wrappers `standDistance` and
     `standToPoint`. Distance 0 when touching or overlapping. Only `+ − × ÷` and `Math.sqrt`,
     so it needs no determinism exception. (MEA §1)
-  - `model/placement.ts`: `moveGroup` and `rotateStand` step back from a taken end to the
-    closest free one, and `placeNewUnit` searches a 5 mm grid (`findFreeOffset`). Commands and previews both call
-    these, so a preview always equals the command's result.
+  - `model/placement.ts`: `moveGroup`, `rotateStand` and `rotateUnit` step back from a taken
+    end to the closest free one (`rotateUnit` in 0.1° steps: close order turns slot 0 and
+    re-lays the block, skirmish turns each centre about the centroid). `placeNewUnit` and
+    `findFreeOffset` search a 5 mm grid for a free spot for a set of stands. Commands and
+    previews both call these, so a preview always equals the command's result. (UAF §3)
 
 ## App (`packages/app`)
 
@@ -95,8 +115,18 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
-  `delete-selected.ts`, `unit-form.ts`, `unit-names.ts`, `theme.ts`, `measure.ts` (`reduceMeasure`,
-  `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7; SOT §5; MEA §2, §5)
+  `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
+  `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
+  (`reduceMeasure`, `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7;
+  SOT §5; MEA §2, §5; UAF §7)
+- **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
+  `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
+  `formation-…`. (UAF Context)
+- **Selection is units or stands.** `logic/selection.ts` holds
+  `{ kind: "units" | "stands"; ids }`. A click selects a whole unit; Alt (Option on macOS)
+  works on a single stand of a skirmish unit. `selectedStandIds` drives highlighting and
+  dragging, and `turnTarget` (a unit, a stand that may turn alone, or none) drives the handle
+  and Q/E. (UAF §5)
 - **R3F is a thin layer.** (WS §3)
   - Input comes from DOM events on the canvas, hit-tested with our own `Raycaster` against
     named objects. R3F pointer events are off.
@@ -106,9 +136,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **Edges** (`src/renderer/`), attached in `table-view.tsx`:
   - `camera-input-edge.ts` handles pan keys by `event.code`, edge pan, orbit and zoom to the
     cursor.
-  - `drag-input-edge.ts` moves stands and the selection group, and hit-tests the rotate handle
-    via `rotate-controller.ts`.
-  - `stand-keys-edge.ts` handles Q/E, Delete/Backspace and Escape.
+  - `drag-input-edge.ts` moves the selection: `units.move` for units, `stand.move` or
+    `stands.move` for Alt-selected stands. It hit-tests the rotate handle via
+    `rotate-controller.ts`, feeds the hover store on `pointermove`, and prevents Alt `keyup`
+    over the canvas (Windows Firefox opens its menu bar otherwise). The handle sits past the
+    unit's footprints along its facing. (UAF §5, §6)
+  - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove` or
+    `stands.remove`) and Escape. (UAF §6)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
     M/R by `event.code` and Escape in measure mode. (MEA §3)
@@ -119,32 +153,38 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - Key handlers skip events that belong to menus, dialogs or form controls
     (`key-owners.ts`). (WS §3; SOT §5)
 - **Stores.** Each store sits next to the game store: `camera-store.ts`,
-  `selection-store.ts`, which prunes stands that leave the game, `measure-store.ts` and
-  `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
+  `selection-store.ts`, which prunes units and stands that leave the game, `hover-store.ts`
+  (the stand under the pointer), `measure-store.ts` and `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
   0.5 mm above the table in the theme's `measure` colour. The label is a DOM element
   (`measure-label.tsx`, `data-testid="measure-label"`) projected over the canvas each frame,
   so it stays crisp and tests can read it. (MEA §4)
+- **Units on screen.** Hovering a stand shows its unit's name in `unit-label.tsx`
+  (`data-testid="unit-label"`), projected like the measure label. A stand of an
+  out-of-coherency skirmish unit gets a `stand-warning:<id>` outline in `WARNING_COLOUR`
+  (`colours.ts`), distinct from the selection's amber. (UAF §7)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
-  `stand-front:<id>`, `stand-selected:<id>`, `rotate-handle`, `measure-ruler`,
-  `measure-ring`. (WS §3; SOT §6; MEA §4)
+  `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`, `rotate-handle`,
+  `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
-    `base-presets.ts`, placement in `add-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build
-    the toolbar. "Ruler"
-    and "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme".
-    (MEA §6)
+    `base-presets.ts`, placement in `add-unit.ts`), `group-dialog.tsx` (`group-selected.ts`),
+    `edit-unit-menu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`
+    (`edit-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build the toolbar. "Ruler" and
+    "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme". (MEA §6;
+    UAF §7)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
     §7a; MEA §5)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
-  `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection`, `getMeasurement`,
-  `commandCount` and `lastCommandType`. (WS §4; SOT §8; MEA §7)
+  `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection` (the tagged units-or-stands
+  selection), `getMeasurement`, `commandCount` and `lastCommandType`. (WS §4; SOT §8; MEA §7;
+  UAF §5)
 
 ## Server (`packages/server`)
 
