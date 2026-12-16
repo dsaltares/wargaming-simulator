@@ -1,0 +1,138 @@
+import type { Base } from "@wargaming/core/model/base.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
+import type { Camera } from "three";
+import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+import { getScene } from "#/renderer/scene-access.ts";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { resetTheme } from "./theme-helpers.tsx";
+import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+
+type TablePoint = { x: number; y: number };
+
+const ROUND_25: Base = { shape: "round", diameter: 25 };
+const SKIRMISH_IDS = [1, 2, 3].map((n) => `K${n}`.padEnd(21, "X"));
+const EMPTY_TABLE: TablePoint = { x: -500, y: 300 };
+
+/** A skirmish unit with `chain` 25 and `spread` 229 of round 25 mm stands at the given xs. */
+function skirmishers(name: string, ...xs: number[]): GameState {
+  const stands = xs.map((x, index) => standAt(SKIRMISH_IDS[index] ?? "", ROUND_25, x));
+  const formation = { type: "skirmish", chain: 25, spread: 229 } as const;
+  const unit = unitOf(
+    "SkirmishersXXXXXXXXXX",
+    stands.map(({ id }) => id),
+    formation,
+    name,
+  );
+  return tableWithUnits({ unit, stands });
+}
+
+function label(): HTMLElement {
+  const element = document.querySelector<HTMLElement>('[data-testid="unit-label"]');
+  if (element === null) {
+    throw new Error("No unit label mounted");
+  }
+  return element;
+}
+
+/** The label's text while it is shown, or null while it is hidden. */
+function shownLabel(): string | null {
+  return label().hidden ? null : label().textContent;
+}
+
+/** Which of the stands have their warning outline drawn. */
+function warned(...ids: string[]): string[] {
+  return ids.filter((id) => getScene()?.getObjectByName(`stand-warning:${id}`)?.visible);
+}
+
+describe("the unit label and coherency warning", () => {
+  let store: AppStore;
+  let view: Camera;
+
+  async function show(game: GameState) {
+    await resetTheme();
+    store = createAppStore(game);
+    await render(<App store={store} />);
+    view = await mountedCamera();
+    for (const { id } of game.stands) {
+      await expect.poll(() => getScene()?.getObjectByName(`stand:${id}`)).toBeTruthy();
+    }
+  }
+
+  async function pointAt(point: TablePoint) {
+    await userEvent.pointer({ target: canvasElement(), coords: pixelOf(view, point) });
+  }
+
+  afterEach(async () => {
+    // Leaves no button held for the next test.
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+  });
+
+  it("[unit.label#hover] the label reads the unit's name over its stand only", async () => {
+    await show(createNewGame());
+    const [stand] = store.getState().stands;
+
+    await pointAt(stand?.position ?? { x: 0, y: 0 });
+    await expect.poll(shownLabel).toBe("Unit 1");
+
+    await pointAt(EMPTY_TABLE);
+    await expect.poll(shownLabel).toBeNull();
+  });
+
+  it("[unit.label#hover] the label is centred over the unit's centre on screen", async () => {
+    await show(skirmishers("Skinks", 0, 40, 80));
+
+    await pointAt({ x: 0, y: 0 });
+    await expect.poll(shownLabel).toBe("Skinks");
+
+    const box = label().getBoundingClientRect();
+    const canvas = canvasElement().getBoundingClientRect();
+    const centre = pixelOf(view, { x: 40, y: 0 });
+    expect(box.left + box.width / 2 - canvas.left).toBeCloseTo(centre.x, 0);
+    expect(box.top + box.height / 2 - canvas.top).toBeCloseTo(centre.y, 0);
+  });
+
+  it("[unit.label#incoherent] an out-of-coherency unit's label says so", async () => {
+    await show(skirmishers("Skinks", 0, 40, 120));
+
+    await pointAt({ x: 0, y: 0 });
+
+    await expect.poll(shownLabel).toBe("Skinks — out of coherency");
+  });
+
+  it("[unit.label#drag] no label is shown while a stand is dragged", async () => {
+    await show(createNewGame());
+    await pointAt({ x: 0, y: 0 });
+    await expect.poll(shownLabel).toBe("Unit 1");
+
+    await userEvent.pointer([
+      { target: canvasElement(), coords: pixelOf(view, { x: 0, y: 0 }), keys: "[MouseLeft>]" },
+      { target: canvasElement(), coords: pixelOf(view, { x: 100, y: 0 }) },
+    ]);
+
+    await expect.poll(shownLabel).toBeNull();
+  });
+
+  it("[unit.coherency-warning#outline] outlines follow the unit's coherency", async () => {
+    await show(skirmishers("Skinks", 0, 40, 80));
+    const third = SKIRMISH_IDS[2] ?? "";
+    const moveThird = (x: number) =>
+      store.dispatch({ type: "stand.move", args: { standId: third, to: { x, y: 0 } } });
+    const seen: string[][] = [];
+
+    await expect.poll(() => warned(...SKIRMISH_IDS)).toEqual([]);
+    seen.push(warned(...SKIRMISH_IDS));
+    expect(moveThird(300).ok).toBe(true);
+    await expect.poll(() => warned(...SKIRMISH_IDS)).toHaveLength(3);
+    seen.push(warned(...SKIRMISH_IDS));
+    expect(moveThird(80).ok).toBe(true);
+    await expect.poll(() => warned(...SKIRMISH_IDS)).toEqual([]);
+    seen.push(warned(...SKIRMISH_IDS));
+
+    expect(seen).toEqual([[], SKIRMISH_IDS, []]);
+  });
+});
