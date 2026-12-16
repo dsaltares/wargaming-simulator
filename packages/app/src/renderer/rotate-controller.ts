@@ -1,17 +1,17 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
 import {
-  drawnFacing,
-  handleCentre,
+  handlePose,
   IDLE_ROTATE,
   type RotateEvent,
   type RotateState,
   reduceRotate,
   showsHandle,
+  targetStands,
 } from "#/logic/rotate.ts";
-import { selectedStandIds } from "#/logic/selection.ts";
+import { NO_TURN, turnTarget } from "#/logic/selection.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PREFIXES } from "./stand-mesh.tsx";
@@ -25,7 +25,7 @@ export type RotateController = {
   shift(held: boolean): void;
   release(): void;
   cancel(): void;
-  /** Once per frame: turns the stand toward the pointer, then places the handle. */
+  /** Once per frame: turns the target toward the pointer, then places the handle. */
   frame(): void;
   busy(): boolean;
 };
@@ -49,38 +49,43 @@ export type RotateControllerOptions = {
 };
 
 // req: rotate.drag
-// The outlines are the stand group's siblings, so they are turned along with it.
-function drawFacing(scene: Scene, standId: EntityId, facing: number): boolean {
-  const rotationY = facingToRotationY(facing);
+// The outlines are the stand group's siblings, so they are moved and turned along with it.
+function drawStands(scene: Scene, stands: readonly Stand[]): boolean {
   let changed = false;
-  for (const prefix of DRAWN_PREFIXES) {
-    const rotation = scene.getObjectByName(`${prefix}${standId}`)?.rotation;
-    if (rotation !== undefined && rotation.y !== rotationY) {
-      rotation.set(0, rotationY, 0);
-      changed = true;
+  for (const stand of stands) {
+    const [x, , z] = toThree(stand.position);
+    const rotationY = facingToRotationY(stand.facing);
+    for (const prefix of DRAWN_PREFIXES) {
+      const object = scene.getObjectByName(`${prefix}${stand.id}`);
+      const { position, rotation } = object ?? {};
+      if (position === undefined || rotation === undefined) {
+        continue;
+      }
+      if (position.x !== x || position.z !== z || rotation.y !== rotationY) {
+        position.set(x, position.y, z);
+        rotation.set(0, rotationY, 0);
+        changed = true;
+      }
     }
   }
   return changed;
 }
 
 // req: rotate.handle, measure.exclusive
-/** Shows the handle for a single selected stand, in front of its drawn facing. */
+/** Shows the handle for the turn target, ahead of its drawn facing. */
 function placeHandle(options: RotateControllerOptions, state: RotateState): void {
   const { scene, store, selection, dragging, enabled } = options;
   const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
   if (handle === undefined) {
     return;
   }
-  const ids = selectedStandIds(selection.getSelection(), store.getState());
-  const stand =
-    enabled() && showsHandle(ids, dragging())
-      ? store.getState().stands.find(({ id }) => id === ids[0])
-      : undefined;
-  handle.visible = stand !== undefined;
-  if (stand !== undefined) {
-    const facing = drawnFacing(state, stand);
-    handle.position.set(...toThree(handleCentre(stand, facing), HANDLE_HEIGHT));
-    handle.rotation.set(0, facingToRotationY(facing), 0);
+  const game = store.getState();
+  const target = enabled() ? turnTarget(selection.getSelection(), game) : NO_TURN;
+  const pose = showsHandle(target, dragging()) ? handlePose(state, target, game) : null;
+  handle.visible = pose !== null;
+  if (pose !== null) {
+    handle.position.set(...toThree(pose.centre, HANDLE_HEIGHT));
+    handle.rotation.set(0, facingToRotationY(pose.facing), 0);
   }
 }
 
@@ -99,7 +104,7 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "turning" && point !== null) {
       state = reduceRotate(state, { type: "move", point, shift }, store.getState()).state;
-      if (state.kind === "turning" && drawFacing(scene, state.standId, state.preview)) {
+      if (state.kind === "turning" && drawStands(scene, state.stands)) {
         invalidate();
       }
     }
@@ -108,7 +113,7 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     stale = true;
     invalidate();
   };
-  // A cancel, or a command that fails, leaves the stand drawn at the preview: turn it back.
+  // A cancel, or a command that fails, leaves the stands drawn at the preview: draw them back.
   const end = (event: RotateEvent) => {
     if (state.kind !== "turning") {
       return;
@@ -116,24 +121,23 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     if (stale) {
       turnTo();
     }
-    const { standId, start } = state;
+    const { target } = state;
     const { state: next, command } = reduceRotate(state, event, store.getState());
     state = next;
     if (command === undefined || !store.dispatch(command).ok) {
-      drawFacing(scene, standId, start);
+      drawStands(scene, targetStands(store.getState(), target));
     }
     invalidate();
     options.hover(pointer);
   };
   return {
     press(point) {
-      const selected = selectedStandIds(options.selection.getSelection(), store.getState());
-      const [standId] = selected;
-      if (standId === undefined || selected.length !== 1 || !picker.handleAt(point)) {
+      const target = turnTarget(options.selection.getSelection(), store.getState());
+      if (target.kind === "none" || !picker.handleAt(point)) {
         return false;
       }
       pointer = point;
-      state = reduceRotate(state, { type: "press", standId }, store.getState()).state;
+      state = reduceRotate(state, { type: "press", target }, store.getState()).state;
       if (state.kind !== "turning") {
         return false;
       }

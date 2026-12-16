@@ -1,6 +1,7 @@
-import type { StandRotate } from "@wargaming/core/commands/stand-rotate.ts";
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { rotateCommand, targetFacing } from "./rotate.ts";
+import type { TurnTarget } from "./selection.ts";
 
 const FULL_TURN = 3600;
 const STEP = 150;
@@ -16,22 +17,14 @@ const TURN_DIRECTIONS: ReadonlyMap<string, number> = new Map([
 export type TurnKey = { code: string; shift: boolean };
 
 // req: rotate.keys
-/** The `stand.rotate` a Q or E press applies when the selection covers one stand, or null. */
-export function turnForKey(
-  key: TurnKey,
-  selectedStands: readonly EntityId[],
-  state: GameState,
-): StandRotate | null {
+/** The `unit.rotate` or `stand.rotate` a Q or E press applies to the turn target, or null. */
+export function turnForKey(key: TurnKey, target: TurnTarget, state: GameState): Command | null {
   const direction = TURN_DIRECTIONS.get(key.code);
-  const [standId] = selectedStands;
-  if (direction === undefined || selectedStands.length !== 1) {
-    return null;
-  }
-  const stand = state.stands.find(({ id }) => id === standId);
-  if (stand === undefined) {
+  const from = target.kind === "none" ? undefined : targetFacing(state, target);
+  if (direction === undefined || target.kind === "none" || from === undefined) {
     return null;
   }
   const step = direction * (key.shift ? FINE_STEP : STEP);
-  const facing = (stand.facing + step + FULL_TURN) % FULL_TURN;
-  return { type: "stand.rotate", args: { standId: stand.id, facing } };
+  const facing = (from + step + FULL_TURN) % FULL_TURN;
+  return rotateCommand(target, facing);
 }

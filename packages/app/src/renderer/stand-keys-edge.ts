@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { isDeleteKey } from "#/logic/delete-selected.ts";
-import { selectedStandIds } from "#/logic/selection.ts";
+import { turnTarget } from "#/logic/selection.ts";
 import { turnForKey } from "#/logic/turn-keys.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 import { deleteSelected, type SelectionStore } from "./selection-store.ts";
@@ -32,7 +32,7 @@ export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOp
     }
     const turn = turnForKey(
       { code: event.code, shift: event.shiftKey },
-      selectedStandIds(selection.getSelection(), store.getState()),
+      turnTarget(selection.getSelection(), store.getState()),
       store.getState(),
     );
     if (turn !== null) {

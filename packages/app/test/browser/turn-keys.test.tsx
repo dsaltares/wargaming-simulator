@@ -1,6 +1,6 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { tableWith } from "@wargaming/core/test/fixtures.ts";
+import { REGIMENT_STAND_IDS, regimentOfSeven, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -13,6 +13,7 @@ import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-he
 
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
+const S5 = REGIMENT_STAND_IDS[4] ?? "";
 
 function rectStand(id: string, x: number) {
   return { id, base: { shape: "rect", width: 25, depth: 25 }, position: { x, y: 0 }, facing: 0 };
@@ -40,7 +41,7 @@ describe("turning with Q and E", () => {
     return store.getState().stands[0]?.facing;
   }
 
-  async function click(id: string, modifier?: "Shift") {
+  async function click(id: string, modifier?: "Shift" | "Alt") {
     const stand = store.getState().stands.find((s) => s.id === id);
     if (modifier !== undefined) {
       await userEvent.keyboard(`{${modifier}>}`);
@@ -66,7 +67,7 @@ describe("turning with Q and E", () => {
     await userEvent.keyboard("{/Shift}");
   });
 
-  it("[rotate.keys#steps] E, Q, Q and Shift+E each apply one stand.rotate: 150, 0, 3450, 3460", async () => {
+  it("[rotate.keys#steps] E, Q, Q and Shift+E each apply one unit.rotate: 150, 0, 3450, 3460", async () => {
     await showNewGameSelected();
     const seen: [number, number | undefined][] = [];
 
@@ -81,7 +82,28 @@ describe("turning with Q and E", () => {
       [3, 3450],
       [4, 3460],
     ]);
-    expect(window.__wargaming?.lastCommandType()).toBe("stand.rotate");
+    expect(window.__wargaming?.lastCommandType()).toBe("unit.rotate");
+  });
+
+  it("[rotate.keys#regiment] E turns all seven stands of a regiment to 150", async () => {
+    await show(regimentOfSeven());
+    await click(S5);
+
+    await userEvent.keyboard("{KeyE}");
+
+    expect(commandCount()).toBe(1);
+    expect(window.__wargaming?.lastCommandType()).toBe("unit.rotate");
+    expect(store.getState().stands.map((s) => s.facing)).toEqual(REGIMENT_STAND_IDS.map(() => 150));
+  });
+
+  it("[rotate.keys#regiment-stand] E with one Alt-selected stand of a regiment does nothing", async () => {
+    await show(regimentOfSeven());
+    await click(S5, "Alt");
+    expect(selectedStands()).toEqual([S5]);
+
+    await userEvent.keyboard("{KeyE}");
+
+    expect(commandCount()).toBe(0);
   });
 
   it("[rotate.keys#steps] each key repeat turns once more", async () => {

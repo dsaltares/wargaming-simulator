@@ -1,3 +1,4 @@
+import { closeOrderUnitHolding } from "@wargaming/core/model/formation.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
@@ -56,6 +57,28 @@ export function selectedStandIds(selection: Selection, state: GameState): Entity
   return selection.ids.flatMap(
     (unitId) => state.units.find(({ id }) => id === unitId)?.standIds ?? [],
   );
+}
+
+// req: rotate.handle, rotate.keys
+/** What the rotate handle and Q/E turn. */
+export type TurnTarget =
+  { kind: "unit"; unitId: EntityId } | { kind: "stand"; standId: EntityId } | { kind: "none" };
+
+export const NO_TURN: TurnTarget = { kind: "none" };
+
+// req: rotate.handle, rotate.keys
+/** Exactly one selected unit, or exactly one selected stand not held in close order; else none. */
+export function turnTarget(selection: Selection, state: GameState): TurnTarget {
+  const [id] = selection.ids;
+  if (id === undefined || selection.ids.length !== 1) {
+    return NO_TURN;
+  }
+  if (selection.kind === "units") {
+    return state.units.some((unit) => unit.id === id) ? { kind: "unit", unitId: id } : NO_TURN;
+  }
+  const turnsAlone =
+    state.stands.some((stand) => stand.id === id) && !closeOrderUnitHolding(state, id);
+  return turnsAlone ? { kind: "stand", standId: id } : NO_TURN;
 }
 
 // req: select.highlight
