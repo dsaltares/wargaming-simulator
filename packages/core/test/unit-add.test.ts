@@ -136,6 +136,48 @@ describe("unit.add", () => {
     expect(okState(applyCommand(newGame(), command)).stands).toHaveLength(3);
   });
 
+  it("[state.add-unit-errors#mismatch] fails on swapped stands, then on a stand off its slot", () => {
+    const s0 = newGame();
+    const { unit, stands } = regiment();
+    const [first, second, third] = stands as [Stand, Stand, Stand];
+    const offSlot = { ...second, position: { x: 121, y: 100 } };
+
+    expect(rejectedCode(s0, add(unit, [first, third, second]))).toBe("invalid-stand-list");
+    expect(rejectedCode(s0, add(unit, [first, offSlot, third]))).toBe("formation-mismatch");
+    expect(s0.units).toHaveLength(1);
+  });
+
+  it("[state.add-unit-errors#overlap] fails with stand-overlap on the new game's stand", () => {
+    const s0 = newGame();
+    const { unit } = regiment();
+    const stands = [stand(S1, SMALL, 20, 0), stand(S2, SMALL, 40, 0), stand(S3, SMALL, 20, -20)];
+
+    expect(rejectedCode(s0, add(unit, stands))).toBe("stand-overlap");
+    expect(s0.stands).toHaveLength(1);
+  });
+
+  it("[state.add-unit-errors#codes] fails on name, formation, a used stand ID and mixed bases", () => {
+    const s0 = newGame();
+    const mixed = [stand(S1, { shape: "rect", width: 25, depth: 25 }, 300), stand(S2, SMALL, 325)];
+
+    expect(rejectedCode(s0, loneUnit({ name: "" }))).toBe("invalid-name");
+    expect(
+      rejectedCode(s0, loneUnit({ formation: { type: "skirmish", chain: 50, spread: 40 } })),
+    ).toBe("invalid-formation");
+    expect(rejectedCode(s0, loneUnit({}, { id: NEW_GAME_STAND_ID }))).toBe("duplicate-id");
+    expect(rejectedCode(s0, add(unitOf(SPEARMEN, [S1, S2], TWO_FILES), mixed))).toBe("mixed-bases");
+    expect(s0.units).toHaveLength(1);
+  });
+
+  it("fails with formation-mismatch on a stand turned away from slot 0", () => {
+    const { unit, stands } = regiment();
+    const [first, second, third] = stands as [Stand, Stand, Stand];
+
+    expect(rejectedCode(newGame(), add(unit, [first, second, { ...third, facing: 10 }]))).toBe(
+      "formation-mismatch",
+    );
+  });
+
   it("checks the stands, then IDs, name, formation, each stand's fields, and placement", () => {
     const bad = { name: "", formation: { type: "close-order", files: 0 } as const };
     const offTable = { position: { x: 905, y: 0 }, facing: 3600 };

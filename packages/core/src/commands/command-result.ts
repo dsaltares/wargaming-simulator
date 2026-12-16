@@ -11,7 +11,10 @@ export type CommandErrorCode =
   | "stand-overlap"
   | "invalid-stand-list"
   | "invalid-name"
-  | "invalid-formation";
+  | "invalid-formation"
+  | "mixed-bases"
+  | "formation-mismatch"
+  | "stand-in-close-order";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

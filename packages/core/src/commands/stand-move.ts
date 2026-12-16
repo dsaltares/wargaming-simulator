@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { clampStandPosition } from "#/model/clamp.ts";
+import { closeOrderUnitHolding } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
@@ -29,6 +30,10 @@ export function apply(state: GameState, args: StandMove["args"]): CommandResult 
   const stand = state.stands.find(({ id }) => id === args.standId);
   if (stand === undefined) {
     return commandError("stand-not-found", `No stand with ID ${args.standId}`);
+  }
+  // req: state.close-order
+  if (closeOrderUnitHolding(state, stand.id) !== undefined) {
+    return commandError("stand-in-close-order", `Stand ${stand.id} is held in close order`);
   }
   const target = clampStandPosition(state.table, stand, to.data);
   const by = { x: target.x - stand.position.x, y: target.y - stand.position.y };

@@ -16,7 +16,7 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
   const others = state.stands.filter(({ id }) => !listed.has(id));
   const delta = clampGroupDelta(state, members, by);
   const isFree = (step: Point) =>
-    !members.some((stand) => overlapsAnother(movedBy(stand, step), others));
+    !members.some((stand) => overlapsAnother(movedBy(stand, step), others, state));
   if (isFree(delta)) {
     return delta;
   }
@@ -91,7 +91,7 @@ export function rotateStand(state: GameState, id: EntityId, facing: number): num
 
 function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
   const turned = { ...stand, facing };
-  return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands);
+  return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands, state);
 }
 
 const SPOT_GRID_MM = 5;
@@ -115,7 +115,7 @@ export function findFreeSpot(
   }
   const isFreeAt = (position: Point) => {
     const probe = { id: "", base, facing, position };
-    return isOnTable(state.table, probe) && !overlapsAnother(probe, state.stands);
+    return isOnTable(state.table, probe) && !overlapsAnother(probe, state.stands, state);
   };
   const reach = Math.max(
     Math.abs(limits.minX - from.x),

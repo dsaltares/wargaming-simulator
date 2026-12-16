@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FacingSchema } from "#/model/base.ts";
+import { closeOrderUnitHolding } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { rotateStand } from "#/model/placement.ts";
@@ -24,6 +25,10 @@ export function apply(state: GameState, args: StandRotate["args"]): CommandResul
   const stand = state.stands.find(({ id }) => id === args.standId);
   if (stand === undefined) {
     return commandError("stand-not-found", `No stand with ID ${args.standId}`);
+  }
+  // req: state.close-order
+  if (closeOrderUnitHolding(state, stand.id) !== undefined) {
+    return commandError("stand-in-close-order", `Stand ${stand.id} is held in close order`);
   }
   const facing = rotateStand(state, stand.id, args.facing);
   return {
