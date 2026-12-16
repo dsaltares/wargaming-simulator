@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { type DragEvent, type DragState, IDLE_DRAG, reduceDrag } from "#/logic/drag.ts";
 import { moveFeedback } from "#/logic/move-feedback.ts";
 import { NOTHING_SELECTED, reduceSelection, type Selection } from "#/logic/selection.ts";
+import { formatDistance } from "#/logic/units.ts";
 
 const ROUND_25: Base = { shape: "round", diameter: 25 };
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
@@ -42,7 +43,7 @@ function press(standId: string, x: number, y: number, alt = false): DragEvent {
 }
 
 function move(x: number, y: number, hoverStandId?: string): DragEvent {
-  return { type: "move", point: { x, y }, hoverStandId };
+  return { type: "move", point: { x, y }, shift: false, hoverStandId };
 }
 
 describe("move feedback", () => {
@@ -83,6 +84,24 @@ describe("move feedback", () => {
     expect(moveFeedback(drag, game)?.ghosts).toEqual([
       { standId: A, position: { x: 0, y: 0 }, facing: 0, base: ROUND_25 },
     ]);
+  });
+
+  it("[drag.distance#label] the line runs from the start to the drawn centre, 100 mm long", () => {
+    const game = newGame();
+    const drag = dragAfter(game, NOTHING_SELECTED, [press(NEW_GAME_STAND_ID, 0, 0), move(60, 80)]);
+    const feedback = moveFeedback(drag, game);
+
+    expect(feedback).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 60, y: 80 }, length: 100 });
+    expect(formatDistance(feedback?.length ?? 0, "in")).toBe('3.9"');
+  });
+
+  it("[drag.distance#edge] a move stopped by the table edge reads 902 mm", () => {
+    const game = newGame();
+    const drag = dragAfter(game, NOTHING_SELECTED, [press(NEW_GAME_STAND_ID, 0, 0), move(950, 0)]);
+    const feedback = moveFeedback(drag, game);
+
+    expect(feedback).toMatchObject({ to: { x: 902, y: 0 }, length: 902 });
+    expect(formatDistance(feedback?.length ?? 0, "in")).toBe('35.5"');
   });
 
   it("[drag.distance#short] the length is the offset the move would apply, short of a stand", () => {
