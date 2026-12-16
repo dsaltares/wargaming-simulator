@@ -129,11 +129,13 @@ describe("selecting stands", () => {
     expect(selection()?.ids).toEqual([]);
   });
 
-  it("[select.click#empty-drag] a left-drag on empty table keeps the selection", async () => {
+  it("[select.click#empty-drag] a Shift+left-drag on empty table keeps the selection", async () => {
     const id = await showNewGame();
     await click(id);
 
+    await userEvent.keyboard("{Shift>}");
     await drag("MouseLeft", pixelOf(view, EMPTY_TABLE), 200);
+    await userEvent.keyboard("{/Shift}");
 
     expect(selection()).toEqual(unitsOf(id));
     expect(commandCount()).toBe(0);
