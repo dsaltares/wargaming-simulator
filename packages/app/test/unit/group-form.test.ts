@@ -110,12 +110,12 @@ describe("group form", () => {
     });
   });
 
-  it("[unit.files-range#monster] with one base, Files run from 1 to the number of stands", () => {
+  it("with one base, Files run from 1 to the number of stands", () => {
     const stands = [0, 1, 2].map((i) => standAt(`S${i}`, SQUARE_25, i * 30));
     expect(filesRange(stands)).toEqual({ min: 1, max: 3 });
   });
 
-  it("[unit.files-range#monster] a default Files below the widest span is raised to it", () => {
+  it("a default Files below the widest span is raised to it", () => {
     const stands = [
       standAt(A, SQUARE_20, 0),
       standAt(M, { shape: "rect", width: 60, depth: 20 }, 100),
