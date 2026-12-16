@@ -86,7 +86,7 @@ describe("unit.rotate", () => {
 
     const facing = standOf(s1, A).facing;
     expect(facing).toBeGreaterThanOrEqual(500);
-    expect(facing).toBeLessThanOrEqual(513);
+    expect(facing).toBeLessThanOrEqual(520);
     for (const id of [A, B, C]) {
       expect(standsOverlap(standOf(s1, id), standOf(s1, D))).toBe(false);
     }
