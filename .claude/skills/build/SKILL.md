@@ -2,7 +2,6 @@
 name: build
 description: Run one stateless tick of the factory for an epic - read GitHub, start implementers and reviewers in Orca, keep sessions alive, escalate at caps, remove worktrees of merged PRs, and finish the epic when every ticket is closed. Use to drive a ready epic; run it repeatedly (e.g. with /loop) to drive the epic to completion.
 argument-hint: "[<epic number or change-id>]"
-disable-model-invocation: true
 ---
 
 # /build [<epic>]
