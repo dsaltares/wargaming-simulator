@@ -173,3 +173,20 @@ export function closeOrderUnitHolding(state: GameState, standId: EntityId): Unit
       formation.type === "close-order" && standIds.length >= 2 && standIds.includes(standId),
   );
 }
+
+// req: state.refill
+/**
+ * The close-order unit's `standIds` once `removedIds` leave it: survivors keep their slots, then
+ * each empty slot, in order, takes the stand in the last occupied slot if that slot is later.
+ */
+export function refill(unit: Unit, removedIds: ReadonlySet<EntityId>): EntityId[] {
+  const slots = unit.standIds.map((id) => (removedIds.has(id) ? undefined : id));
+  for (const [i, id] of slots.entries()) {
+    const last = slots.findLastIndex((occupant) => occupant !== undefined);
+    if (id === undefined && last > i) {
+      slots[i] = slots[last];
+      slots[last] = undefined;
+    }
+  }
+  return slots.filter((id) => id !== undefined);
+}

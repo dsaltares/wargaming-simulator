@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
-import { type EntityId, EntityIdSchema } from "#/model/ids.ts";
-import type { Unit } from "#/model/unit.ts";
+import { EntityIdSchema } from "#/model/ids.ts";
+import { withStandsLeavingUnits } from "#/model/leave-units.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-model
@@ -23,24 +23,6 @@ export function apply(state: GameState, args: StandsRemove["args"]): CommandResu
   if (missing !== undefined) {
     return commandError("stand-not-found", `No stand with ID ${missing}`);
   }
-  return {
-    ok: true,
-    state: {
-      ...state,
-      stands: state.stands.filter(({ id }) => !listed.has(id)),
-      units: withoutStands(state.units, listed),
-    },
-  };
-}
-
-// req: state.remove-stands
-/** Each unit without the removed stands; a unit left with none is dropped. */
-function withoutStands(units: readonly Unit[], removed: ReadonlySet<EntityId>): Unit[] {
-  return units.flatMap((unit) => {
-    if (!unit.standIds.some((id) => removed.has(id))) {
-      return [unit];
-    }
-    const standIds = unit.standIds.filter((id) => !removed.has(id));
-    return standIds.length === 0 ? [] : [{ ...unit, standIds }];
-  });
+  const left = withStandsLeavingUnits(state, listed);
+  return { ok: true, state: { ...left, stands: left.stands.filter(({ id }) => !listed.has(id)) } };
 }
