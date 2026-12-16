@@ -14,7 +14,7 @@ type Axes = { forward: Vector; right: Vector };
 type Block = { slot: number; span: Span; across: number; back: number };
 
 // req: state.slot-size
-function footprintOf(base: Base): Slot {
+export function footprintOf(base: Base): Slot {
   return base.shape === "round"
     ? { w: base.diameter, d: base.diameter }
     : { w: base.width, d: base.depth };
