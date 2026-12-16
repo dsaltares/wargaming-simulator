@@ -24,6 +24,8 @@ export type SelectionEvent =
   | { type: "click"; hit: StandHit | null; shift: boolean; alt: boolean }
   /** A left drag of a stand started: the stand joins the selection as `drag.move` says. */
   | { type: "grabbed"; hit: StandHit; shift: boolean; alt: boolean }
+  /** A box was released over these stands, by unit in game order. */
+  | { type: "boxed"; hits: readonly StandHit[]; shift: boolean; alt: boolean }
   | { type: "escape" }
   /** The game was replaced: nothing stays selected. */
   | { type: "cleared" }
@@ -44,6 +46,8 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
       return click(selection, event);
     case "grabbed":
       return grab(selection, event);
+    case "boxed":
+      return boxed(selection, event);
     case "escape":
       // req: select.click
       return only(selection, "units", undefined);
@@ -152,6 +156,25 @@ function grab(selection: Selection, event: Extract<SelectionEvent, { type: "grab
     return selection;
   }
   return event.shift ? toggle(selection, kind, id) : only(selection, kind, id);
+}
+
+// req: select.box-catch
+function boxed(selection: Selection, event: Extract<SelectionEvent, { type: "boxed" }>) {
+  const kind: SelectionKind = event.alt ? "stands" : "units";
+  const caught = event.hits.map((hit) => picked(hit, event.alt).id);
+  const ids = [...new Set(caught)];
+  const next: Selection = { kind, ids };
+  if (!event.shift) {
+    return sameSelection(selection, next) ? selection : next;
+  }
+  if (ids.length === 0) {
+    return selection;
+  }
+  if (selection.kind !== kind) {
+    return next;
+  }
+  const added = ids.filter((id) => !selection.ids.includes(id));
+  return added.length === 0 ? selection : { kind, ids: [...selection.ids, ...added] };
 }
 
 // req: select.highlight
