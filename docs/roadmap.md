@@ -32,23 +32,18 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Units and formations** (`units-and-formations`). A game-agnostic unit model: a top-level
-  `units` list referencing stands, and every stand in exactly one unit. A tagged `formation`:
-  close order (ranks and files, stands locked to slots) or skirmish (free placement, chain and
-  spread coherency, warned rather than enforced). A unit moves and turns as one block; Alt
-  works on single stands, including removing casualties. Add unit, Group, Ungroup, Rename and
-  Formation tools.
+- **Regiment composition** (`regiment-composition`). Rearrange stands inside a close-order
+  unit by Alt-dragging one onto another to swap them. Mixed bases in close order: a base that
+  is a whole multiple of the slot size takes a block of slots, first fit in unit order, and a
+  smaller base sits centred in one slot. Slot size comes from the most common base. Feedback
+  from units and formations: switching to skirmish re-lays the unit in staggered rows, and a
+  new skirmish unit's rows have a chosen number of files.
 
 ## Next: a solo sandbox
 
 Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
 possible, before regiments.
 
-- **Regiment composition** (`regiment-composition`). Rearrange stands inside a close-order
-  unit by dragging one onto another slot to swap them. Mixed bases in close order: a base
-  that is a whole multiple of the slot size takes several slots, and a smaller base sits
-  centred in one slot. Slot size comes from the most common base. Spec it once
-  `units-and-formations` is archived, since it modifies that change's requirements.
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
   and loads from one.
 
@@ -98,3 +93,4 @@ possible, before regiments.
 - Walking skeleton: a 3D table (`table-walking-skeleton`, #5)
 - Stands on the table (`stands-on-the-table`, #41)
 - Measuring: ruler, range ring and units (`measuring`, #78)
+- Units and formations (`units-and-formations`, #96)
