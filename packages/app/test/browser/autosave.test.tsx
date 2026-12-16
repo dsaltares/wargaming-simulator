@@ -39,7 +39,11 @@ function fullStorage(): FakeStorage {
   return storage;
 }
 
-const NO_FILES: GameFiles = { download: () => {}, now: () => new Date(2026, 11, 16, 9, 5) };
+const NO_FILES: GameFiles = {
+  download: () => {},
+  pick: () => Promise.resolve(null),
+  now: () => new Date(2026, 11, 16, 9, 5),
+};
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
 
