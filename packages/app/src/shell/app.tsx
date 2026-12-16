@@ -7,6 +7,7 @@ import { Toaster } from "#/components/ui/sonner.tsx";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
+import { type HistoryControls, useHistory } from "#/renderer/game-store-hooks.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
 import {
@@ -43,6 +44,8 @@ type AppProps = {
   units?: UnitsStore;
   /** The measure state; measure mode off when omitted. */
   measure?: MeasureStore;
+  /** The platform name, as the browser reports it; the browser's own when omitted. */
+  platform?: string;
 };
 
 type WorkspaceProps = {
@@ -52,7 +55,10 @@ type WorkspaceProps = {
   units: UnitsStore;
   measure: MeasureStore;
   drag: DragStore;
+  platform?: string;
 };
+
+const NO_HISTORY_CONTROLS: HistoryControls = { canUndo: false, canRedo: false };
 
 // req: table.webgl-missing
 /** The whole page when the browser can't draw 3D: the message alone, no toolbar. */
@@ -89,12 +95,14 @@ function useEditUnit(
 }
 
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
-function Workspace({ store, camera, selection, units, measure, drag }: WorkspaceProps) {
+function Workspace(props: WorkspaceProps) {
+  const { store, camera, selection, units, measure, drag, platform } = props;
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
+  const history = useHistory(store);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -119,6 +127,10 @@ function Workspace({ store, camera, selection, units, measure, drag }: Workspace
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         units={units}
+        // req: history.controls
+        history={tool === null ? history : NO_HISTORY_CONTROLS}
+        onUndo={store.undo}
+        onRedo={store.redo}
       />
       <main aria-label="3D view" className="relative min-h-0 flex-1">
         <TableView
@@ -128,6 +140,7 @@ function Workspace({ store, camera, selection, units, measure, drag }: Workspace
           measure={measure}
           drag={drag}
           units={units}
+          platform={platform}
         />
       </main>
       <Toaster />
@@ -163,6 +176,7 @@ export function App(props: AppProps) {
           units={units}
           measure={measure}
           drag={drag}
+          platform={props.platform}
         />
       ) : (
         <WebglMissing />

@@ -4,13 +4,14 @@ import {
   type GameStore,
   type GameStoreListener,
 } from "@wargaming/core/game-store.ts";
+import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 
 export type CommandListener = (command: Command) => void;
 
 /** The app's game store: core's store, plus what the test bridge needs to watch and seed it. */
 export type AppStore = GameStore & {
-  /** Test-only: swaps in a whole game state without a command, the way `setCamera` moves the view. */
+  /** Test-only: swaps in a whole game state, at step 0 of a fresh history, the way `setCamera` moves the view. */
   replace(state: GameState): void;
   /** Calls `listener` with every command the store applies. Returns the unsubscribe function. */
   onApplied(listener: CommandListener): () => void;
@@ -25,7 +26,7 @@ function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {
 }
 
 export function createAppStore(initial: GameState): AppStore {
-  let game = createGameStore(initial);
+  const game = createGameStore(initial);
   const changed = new Set<{ call: GameStoreListener }>();
   const applied = new Set<{ call: CommandListener }>();
   const notifyChanged = () => {
@@ -64,7 +65,7 @@ export function createAppStore(initial: GameState): AppStore {
     },
     subscribe: (listener) => addListener(changed, listener),
     replace(state) {
-      game = createGameStore(state);
+      game.load({ history: startHistory(state), states: [state] });
       notifyChanged();
     },
     onApplied: (listener) => addListener(applied, listener),
