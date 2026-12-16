@@ -46,12 +46,8 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Movement feedback** (`movement-feedback`). While moving, a ghost marks where the unit
-  started and a line and label show the distance moved. Holding Shift while dragging keeps the
-  move straight ahead or back along the grabbed unit's facing.
-- **Undo, redo, save and load** (`undo-redo`). Every change is a step in a history the player
-  can undo and redo. The game saves to a file with its whole history, loads from one, and is
-  autosaved in the browser. The log is what online play, replays and battle reports build on.
+- **Box select** (`box-select`). Left-drag on empty table draws a selection box on screen. It
+  selects the units it catches, or with Alt the stands; Shift adds to the selection.
 
 ## Next: a solo sandbox
 
@@ -59,8 +55,6 @@ The MVP: a solo game of any of the first systems, played by hand. Regiment and b
 are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
 without them.
 
-- **Box select.** Left-drag on empty table draws a selection box. (Shift+click and moving
-  every selected unit as one group already exist.)
 - **Wheeling.** Wheel a unit from handles at its front corners, showing the distance the
   outer corner travels.
 - **Block moves.** Wheel a block of several units as one.
@@ -160,3 +154,5 @@ without them.
 - Measuring: ruler, range ring and units (`measuring`, #78)
 - Units and formations (`units-and-formations`, #96)
 - Regiment composition (`regiment-composition`, #127)
+- Movement feedback (`movement-feedback`, #147)
+- Undo, redo, save and load (`undo-redo`, #153)
