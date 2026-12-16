@@ -52,7 +52,6 @@ const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
 
 // req: unit.add-dialog
 // req: unit.formation-fields
-/** The "Add unit" fields before anything is typed. */
 export function unitFormDefaults(name: string, base: Base, units: Units): UnitFormFields {
   return {
     name,
@@ -102,7 +101,6 @@ export function distanceError(text: string, units: Units): string | undefined {
 }
 
 // req: unit.coherency-validation
-/** The errors of Chain and Spread, in the chosen measuring units. */
 export function coherencyErrors(chain: string, spread: string, units: Units): UnitFormErrors {
   const errors: UnitFormErrors = {
     chain: distanceError(chain, units),
@@ -117,7 +115,6 @@ export function coherencyErrors(chain: string, spread: string, units: Units): Un
 }
 
 // req: unit.form-validation
-/** The form's field errors, and the unit it describes when there are none. */
 export function readUnitForm(fields: UnitFormFields, units: Units): UnitFormResult {
   const errors = withoutUndefined({
     name: nameError(fields.name),
@@ -177,7 +174,6 @@ function formationOf(fields: UnitFormFields, units: Units): Formation {
       };
 }
 
-/** The whole number from 1 to `max` that `text` holds, if it holds one. */
 function wholeNumberIn(text: string, max: number): number | undefined {
   if (!/^[0-9]+$/.test(text)) {
     return undefined;
@@ -186,7 +182,6 @@ function wholeNumberIn(text: string, max: number): number | undefined {
   return value >= 1 && value <= max ? value : undefined;
 }
 
-/** The distance with at most one decimal, within the units' range, that `text` holds. */
 function distanceIn(text: string, units: Units): number | undefined {
   if (!/^[0-9]+(\.[0-9])?$/.test(text)) {
     return undefined;
@@ -275,7 +270,6 @@ function footprintSize(base: Base): { width: number; depth: number } {
 }
 
 // req: unit.add-place
-/** The `unit.add` args for the unit with its stands at `positions`, all facing 0. */
 export function unitAddArgs(
   unit: UnitSpec,
   positions: readonly Point[],
