@@ -49,6 +49,16 @@ generic tabletop. You install nothing, and it's played on desktop.
 - **Box select** (`box-select`). Left-drag on empty table draws a selection box on screen. It
   selects the units it catches, or with Alt the stands; Shift adds to the selection.
 
+- **Table mat** (`table-mat`). Pick the table's mat from seven tileable CC0 textures (grass,
+  grass and dirt, forest floor, wasteland, desert, snow, volcanic). The mat is game state, so
+  it is undoable and saved with the game.
+
+- **Terrain** (`terrain`). A terrain mode and an "Add terrain" gallery of 33 kinds in four
+  themes (Nature, Medieval, Fantasy, Futuristic): sized areas (hills, woods, fields, rough
+  ground, outcrops, ponds), drawn paths (rivers, roads, fences, hedges, walls) and CC0 models.
+  Pieces are selected, moved, turned, resized and deleted like stands, may hang off the table
+  edge for edge pieces, and hills tilt the stands on them.
+
 ## Next: a solo sandbox
 
 The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves
@@ -70,8 +80,6 @@ without them.
   can add their own later. A roll is a command, so it goes in the log.
 - **Tokens.** Objective and status tokens from a small generic set. A token sits on the table
   or attaches to a unit and moves with it.
-- **Terrain, placed by hand.** Place, move, turn and delete terrain pieces from a gallery:
-  woods, hills, buildings, fields, rivers, as footprints with a height. One generic theme.
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
