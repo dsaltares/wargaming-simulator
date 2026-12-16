@@ -399,12 +399,33 @@ describe("dragging the selection", () => {
 });
 
 const S1 = REGIMENT_STAND_IDS[0] ?? "";
+const S2 = REGIMENT_STAND_IDS[1] ?? "";
 const S5 = REGIMENT_STAND_IDS[4] ?? "";
 const S7 = REGIMENT_STAND_IDS[6] ?? "";
 const SKIRMISH_ID = "skirmish-unit-000000";
 
 function altGrab(id: string, x: number, y: number, shift = false): DragEvent {
   return { type: "press", standId: id, point: { x, y }, shift, alt: true };
+}
+
+/** A move whose pointer is over `standId`, or over no stand, looking through the dragged one. */
+function hoverMove(x: number, y: number, hoverStandId: string | null): DragEvent {
+  return { type: "move", point: { x, y }, hoverStandId };
+}
+
+function swapTarget(state: DragState): string | undefined {
+  return state.kind === "dragging" ? state.swap?.targetId : undefined;
+}
+
+/** The regiment of `state.close-order#layout` and a one-stand unit of 25 mm rect `A` at (200, 0). */
+function regimentAndLoneStand(): GameState {
+  const regiment = regimentOfSeven();
+  const lone = unitOf("lone-unit-0000000000", [A], LONE_SKIRMISH);
+  return {
+    ...regiment,
+    stands: [...regiment.stands, standAt(A, SQUARE_25, 200)],
+    units: [...regiment.units, lone],
+  };
 }
 
 /** A skirmish unit of round 25 mm stands `A` at (0, 0) and `B` at (50, 0). */
@@ -463,11 +484,89 @@ describe("dragging units and stands", () => {
 
   it("[drag.alt#close-order] Alt-dragging a regiment's stand moves nothing", () => {
     const game = regimentOfSeven();
-    const { state } = run(game, altGrab(S5, 25, -25), move(300, 0));
-    const { commands, selection } = run(game, altGrab(S5, 25, -25), move(300, 0), RELEASE);
+    const { commands, selection, state } = run(game, altGrab(S5, 25, -25), move(300, 0), RELEASE);
 
-    expect(drawnAll(game, state)).toEqual(positionsAfter(game, []));
     expect(commands).toEqual([]);
+    expect(drawnAll(game, state)).toEqual(positionsAfter(game, []));
     expect(selection).toEqual({ kind: "stands", ids: [S5] });
+  });
+
+  it("[drag.alt#close-order-several] several selected regiment stands neither move nor swap", () => {
+    const game = regimentOfSeven();
+    const selected: Selection = { kind: "stands", ids: [S1, S2] };
+    const dragging = runFrom(game, selected, [altGrab(S1, 0, 0), hoverMove(25, -25, S5)]);
+    const released = runFrom(game, selected, [altGrab(S1, 0, 0), hoverMove(25, -25, S5), RELEASE]);
+
+    expect(drawnAll(game, dragging.state)).toEqual(positionsAfter(game, []));
+    expect(swapTarget(dragging.state)).toBeUndefined();
+    expect(released.commands).toEqual([]);
+  });
+});
+
+describe("swapping a regiment's stands", () => {
+  it("[drag.swap#swap] S1 is drawn under the pointer, targets S5 and swaps on release", () => {
+    const game = regimentOfSeven();
+    const { state } = run(game, altGrab(S1, 0, 0), hoverMove(25, -25, S5));
+    const { commands, selection } = run(game, altGrab(S1, 0, 0), hoverMove(25, -25, S5), RELEASE);
+
+    expect(drawnAll(game, state)).toEqual({
+      ...positionsAfter(game, []),
+      [S1]: { x: 25, y: -25 },
+    });
+    expect(swapTarget(state)).toBe(S5);
+    expect(commands).toEqual([
+      { type: "unit.swap", args: { unitId: REGIMENT_UNIT_ID, a: S1, b: S5 } },
+    ]);
+    const after = positionsAfter(game, commands);
+    expect(after[S1]).toEqual({ x: 25, y: -25 });
+    expect(after[S5]).toEqual({ x: 0, y: 0 });
+    expect(selection).toEqual({ kind: "stands", ids: [S1] });
+  });
+
+  it("[drag.swap#swap] the drawn stand is not clamped or stopped by contact", () => {
+    const game = regimentOfSeven();
+    const { state } = run(game, altGrab(S1, 5, 5), hoverMove(2000, 30, null));
+
+    expect(drawnAll(game, state)[S1]).toEqual({ x: 1995, y: 25 });
+  });
+
+  it("[drag.swap#swap] moving off the target drops it and releases without a command", () => {
+    const game = regimentOfSeven();
+    const { state, commands } = run(
+      game,
+      altGrab(S1, 0, 0),
+      hoverMove(25, -25, S5),
+      hoverMove(300, 0, null),
+      RELEASE,
+    );
+    const moved = run(game, altGrab(S1, 0, 0), hoverMove(25, -25, S5), hoverMove(300, 0, null));
+
+    expect(swapTarget(moved.state)).toBeUndefined();
+    expect(state).toEqual(IDLE_DRAG);
+    expect(commands).toEqual([]);
+  });
+
+  it("[drag.swap#escape] Escape cancels the swap: no command and S1 is drawn in its slot", () => {
+    const game = regimentOfSeven();
+    const { state, commands } = run(
+      game,
+      altGrab(S1, 0, 0),
+      hoverMove(25, -25, S5),
+      { type: "cancel" },
+      RELEASE,
+    );
+
+    expect(commands).toEqual([]);
+    expect(swapTarget(state)).toBeUndefined();
+    expect(drawnAll(game, state)).toEqual(positionsAfter(game, []));
+  });
+
+  it("[drag.swap#other-unit] another unit's stand is no swap target", () => {
+    const game = regimentAndLoneStand();
+    const { state } = run(game, altGrab(S1, 0, 0), hoverMove(200, 0, A));
+    const { commands } = run(game, altGrab(S1, 0, 0), hoverMove(200, 0, A), RELEASE);
+
+    expect(swapTarget(state)).toBeUndefined();
+    expect(commands).toEqual([]);
   });
 });

@@ -155,7 +155,7 @@ function useLabelEdges({
 
 // req: table.render, rotate.handle, measure.ruler, unit.label
 function GameScene(props: SceneProps) {
-  const { store, selection, measure } = props;
+  const { store, selection, measure, hover } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
@@ -167,7 +167,7 @@ function GameScene(props: SceneProps) {
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
       {standIds.map((id) => (
-        <StandMesh key={id} store={store} selection={selection} id={id} />
+        <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
       ))}
       <RotateHandle />
       <MeasureMesh measure={measure} store={store} />

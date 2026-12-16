@@ -32,14 +32,19 @@ export type DragState =
       selected: boolean;
       /** The selection once the grab has taken the group: it names what the command moves. */
       grabbed: Selection;
-      /** Whether a dragged stand is held in close order, so nothing may move. */
+      /** Whether several dragged stands include one held in close order, so nothing may move. */
       held: boolean;
+      /** Set when the only dragged stand is held in close order: it may swap with `targetId`. */
+      swap?: Swap;
     };
+
+/** The regiment a lone dragged stand belongs to, and the stand of it under the pointer. */
+export type Swap = { unitId: EntityId; targetId?: EntityId };
 
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type DragEvent =
   | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean; alt: boolean }
-  | { type: "move"; point: PlanePoint }
+  | { type: "move"; point: PlanePoint; hoverStandId?: EntityId | null }
   | { type: "release" }
   | { type: "cancel" };
 
@@ -61,7 +66,7 @@ export function reduceDrag(
     case "press":
       return { state: state.kind === "idle" ? startDrag(event, game, selection) : state };
     case "move":
-      return moveDrag(state, event.point, game);
+      return moveDrag(state, event, game);
     case "release":
       return releaseDrag(state);
     case "cancel":
@@ -95,6 +100,10 @@ function startDrag(
   const group = selectedStandIds(grabbed, game).filter((id) => id !== standId);
   const standIds = [standId, ...group];
   const { position } = stand;
+  const held = grabbed.kind === "stands" && standIds.some((id) => heldInCloseOrder(game, id));
+  // req: drag.swap
+  const regiment = closeOrderUnitHolding(game, standId);
+  const swap = held && standIds.length === 1 && regiment !== undefined;
   return {
     kind: "dragging",
     standIds,
@@ -104,13 +113,18 @@ function startDrag(
     grab,
     selected: false,
     grabbed,
-    held: grabbed.kind === "stands" && standIds.some((id) => heldInCloseOrder(game, id)),
+    held: held && !swap,
+    ...(swap ? { swap: { unitId: regiment.id } } : {}),
   };
 }
 
 // req: drag.clamp, drag.contact
 // The same moveGroup as the move commands, so the preview is exactly where they put the group.
-function moveDrag(state: DragState, point: PlanePoint, game: GameState): DragResult {
+function moveDrag(
+  state: DragState,
+  { point, hoverStandId }: Extract<DragEvent, { type: "move" }>,
+  game: GameState,
+): DragResult {
   if (state.kind === "idle") {
     return { state };
   }
@@ -121,9 +135,7 @@ function moveDrag(state: DragState, point: PlanePoint, game: GameState): DragRes
     x: roundMm(point.x - state.offset.x - state.start.x),
     y: roundMm(point.y - state.offset.y - state.start.y),
   };
-  // req: drag.alt
-  const delta = state.held ? NO_DELTA : moveGroup(game, state.standIds, target);
-  const next = { ...state, delta };
+  const next = { ...state, ...nextDelta(state, target, game, hoverStandId) };
   // req: drag.move, drag.alt
   // A press that hasn't moved the pointer yet may still be a click, which selects by itself.
   if (state.selected || isZero(target)) {
@@ -132,17 +144,56 @@ function moveDrag(state: DragState, point: PlanePoint, game: GameState): DragRes
   return { state: { ...next, selected: true }, select: state.grab };
 }
 
-// req: drag.move
+type Dragging = Extract<DragState, { kind: "dragging" }>;
+
+// req: drag.alt, drag.swap
+// A swapping stand is drawn under the pointer, unclamped and with no contact search.
+function nextDelta(
+  state: Dragging,
+  target: Point,
+  game: GameState,
+  hoverStandId: EntityId | null | undefined,
+): Pick<Dragging, "delta" | "swap"> {
+  if (state.swap !== undefined) {
+    return { delta: target, swap: swapAt(state.swap, game, hoverStandId) };
+  }
+  return { delta: state.held ? NO_DELTA : moveGroup(game, state.standIds, target) };
+}
+
+// req: drag.swap
+function swapAt(swap: Swap, game: GameState, hoverStandId: EntityId | null | undefined): Swap {
+  const unit = game.units.find(({ id }) => id === swap.unitId);
+  const inUnit =
+    hoverStandId !== undefined && hoverStandId !== null && unit?.standIds.includes(hoverStandId);
+  return inUnit ? { unitId: swap.unitId, targetId: hoverStandId } : { unitId: swap.unitId };
+}
+
+// req: drag.move, drag.swap
 // req: drag.cancel
 function releaseDrag(state: DragState): DragResult {
-  if (state.kind === "idle" || isZero(state.delta)) {
+  if (state.kind === "idle") {
+    return { state: IDLE_DRAG };
+  }
+  if (state.swap !== undefined) {
+    return { state: IDLE_DRAG, ...swapCommand(state.standIds[0], state.swap) };
+  }
+  if (isZero(state.delta)) {
     return { state: IDLE_DRAG };
   }
   return { state: IDLE_DRAG, command: moveCommand(state) };
 }
 
+// req: drag.swap
+function swapCommand(standId: EntityId | undefined, swap: Swap): { command?: Command } {
+  const { unitId, targetId } = swap;
+  if (standId === undefined || targetId === undefined || targetId === standId) {
+    return {};
+  }
+  return { command: { type: "unit.swap", args: { unitId, a: standId, b: targetId } } };
+}
+
 // req: drag.move, drag.alt
-function moveCommand(state: Extract<DragState, { kind: "dragging" }>): Command {
+function moveCommand(state: Dragging): Command {
   const { grabbed, standIds, start, delta } = state;
   if (grabbed.kind === "units") {
     return { type: "units.move", args: { unitIds: [...grabbed.ids], by: delta } };
