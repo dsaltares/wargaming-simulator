@@ -1,35 +1,82 @@
 import { applyCommand } from "./apply-command.ts";
 import type { Command } from "./commands/command.ts";
 import type { CommandResult } from "./commands/command-result.ts";
+import type { History } from "./history.ts";
+import * as historyOps from "./history.ts";
 import type { GameState } from "./model/game-state.ts";
 
 export type GameStoreListener = () => void;
 
+/** A history with the state after each of its commands: `states[i]` follows `i` commands. */
+export type Replayed = { history: History; states: readonly GameState[] };
+
 export type GameStore = {
   getState(): GameState;
-  /** Applies the command; on success the state is replaced and subscribers are notified. */
+  /** Applies the command; on success it is recorded, the state replaced and subscribers notified. */
   dispatch(command: Command): CommandResult;
-  /** Calls `listener` after every successful dispatch. Returns the unsubscribe function. */
+  /** Steps back one command; false, and no notification, when at step 0. */
+  undo(): boolean;
+  /** Steps forward one command; false, and no notification, when at the last step. */
+  redo(): boolean;
+  getHistory(): History;
+  /** Makes the current step the saved step. */
+  markSaved(): void;
+  /** Replaces the whole game with a replayed history, shown at its step. */
+  load(replayed: Replayed): void;
+  /** Calls `listener` after every change to the state or history. Returns the unsubscribe function. */
   subscribe(listener: GameStoreListener): () => void;
 };
 
-// req: state.commands
-/** The single place the game state changes: every change is a dispatched command. */
-export function createGameStore(initial: GameState): GameStore {
-  let state = initial;
-  const listeners = new Set<GameStoreListener>();
+function shownState({ history, states }: Replayed): GameState {
+  const state = states[history.step];
+  if (state === undefined) {
+    throw new Error(`No state for step ${history.step}`);
+  }
+  return state;
+}
+
+function replayedFromDispatch(game: Replayed, command: Command, state: GameState): Replayed {
   return {
-    getState: () => state,
+    history: historyOps.record(game.history, command),
+    states: [...game.states.slice(0, game.history.step + 1), state],
+  };
+}
+
+// req: state.commands
+/** The single place the game changes: dispatched commands, and undo and redo between their states. */
+export function createGameStore(initial: GameState): GameStore {
+  let game: Replayed = { history: historyOps.startHistory(initial), states: [initial] };
+  const listeners = new Set<GameStoreListener>();
+  const replace = (next: Replayed) => {
+    game = next;
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+  // req: history.undo
+  // req: history.redo
+  const moveTo = (history: History) => {
+    if (history === game.history) {
+      return false;
+    }
+    replace({ ...game, history });
+    return true;
+  };
+  return {
+    getState: () => shownState(game),
+    // req: history.record
     dispatch(command) {
-      const result = applyCommand(state, command);
+      const result = applyCommand(shownState(game), command);
       if (result.ok) {
-        state = result.state;
-        for (const listener of [...listeners]) {
-          listener();
-        }
+        replace(replayedFromDispatch(game, command, result.state));
       }
       return result;
     },
+    undo: () => moveTo(historyOps.undo(game.history)),
+    redo: () => moveTo(historyOps.redo(game.history)),
+    getHistory: () => game.history,
+    markSaved: () => replace({ ...game, history: historyOps.markSaved(game.history) }),
+    load: replace,
     subscribe(listener) {
       const entry = () => listener();
       listeners.add(entry);
