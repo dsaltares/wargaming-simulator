@@ -1,12 +1,12 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type RefObject, useMemo } from "react";
-import { type Camera, Vector3 } from "three";
+import type { Camera } from "three";
 import { shownLabel } from "#/logic/measure.ts";
 import { formatDistance } from "#/logic/units.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { MeasureStore } from "./measure-store.ts";
 import { useMeasureLabel } from "./measure-store-hooks.ts";
-import { toThree } from "./three-mapping.ts";
+import { placeOver } from "./screen-label.ts";
 import type { UnitsStore } from "./units-store.ts";
 import { useUnits } from "./units-store-hooks.ts";
 
@@ -56,7 +56,6 @@ export type MeasureLabelEdgeOptions = {
  */
 export function attachMeasureLabel(options: MeasureLabelEdgeOptions): FrameEdge {
   const { canvas, camera, measure, store, label } = options;
-  const projected = new Vector3();
   return {
     update() {
       const element = label();
@@ -68,12 +67,7 @@ export function attachMeasureLabel(options: MeasureLabelEdgeOptions): FrameEdge 
       if (spot === null) {
         return;
       }
-      camera.updateMatrixWorld();
-      projected.set(...toThree(spot.at)).project(camera);
-      const { width, height } = canvas.getBoundingClientRect();
-      const x = ((projected.x + 1) / 2) * width;
-      const y = ((1 - projected.y) / 2) * height;
-      element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      placeOver(element, spot.at, canvas, camera);
     },
   };
 }

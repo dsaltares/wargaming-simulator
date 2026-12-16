@@ -14,7 +14,7 @@ import {
 import { selectedStandIds } from "#/logic/selection.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
-import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
+import { DRAWN_PREFIXES } from "./stand-mesh.tsx";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 export type RotateController = {
@@ -49,11 +49,11 @@ export type RotateControllerOptions = {
 };
 
 // req: rotate.drag
-// The highlight is the stand group's sibling, so it is turned along with it.
+// The outlines are the stand group's siblings, so they are turned along with it.
 function drawFacing(scene: Scene, standId: EntityId, facing: number): boolean {
   const rotationY = facingToRotationY(facing);
   let changed = false;
-  for (const prefix of [STAND_PREFIX, HIGHLIGHT_PREFIX]) {
+  for (const prefix of DRAWN_PREFIXES) {
     const rotation = scene.getObjectByName(`${prefix}${standId}`)?.rotation;
     if (rotation !== undefined && rotation.y !== rotationY) {
       rotation.set(0, rotationY, 0);

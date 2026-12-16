@@ -12,11 +12,12 @@ import {
 } from "#/logic/drag.ts";
 import { type StandHit, unitHolding } from "#/logic/selection.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
+import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
-import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
+import { DRAWN_PREFIXES } from "./stand-mesh.tsx";
 import { toThree } from "./three-mapping.ts";
 
 export type DragInputEdge = FrameEdge & {
@@ -33,6 +34,7 @@ export type DragInputOptions = {
   scene: Scene;
   store: GameStore;
   selection: SelectionStore;
+  hover: HoverStore;
   invalidate: () => void;
   /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
   enabled: () => boolean;
@@ -114,11 +116,11 @@ type GroupDrawer = {
 };
 
 // req: select.highlight
-// The highlight is the stand group's sibling, so it is moved along with it.
+// The outlines are the stand group's siblings, so they are moved along with it.
 function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => void): GroupDrawer {
   const place = (standId: EntityId, at: Point) => {
     const [x, , z] = toThree(at);
-    for (const prefix of [STAND_PREFIX, HIGHLIGHT_PREFIX]) {
+    for (const prefix of DRAWN_PREFIXES) {
       const position = scene.getObjectByName(`${prefix}${standId}`)?.position;
       if (position !== undefined && (position.x !== x || position.z !== z)) {
         position.set(x, position.y, z);
@@ -334,10 +336,29 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures): Remove[] {
   ];
 }
 
+// req: unit.label
+/** Publishes the stand under the pointer: none over empty table or while a drag or turn is on. */
+function listenToHover(
+  canvas: HTMLCanvasElement,
+  picker: Picker,
+  hover: HoverStore,
+  busy: () => boolean,
+): Remove[] {
+  const track = (point: ScreenPoint | null) =>
+    hover.setHovered(point === null || busy() ? null : picker.standAt(point));
+  const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
+  return [
+    listen(canvas, "pointerdown", trackEvent),
+    listen(canvas, "pointermove", trackEvent),
+    listen(canvas, "pointerup", trackEvent),
+    listen(canvas, "pointerleave", () => track(null)),
+  ];
+}
+
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
-// req: rotate.handle, rotate.drag, measure.exclusive
+// req: rotate.handle, rotate.drag, measure.exclusive, unit.label
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
-  const { canvas, scene, selection, invalidate, enabled } = options;
+  const { canvas, scene, selection, hover, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);
   const drag = createDragController({ ...options, picker });
   const rotate = createRotateController({
@@ -356,10 +377,14 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
   const gestures = { drag, rotate, click, enabled };
+  const busy = () => drag.busy() || rotate.busy();
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [
     ...listenToDrag(canvas, gestures),
     ...listenToAltRelease(canvas),
+    // Registered after the gestures, so a press that starts a drag or turn already counts as busy.
+    ...listenToHover(canvas, picker, hover, busy),
+    hover.subscribe(invalidate),
     listen(canvas, "pointerdown", invalidate),
     listen(canvas, "pointerup", invalidate),
     selection.subscribe(invalidate),
@@ -369,7 +394,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       drag.frame();
       rotate.frame();
     },
-    busy: () => drag.busy() || rotate.busy(),
+    busy,
     refresh() {
       drag.hover();
       invalidate();

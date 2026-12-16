@@ -2,6 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { useCallback, useSyncExternalStore } from "react";
+import { isStandWarned } from "#/logic/unit-coherency.ts";
 
 // Each selector returns a value that keeps its identity until the part it reads changes
 // (applyCommand shares structure), so a component re-renders only for its own slice.
@@ -29,5 +30,12 @@ export function useStand(store: GameStore, id: EntityId): Stand | undefined {
     () => store.getState().stands.find((stand) => stand.id === id),
     [store, id],
   );
+  return useSyncExternalStore(store.subscribe, select);
+}
+
+// req: unit.coherency-warning
+/** Whether the stand's unit is a skirmish unit out of coherency in the game state. */
+export function useIsWarned(store: GameStore, id: EntityId): boolean {
+  const select = useCallback(() => isStandWarned(store.getState(), id), [store, id]);
   return useSyncExternalStore(store.subscribe, select);
 }
