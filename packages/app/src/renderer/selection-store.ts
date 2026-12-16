@@ -10,24 +10,50 @@ import {
 /** The selection: view state, kept next to the camera store (design §5). */
 export type SelectionStore = {
   getSelection(): Selection;
+  /** The selection a box would make, shown instead of the selection; null to show the selection. */
+  preview(selection: Selection | null): void;
+  /** What the highlight shows: the preview while there is one, else the selection. */
+  getShown(): Selection;
   dispatch(event: SelectionEvent): void;
   /** Called when the selection changes; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 };
 
-// req: select.click, select.toggle
+function sameSelection(a: Selection | null, b: Selection | null): boolean {
+  return (
+    a === b ||
+    (a !== null &&
+      b !== null &&
+      a.kind === b.kind &&
+      a.ids.length === b.ids.length &&
+      a.ids.every((id, i) => id === b.ids[i]))
+  );
+}
+
+// req: select.click, select.toggle, select.box-preview
 export function createSelectionStore(initial: Selection = NOTHING_SELECTED): SelectionStore {
   let selection = initial;
+  let previewed: Selection | null = null;
   const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
   return {
     getSelection: () => selection,
+    preview(next) {
+      if (!sameSelection(next, previewed)) {
+        previewed = next;
+        notify();
+      }
+    },
+    getShown: () => previewed ?? selection,
     dispatch(event) {
       const next = reduceSelection(selection, event);
       if (next !== selection) {
         selection = next;
-        for (const listener of [...listeners]) {
-          listener();
-        }
+        notify();
       }
     },
     subscribe(listener) {

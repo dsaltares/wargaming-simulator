@@ -14,7 +14,8 @@ export type Vec3 = { x: number; y: number; z: number };
 // req: camera.model
 /** Focus on the table plane, distance from it (mm), yaw and pitch (degrees). */
 export type CameraParams = { focus: Vec2; distance: number; yaw: number; pitch: number };
-export type CameraPose = { eye: Vec3; target: Vec3 };
+/** `up` is the screen's up direction: the yaw's, tilted to stay perpendicular to the view. */
+export type CameraPose = { eye: Vec3; target: Vec3; up: Vec3 };
 
 // req: camera.model
 export const FIELD_OF_VIEW = 45;
@@ -38,14 +39,16 @@ function rightOf(yaw: number): Vec2 {
 export function poseFromParams(params: CameraParams): CameraPose {
   const { focus, distance, yaw, pitch } = params;
   const forward = forwardOf(yaw);
-  const back = distance * Math.sin(pitch * RADIANS);
+  const sin = Math.sin(pitch * RADIANS);
+  const cos = Math.cos(pitch * RADIANS);
   return {
     eye: {
-      x: focus.x - forward.x * back,
-      y: focus.y - forward.y * back,
-      z: distance * Math.cos(pitch * RADIANS),
+      x: focus.x - forward.x * distance * sin,
+      y: focus.y - forward.y * distance * sin,
+      z: distance * cos,
     },
     target: { x: focus.x, y: focus.y, z: 0 },
+    up: { x: forward.x * cos, y: forward.y * cos, z: sin },
   };
 }
 

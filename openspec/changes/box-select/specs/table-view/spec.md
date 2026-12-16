@@ -67,15 +67,15 @@ unit order.
 #### Scenario: [select.box-catch#regiment] One caught stand selects its whole regiment
 - **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, nothing
   selected
-- **WHEN** a box is dragged from the screen point over table point (15, -15) to the one over
-  (35, -35) and released
+- **WHEN** a box is dragged from the screen point over table point (-20, -40), off every base,
+  to the one over (10, -70) and released, catching only `S7`
 - **THEN** the selection is the regiment's unit and all seven stands have a highlight
 
 #### Scenario: [select.box-catch#alt] Alt boxes stands
 - **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, with the
   unit selected
-- **WHEN** a box is dragged with Alt held from the screen point over table point (60, -35) to
-  the one over (15, -15) and released
+- **WHEN** a box is dragged with Alt held from the screen point over table point (70, -20), off
+  every base, to the one over (20, -45) and released
 - **THEN** the selection is the stands `S5` and `S6`, in that order
 
 #### Scenario: [select.box-catch#empty] A box over nothing clears the selection

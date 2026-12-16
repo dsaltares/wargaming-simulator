@@ -30,7 +30,7 @@ import {
 } from "#/logic/selection.ts";
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
-const [S1 = "", , , , S5 = "", S6 = ""] = REGIMENT_STAND_IDS;
+const [S1 = "", , , , S5 = "", S6 = "", S7 = ""] = REGIMENT_STAND_IDS;
 
 /** A top-down view of a 1280 × 720 px canvas, 2 mm a pixel, the table origin at its centre. */
 const topDown: Projection = ({ x, y }) => ({ x: 640 + x / 2, y: 360 - y / 2 });
@@ -98,12 +98,13 @@ describe("box selection", () => {
   });
 
   it("[select.box-catch#regiment] one caught stand selects its whole regiment", () => {
-    const event = dragBox(regimentOfSeven(), { x: 15, y: -15 }, { x: 35, y: -35 });
+    const event = dragBox(regimentOfSeven(), { x: -20, y: -40 }, { x: 10, y: -70 });
+    expect(event).toMatchObject({ hits: [{ standId: S7 }] });
     expect(boxSelect(NOTHING_SELECTED, event)).toEqual(units(REGIMENT_UNIT_ID));
   });
 
   it("[select.box-catch#alt] Alt boxes stands", () => {
-    const event = dragBox(regimentOfSeven(), { x: 60, y: -35 }, { x: 15, y: -15 }, { alt: true });
+    const event = dragBox(regimentOfSeven(), { x: 70, y: -20 }, { x: 20, y: -45 }, { alt: true });
     expect(boxSelect(units(REGIMENT_UNIT_ID), event)).toEqual(stands(S5, S6));
   });
 

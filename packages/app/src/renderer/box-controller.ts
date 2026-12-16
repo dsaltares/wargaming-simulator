@@ -1,6 +1,13 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import { type BoxEvent, type BoxState, IDLE_BOX, reduceBox } from "#/logic/box-select.ts";
+import {
+  type BoxEvent,
+  type BoxState,
+  boxedEvent,
+  IDLE_BOX,
+  reduceBox,
+} from "#/logic/box-select.ts";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { reduceSelection } from "#/logic/selection.ts";
 import type { Picker } from "./picker.ts";
 import { drawSelectionBox, type SelectionBoxCorners } from "./selection-box.tsx";
 import type { SelectionStore } from "./selection-store.ts";
@@ -41,7 +48,7 @@ function sameCorners(a: SelectionBoxCorners | null, b: SelectionBoxCorners | nul
   );
 }
 
-// req: select.box, select.box-catch, drag.empty-table
+// req: select.box, select.box-catch, select.box-preview, drag.empty-table
 export function createBoxController(options: BoxControllerOptions): BoxController {
   const { store, selection, picker, invalidate, element } = options;
   let state: BoxState = IDLE_BOX;
@@ -59,10 +66,14 @@ export function createBoxController(options: BoxControllerOptions): BoxControlle
   const redraw = () => {
     if (state.kind !== "boxing" || !state.moved) {
       draw(null);
+      selection.preview(null);
       return;
     }
     const corner = picker.screenAt(state.anchor) ?? state.at;
     draw({ corner, pointer: state.pointer });
+    // req: select.box-preview
+    const boxed = boxedEvent(state, store.getState(), picker.screenAt);
+    selection.preview(reduceSelection(selection.getSelection(), boxed));
   };
   const reduce = (event: BoxEvent) => {
     const result = reduceBox(state, event, store.getState(), picker.screenAt);
@@ -101,7 +112,7 @@ export function createBoxController(options: BoxControllerOptions): BoxControlle
     busy: () => state.kind === "boxing" && state.moved,
     dispose() {
       state = IDLE_BOX;
-      draw(null);
+      redraw();
     },
   };
 }
