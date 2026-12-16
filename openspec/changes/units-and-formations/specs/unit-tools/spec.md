@@ -1,0 +1,267 @@
+# unit-tools
+
+## Purpose
+
+The tools a player uses to make and manage units: adding a unit, grouping stands into one,
+editing a unit's name and formation, ungrouping it, and seeing a unit's name and coherency on
+the table.
+
+## ADDED Requirements
+
+### Requirement: [unit.default-name] New units get a free default name
+A unit made in the app SHALL be offered the name "Unit N" by default, where N is the smallest
+whole number from 1 up such that no unit in the game is named exactly "Unit N".
+
+#### Scenario: [unit.default-name#gap] The first free number
+- **GIVEN** a game whose units are named "Unit 1", "Unit 3" and "Skinks"
+- **WHEN** the "Add unit" dialog is opened
+- **THEN** its Name field reads "Unit 2"
+
+### Requirement: [unit.add-dialog] The "Add unit" dialog
+The "Add unit" toolbar button SHALL open an "Add unit" dialog with the fields Name (default
+`unit.default-name`), Base (a preset of `unit.bases`, default "Square 25 mm", or "Custom" with
+a shape choice of Rectangle, Round or Oval, Rectangle first, and sizes in whole mm: Width and
+Depth, or Diameter), Stands (default 10) and Formation (`unit.formation-fields`). "Add" adds the
+unit (`unit.add-place`); "Cancel" or Escape adds nothing. Invalid fields
+(`unit.form-validation`) disable "Add".
+
+#### Scenario: [unit.add-dialog#defaults] Default values
+- **GIVEN** a new game
+- **WHEN** "Add unit" is clicked
+- **THEN** the dialog shows Name "Unit 2", Base "Square 25 mm", Stands 10, Formation "Close
+  order" and Files 5, and "Add" is enabled
+
+#### Scenario: [unit.add-dialog#cancel] Cancel adds nothing
+- **GIVEN** the "Add unit" dialog with valid values
+- **WHEN** "Cancel" is clicked, and, after reopening it, Escape is pressed
+- **THEN** the dialog closes each time and no command is applied
+
+### Requirement: [unit.formation-fields] Formation fields
+The Formation field SHALL offer "Close order" (the default), which shows Files (default 5), and
+"Skirmish", which shows Chain and Spread in the chosen measuring units (`measure.units`),
+defaulting to 1 and 9 in, or 2.5 and 22.9 cm. Chain and Spread are converted to whole mm with
+`Math.round`, 1 in being 25.4 mm.
+
+#### Scenario: [unit.formation-fields#centimetres] Coherency in centimetres
+- **GIVEN** the measuring units are centimetres
+- **WHEN** "Add unit" is clicked and "Skirmish" is chosen
+- **THEN** Chain reads 2.5 and Spread 22.9
+- **AND** after Spread is set to 2, "Spread must be at least the chain distance." is shown and
+  "Add" is disabled
+
+### Requirement: [unit.form-validation] Invalid unit fields
+Names are trimmed before use. A unit form SHALL show a message, and disable its confirm
+button, for: a name empty or over 40 characters, "Enter a name of 1 to 40 characters."; a size
+not a whole number from 1 to 300, "Enter a whole number from 1 to 300."; Stands not a whole
+number from 1 to 100, "Enter a whole number from 1 to 100."; Files, while Stands (S) is valid,
+not a whole number from 1 to S, "Enter a whole number from 1 to S."; and the errors of
+`unit.coherency-validation`.
+
+#### Scenario: [unit.form-validation#invalid] Invalid values disable Add
+- **GIVEN** the "Add unit" dialog with its default values
+- **WHEN** Name is set to "   ", then restored, and Stands is set to 0, then 101, then 12.5,
+  then 3
+- **THEN** "Enter a name of 1 to 40 characters." shows for the blank name, "Enter a whole number
+  from 1 to 100." for each bad Stands value, and "Enter a whole number from 1 to 3." for Files
+  5 with 3 stands, and "Add" is disabled each time
+
+### Requirement: [unit.coherency-validation] Invalid coherency distances
+Chain or Spread that is not a number with at most one decimal from 0.1 to 120 in (or 300 cm)
+SHALL show "Enter a distance from 0.1 to 120 in." (or "… to 300 cm."), and Spread less than
+Chain SHALL show "Spread must be at least the chain distance.", each disabling the confirm
+button.
+
+#### Scenario: [unit.coherency-validation#range] Out-of-range chain
+- **GIVEN** the "Add unit" dialog with "Skirmish" chosen and the units in inches
+- **WHEN** Chain is set to 0, then 0.05, then 121
+- **THEN** each time "Enter a distance from 0.1 to 120 in." is shown and "Add" is disabled
+
+### Requirement: [unit.bases] The preset bases
+The Base field SHALL list preset bases grouped by shape, then "Custom". A rect label reads
+frontage × depth. An oval label reads long × short, and its long side runs from front to
+back.
+
+#### Scenario: [unit.bases#presets] Presets and their bases
+- **WHEN** the Base field of the "Add unit" dialog is opened
+- **THEN** it lists, in this order, these items, each giving the base shown (`w` width, `d`
+  depth, `⌀` diameter, all mm), then "Custom":
+  - "Square 20 mm" rect w 20 d 20; "Square 25 mm" rect w 25 d 25; "Square 40 mm" rect w 40
+    d 40; "Square 50 mm" rect w 50 d 50
+  - "Rect 25 × 50 mm" rect w 25 d 50; "Rect 40 × 15 mm" rect w 40 d 15; "Rect 40 × 20 mm"
+    rect w 40 d 20; "Rect 40 × 30 mm" rect w 40 d 30
+  - "Round 25 mm" ⌀ 25; "Round 32 mm" ⌀ 32; "Round 40 mm" ⌀ 40; "Round 50 mm" ⌀ 50;
+    "Round 60 mm" ⌀ 60
+  - "Oval 60 × 35 mm" oval w 35 d 60; "Oval 75 × 42 mm" oval w 42 d 75; "Oval 90 × 52 mm" oval
+    w 52 d 90; "Oval 105 × 70 mm" oval w 70 d 105
+
+### Requirement: [unit.add-place] A new unit goes at the centre of the view
+Adding a unit SHALL apply one `unit.add` with new IDs for the unit and each stand, all
+facing 0, laid out in close order with the chosen files, or as `unit.skirmish-layout` says. The
+layout's centre (`state.unit-centre`) goes on the camera's focus: slot 0 is at the focus minus
+the offset from slot 0 to that centre, rounded per axis with `Math.round`. A layout that would
+be off the table or on a stand moves as `state.placement` says. The new unit becomes the only
+selected unit.
+
+#### Scenario: [unit.add-place#focus] A regiment at the focus
+- **GIVEN** a game with no stands and the camera's focus at (300, 200)
+- **WHEN** a unit of 6 "Square 25 mm" stands in close order with 3 files is added
+- **THEN** exactly one `unit.add` command is applied, adding a close-order unit with 3 files
+  whose stands are at (275, 213), (300, 213), (325, 213), (275, 188), (300, 188) and
+  (325, 188), all facing 0, each with a new 21-character ID
+- **AND** the new unit is the only selected unit
+
+#### Scenario: [unit.add-place#single] A single stand at a rounded focus
+- **GIVEN** a game with no stands and the camera's focus at (300.4, 199.6)
+- **WHEN** a unit of 1 "Round 32 mm" stand in skirmish is added
+- **THEN** its stand is at (300, 200) with base `{ shape: "round", diameter: 32 }`
+
+#### Scenario: [unit.add-place#nearest] Moved aside when the focus is taken
+- **GIVEN** a new game with the camera's focus at (0, 0)
+- **WHEN** a unit of 1 "Square 25 mm" stand is added
+- **THEN** its stand is centred at (0, -25), touching the first stand
+
+### Requirement: [unit.skirmish-layout] A new skirmish unit is spaced out
+A new skirmish unit's stands SHALL be laid out like a close-order block with 5 files (or as
+many as there are stands, if fewer), with a gap of ⌊chain / 2⌋ mm between neighbouring bases
+across and front to back. Its centre is the centre of that layout, gaps included.
+
+#### Scenario: [unit.skirmish-layout#gaps] Skirmish stands with gaps
+- **GIVEN** a game with no stands and the camera's focus at (0, 0)
+- **WHEN** a unit of 7 "Round 25 mm" stands in skirmish with Chain 1 in and Spread 9 in is
+  added
+- **THEN** the unit's formation is `{ type: "skirmish", chain: 25, spread: 229 }`
+- **AND** its stands are 37 mm apart (25 mm plus a 12 mm gap): five in a front row at y = 19
+  (18.5 rounded up), at x = -74, -37, 0, 37 and 74, and two behind at y = -18, at x = -74 and
+  -37
+
+### Requirement: [unit.no-room] No room for a unit
+When a unit cannot be placed (`state.placement` finds no free offset), adding, grouping or
+re-forming it SHALL apply no command and show the message "No free space on the table for this
+unit."
+
+#### Scenario: [unit.no-room#add] No room on the table
+- **GIVEN** a game whose only stand has a rect base 1829 mm wide and 1219 mm deep at (0, 0)
+- **WHEN** a unit of 1 "Round 25 mm" stand is added
+- **THEN** no command is applied
+- **AND** the message "No free space on the table for this unit." is shown
+
+### Requirement: [unit.group-dialog] Grouping the selected stands
+The "Group" toolbar button SHALL be enabled when the selection covers at least two stands
+(every stand of each selected unit, or the selected stands) and measure mode is off. Its "Group"
+dialog has the Name and Formation fields of `unit.add-dialog`, Files defaulting to min(5, stands). "Group" applies one `unit.group` with a new unit ID and the stands in
+selection order (`unit.group-order`), and the new unit becomes the only selected unit. "Cancel"
+or Escape groups nothing.
+
+#### Scenario: [unit.group-dialog#regiment] Two units become a regiment
+- **GIVEN** a game with one-stand units "Unit 1" (25 × 25 mm rect stand `A` at (0, 0)) and
+  "Unit 2" (25 × 25 mm rect stand `B` at (-200, 0)), with "Unit 1" selected and then "Unit 2"
+  Shift+clicked
+- **WHEN** "Group" is clicked, Close order with 2 files is chosen, and "Group" is clicked in the
+  dialog
+- **THEN** one `unit.group` is applied whose `standIds` are [`A`, `B`]; `B` is at (25, 0)
+- **AND** the game has one unit, named "Unit 3", and it is the only selected unit
+
+#### Scenario: [unit.group-dialog#disabled] Fewer than two stands
+- **GIVEN** a new game with its unit selected
+- **WHEN** the toolbar is shown
+- **THEN** "Group" is disabled
+
+### Requirement: [unit.group-order] Grouped stands keep the order they were selected in
+The stands of a new group SHALL be in selection order: the selected units in the order they
+were selected, each with its stands in its own order, or the selected stands in the order they
+were selected.
+
+#### Scenario: [unit.group-order#stands] Stands in the order clicked
+- **GIVEN** a game with one-stand units holding `A`, `B` and `C`, and the stands `C`, then `A`,
+  then `B` selected with Alt and Shift held
+- **WHEN** they are grouped in skirmish
+- **THEN** the `unit.group` command's `standIds` are [`C`, `A`, `B`]
+
+### Requirement: [unit.mixed-bases] Close order needs one base
+When a form's stands have different bases, "Close order" SHALL be disabled and "Skirmish"
+chosen, and the form reads "Close order needs every stand on the same base."
+
+#### Scenario: [unit.mixed-bases#group] Mixed bases can only skirmish
+- **GIVEN** a game with one-stand units holding a 25 × 25 mm rect stand and a round 32 mm
+  stand, both selected
+- **WHEN** "Group" is clicked
+- **THEN** "Close order" is disabled, "Skirmish" is chosen, and "Close order needs every stand
+  on the same base." is shown
+
+### Requirement: [unit.edit-menu] The "Edit unit" menu
+The "Edit unit" toolbar menu SHALL be enabled when exactly one unit is selected and measure mode
+is off. It holds "Rename…" (`unit.rename-dialog`), "Formation…" (`unit.formation-dialog`) and
+"Ungroup" (`unit.ungroup-action`), which is disabled for a one-stand unit.
+
+#### Scenario: [unit.edit-menu#disabled] Menu and item states
+- **GIVEN** a game with two one-stand units
+- **WHEN** nothing is selected, then one unit is selected, then both are
+- **THEN** "Edit unit" is disabled, then enabled with "Ungroup" disabled, then disabled
+
+### Requirement: [unit.rename-dialog] Renaming a unit
+"Rename…" SHALL open a "Rename unit" dialog whose Name field starts with the unit's name and is
+validated as in `unit.form-validation`. "Rename" applies one `unit.rename` with the trimmed
+name; "Cancel" or Escape applies none.
+
+#### Scenario: [unit.rename-dialog#rename] Rename a unit
+- **GIVEN** a new game with its unit selected
+- **WHEN** "Rename…" is chosen in "Edit unit", the name is set to "  Skinks " and "Rename" is
+  clicked
+- **THEN** one `unit.rename` is applied and the unit is named "Skinks"
+
+### Requirement: [unit.formation-dialog] Changing a unit's formation
+"Formation…" SHALL open a "Formation" dialog with the fields of `unit.formation-fields`,
+starting from the unit's formation, with Files from 1 to its number of stands and close order
+limited as `unit.mixed-bases` says. "Apply" applies one `unit.formation`; "Cancel" or Escape
+applies none.
+
+#### Scenario: [unit.formation-dialog#skirmish] Switch to skirmish
+- **GIVEN** the 7-stand regiment of `state.close-order#layout`, selected
+- **WHEN** "Formation…" is chosen, "Skirmish" is picked and "Apply" is clicked
+- **THEN** one `unit.formation` is applied, the unit is skirmish with `chain` 25 and `spread`
+  229, and no stand has moved
+
+### Requirement: [unit.ungroup-action] Ungrouping a unit
+"Ungroup" SHALL apply one `unit.ungroup` with a new ID per stand and the names "<name> 1",
+"<name> 2", … in stand order, where `<name>` is the unit's name cut to its first 40 − L
+characters (L the length of " k") and trimmed. The new units are all selected.
+
+#### Scenario: [unit.ungroup-action#names] Ungroup
+- **GIVEN** the unit "Spearmen" of `state.ungroup#regiment`, selected
+- **WHEN** "Ungroup" is chosen in "Edit unit"
+- **THEN** one `unit.ungroup` is applied, the game has units "Spearmen 1" (holding `A`) and
+  "Spearmen 2" (holding `B`), and both are selected
+
+### Requirement: [unit.label] Hovering a stand shows its unit's name
+While the pointer is over a stand and no drag or turn is in progress, a label SHALL show the
+name of the stand's unit, centred over the unit's centre (`state.unit-centre`) on screen. A
+skirmish unit out of coherency (`state.coherency`) reads "<name> — out of coherency". The label
+is hidden otherwise.
+
+#### Scenario: [unit.label#hover] Name on hover
+- **GIVEN** the default view of a new game whose unit is named "Unit 1"
+- **WHEN** the pointer moves over the stand, then over empty table
+- **THEN** the label reads "Unit 1" while over the stand, and is hidden after
+
+#### Scenario: [unit.label#incoherent] Out of coherency
+- **GIVEN** the default view of a game with the out-of-coherency unit of
+  `state.coherency#chain`, named "Skinks"
+- **WHEN** the pointer moves over its first stand
+- **THEN** the label reads "Skinks — out of coherency"
+
+#### Scenario: [unit.label#drag] Hidden while dragging
+- **GIVEN** the default view of a new game with the pointer over the stand
+- **WHEN** the stand is left-dragged and the button is still held
+- **THEN** no label is shown
+
+### Requirement: [unit.coherency-warning] Out-of-coherency units are outlined
+Every stand of a skirmish unit that is out of coherency in the game state SHALL be drawn with a
+warning outline around its base, in the theme's warning colour. No other stand has one. The
+outline follows the game state, not a drag in progress.
+
+#### Scenario: [unit.coherency-warning#outline] Outlines follow coherency
+- **GIVEN** the default view of a game with the unit of `state.coherency#in`
+- **WHEN** a `stand.move` moving its third stand to (300, 0) is applied, and then one moving it
+  back to (80, 0)
+- **THEN** no stand has a warning outline at first, all three do after the first move, and none
+  does after the second

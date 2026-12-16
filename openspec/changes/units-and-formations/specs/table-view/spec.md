@@ -1,0 +1,369 @@
+# table-view delta
+
+## MODIFIED Requirements
+
+### Requirement: [table.webgl-missing] Missing 3D support is explained
+When the browser cannot create a WebGL 2 context, the app SHALL show only the message "This
+app needs WebGL 2, which your browser or device doesn't provide." in the current theme, with
+no toolbar and no 3D view.
+
+#### Scenario: [table.webgl-missing#message] No WebGL 2
+- **GIVEN** a browser where creating a WebGL 2 context returns nothing
+- **WHEN** the app loads
+- **THEN** the message "This app needs WebGL 2, which your browser or device doesn't provide."
+  is visible and no 3D canvas is shown
+- **AND** no toolbar is shown: there is no "Add unit", "Delete", "Reset view" or "Theme" button
+
+### Requirement: [select.click] Clicking selects one stand
+The selection SHALL be either a set of units or a set of stands, never both. Outside measure
+mode, a left click (press and release without moving, Ctrl not held) on a stand SHALL make its
+unit the only selected unit, or, with Alt held, make the stand the only selected stand. A click
+on empty table, or Escape with no drag, turn, menu or dialog in progress, SHALL clear the
+selection. A left-drag starting on empty table leaves it unchanged. Selecting applies no
+command.
+
+#### Scenario: [select.click#select] Click a stand
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), and `B`'s unit selected
+- **WHEN** `A` is clicked
+- **THEN** only `A`'s unit is selected and no command has been applied
+
+#### Scenario: [select.click#empty] Click empty table
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** the table at (-500, 300) is clicked
+- **THEN** nothing is selected
+
+#### Scenario: [select.click#empty-drag] Dragging empty table keeps the selection
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** the left button is pressed over table point (-500, 300), dragged 200 px right and
+  released
+- **THEN** the unit is still selected and no command has been applied
+
+#### Scenario: [select.click#escape] Escape clears
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** Escape is pressed
+- **THEN** nothing is selected
+
+#### Scenario: [select.click#ctrl] Ctrl+click does not select
+- **GIVEN** a new game in the default view with nothing selected
+- **WHEN** the stand is clicked with Ctrl held
+- **THEN** nothing is selected
+
+#### Scenario: [select.click#unit] Clicking one stand selects its whole unit
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is clicked
+- **THEN** the selection is the regiment's unit
+
+#### Scenario: [select.click#alt] Alt+click selects one stand
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, with the
+  unit selected
+- **WHEN** `S5` is clicked with Alt held
+- **THEN** the selection is the stand `S5` alone
+
+### Requirement: [select.toggle] Shift+click adds and removes
+Outside measure mode, a left click on a stand with Shift held SHALL add its unit to the
+selected units if it is not selected, and remove it if it is. With Alt and Shift held, it SHALL
+do the same with the stand in the selected stands. Adding a unit replaces a stand selection,
+and adding a stand replaces a unit selection. A Shift+click on empty table SHALL leave the
+selection unchanged.
+
+#### Scenario: [select.toggle#add-remove] Build and trim a selection
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at
+  (-200, 0) and `C` at (200, 0), and nothing selected
+- **WHEN** `A` is clicked, then `B` and `C` are Shift+clicked, then `A` is Shift+clicked
+- **THEN** after each click the selected units are those of {`A`}, {`A`, `B`},
+  {`A`, `B`, `C`}, {`B`, `C`}
+
+#### Scenario: [select.toggle#empty] Shift+click on empty table
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** the table at (-500, 300) is clicked with Shift held
+- **THEN** the unit is still selected
+
+#### Scenario: [select.toggle#stands] Alt+Shift+click builds a stand selection
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, with the
+  unit selected
+- **WHEN** `S1` is clicked with Alt and Shift held, then `S2` likewise, then `S1` likewise
+- **THEN** the selection is the stands {`S1`}, then {`S1`, `S2`}, then {`S2`}
+
+### Requirement: [select.highlight] Selected stands are highlighted
+Every stand of every selected unit, and every selected stand, SHALL be drawn with a highlight
+outlining its base, and no other stand has one. A unit or stand that leaves the game state also
+leaves the selection.
+
+#### Scenario: [select.highlight#drawn] Highlight follows the selection
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0)
+- **WHEN** `A` is clicked, then `B` is Shift+clicked, then the table at (-500, 300) is clicked
+- **THEN** after the first click only `A` has a highlight, after the second both do, and after
+  the third neither does
+
+#### Scenario: [select.highlight#removed-unit] Removed units leave the selection
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), both units selected
+- **WHEN** a `units.remove` command for `A`'s unit is applied to the app's game state
+- **THEN** the selection is `B`'s unit
+
+#### Scenario: [select.highlight#unit] A selected unit highlights all its stands
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is clicked, and then `S5` is clicked with Alt held
+- **THEN** all seven stands have a highlight after the first click, and only `S5` after the
+  second
+
+#### Scenario: [select.highlight#removed] Removed stands leave the selection
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, with the
+  stands `S1` and `S2` selected
+- **WHEN** a `stands.remove` command for `S2` is applied to the app's game state
+- **THEN** the selection is the stand `S1`
+
+### Requirement: [drag.move] Left-dragging a stand moves it
+Outside measure mode, pressing the left mouse button on a stand without Alt and moving the
+pointer SHALL drag the selected units (with Alt, see `drag.alt`). If the stand's unit was not
+selected, it first becomes the only selected unit or, with Shift held, is added to them. The
+units slide as one group so the table point grabbed stays under the pointer. Releasing applies
+exactly one `units.move` naming every selected unit, with the offset rounded to whole mm.
+
+#### Scenario: [drag.move#centre] Drag from the centre
+- **GIVEN** a new game and the default view
+- **WHEN** the left button is pressed over the stand's centre, the pointer moves to the screen
+  point over table point (300, 0) and the button is released
+- **THEN** exactly one `units.move` command naming the game's unit is applied
+- **AND** the stand is centred in the game state at (300, 0) within 2 mm
+
+#### Scenario: [drag.move#offset] Grabbed point stays under the pointer
+- **GIVEN** a new game and the default view
+- **WHEN** the left button is pressed over table point (10, 10) (inside the stand, off its
+  centre), the pointer moves to the screen point over table point (200, 100) and is released
+- **THEN** the stand is centred in the game state at (190, 90) within 2 mm
+
+#### Scenario: [drag.move#preview] The stand follows the pointer before release
+- **GIVEN** a drag of the stand in progress from its centre
+- **WHEN** the pointer is over table point (150, 50) and the button is still held
+- **THEN** the stand is drawn centred at (150, 50) within 2 mm
+- **AND** the game state still has the stand at (0, 0) and no command has been applied
+
+#### Scenario: [drag.move#release-outside] Release outside the window
+- **GIVEN** a drag of the stand in progress whose stand is drawn at (150, 50)
+- **WHEN** the pointer leaves the browser window and the button is released there
+- **THEN** exactly one `units.move` command is applied and the stand is centred in the game
+  state at (150, 50) within 2 mm
+
+#### Scenario: [drag.move#selects] Dragging an unselected stand selects only it
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), and `B`'s unit selected
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (100, 100)
+- **THEN** only `A`'s unit is selected
+- **AND** exactly one `units.move` command naming `A`'s unit is applied, `A` is centred at
+  (100, 100) within 2 mm, and `B` is still at (-200, 0)
+
+#### Scenario: [drag.move#group] Dragging the selection moves it as one group
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), both units selected
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (100, 100)
+- **THEN** exactly one `units.move` command naming both units is applied
+- **AND** `A` is centred at (100, 100) and `B` at (-100, 100), each within 2 mm, and both units
+  stay selected
+
+#### Scenario: [drag.move#shift-adds] Shift-dragging an unselected stand adds it
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), and `B`'s unit selected
+- **WHEN** `A` is left-dragged with Shift held from its centre to the screen point over table
+  point (100, 100)
+- **THEN** both units are selected, and one `units.move` command naming both is applied
+- **AND** `A` is centred at (100, 100) and `B` at (-100, 100), each within 2 mm
+
+#### Scenario: [drag.move#regiment] Dragging any stand moves the whole regiment
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is left-dragged from its centre to the screen point over table point
+  (125, -25) and released
+- **THEN** one `units.move` is applied and `S1` is at (100, 0) and `S7` at (100, -50), each
+  within 2 mm
+
+### Requirement: [drag.contact] A dragged stand passes over stands but never ends on one
+While dragging, the selection SHALL be drawn where the move command from the drag's start to
+the pointer's target would leave it: at the target if that is free, even past other stands;
+otherwise at the free point on that line closest to the target, short of the stand there.
+
+#### Scenario: [drag.contact#rest] Short of the stand under the pointer
+- **GIVEN** the default view of a game with a 25 × 25 mm rect stand `A` at (0, 0) and a round
+  stand `B` 25 mm across at (100, 0)
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (100, 0)
+  and released there
+- **THEN** while the button is held, `A` is drawn centred at (75, 0) within 1 mm, not
+  overlapping `B`
+- **AND** after release, one `units.move` command is applied and the game state has `A`
+  centred at (75, 0) within 1 mm, not overlapping `B`
+
+#### Scenario: [drag.contact#jump] Lifted over a stand to free table
+- **GIVEN** the default view of a game with a 25 × 25 mm rect stand `A` at (0, 0) and a round
+  stand `B` 25 mm across at (100, 0)
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (100, 0),
+  then on to the one over (200, 0), and released
+- **THEN** `A` is drawn at (75, 0) within 1 mm while the pointer is over (100, 0), then at
+  (200, 0) within 2 mm
+- **AND** after release the game state has `A` centred at (200, 0) within 2 mm
+
+#### Scenario: [drag.contact#through] Over one stand, short of the next
+- **GIVEN** the default view of a game with a 25 × 25 mm rect stand `A` at (0, 0) and round
+  stands 25 mm across, `B` at (100, 0) and `C` at (200, 0)
+- **WHEN** `A` is left-dragged from its centre to the screen point over table point (200, 0)
+  and released
+- **THEN** while the button is held `A` is drawn centred at (175, 0) within 1 mm
+- **AND** after release the game state has `A` centred at (175, 0) within 1 mm, not
+  overlapping `C`
+
+### Requirement: [rotate.handle] A selected stand shows a rotate handle
+With no drag in progress and measure mode off, a rotate handle SHALL be drawn on the table
+when exactly one unit is selected, or exactly one stand not held in close order. For a unit, it
+is on the line from the unit's centre along its facing (`state.unit-centre`), 15 mm beyond the
+farthest point of its footprints in that direction. For a stand, it is on the line from its
+centre along its facing, 15 mm beyond its front. Otherwise no handle is drawn.
+
+#### Scenario: [rotate.handle#north] Handle of a stand facing north
+- **GIVEN** a new game in the default view
+- **WHEN** the stand is clicked
+- **THEN** a rotate handle is drawn centred at (0, 27.5) within 0.5 mm
+
+#### Scenario: [rotate.handle#turned] Handle of a turned oval
+- **GIVEN** the default view of a game with one stand, an oval base 35 mm wide and 60 mm deep
+  at (100, 0) facing 900
+- **WHEN** the stand is clicked
+- **THEN** a rotate handle is drawn centred at (145, 0) within 0.5 mm
+
+#### Scenario: [rotate.handle#hidden] No handle for none or several
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0)
+- **WHEN** nothing is selected, and then both units are selected
+- **THEN** no rotate handle is drawn in either case
+
+#### Scenario: [rotate.handle#regiment] Handle of a regiment
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is clicked
+- **THEN** a rotate handle is drawn centred at (25, 27.5) within 0.5 mm
+
+#### Scenario: [rotate.handle#skirmish] Handle of a skirmish unit
+- **GIVEN** the default view of a game with a skirmish unit of round 25 mm stands at (0, 0) and
+  (100, 0), both facing 0
+- **WHEN** one of its stands is clicked
+- **THEN** a rotate handle is drawn centred at (50, 27.5) within 0.5 mm
+
+#### Scenario: [rotate.handle#regiment-stand] No handle for one stand of a regiment
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is clicked with Alt held
+- **THEN** no rotate handle is drawn
+
+### Requirement: [rotate.drag] Dragging the handle turns the stand
+Left-dragging the handle SHALL turn the selected unit about its centre, or the selected stand
+about its centre, to face the pointer's table point from that centre, to the nearest 0.1°, or
+15° with Shift held. It is drawn as `unit.rotate` or `stand.rotate` would leave it. Releasing
+applies exactly one of those commands with the drawn facing; a release with no change, or
+Escape, applies none, and Escape restores the facing. The cursor is `grab` over the handle and
+`grabbing` while turning.
+
+#### Scenario: [rotate.drag#east] Turn to face east
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** the handle is left-dragged to the screen point over table point (100, 0) and released
+- **THEN** exactly one `unit.rotate` command is applied and the stand faces 900 in the game
+  state
+
+#### Scenario: [rotate.drag#precision] Tenths of a degree, or 15° with Shift
+- **GIVEN** a new game in the default view with its unit selected, and its handle being
+  dragged
+- **WHEN** the pointer is over table point (100, 30) (a bearing of 73.30°), first without and
+  then with Shift held
+- **THEN** the stand is drawn facing 733, and then 750
+- **AND** the game state's facing is still 0 and no command has been applied
+
+#### Scenario: [rotate.drag#escape] Escape cancels a turn
+- **GIVEN** a new game in the default view with its unit selected, and its handle dragged so
+  the stand is drawn facing 900
+- **WHEN** Escape is pressed, then the button is released
+- **THEN** the stand is drawn facing 0, the game state's facing is 0, no command has been
+  applied, and the unit is still selected
+
+#### Scenario: [rotate.drag#cursor] Cursor over and on the handle
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** the pointer moves over the handle, presses the left button and moves, then releases
+  over empty table
+- **THEN** the cursor is `grab`, then `grabbing`, then `default`
+
+#### Scenario: [rotate.drag#edge] A turn stops at the table edge
+- **GIVEN** the default view of a game with one 25 × 25 mm rect stand at (902, 0) facing 0,
+  its unit selected
+- **WHEN** its handle is left-dragged to the screen point over table point (912, 10) (a
+  bearing of 45° from the stand's centre) and released
+- **THEN** the stand is drawn facing 23 before release, and faces 23 in the game state after
+
+#### Scenario: [rotate.drag#regiment] A rank turns about its centre
+- **GIVEN** the default view of the rank of `state.rotate-unit#regiment`, selected
+- **WHEN** its handle is left-dragged to the screen point over table point (125, 0) and
+  released
+- **THEN** exactly one `unit.rotate` is applied, and `A`, `B` and `C` are at (25, 25), (25, 0)
+  and (25, -25), each facing 900
+
+#### Scenario: [rotate.drag#stand] Turning one skirmish stand
+- **GIVEN** the default view of a game with a skirmish unit of round 25 mm stands `A` at (0, 0)
+  and `B` at (50, 0), with the stand `A` selected
+- **WHEN** `A`'s handle is left-dragged to the screen point over table point (0, -100) and
+  released
+- **THEN** exactly one `stand.rotate` for `A` is applied; `A` faces 1800 and `B` still faces 0
+
+### Requirement: [rotate.keys] Q and E turn the selected stand
+With no drag or turn in progress, the keys in the physical Q and E positions SHALL turn 15°
+counter-clockwise (Q) or clockwise (E), or 1° with Shift held, per press or key repeat: one
+`unit.rotate` when exactly one unit is selected, or one `stand.rotate` when exactly one stand
+that is in a skirmish unit or alone in its unit is selected. They do nothing otherwise, while a
+menu or dialog is open, or while measure mode is on.
+
+#### Scenario: [rotate.keys#steps] Q, E and Shift
+- **GIVEN** a new game in the default view with its unit selected
+- **WHEN** E is pressed, then Q twice, then Shift+E
+- **THEN** after each press one `unit.rotate` has been applied and the stand faces 150, 0,
+  3450 and 3460 in turn
+
+#### Scenario: [rotate.keys#several] Nothing with several selected
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
+  (-200, 0), both units selected
+- **WHEN** E is pressed
+- **THEN** no command is applied
+
+#### Scenario: [rotate.keys#azerty] Physical position on AZERTY
+- **GIVEN** an AZERTY layout and a new game in the default view with its unit selected
+- **WHEN** the key in the physical Q position (labelled A) is pressed
+- **THEN** the stand faces 3450
+
+#### Scenario: [rotate.keys#regiment] E turns a whole regiment
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, selected
+- **WHEN** E is pressed
+- **THEN** one `unit.rotate` is applied and all seven stands face 150
+
+#### Scenario: [rotate.keys#regiment-stand] Nothing for one stand of a regiment
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`, with the
+  stand `S5` selected
+- **WHEN** E is pressed
+- **THEN** no command is applied
+
+## ADDED Requirements
+
+### Requirement: [drag.alt] Alt-dragging moves single stands
+With Alt held, left-dragging a stand SHALL drag the selected stands: if the stand was not
+selected, it first becomes the only selected stand or, with Shift held, is added to them. If
+any selected stand is held in close order (`state.close-order`), nothing moves and no command is
+applied. Otherwise releasing applies exactly one command: `stand.move` with the final position
+for one stand, else `stands.move` with every selected stand.
+
+#### Scenario: [drag.alt#stand] Alt-dragging moves one skirmish stand
+- **GIVEN** the default view of a game with a skirmish unit of round 25 mm stands `A` at (0, 0)
+  and `B` at (50, 0), with the unit selected
+- **WHEN** `A` is left-dragged with Alt held from its centre to the screen point over table
+  point (0, 100) and released
+- **THEN** exactly one `stand.move` command for `A` is applied, `A` is at (0, 100) within 2 mm
+  and `B` is still at (50, 0)
+- **AND** the selection is the stand `A`
+
+#### Scenario: [drag.alt#close-order] Alt-dragging a regiment's stand moves nothing
+- **GIVEN** the default view of the 7-stand regiment of `state.close-order#layout`
+- **WHEN** `S5` is left-dragged with Alt held from its centre to the screen point over table
+  point (300, 0) and released
+- **THEN** no command is applied, no stand is drawn away from its slot during the drag, and the
+  selection is the stand `S5`
+

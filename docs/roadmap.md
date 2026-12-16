@@ -32,19 +32,23 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Measuring** (`measuring`). A ruler between points and base edges, and a range ring
-  around a stand, in inches or centimetres. Game units such as Triumph!'s base widths wait for
-  data packs.
+- **Units and formations** (`units-and-formations`). A game-agnostic unit model: a top-level
+  `units` list referencing stands, and every stand in exactly one unit. A tagged `formation`:
+  close order (ranks and files, stands locked to slots) or skirmish (free placement, chain and
+  spread coherency, warned rather than enforced). A unit moves and turns as one block; Alt
+  works on single stands, including removing casualties. Add unit, Group, Ungroup, Rename and
+  Formation tools.
 
 ## Next: a solo sandbox
 
 Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
 possible, before regiments.
 
-- **Units and formations.** A game-agnostic unit model: a top-level `units` list referencing
-  stands, with a tagged `formation` covering single stands, ranks and files (close order) and
-  skirmish (round bases, coherency). A unit moves and rotates as one block. Decides whether a
-  stand can exist outside a unit.
+- **Regiment composition** (`regiment-composition`). Rearrange stands inside a close-order
+  unit by dragging one onto another slot to swap them. Mixed bases in close order: a base
+  that is a whole multiple of the slot size takes several slots, and a smaller base sits
+  centred in one slot. Slot size comes from the most common base. Spec it once
+  `units-and-formations` is archived, since it modifies that change's requirements.
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
   and loads from one.
 
@@ -93,3 +97,4 @@ possible, before regiments.
 <!-- - Change title (change-id, #epic) -->
 - Walking skeleton: a 3D table (`table-walking-skeleton`, #5)
 - Stands on the table (`stands-on-the-table`, #41)
+- Measuring: ruler, range ring and units (`measuring`, #78)
