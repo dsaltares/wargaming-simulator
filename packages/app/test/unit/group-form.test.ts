@@ -47,7 +47,7 @@ describe("group form", () => {
     });
   });
 
-  it("[unit.group-dialog#regiment] Files default to 5 for more than five stands", () => {
+  it("Files default to 5 for more than five stands", () => {
     const stands = [0, 1, 2, 3, 4, 5, 6].map((i) => standAt(`S${i}`, SQUARE_25, i * 30));
     expect(groupFormDefaults("Unit 2", stands, "in").files).toBe("5");
   });
