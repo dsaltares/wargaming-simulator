@@ -1,6 +1,13 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { tableWith } from "@wargaming/core/test/fixtures.ts";
+import {
+  REGIMENT_STAND_IDS,
+  REGIMENT_UNIT_ID,
+  regimentOfSeven,
+  standAt,
+  tableWith,
+  unitOf as unitHolding,
+} from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, userEvent } from "vitest/browser";
@@ -30,6 +37,11 @@ type TablePoint = { x: number; y: number };
 
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
+const C = "stand-C-0000000000000";
+const [S1 = "", S5 = "", S6 = ""] = [0, 4, 5].map((i) => REGIMENT_STAND_IDS[i]);
+const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
+
+type Modifier = "Shift" | "Alt";
 const PIXEL_TOLERANCE = 1;
 
 function rectStand(id: string, position: TablePoint): Stand {
@@ -52,6 +64,30 @@ function bridge(): TestBridge {
 function expectPixelNear(actual: ScreenPoint | undefined, expected: ScreenPoint) {
   expect(Math.abs((actual?.x ?? Number.NaN) - expected.x)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
   expect(Math.abs((actual?.y ?? Number.NaN) - expected.y)).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+}
+
+/** The regiment of `state.close-order#layout` and a one-stand unit holding `B` at (200, 0). */
+function regimentAndB(): GameState {
+  const regiment = regimentOfSeven();
+  const b = standAt(B, SQUARE_25, 200, 0);
+  return {
+    ...regiment,
+    stands: [...regiment.stands, b],
+    units: [...regiment.units, unitHolding("UnitBXXXXXXXXXXXXXXXX", [B])],
+  };
+}
+
+/** Which of the stands have their highlight drawn. */
+function highlighted(...ids: string[]): string[] {
+  return ids.filter((id) => getScene()?.getObjectByName(`stand-selected:${id}`)?.visible);
+}
+
+function rotateHandleShown(): boolean {
+  return getScene()?.getObjectByName("rotate-handle")?.visible === true;
+}
+
+function unitLabelShown(): boolean {
+  return document.querySelector<HTMLElement>('[data-testid="unit-label"]')?.hidden === false;
 }
 
 function boxElement(): HTMLElement | null {
@@ -222,5 +258,195 @@ describe("the selection box", () => {
 
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     expect(selection.getSelection()).toEqual(unitsOf(A));
+  });
+});
+
+describe("what a box catches", () => {
+  let store: AppStore;
+  let view: Camera;
+
+  async function show(game: GameState, camera?: CameraParams) {
+    await resetTheme();
+    store = createAppStore(game);
+    await render(<App store={store} />);
+    view = await mountedCamera();
+    if (camera !== undefined) {
+      bridge().setCamera(camera);
+      await frames(2);
+      view = await mountedCamera();
+    }
+    for (const { id } of game.stands) {
+      await expect.poll(() => getScene()?.getObjectByName(`stand:${id}`)).toBeTruthy();
+    }
+  }
+
+  function unitOf(standId: string): string {
+    return store.getState().units.find(({ standIds }) => standIds.includes(standId))?.id ?? "";
+  }
+
+  const unitsOf = (...standIds: string[]): Selection => ({
+    kind: "units",
+    ids: standIds.map(unitOf),
+  });
+  const stands = (...ids: string[]): Selection => ({ kind: "stands", ids });
+
+  const over = (point: TablePoint) => pixelOf(view, point);
+
+  async function withModifiers(modifiers: Modifier[], act: () => Promise<void>) {
+    for (const modifier of modifiers) {
+      await userEvent.keyboard(`{${modifier}>}`);
+    }
+    await act();
+    for (const modifier of modifiers) {
+      await userEvent.keyboard(`{/${modifier}}`);
+    }
+  }
+
+  async function pressAndMove(from: TablePoint, to: TablePoint) {
+    const target = canvasElement();
+    await userEvent.pointer([
+      { target, coords: over(from), keys: "[MouseLeft>]" },
+      { target, coords: over(to) },
+    ]);
+    await frames(2);
+  }
+
+  async function boxDrag(from: TablePoint, to: TablePoint, ...modifiers: Modifier[]) {
+    await withModifiers(modifiers, async () => {
+      await pressAndMove(from, to);
+      await userEvent.pointer({ keys: "[/MouseLeft]" });
+    });
+  }
+
+  async function clickStand(standId: string, ...modifiers: Modifier[]) {
+    const at = store.getState().stands.find(({ id }) => id === standId)?.position;
+    await withModifiers(modifiers, () =>
+      userEvent.pointer({
+        target: canvasElement(),
+        coords: over(at ?? { x: 0, y: 0 }),
+        keys: "[MouseLeft]",
+      }),
+    );
+  }
+
+  afterEach(async () => {
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+  });
+
+  const threeUnits = () =>
+    gameWith({ [A]: { x: 0, y: 0 }, [B]: { x: -200, y: 0 }, [C]: { x: 200, y: 0 } });
+
+  it("[select.box-catch#units] a box selects the units it catches, in game order", async () => {
+    await show(threeUnits());
+    await clickStand(C);
+
+    await boxDrag({ x: -300, y: 100 }, { x: 50, y: -100 });
+
+    expect(bridge().getSelection()).toEqual(unitsOf(A, B));
+    expect(bridge().commandCount()).toBe(0);
+  });
+
+  it("[select.box-catch#regiment] one caught stand selects its whole regiment", async () => {
+    await show(regimentOfSeven());
+
+    await boxDrag({ x: 15, y: -15 }, { x: 35, y: -35 });
+
+    expect(bridge().getSelection()).toEqual({ kind: "units", ids: [REGIMENT_UNIT_ID] });
+    await expect.poll(() => highlighted(...REGIMENT_STAND_IDS)).toEqual(REGIMENT_STAND_IDS);
+  });
+
+  it("[select.box-catch#alt] Alt boxes stands", async () => {
+    await show(regimentOfSeven());
+    await clickStand(S1);
+
+    await boxDrag({ x: 60, y: -35 }, { x: 15, y: -15 }, "Alt");
+
+    expect(bridge().getSelection()).toEqual(stands(S5, S6));
+  });
+
+  it("[select.box-catch#empty] a box over nothing clears the selection", async () => {
+    const game = createNewGame();
+    await show(game);
+    await clickStand(game.stands[0]?.id ?? "");
+    expect(bridge().getSelection().ids).toHaveLength(1);
+
+    await boxDrag({ x: -500, y: 300 }, { x: -300, y: 100 });
+
+    expect(bridge().getSelection().ids).toEqual([]);
+  });
+
+  it("[select.box-catch#shift] Shift adds after the selection", async () => {
+    await show(threeUnits());
+    await clickStand(C);
+    await clickStand(A, "Shift");
+    expect(bridge().getSelection()).toEqual(unitsOf(C, A));
+
+    await boxDrag({ x: -300, y: 100 }, { x: 50, y: -100 }, "Shift");
+
+    expect(bridge().getSelection()).toEqual(unitsOf(C, A, B));
+  });
+
+  it("[select.box-catch#shift-kind] Shift with units replaces a stand selection", async () => {
+    await show(regimentAndB());
+    await clickStand(S1, "Alt");
+    expect(bridge().getSelection()).toEqual(stands(S1));
+
+    await boxDrag({ x: 150, y: 50 }, { x: 250, y: -50 }, "Shift");
+
+    expect(bridge().getSelection()).toEqual(unitsOf(B));
+  });
+
+  it("[select.box-catch#screen] the box is a rectangle on screen", async () => {
+    await show(gameWith({ [A]: { x: 0, y: 80 }, [B]: { x: 70, y: 70 } }), {
+      focus: { x: 0, y: 0 },
+      distance: 1000,
+      yaw: 45,
+      pitch: 0,
+    });
+
+    await boxDrag({ x: -100, y: 0 }, { x: 100, y: 0 });
+
+    expect(bridge().getSelection()).toEqual(unitsOf(A));
+  });
+
+  it("[select.box-preview#live] the highlight follows the box; Escape restores it", async () => {
+    await show(gameWith({ [A]: { x: 0, y: 0 }, [B]: { x: -200, y: 0 } }));
+    await clickStand(B);
+    await expect.poll(() => highlighted(A, B)).toEqual([B]);
+
+    await pressAndMove({ x: -50, y: 50 }, { x: 50, y: -50 });
+
+    await expect.poll(() => highlighted(A, B)).toEqual([A]);
+    expect(bridge().getShownSelection()).toEqual(unitsOf(A));
+    expect(bridge().getSelection()).toEqual(unitsOf(B));
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => highlighted(A, B)).toEqual([B]);
+    expect(bridge().getShownSelection()).toEqual(unitsOf(B));
+    expect(bridge().getSelection()).toEqual(unitsOf(B));
+  });
+
+  it("[select.box-preview#paused] stand tools pause during a box", async () => {
+    const game = createNewGame();
+    await show(game);
+    const id = game.stands[0]?.id ?? "";
+    await clickStand(id);
+    await expect.poll(rotateHandleShown).toBe(true);
+
+    await pressAndMove({ x: -100, y: 100 }, { x: 10, y: -10 });
+    await userEvent.keyboard("e");
+    await userEvent.keyboard("{Delete}");
+    await frames(2);
+
+    expect(rotateHandleShown()).toBe(false);
+    expect(unitLabelShown()).toBe(false);
+    expect(getComputedStyle(canvasElement()).cursor).toBe("default");
+    expect(bridge().commandCount()).toBe(0);
+
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+
+    expect(bridge().getSelection()).toEqual(unitsOf(id));
+    await expect.poll(rotateHandleShown).toBe(true);
   });
 });

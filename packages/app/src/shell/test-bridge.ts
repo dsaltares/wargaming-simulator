@@ -26,6 +26,8 @@ export type TestBridge = {
   setCamera(params: CameraParams): void;
   /** The selected units or stands, with their IDs in the order they were selected. */
   getSelection(): Selection;
+  /** What the highlight shows: a box's preview while one is dragged, else the selection. */
+  getShownSelection(): Selection;
   /** How many commands the game store has applied since the page loaded. */
   commandCount(): number;
   /** The type of the last command the game store applied, or null before the first. */
@@ -88,6 +90,8 @@ export function installTestBridge({
     getCamera: camera.getParams,
     setCamera: camera.setParams,
     getSelection: selection.getSelection,
+    // req: select.box-preview
+    getShownSelection: selection.getShown,
     commandCount: () => count,
     lastCommandType: () => lastType,
     getMeasurement: () => bridgeMeasurement(measure, store),

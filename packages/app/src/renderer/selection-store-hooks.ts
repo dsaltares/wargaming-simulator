@@ -5,15 +5,15 @@ import { useCallback, useSyncExternalStore } from "react";
 import { isStandSelected, selectedStandIds } from "#/logic/selection.ts";
 import type { SelectionStore } from "./selection-store.ts";
 
-// req: select.highlight
+// req: select.highlight, select.box-preview
 /**
- * Whether one stand is selected, alone or with its unit: a change re-renders only the stands it
- * touches.
+ * Whether one stand is shown selected, alone or with its unit, a box's preview included: a change
+ * re-renders only the stands it touches.
  */
 export function useIsSelected(selection: SelectionStore, game: GameStore, id: EntityId): boolean {
   const subscribe = useSelectionAndGame(selection, game);
   const select = useCallback(
-    () => isStandSelected(selection.getSelection(), game.getState(), id),
+    () => isStandSelected(selection.getShown(), game.getState(), id),
     [selection, game, id],
   );
   return useSyncExternalStore(subscribe, select);
