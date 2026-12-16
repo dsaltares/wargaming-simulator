@@ -151,6 +151,23 @@ describe("formation form", () => {
     });
   });
 
+  it("[unit.files-range#monster] limits Files around a monster from 2 to 4", () => {
+    const stands = [
+      standAt(A, { shape: "rect", width: 20, depth: 20 }, 0),
+      standAt(B, { shape: "rect", width: 20, depth: 20 }, 100),
+      standAt("stand-M-0000000000000", { shape: "rect", width: 40, depth: 40 }, 200),
+    ];
+    const fields = { formation: "close-order", files: "5", chain: "1", spread: "9" } as const;
+    expect(readFormationForm(fields, stands, "in")).toEqual({
+      errors: { files: "Enter a whole number from 2 to 4." },
+      formation: null,
+    });
+    expect(readFormationForm({ ...fields, files: "2" }, stands, "in").formation).toEqual({
+      type: "close-order",
+      files: 2,
+    });
+  });
+
   it("mixed bases can't take close order", () => {
     const stands = [standAt(A, SQUARE_25, 0), standAt(B, ROUND_32, 100)];
     const fields = { formation: "close-order", files: "2", chain: "1", spread: "9" } as const;

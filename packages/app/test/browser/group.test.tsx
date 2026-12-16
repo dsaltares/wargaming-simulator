@@ -13,6 +13,10 @@ import { mountedCamera } from "./view-helpers.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_32: Base = { shape: "round", diameter: 32 };
+const SQUARE_20: Base = { shape: "rect", width: 20, depth: 20 };
+const SQUARE_40: Base = { shape: "rect", width: 40, depth: 40 };
+const M = "stand-M-0000000000000";
+const MIXED_BASES = "Close order needs bases that fill one slot or a whole block of slots.";
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -154,9 +158,44 @@ describe("the Group dialog", () => {
 
     await expect.element(dialog().getByRole("radio", { name: "Close order" })).toBeDisabled();
     await expect.element(dialog().getByRole("radio", { name: "Skirmish" })).toBeChecked();
-    await expect
-      .element(dialog().getByText("Close order needs every stand on the same base."))
-      .toBeVisible();
+    await expect.element(dialog().getByText(MIXED_BASES)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+  });
+
+  const monsterAndTwo = () =>
+    namedUnits(standAt(A, SQUARE_20, 0), standAt(B, SQUARE_20, 100), standAt(M, SQUARE_40, 200));
+
+  it("[unit.files-range#monster] Files around a monster run from 2 to 4", async () => {
+    await show(monsterAndTwo());
+    select([A, B, M]);
+
+    await userEvent.click(groupButton());
+    await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
+    const files = dialog().getByLabelText("Files");
+    const message = dialog().getByText("Enter a whole number from 2 to 4.");
+    for (const value of ["1", "5"]) {
+      await userEvent.fill(files, value);
+      await expect.element(message).toBeVisible();
+      await expect.element(confirm()).toBeDisabled();
+    }
+    await userEvent.fill(files, "4");
+    await expect.element(message).not.toBeInTheDocument();
+    await expect.element(confirm()).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("[unit.mixed-bases#fits] bases that fit choose Close order in 3 files with no message", async () => {
+    await show(monsterAndTwo());
+    select([A, B, M]);
+
+    await userEvent.click(groupButton());
+
+    const closeOrder = dialog().getByRole("radio", { name: "Close order" });
+    await expect.element(closeOrder).toBeEnabled();
+    await expect.element(closeOrder).toBeChecked();
+    await expect.element(dialog().getByLabelText("Files")).toHaveValue("3");
+    await expect.element(dialog().getByText(MIXED_BASES)).not.toBeInTheDocument();
+    await expect.element(dialog().getByText(/Enter a whole number/)).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
   });
 });

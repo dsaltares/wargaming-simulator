@@ -3,7 +3,13 @@ import type { UnitFormation } from "@wargaming/core/commands/unit-formation.ts";
 import type { UnitGroup } from "@wargaming/core/commands/unit-group.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
-import { closeOrderLayout, closeOrderMisfit, unitCentre } from "@wargaming/core/model/formation.ts";
+import {
+  closeOrderLayout,
+  closeOrderMisfit,
+  slotSize,
+  slotSpan,
+  unitCentre,
+} from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -56,7 +62,8 @@ export const NAME_ERROR = "Enter a name of 1 to 40 characters.";
 export const SIZE_ERROR = "Enter a whole number from 1 to 300.";
 export const STANDS_ERROR = "Enter a whole number from 1 to 100.";
 export const SPREAD_BELOW_CHAIN_ERROR = "Spread must be at least the chain distance.";
-export const MIXED_BASES_MESSAGE = "Close order needs every stand on the same base.";
+export const MIXED_BASES_MESSAGE =
+  "Close order needs bases that fill one slot or a whole block of slots.";
 
 export const MAX_NAME_LENGTH = 40;
 const MAX_SIZE_MM = 300;
@@ -107,14 +114,36 @@ export function standsError(text: string): string | undefined {
 /** Files must be from 1 to the stand count; unchecked while Stands is invalid. */
 export function filesError(files: string, stands: string): string | undefined {
   const count = wholeNumberIn(stands, MAX_STANDS);
-  return count === undefined ? undefined : filesErrorFor(files, count);
+  return count === undefined ? undefined : filesErrorFor(files, { min: 1, max: count });
 }
 
 // req: unit.form-validation
-function filesErrorFor(files: string, count: number): string | undefined {
-  return wholeNumberIn(files, count) === undefined
-    ? `Enter a whole number from 1 to ${count}.`
+// req: unit.files-range
+function filesErrorFor(files: string, { min, max }: FilesRange): string | undefined {
+  const value = wholeNumberIn(files, max);
+  return value === undefined || value < min
+    ? `Enter a whole number from ${min} to ${max}.`
     : undefined;
+}
+
+export type FilesRange = { min: number; max: number };
+
+// req: unit.files-range
+/**
+ * The Files close order allows: from the most files one stand spans to the sum of their spans.
+ * Only meaningful when every base fits a slot (`closeOrderAllowed`).
+ */
+export function filesRange(stands: readonly Stand[]): FilesRange {
+  const slot = slotSize(stands);
+  const spans = stands.map(({ base }) => slotSpan(base, slot)?.files ?? 1);
+  return { min: Math.max(...spans), max: spans.reduce((sum, files) => sum + files, 0) };
+}
+
+// req: unit.files-range
+/** The default Files for close order: min(5, stands), raised to the widest stand's span. */
+function defaultFiles(stands: readonly Stand[]): string {
+  const files = Math.min(DEFAULT_FILES, stands.length);
+  return String(closeOrderAllowed(stands) ? Math.max(files, filesRange(stands).min) : files);
 }
 
 // req: unit.coherency-validation
@@ -201,14 +230,15 @@ function formationOf(fields: FormationFormFields, units: Units): Formation {
 }
 
 // req: unit.mixed-bases
-/** Whether the stands can form up in close order: every one on the same base. */
+/** Whether the stands can form up: every base fills one slot or a whole block of slots. */
 export function closeOrderAllowed(stands: readonly Stand[]): boolean {
   return !closeOrderMisfit(stands);
 }
 
 // req: unit.group-dialog
 // req: unit.mixed-bases
-/** The "Group" fields for the stands: close order in min(5, stands) files, or skirmish if it can't. */
+// req: unit.files-range
+/** The "Group" fields for the stands: close order in the default Files, or skirmish if it can't. */
 export function groupFormDefaults(
   name: string,
   stands: readonly Stand[],
@@ -217,7 +247,7 @@ export function groupFormDefaults(
   return {
     name,
     formation: closeOrderAllowed(stands) ? "close-order" : "skirmish",
-    files: String(Math.min(DEFAULT_FILES, stands.length)),
+    files: defaultFiles(stands),
     ...DEFAULT_COHERENCY[units],
   };
 }
@@ -242,6 +272,7 @@ export function readGroupForm(
 
 // req: unit.form-validation
 // req: unit.mixed-bases
+// req: unit.files-range
 function formationErrorsFor(
   fields: FormationFormFields,
   stands: readonly Stand[],
@@ -251,7 +282,7 @@ function formationErrorsFor(
     return coherencyErrors(fields.chain, fields.spread, units);
   }
   return closeOrderAllowed(stands)
-    ? { files: filesErrorFor(fields.files, stands.length) }
+    ? { files: filesErrorFor(fields.files, filesRange(stands)) }
     : { formation: MIXED_BASES_MESSAGE };
 }
 
@@ -290,7 +321,7 @@ export function formationFormDefaults(
   if (formation.type === "skirmish") {
     return {
       formation: "skirmish",
-      files: String(Math.min(DEFAULT_FILES, stands.length)),
+      files: defaultFiles(stands),
       chain: String(toTenths(formation.chain, units)),
       spread: String(toTenths(formation.spread, units)),
     };
