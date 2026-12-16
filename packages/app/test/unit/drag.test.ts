@@ -68,7 +68,7 @@ function press(x: number, y: number): DragEvent {
 }
 
 function move(x: number, y: number): DragEvent {
-  return { type: "move", point: { x, y } };
+  return { type: "move", point: { x, y }, hoverStandId: null };
 }
 
 /** The game's only stand. */

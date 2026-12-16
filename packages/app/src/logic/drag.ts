@@ -44,7 +44,7 @@ export type Swap = { unitId: EntityId; targetId?: EntityId };
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type DragEvent =
   | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean; alt: boolean }
-  | { type: "move"; point: PlanePoint; hoverStandId?: EntityId | null }
+  | { type: "move"; point: PlanePoint; hoverStandId: EntityId | null }
   | { type: "release" }
   | { type: "cancel" };
 
@@ -152,7 +152,7 @@ function nextDelta(
   state: Dragging,
   target: Point,
   game: GameState,
-  hoverStandId: EntityId | null | undefined,
+  hoverStandId: EntityId | null,
 ): Pick<Dragging, "delta" | "swap"> {
   if (state.swap !== undefined) {
     return { delta: target, swap: swapAt(state.swap, game, hoverStandId) };
@@ -161,10 +161,9 @@ function nextDelta(
 }
 
 // req: drag.swap
-function swapAt(swap: Swap, game: GameState, hoverStandId: EntityId | null | undefined): Swap {
+function swapAt(swap: Swap, game: GameState, hoverStandId: EntityId | null): Swap {
   const unit = game.units.find(({ id }) => id === swap.unitId);
-  const inUnit =
-    hoverStandId !== undefined && hoverStandId !== null && unit?.standIds.includes(hoverStandId);
+  const inUnit = hoverStandId !== null && unit?.standIds.includes(hoverStandId);
   return inUnit ? { unitId: swap.unitId, targetId: hoverStandId } : { unitId: swap.unitId };
 }
 
