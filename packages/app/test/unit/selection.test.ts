@@ -1,13 +1,44 @@
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import {
+  REGIMENT_STAND_IDS,
+  REGIMENT_UNIT_ID,
+  regimentOfSeven,
+  standAt,
+  tableWith,
+} from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  isStandSelected,
   NOTHING_SELECTED,
   reduceSelection,
   type Selection,
   type SelectionEvent,
+  selectedStandIds,
 } from "#/logic/selection.ts";
 
-function click(standId: string | null, shift = false): SelectionEvent {
-  return { type: "click", standId, shift };
+const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
+const [S1 = "", S2 = "", S5 = ""] = [0, 1, 4].map((i) => REGIMENT_STAND_IDS[i]);
+
+/** Stands `A`, `B` and `C` at (0, 0), (-200, 0) and (200, 0), each alone in its unit. */
+const threeStands = tableWith(
+  standAt("A", SQUARE_25, 0),
+  standAt("B", SQUARE_25, -200),
+  standAt("C", SQUARE_25, 200),
+);
+
+/** The ID of the unit holding the stand. */
+function unitOf(game: GameState, standId: string): string {
+  return game.units.find(({ standIds }) => standIds.includes(standId))?.id ?? "";
+}
+
+const units = (...ids: string[]): Selection => ({ kind: "units", ids });
+const stands = (...ids: string[]): Selection => ({ kind: "stands", ids });
+
+type Keys = { shift?: boolean; alt?: boolean };
+
+function click(game: GameState, standId: string | null, keys: Keys = {}): SelectionEvent {
+  const hit = standId === null ? null : { standId, unitId: unitOf(game, standId) };
+  return { type: "click", hit, shift: keys.shift ?? false, alt: keys.alt ?? false };
 }
 
 /** The selection after each event in turn. */
@@ -22,48 +53,117 @@ function steps(start: Selection, ...events: SelectionEvent[]): Selection[] {
 }
 
 describe("reduceSelection", () => {
-  it("[select.click#select] a click makes the stand the only selected one", () => {
-    expect(reduceSelection(["B"], click("A"))).toEqual(["A"]);
+  const [unitA, unitB, unitC] = ["A", "B", "C"].map((id) => unitOf(threeStands, id));
+
+  it("[select.click#select] a click makes the stand's unit the only selected one", () => {
+    expect(reduceSelection(units(unitB ?? ""), click(threeStands, "A"))).toEqual(
+      units(unitA ?? ""),
+    );
   });
 
-  it("[select.click#select] clicking the only selected stand keeps the same selection", () => {
-    const selection: Selection = ["A"];
-    expect(reduceSelection(selection, click("A"))).toBe(selection);
+  it("[select.click#select] clicking the only selected unit keeps the same selection", () => {
+    const selection = units(unitA ?? "");
+    expect(reduceSelection(selection, click(threeStands, "A"))).toBe(selection);
   });
 
   it("[select.click#empty] a click on empty table clears the selection", () => {
-    expect(reduceSelection(["A", "B"], click(null))).toEqual([]);
+    const selection = units(unitA ?? "", unitB ?? "");
+    expect(reduceSelection(selection, click(threeStands, null)).ids).toEqual([]);
   });
 
   it("[select.click#escape] Escape clears the selection", () => {
-    expect(reduceSelection(["A"], { type: "escape" })).toEqual([]);
+    expect(reduceSelection(stands("A"), { type: "escape" }).ids).toEqual([]);
   });
 
   it("[select.click#escape] Escape with nothing selected keeps the same selection", () => {
     expect(reduceSelection(NOTHING_SELECTED, { type: "escape" })).toBe(NOTHING_SELECTED);
   });
 
-  it("[select.toggle#add-remove] Shift+click adds and removes, in selection order", () => {
+  it("[select.click#unit] clicking one stand of a regiment selects the regiment", () => {
+    const regiment = regimentOfSeven();
+    expect(reduceSelection(NOTHING_SELECTED, click(regiment, S5))).toEqual(units(REGIMENT_UNIT_ID));
+  });
+
+  it("[select.click#alt] Alt+click selects the stand alone", () => {
+    const regiment = regimentOfSeven();
+    expect(reduceSelection(units(REGIMENT_UNIT_ID), click(regiment, S5, { alt: true }))).toEqual(
+      stands(S5),
+    );
+  });
+
+  it("[select.toggle#add-remove] Shift+click adds and removes units, in selection order", () => {
+    const shift = { shift: true };
     expect(
-      steps(NOTHING_SELECTED, click("A"), click("B", true), click("C", true), click("A", true)),
-    ).toEqual([["A"], ["A", "B"], ["A", "B", "C"], ["B", "C"]]);
+      steps(
+        NOTHING_SELECTED,
+        click(threeStands, "A"),
+        click(threeStands, "B", shift),
+        click(threeStands, "C", shift),
+        click(threeStands, "A", shift),
+      ).map(({ ids }) => ids),
+    ).toEqual([[unitA], [unitA, unitB], [unitA, unitB, unitC], [unitB, unitC]]);
   });
 
   it("[select.toggle#empty] Shift+click on empty table leaves the selection", () => {
-    const selection: Selection = ["A"];
-    expect(reduceSelection(selection, click(null, true))).toBe(selection);
+    const selection = units(unitA ?? "");
+    expect(reduceSelection(selection, click(threeStands, null, { shift: true }))).toBe(selection);
+  });
+
+  it("[select.toggle#stands] Alt+Shift+click builds a stand selection, replacing the unit", () => {
+    const regiment = regimentOfSeven();
+    const altShift = { alt: true, shift: true };
+    expect(
+      steps(
+        units(REGIMENT_UNIT_ID),
+        click(regiment, S1, altShift),
+        click(regiment, S2, altShift),
+        click(regiment, S1, altShift),
+      ),
+    ).toEqual([stands(S1), stands(S1, S2), stands(S2)]);
+  });
+
+  it("[select.toggle#stands] Shift+click on a unit replaces a stand selection", () => {
+    expect(reduceSelection(stands("A", "B"), click(threeStands, "C", { shift: true }))).toEqual(
+      units(unitC ?? ""),
+    );
+  });
+
+  it("[select.highlight#removed-unit] prunes units the game no longer has", () => {
+    const selection = units(unitA ?? "", unitB ?? "");
+    const pruned = { type: "pruned", unitIds: [unitB ?? ""], standIds: ["B"] } as const;
+    expect(reduceSelection(selection, pruned)).toEqual(units(unitB ?? ""));
   });
 
   it("[select.highlight#removed] prunes stands the game no longer has", () => {
-    expect(reduceSelection(["A", "B"], { type: "pruned", stateIds: ["B", "C"] })).toEqual(["B"]);
+    const pruned = { type: "pruned", unitIds: [REGIMENT_UNIT_ID], standIds: [S1] } as const;
+    expect(reduceSelection(stands(S1, S2), pruned)).toEqual(stands(S1));
   });
 
-  it("[select.highlight#removed] keeps the same selection when every stand remains", () => {
-    const selection: Selection = ["A", "B"];
-    expect(reduceSelection(selection, { type: "pruned", stateIds: ["A", "B"] })).toBe(selection);
+  it("[select.highlight#removed] keeps the same selection when everything remains", () => {
+    const selection = stands("A", "B");
+    const pruned = { type: "pruned", unitIds: [], standIds: ["A", "B"] } as const;
+    expect(reduceSelection(selection, pruned)).toBe(selection);
   });
 
-  it("selects only an added stand", () => {
-    expect(reduceSelection(["A", "B"], { type: "added", standId: "C" })).toEqual(["C"]);
+  it("selects only an added unit", () => {
+    expect(reduceSelection(stands("A"), { type: "added", unitId: "U" })).toEqual(units("U"));
+  });
+});
+
+describe("selected stands", () => {
+  const regiment = regimentOfSeven();
+
+  it("[select.highlight#unit] a selected unit covers all its stands", () => {
+    const selection = units(REGIMENT_UNIT_ID);
+    expect(selectedStandIds(selection, regiment)).toEqual(REGIMENT_STAND_IDS);
+    expect(REGIMENT_STAND_IDS.every((id) => isStandSelected(selection, regiment, id))).toBe(true);
+  });
+
+  it("[select.highlight#unit] a selected stand covers only itself", () => {
+    const selection = stands(S5);
+    expect(selectedStandIds(selection, regiment)).toEqual([S5]);
+    expect(REGIMENT_STAND_IDS.filter((id) => isStandSelected(selection, regiment, id))).toEqual([
+      S5,
+    ]);
   });
 });

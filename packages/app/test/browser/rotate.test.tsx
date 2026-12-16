@@ -9,7 +9,14 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, frames, mountedCamera, pixelOf, type ScreenPoint } from "./view-helpers.ts";
+import {
+  canvasElement,
+  frames,
+  mountedCamera,
+  pixelOf,
+  type ScreenPoint,
+  selectedStands,
+} from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -19,10 +26,6 @@ const EMPTY_TABLE: TablePoint = { x: -500, y: 300 };
 
 function rectStand(id: string, x: number, y = 0): Stand {
   return { id, base: { shape: "rect", width: 25, depth: 25 }, position: { x, y }, facing: 0 };
-}
-
-function selection(): readonly string[] {
-  return window.__wargaming?.getSelection() ?? [];
 }
 
 function commandCount(): number {
@@ -167,7 +170,7 @@ describe("the rotate handle", () => {
     await clickAt(stand(B).position, true);
     await frames(2);
 
-    expect(selection()).toEqual([A, B]);
+    expect(selectedStands()).toEqual([A, B]);
     expect(handleShown()).toBe(false);
   });
 
@@ -199,7 +202,7 @@ describe("the rotate handle", () => {
     expect(window.__wargaming?.lastCommandType()).toBe("stand.rotate");
     expect(stand(id).facing).toBe(900);
     await expect.poll(() => drawnFacing(id)).toBe(900);
-    expect(selection()).toEqual([id]);
+    expect(selectedStands()).toEqual([id]);
   });
 
   it("[rotate.drag#precision] the stand is drawn at 733, then 750 with Shift", async () => {
@@ -227,7 +230,7 @@ describe("the rotate handle", () => {
     expect(drawnFacing(id)).toBe(0);
     expect(stand(id).facing).toBe(0);
     expect(commandCount()).toBe(0);
-    expect(selection()).toEqual([id]);
+    expect(selectedStands()).toEqual([id]);
   });
 
   it("[rotate.drag#cursor] the cursor goes grab, grabbing, default", async () => {

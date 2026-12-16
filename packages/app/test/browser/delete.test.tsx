@@ -1,11 +1,11 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { tableWith } from "@wargaming/core/test/fixtures.ts";
+import { REGIMENT_STAND_IDS, regimentOfSeven, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { Selection } from "#/logic/selection.ts";
+import { NOTHING_SELECTED, type Selection } from "#/logic/selection.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
@@ -36,11 +36,19 @@ function bridge() {
 const deleteButton = () => page.getByRole("toolbar").getByRole("button", { name: "Delete" });
 const standIds = (store: AppStore) => store.getState().stands.map(({ id }) => id);
 
-describe("deleting the selected stands", () => {
+/** The selection of the units holding the given stands, in that order. */
+function unitsOf(state: GameState, ...ids: string[]): Selection {
+  const unitIds = ids.map(
+    (id) => state.units.find(({ standIds: held }) => held.includes(id))?.id ?? "",
+  );
+  return { kind: "units", ids: unitIds };
+}
+
+describe("deleting the selected units or stands", () => {
   let store: AppStore;
   let view: Camera;
 
-  async function show(state: GameState, selected: Selection = []) {
+  async function show(state: GameState, selected: Selection = NOTHING_SELECTED) {
     await resetTheme();
     store = createAppStore(state);
     await render(<App store={store} selection={createSelectionStore(selected)} />);
@@ -59,30 +67,37 @@ describe("deleting the selected stands", () => {
     });
   }
 
-  it("[delete.selected#button] Delete applies one stands.remove naming A and C, leaving B", async () => {
-    await show(game([A, 0], [B, -200], [C, 200]), [A, C]);
+  it("[delete.selected#button] Delete applies one units.remove naming the units of A and C, leaving B", async () => {
+    const state = game([A, 0], [B, -200], [C, 200]);
+    const selected = unitsOf(state, A, C);
+    await show(state, selected);
     const removed: unknown[] = [];
     store.onApplied((command) => removed.push(command));
 
     await userEvent.click(deleteButton());
 
-    expect(removed).toEqual([{ type: "stands.remove", args: { standIds: [A, C] } }]);
+    expect(removed).toEqual([{ type: "units.remove", args: { unitIds: selected.ids } }]);
     expect(standIds(store)).toEqual([B]);
-    expect(bridge().getSelection()).toEqual([]);
+    expect(store.getState().units).toEqual(
+      state.units.filter(({ standIds: held }) => held.includes(B)),
+    );
+    expect(bridge().getSelection().ids).toEqual([]);
     await expect.element(deleteButton()).toBeDisabled();
   });
 
   it("[delete.selected#keys] Backspace, then a click on B and Delete, remove every stand", async () => {
-    await show(game([A, 0], [B, -200]), [A]);
+    const state = game([A, 0], [B, -200]);
+    await show(state, unitsOf(state, A));
+    const applied: string[] = [];
+    store.onApplied((command) => applied.push(command.type));
 
     await userEvent.keyboard("{Backspace}");
     expect(standIds(store)).toEqual([B]);
     await click(B);
-    expect(bridge().getSelection()).toEqual([B]);
+    expect(bridge().getSelection()).toEqual(unitsOf(state, B));
     await userEvent.keyboard("{Delete}");
 
-    expect(bridge().commandCount()).toBe(2);
-    expect(bridge().lastCommandType()).toBe("stands.remove");
+    expect(applied).toEqual(["units.remove", "units.remove"]);
     expect(store.getState().stands).toEqual([]);
   });
 
@@ -99,7 +114,7 @@ describe("deleting the selected stands", () => {
   it("[delete.selected#dialog] Backspace in the custom dialog's Width field deletes nothing", async () => {
     const state = createNewGame();
     const id = state.stands[0]?.id ?? "";
-    await show(state, [id]);
+    await show(state, unitsOf(state, id));
     await userEvent.click(page.getByRole("button", { name: "Add stand" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Custom…" }));
     const width = page.getByRole("dialog", { name: "Custom stand" }).getByLabelText("Width");
@@ -110,11 +125,12 @@ describe("deleting the selected stands", () => {
     await expect.element(width).toHaveValue("4");
     expect(bridge().commandCount()).toBe(0);
     expect(standIds(store)).toEqual([id]);
-    expect(bridge().getSelection()).toEqual([id]);
+    expect(bridge().getSelection()).toEqual(unitsOf(state, id));
   });
 
   it("[delete.selected] Delete does nothing while the Add stand menu is open", async () => {
-    await show(game([A, 0]), [A]);
+    const state = game([A, 0]);
+    await show(state, unitsOf(state, A));
     await userEvent.click(page.getByRole("button", { name: "Add stand" }));
     await expect.element(page.getByRole("menu")).toBeVisible();
 
@@ -122,5 +138,18 @@ describe("deleting the selected stands", () => {
 
     expect(bridge().commandCount()).toBe(0);
     await userEvent.keyboard("{Escape}");
+  });
+
+  it("[delete.selected#casualty] Delete removes the selected stand and the regiment refills", async () => {
+    const [S2 = "", S7 = ""] = [REGIMENT_STAND_IDS[1], REGIMENT_STAND_IDS[6]];
+    await show(regimentOfSeven(), { kind: "stands", ids: [S2] });
+    const removed: unknown[] = [];
+    store.onApplied((command) => removed.push(command));
+
+    await userEvent.keyboard("{Delete}");
+
+    expect(removed).toEqual([{ type: "stands.remove", args: { standIds: [S2] } }]);
+    expect(store.getState().stands.find(({ id }) => id === S7)?.position).toEqual({ x: 25, y: 0 });
+    expect(bridge().getSelection().ids).toEqual([]);
   });
 });

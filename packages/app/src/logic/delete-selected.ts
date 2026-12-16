@@ -1,4 +1,5 @@
 import type { StandsRemove } from "@wargaming/core/commands/stands-remove.ts";
+import type { UnitsRemove } from "@wargaming/core/commands/units-remove.ts";
 import type { Selection } from "./selection.ts";
 
 // req: delete.selected
@@ -10,10 +11,16 @@ export function isDeleteKey(key: string): boolean {
 }
 
 // req: delete.selected
-/** The one `stands.remove` that deletes every selected stand, or null with nothing selected. */
-export function removeSelected(selection: Selection): StandsRemove | null {
-  if (selection.length === 0) {
+/**
+ * The one command that deletes the selection: `units.remove` naming every selected unit, or
+ * `stands.remove` naming every selected stand; null with nothing selected.
+ */
+export function removeSelected(selection: Selection): UnitsRemove | StandsRemove | null {
+  const ids = [...selection.ids];
+  if (ids.length === 0) {
     return null;
   }
-  return { type: "stands.remove", args: { standIds: [...selection] } };
+  return selection.kind === "units"
+    ? { type: "units.remove", args: { unitIds: ids } }
+    : { type: "stands.remove", args: { standIds: ids } };
 }

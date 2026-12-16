@@ -9,7 +9,7 @@ import { render } from "vitest-browser-react";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { mountedCamera } from "./view-helpers.ts";
+import { mountedCamera, selectedStands } from "./view-helpers.ts";
 
 const PRESETS: readonly [string, Base][] = [
   ["Square 20 mm", { shape: "rect", width: 20, depth: 20 }],
@@ -97,7 +97,7 @@ describe("adding stands", () => {
       facing: 0,
     });
     expect(added?.id).toMatch(/^[A-Za-z0-9_-]{21}$/);
-    expect(bridge().getSelection()).toEqual([added?.id]);
+    expect(selectedStands()).toEqual([added?.id]);
     expect(store.getState().units.at(-1)).toEqual({
       id: expect.stringMatching(/^[A-Za-z0-9_-]{21}$/),
       name: "Unit 2",

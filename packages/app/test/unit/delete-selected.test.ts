@@ -1,16 +1,20 @@
+import { applyCommand } from "@wargaming/core/apply-command.ts";
+import { okState, REGIMENT_STAND_IDS, regimentOfSeven } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { isDeleteKey, removeSelected } from "#/logic/delete-selected.ts";
+import { NOTHING_SELECTED } from "#/logic/selection.ts";
 
 describe("removeSelected", () => {
-  it("[delete.selected#button] one stands.remove names every selected stand", () => {
-    expect(removeSelected(["A", "C"])).toEqual({
-      type: "stands.remove",
-      args: { standIds: ["A", "C"] },
+  it("[delete.selected#button] one units.remove names every selected unit", () => {
+    expect(removeSelected({ kind: "units", ids: ["UA", "UC"] })).toEqual({
+      type: "units.remove",
+      args: { unitIds: ["UA", "UC"] },
     });
   });
 
   it("[delete.selected#nothing] nothing selected gives no command", () => {
-    expect(removeSelected([])).toBeNull();
+    expect(removeSelected(NOTHING_SELECTED)).toBeNull();
+    expect(removeSelected({ kind: "stands", ids: [] })).toBeNull();
   });
 
   it("[delete.selected#keys] Delete and Backspace delete; other keys don't", () => {
@@ -20,5 +24,18 @@ describe("removeSelected", () => {
       false,
       false,
     ]);
+  });
+
+  it("[delete.selected#casualty] a selected stand is removed with one stands.remove and the rear rank refills", () => {
+    const S2 = REGIMENT_STAND_IDS[1] ?? "";
+    const S7 = REGIMENT_STAND_IDS[6] ?? "";
+    const command = removeSelected({ kind: "stands", ids: [S2] });
+
+    expect(command).toEqual({ type: "stands.remove", args: { standIds: [S2] } });
+    if (command === null) {
+      throw new Error("expected a command");
+    }
+    const after = okState(applyCommand(regimentOfSeven(), command));
+    expect(after.stands.find(({ id }) => id === S7)?.position).toEqual({ x: 25, y: 0 });
   });
 });

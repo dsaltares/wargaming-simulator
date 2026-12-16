@@ -1,6 +1,6 @@
 import type { StandRotate } from "@wargaming/core/commands/stand-rotate.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { Selection } from "./selection.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 
 const FULL_TURN = 3600;
 const STEP = 150;
@@ -16,15 +16,15 @@ const TURN_DIRECTIONS: ReadonlyMap<string, number> = new Map([
 export type TurnKey = { code: string; shift: boolean };
 
 // req: rotate.keys
-/** The `stand.rotate` a Q or E press applies to the single selected stand, or null. */
+/** The `stand.rotate` a Q or E press applies when the selection covers one stand, or null. */
 export function turnForKey(
   key: TurnKey,
-  selection: Selection,
+  selectedStands: readonly EntityId[],
   state: GameState,
 ): StandRotate | null {
   const direction = TURN_DIRECTIONS.get(key.code);
-  const [standId] = selection;
-  if (direction === undefined || selection.length !== 1) {
+  const [standId] = selectedStands;
+  if (direction === undefined || selectedStands.length !== 1) {
     return null;
   }
   const stand = state.stands.find(({ id }) => id === standId);

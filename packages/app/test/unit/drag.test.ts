@@ -40,12 +40,20 @@ function runFrom(game: GameState, selection: Selection, events: DragEvent[]): Ru
   return { state, commands, selection: selected };
 }
 
+/** The selection of the units holding the given stands, in that order. */
+function unitsOf(game: GameState, ...standIds: string[]): Selection {
+  const ids = standIds.map(
+    (standId) => game.units.find(({ standIds: held }) => held.includes(standId))?.id ?? "",
+  );
+  return { kind: "units", ids };
+}
+
 function run(game: GameState, ...events: DragEvent[]): Run {
   return runFrom(game, NOTHING_SELECTED, events);
 }
 
 function press(x: number, y: number): DragEvent {
-  return { type: "press", standId: STAND_ID, point: { x, y }, shift: false };
+  return { type: "press", standId: STAND_ID, point: { x, y }, shift: false, alt: false };
 }
 
 function move(x: number, y: number): DragEvent {
@@ -171,7 +179,7 @@ describe("drag", () => {
     const game = newGame();
     const { state, commands } = run(
       game,
-      { type: "press", standId: "missing", point: { x: 0, y: 0 }, shift: false },
+      { type: "press", standId: "missing", point: { x: 0, y: 0 }, shift: false, alt: false },
       move(100, 0),
       RELEASE,
     );
@@ -211,7 +219,7 @@ function gameWith(...placed: Placed[]): GameState {
 }
 
 function grab(id: string, x: number, y: number, shift = false): DragEvent {
-  return { type: "press", standId: id, point: { x, y }, shift };
+  return { type: "press", standId: id, point: { x, y }, shift, alt: false };
 }
 
 /** Where each stand is drawn during the drag. */
@@ -238,13 +246,13 @@ describe("dragging the selection", () => {
   const twoStands = gameWith({ id: A, x: 0 }, { id: B, x: -200 });
 
   it("[drag.move#selects] dragging an unselected stand selects only it and moves it alone", () => {
-    const { commands, selection } = runFrom(
-      twoStands,
-      [B],
-      [grab(A, 0, 0), move(100, 100), RELEASE],
-    );
+    const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B), [
+      grab(A, 0, 0),
+      move(100, 100),
+      RELEASE,
+    ]);
 
-    expect(selection).toEqual([A]);
+    expect(selection).toEqual(unitsOf(twoStands, A));
     expect(commands).toEqual([
       { type: "stand.move", args: { standId: A, to: { x: 100, y: 100 } } },
     ]);
@@ -255,19 +263,22 @@ describe("dragging the selection", () => {
   });
 
   it("[drag.move#selects] a press without moving leaves the selection to the click", () => {
-    const { commands, selection } = runFrom(twoStands, [B], [grab(A, 0, 0, true), RELEASE]);
+    const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B), [
+      grab(A, 0, 0, true),
+      RELEASE,
+    ]);
 
-    expect(selection).toEqual([B]);
+    expect(selection).toEqual(unitsOf(twoStands, B));
     expect(commands).toEqual([]);
   });
 
   it("[drag.move#group] dragging a selected stand moves the selection as one group", () => {
-    const { state } = runFrom(twoStands, [B, A], [grab(A, 0, 0), move(100, 100)]);
-    const { commands, selection } = runFrom(
-      twoStands,
-      [B, A],
-      [grab(A, 0, 0), move(100, 100), RELEASE],
-    );
+    const { state } = runFrom(twoStands, unitsOf(twoStands, B, A), [grab(A, 0, 0), move(100, 100)]);
+    const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B, A), [
+      grab(A, 0, 0),
+      move(100, 100),
+      RELEASE,
+    ]);
 
     expect(drawnAll(twoStands, state)).toEqual({
       [A]: { x: 100, y: 100 },
@@ -277,17 +288,17 @@ describe("dragging the selection", () => {
       { type: "stands.move", args: { standIds: [A, B], by: { x: 100, y: 100 } } },
     ]);
     expect(positionsAfter(twoStands, commands)).toEqual(drawnAll(twoStands, state));
-    expect(selection).toEqual([B, A]);
+    expect(selection).toEqual(unitsOf(twoStands, B, A));
   });
 
   it("[drag.move#shift-adds] Shift-dragging an unselected stand adds it to the group", () => {
-    const { commands, selection } = runFrom(
-      twoStands,
-      [B],
-      [grab(A, 0, 0, true), move(100, 100), RELEASE],
-    );
+    const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B), [
+      grab(A, 0, 0, true),
+      move(100, 100),
+      RELEASE,
+    ]);
 
-    expect(selection).toEqual([B, A]);
+    expect(selection).toEqual(unitsOf(twoStands, B, A));
     expect(commands).toEqual([
       { type: "stands.move", args: { standIds: [A, B], by: { x: 100, y: 100 } } },
     ]);
@@ -299,8 +310,8 @@ describe("dragging the selection", () => {
 
   it("[drag.clamp#group] the group stops together at the east edge", () => {
     const game = gameWith({ id: A, x: 0 }, { id: B, x: 100 });
-    const { state } = runFrom(game, [A, B], [grab(A, 0, 0), move(950, 0)]);
-    const { commands } = runFrom(game, [A, B], [grab(A, 0, 0), move(950, 0), RELEASE]);
+    const { state } = runFrom(game, unitsOf(game, A, B), [grab(A, 0, 0), move(950, 0)]);
+    const { commands } = runFrom(game, unitsOf(game, A, B), [grab(A, 0, 0), move(950, 0), RELEASE]);
 
     expect(drawnAll(game, state)).toEqual({ [A]: { x: 802, y: 0 }, [B]: { x: 902, y: 0 } });
     expect(positionsAfter(game, commands)).toEqual(drawnAll(game, state));
@@ -309,8 +320,12 @@ describe("dragging the selection", () => {
   const pastRound = gameWith({ id: A, x: 0 }, { id: B, x: 100, round: true });
 
   it("[drag.contact#rest] the stand is drawn and placed short of the stand under the pointer", () => {
-    const { state } = runFrom(pastRound, [], [grab(A, 0, 0), move(100, 0)]);
-    const { commands } = runFrom(pastRound, [], [grab(A, 0, 0), move(100, 0), RELEASE]);
+    const { state } = runFrom(pastRound, NOTHING_SELECTED, [grab(A, 0, 0), move(100, 0)]);
+    const { commands } = runFrom(pastRound, NOTHING_SELECTED, [
+      grab(A, 0, 0),
+      move(100, 0),
+      RELEASE,
+    ]);
 
     expect(drawnAll(pastRound, state)[A]).toEqual({ x: 75, y: 0 });
     expect(commands).toEqual([{ type: "stand.move", args: { standId: A, to: { x: 75, y: 0 } } }]);
@@ -318,13 +333,14 @@ describe("dragging the selection", () => {
   });
 
   it("[drag.contact#jump] the stand is lifted over a stand to free table", () => {
-    const over = runFrom(pastRound, [], [grab(A, 0, 0), move(100, 0)]);
-    const past = runFrom(pastRound, [], [grab(A, 0, 0), move(100, 0), move(200, 0)]);
-    const { commands } = runFrom(
-      pastRound,
-      [],
-      [grab(A, 0, 0), move(100, 0), move(200, 0), RELEASE],
-    );
+    const over = runFrom(pastRound, NOTHING_SELECTED, [grab(A, 0, 0), move(100, 0)]);
+    const past = runFrom(pastRound, NOTHING_SELECTED, [grab(A, 0, 0), move(100, 0), move(200, 0)]);
+    const { commands } = runFrom(pastRound, NOTHING_SELECTED, [
+      grab(A, 0, 0),
+      move(100, 0),
+      move(200, 0),
+      RELEASE,
+    ]);
 
     expect(drawnAll(pastRound, over.state)[A]).toEqual({ x: 75, y: 0 });
     expect(drawnAll(pastRound, past.state)[A]).toEqual({ x: 200, y: 0 });
@@ -337,8 +353,8 @@ describe("dragging the selection", () => {
       { id: B, x: 100, round: true },
       { id: C, x: 200, round: true },
     );
-    const { state } = runFrom(game, [], [grab(A, 0, 0), move(200, 0)]);
-    const { commands } = runFrom(game, [], [grab(A, 0, 0), move(200, 0), RELEASE]);
+    const { state } = runFrom(game, NOTHING_SELECTED, [grab(A, 0, 0), move(200, 0)]);
+    const { commands } = runFrom(game, NOTHING_SELECTED, [grab(A, 0, 0), move(200, 0), RELEASE]);
 
     expect(drawnAll(game, state)[A]).toEqual({ x: 175, y: 0 });
     expect(positionsAfter(game, commands)[A]).toEqual({ x: 175, y: 0 });

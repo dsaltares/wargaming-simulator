@@ -24,7 +24,7 @@ import {
   type TablePoint,
 } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 const POINTER_MM = 1;
 const LIVE_MM = 2;
@@ -139,14 +139,14 @@ describe("the ruler", () => {
       coords: pixelOf(view, { x: 0, y: 0 }),
       keys: "[MouseLeft]",
     });
-    expect(bridge().getSelection()).toEqual([id]);
+    expect(selectedStands()).toEqual([id]);
     await userEvent.keyboard("{KeyM}");
 
     await measure({ x: 0, y: 0 }, { x: 300, y: 0 });
 
     expect(bridge().commandCount()).toBe(0);
     expect(store.getState().stands[0]?.position).toEqual({ x: 0, y: 0 });
-    expect(bridge().getSelection()).toEqual([id]);
+    expect(selectedStands()).toEqual([id]);
     expect(bridge().getMeasurement()?.shown?.tool).toBe("ruler");
     expect(rulerDrawn()).toBe(true);
   });

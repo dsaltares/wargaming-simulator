@@ -21,7 +21,7 @@ export type TestBridge = {
   getCamera(): CameraParams;
   /** Moves the camera; it changes only the view. */
   setCamera(params: CameraParams): void;
-  /** The selected stands' IDs, in the order they were selected. */
+  /** The selected units or stands, with their IDs in the order they were selected. */
   getSelection(): Selection;
   /** How many commands the game store has applied since the page loaded. */
   commandCount(): number;

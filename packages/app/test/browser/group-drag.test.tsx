@@ -10,7 +10,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -31,10 +31,6 @@ function gameWith(...placed: Placed[]): GameState {
       ),
     ),
   );
-}
-
-function selection(): readonly string[] {
-  return window.__wargaming?.getSelection() ?? [];
 }
 
 describe("dragging the selection", () => {
@@ -121,12 +117,12 @@ describe("dragging the selection", () => {
   it("[drag.move#selects] dragging unselected A selects only A and moves it alone", async () => {
     await show(gameWith({ id: A, x: 0 }, { id: B, x: -200 }));
     await click(B);
-    expect(selection()).toEqual([B]);
+    expect(selectedStands()).toEqual([B]);
 
     await grab(A, { x: 100, y: 100 });
     await release();
 
-    expect(selection()).toEqual([A]);
+    expect(selectedStands()).toEqual([A]);
     expect(applied).toHaveLength(1);
     expect(applied[0]?.type).toBe("stand.move");
     expect(window.__wargaming?.lastCommandType()).toBe("stand.move");
@@ -140,7 +136,7 @@ describe("dragging the selection", () => {
     await userEvent.keyboard("{Shift>}");
     await click(B);
     await userEvent.keyboard("{/Shift}");
-    expect(selection()).toEqual([A, B]);
+    expect(selectedStands()).toEqual([A, B]);
 
     await grab(A, { x: 100, y: 100 });
     await expect.poll(() => offBy(drawn(B), { x: -100, y: 100 })).toBeLessThanOrEqual(2);
@@ -152,7 +148,7 @@ describe("dragging the selection", () => {
     expect(command?.type === "stands.move" && [...command.args.standIds].sort()).toEqual([A, B]);
     expect(offBy(standAt(A), { x: 100, y: 100 })).toBeLessThanOrEqual(2);
     expect(offBy(standAt(B), { x: -100, y: 100 })).toBeLessThanOrEqual(2);
-    expect(selection()).toEqual([A, B]);
+    expect(selectedStands()).toEqual([A, B]);
   });
 
   it("[drag.move#shift-adds] Shift-dragging unselected A adds it and moves both", async () => {
@@ -164,7 +160,7 @@ describe("dragging the selection", () => {
     await release();
     await userEvent.keyboard("{/Shift}");
 
-    expect([...selection()].sort()).toEqual([A, B]);
+    expect([...selectedStands()].sort()).toEqual([A, B]);
     expect(applied).toHaveLength(1);
     const [command] = applied;
     expect(command?.type === "stands.move" && [...command.args.standIds].sort()).toEqual([A, B]);

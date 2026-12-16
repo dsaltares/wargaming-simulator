@@ -4,7 +4,13 @@ import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { moveGroup } from "@wargaming/core/model/placement.ts";
-import { reduceSelection, type Selection, type SelectionEvent } from "./selection.ts";
+import {
+  reduceSelection,
+  type Selection,
+  type SelectionEvent,
+  selectedStandIds,
+  unitHolding,
+} from "./selection.ts";
 
 /** A drag of the selection, as plain view state: never part of the game state. */
 export type DragState =
@@ -27,7 +33,7 @@ export type DragState =
 
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type DragEvent =
-  | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean }
+  | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean; alt: boolean }
   | { type: "move"; point: PlanePoint }
   | { type: "release" }
   | { type: "cancel" };
@@ -73,13 +79,15 @@ function startDrag(
   game: GameState,
   selection: Selection,
 ): DragState {
-  const { standId, point, shift } = event;
+  const { standId, point, shift, alt } = event;
   const stand = findStand(game, standId);
-  if (stand === undefined) {
+  const unit = unitHolding(game, standId);
+  if (stand === undefined || unit === undefined) {
     return IDLE_DRAG;
   }
-  const grab = { type: "grabbed", standId, shift } as const;
-  const group = reduceSelection(selection, grab).filter((id) => id !== standId);
+  const grab = { type: "grabbed", hit: { standId, unitId: unit.id }, shift, alt } as const;
+  const grabbed = reduceSelection(selection, grab);
+  const group = selectedStandIds(grabbed, game).filter((id) => id !== standId);
   const { position } = stand;
   return {
     kind: "dragging",

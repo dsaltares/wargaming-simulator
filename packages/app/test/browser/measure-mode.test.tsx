@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 function tool(): string | null {
   return window.__wargaming?.getMeasurement()?.tool ?? null;
@@ -90,12 +90,12 @@ describe("measure mode", () => {
       coords: pixelOf(await mountedCamera(), stand?.position ?? { x: 0, y: 0 }),
       keys: "[MouseLeft]",
     });
-    expect(window.__wargaming?.getSelection()).toEqual([stand?.id]);
+    expect(selectedStands()).toEqual([stand?.id]);
     await userEvent.keyboard("{KeyM}");
 
     await userEvent.keyboard("{Escape}");
 
     expect(tool()).toBeNull();
-    expect(window.__wargaming?.getSelection()).toEqual([stand?.id]);
+    expect(selectedStands()).toEqual([stand?.id]);
   });
 });
