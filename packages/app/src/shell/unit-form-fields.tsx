@@ -12,24 +12,33 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
-import type {
-  CustomShape,
-  FormationType,
-  UnitFormErrors,
-  UnitFormField,
-  UnitFormFields,
+import {
+  type CustomShape,
+  type FormationFormFields,
+  type FormationType,
+  MIXED_BASES_MESSAGE,
+  type UnitFormErrors,
+  type UnitFormField,
+  type UnitFormFields,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { BASE_PRESETS } from "./base-presets.ts";
 
 /** What every group of fields gets: the fields, their errors and a way to change them. */
-export type FieldsProps = {
-  fields: UnitFormFields;
+export type FieldsProps<F extends FormationFormFields = UnitFormFields> = {
+  fields: F;
+  errors: UnitFormErrors;
+  onChange: (changes: Partial<F>) => void;
+};
+
+/** What a text field needs of either form's props. */
+type TextFieldProps = {
+  fields: Partial<UnitFormFields>;
   errors: UnitFormErrors;
   onChange: (changes: Partial<UnitFormFields>) => void;
 };
 
-type Choice<T extends string> = { value: T; label: string };
+type Choice<T extends string> = { value: T; label: string; disabled?: boolean };
 
 const SHAPES: readonly Choice<CustomShape>[] = [
   { value: "rect", label: "Rectangle" },
@@ -56,7 +65,7 @@ export function TextField({
   label: string;
   /** The unit the value is in, shown after the input. */
   suffix?: string;
-  props: FieldsProps;
+  props: TextFieldProps;
 }) {
   const id = useId();
   const error = errors[field];
@@ -67,7 +76,7 @@ export function TextField({
         <Input
           id={id}
           type="text"
-          value={String(fields[field])}
+          value={String(fields[field] ?? "")}
           aria-invalid={error !== undefined}
           aria-describedby={error === undefined ? undefined : `${id}-error`}
           onChange={(event) => onChange({ [field]: event.target.value })}
@@ -111,7 +120,11 @@ function ChoiceField<T extends string>({
     >
       {choices.map((choice) => (
         <Label key={choice.value} htmlFor={`${id}-${choice.value}`} className="font-normal">
-          <RadioGroupItem id={`${id}-${choice.value}`} value={choice.value} />
+          <RadioGroupItem
+            id={`${id}-${choice.value}`}
+            value={choice.value}
+            disabled={choice.disabled}
+          />
           {choice.label}
         </Label>
       ))}
@@ -192,17 +205,33 @@ export function BaseFields({ props }: { props: FieldsProps }) {
 }
 
 // req: unit.formation-fields
-/** Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`. */
-export function FormationFields({ props, units }: { props: FieldsProps; units: Units }) {
+// req: unit.mixed-bases
+/**
+ * Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`. Without
+ * `closeOrder`, "Close order" is disabled and the form says why.
+ */
+export function FormationFields({
+  props,
+  units,
+  closeOrder = true,
+}: {
+  props: FieldsProps<FormationFormFields>;
+  units: Units;
+  closeOrder?: boolean;
+}) {
   const { fields, onChange } = props;
+  const choices = FORMATIONS.map((choice) =>
+    choice.value === "close-order" ? { ...choice, disabled: !closeOrder } : choice,
+  );
   return (
     <>
       <ChoiceField
         label="Formation"
-        choices={FORMATIONS}
+        choices={choices}
         value={fields.formation}
         onChange={(formation) => onChange({ formation })}
       />
+      {closeOrder ? null : <p className="text-muted-foreground text-sm">{MIXED_BASES_MESSAGE}</p>}
       {fields.formation === "close-order" ? (
         <TextField field="files" label="Files" props={props} />
       ) : (

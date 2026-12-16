@@ -1,7 +1,8 @@
 import type { UnitAdd } from "@wargaming/core/commands/unit-add.ts";
+import type { UnitGroup } from "@wargaming/core/commands/unit-group.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
-import { slotCentres, unitCentre } from "@wargaming/core/model/formation.ts";
+import { hasMixedBases, slotCentres, unitCentre } from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -12,19 +13,23 @@ import { toWholeMm, type Units } from "./units.ts";
 export type CustomShape = Base["shape"];
 export type FormationType = Formation["type"];
 
-/** A unit form's fields as typed. `base` is a preset's base, or "custom" for the sizes. */
-export type UnitFormFields = {
+/** The Name and Formation fields, as typed: all a form over existing stands has. */
+export type FormationFormFields = {
   name: string;
+  formation: FormationType;
+  files: string;
+  chain: string;
+  spread: string;
+};
+
+/** A unit form's fields as typed. `base` is a preset's base, or "custom" for the sizes. */
+export type UnitFormFields = FormationFormFields & {
   base: Base | "custom";
   shape: CustomShape;
   width: string;
   depth: string;
   diameter: string;
   stands: string;
-  formation: FormationType;
-  files: string;
-  chain: string;
-  spread: string;
 };
 
 export type UnitFormField = keyof UnitFormFields;
@@ -35,14 +40,21 @@ export type UnitSpec = { name: string; base: Base; count: number; formation: For
 
 export type UnitFormResult = { errors: UnitFormErrors; unit: UnitSpec | null };
 
+/** A new unit made of stands already in the game. */
+export type GroupSpec = { name: string; formation: Formation };
+
+export type GroupFormResult = { errors: UnitFormErrors; group: GroupSpec | null };
+
 export const NAME_ERROR = "Enter a name of 1 to 40 characters.";
 export const SIZE_ERROR = "Enter a whole number from 1 to 300.";
 export const STANDS_ERROR = "Enter a whole number from 1 to 100.";
 export const SPREAD_BELOW_CHAIN_ERROR = "Spread must be at least the chain distance.";
+export const MIXED_BASES_MESSAGE = "Close order needs every stand on the same base.";
 
 const MAX_NAME_LENGTH = 40;
 const MAX_SIZE_MM = 300;
 const MAX_STANDS = 100;
+const DEFAULT_FILES = 5;
 const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
 const MIN_DISTANCE = 0.1;
 const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
@@ -88,10 +100,14 @@ export function standsError(text: string): string | undefined {
 /** Files must be from 1 to the stand count; unchecked while Stands is invalid. */
 export function filesError(files: string, stands: string): string | undefined {
   const count = wholeNumberIn(stands, MAX_STANDS);
-  if (count === undefined || wholeNumberIn(files, count) !== undefined) {
-    return undefined;
-  }
-  return `Enter a whole number from 1 to ${count}.`;
+  return count === undefined ? undefined : filesErrorFor(files, count);
+}
+
+// req: unit.form-validation
+function filesErrorFor(files: string, count: number): string | undefined {
+  return wholeNumberIn(files, count) === undefined
+    ? `Enter a whole number from 1 to ${count}.`
+    : undefined;
 }
 
 // req: unit.coherency-validation
@@ -167,7 +183,7 @@ function baseOf(fields: UnitFormFields): Base {
 }
 
 // req: unit.formation-fields
-function formationOf(fields: UnitFormFields, units: Units): Formation {
+function formationOf(fields: FormationFormFields, units: Units): Formation {
   return fields.formation === "close-order"
     ? { type: "close-order", files: Number(fields.files) }
     : {
@@ -175,6 +191,74 @@ function formationOf(fields: UnitFormFields, units: Units): Formation {
         chain: toWholeMm(Number(fields.chain), units),
         spread: toWholeMm(Number(fields.spread), units),
       };
+}
+
+// req: unit.mixed-bases
+/** Whether the stands can form up in close order: every one on the same base. */
+export function closeOrderAllowed(stands: readonly Stand[]): boolean {
+  return !hasMixedBases(stands);
+}
+
+// req: unit.group-dialog
+// req: unit.mixed-bases
+/** The "Group" fields for the stands: close order in min(5, stands) files, or skirmish if it can't. */
+export function groupFormDefaults(
+  name: string,
+  stands: readonly Stand[],
+  units: Units,
+): FormationFormFields {
+  return {
+    name,
+    formation: closeOrderAllowed(stands) ? "close-order" : "skirmish",
+    files: String(Math.min(DEFAULT_FILES, stands.length)),
+    ...DEFAULT_COHERENCY[units],
+  };
+}
+
+// req: unit.form-validation
+// req: unit.mixed-bases
+/** The "Group" form's field errors, and the new unit's name and formation when there are none. */
+export function readGroupForm(
+  fields: FormationFormFields,
+  stands: readonly Stand[],
+  units: Units,
+): GroupFormResult {
+  const errors = withoutUndefined({
+    name: nameError(fields.name),
+    ...formationErrorsFor(fields, stands, units),
+  });
+  if (Object.keys(errors).length > 0) {
+    return { errors, group: null };
+  }
+  return { errors, group: { name: fields.name.trim(), formation: formationOf(fields, units) } };
+}
+
+// req: unit.form-validation
+// req: unit.mixed-bases
+function formationErrorsFor(
+  fields: FormationFormFields,
+  stands: readonly Stand[],
+  units: Units,
+): UnitFormErrors {
+  if (fields.formation === "skirmish") {
+    return coherencyErrors(fields.chain, fields.spread, units);
+  }
+  return closeOrderAllowed(stands)
+    ? { files: filesErrorFor(fields.files, stands.length) }
+    : { formation: MIXED_BASES_MESSAGE };
+}
+
+// req: unit.group-dialog
+// req: unit.group-order
+/** The `unit.group` args making the stands, in the order given, into a new unit. */
+export function unitGroupArgs(
+  group: GroupSpec,
+  standIds: readonly EntityId[],
+  unitId: EntityId,
+): UnitGroup["args"] {
+  return {
+    unit: { id: unitId, name: group.name, formation: group.formation, standIds: [...standIds] },
+  };
 }
 
 /** The whole number from 1 to `max` that `text` holds, if it holds one. */
