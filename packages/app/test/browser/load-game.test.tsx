@@ -176,7 +176,7 @@ describe("loading a game file", () => {
     expect(selection.getSelection()).toBe(chosen);
   });
 
-  it("[file.load#cancel] Ctrl+O opens the picker and prevents the browser's open", async () => {
+  it("[file.load#cancel] cancelling the picker opened by Ctrl+O changes nothing, and the browser's open is prevented", async () => {
     await show();
     const state = store.getState();
     const event = new KeyboardEvent("keydown", { key: "o", ctrlKey: true, cancelable: true });

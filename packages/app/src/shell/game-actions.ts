@@ -16,7 +16,7 @@ export type GameActionStores = {
   measure: MeasureStore;
 };
 
-// req: file.new-game
+// req: file.new-game, file.load
 /** Swaps in the replayed game, then resets the camera, the selection and measure mode. */
 export function replaceGame(stores: GameActionStores, replayed: Replayed): void {
   const { store, camera, selection, measure } = stores;
