@@ -1,5 +1,6 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 
 // req: select.click
 /** Selected units or selected stands, never both, in the order they were selected: view state. */
@@ -12,6 +13,10 @@ export type SelectionKind = Selection["kind"];
 
 /** A stand under the pointer, and the unit that holds it. */
 export type StandHit = { standId: EntityId; unitId: EntityId };
+
+export function unitHolding(state: GameState, standId: EntityId): Unit | undefined {
+  return state.units.find(({ standIds }) => standIds.includes(standId));
+}
 
 export type SelectionEvent =
   /** A left click without Ctrl: on a stand, or on empty table (`hit` null). */
@@ -62,9 +67,8 @@ export function isStandSelected(
   if (selection.kind === "stands") {
     return selection.ids.includes(standId);
   }
-  return state.units.some(
-    ({ id, standIds }) => standIds.includes(standId) && selection.ids.includes(id),
-  );
+  const unit = unitHolding(state, standId);
+  return unit !== undefined && selection.ids.includes(unit.id);
 }
 
 /** The kind and ID a press on `hit` picks: the stand with Alt, else its unit. */

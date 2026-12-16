@@ -10,7 +10,7 @@ import {
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
-import type { StandHit } from "#/logic/selection.ts";
+import { type StandHit, unitHolding } from "#/logic/selection.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
@@ -70,10 +70,7 @@ type ClickWatcher = {
 /** The stand at a screen point and the unit holding it, or null over empty table. */
 function hitAt(picker: Picker, store: GameStore, point: ScreenPoint): StandHit | null {
   const standId = picker.standAt(point);
-  const unit =
-    standId === null
-      ? undefined
-      : store.getState().units.find(({ standIds }) => standIds.includes(standId));
+  const unit = standId === null ? undefined : unitHolding(store.getState(), standId);
   return standId === null || unit === undefined ? null : { standId, unitId: unit.id };
 }
 

@@ -9,6 +9,7 @@ import {
   type Selection,
   type SelectionEvent,
   selectedStandIds,
+  unitHolding,
 } from "./selection.ts";
 
 /** A drag of the selection, as plain view state: never part of the game state. */
@@ -80,7 +81,7 @@ function startDrag(
 ): DragState {
   const { standId, point, shift, alt } = event;
   const stand = findStand(game, standId);
-  const unit = game.units.find(({ standIds }) => standIds.includes(standId));
+  const unit = unitHolding(game, standId);
   if (stand === undefined || unit === undefined) {
     return IDLE_DRAG;
   }
