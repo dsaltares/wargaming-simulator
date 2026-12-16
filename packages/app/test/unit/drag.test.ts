@@ -3,7 +3,17 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { idsFrom, tableWith } from "@wargaming/core/test/fixtures.ts";
+import {
+  idsFrom,
+  LONE_SKIRMISH,
+  REGIMENT_STAND_IDS,
+  REGIMENT_UNIT_ID,
+  regimentOfSeven,
+  standAt,
+  tableWith,
+  tableWithUnits,
+  unitOf,
+} from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
   type DragEvent,
@@ -15,9 +25,10 @@ import {
 import { NOTHING_SELECTED, reduceSelection, type Selection } from "#/logic/selection.ts";
 
 const STAND_ID = "stand-1";
+const UNIT_ID = "unit-1";
 
 function newGame(): GameState {
-  return createNewGame({ newId: idsFrom(STAND_ID, "unit-1") });
+  return createNewGame({ newId: idsFrom(STAND_ID, UNIT_ID) });
 }
 
 type Run = { state: DragState; commands: Command[]; selection: Selection };
@@ -84,6 +95,24 @@ function positionAfter(game: GameState, commands: Command[]): { x: number; y: nu
 }
 
 describe("drag", () => {
+  it("[drag.move#centre] dragging from the centre applies one units.move naming the unit", () => {
+    const game = newGame();
+    const { commands } = run(game, press(0, 0), move(300, 0), RELEASE);
+
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 300, y: 0 } } },
+    ]);
+    expect(positionAfter(game, commands)).toEqual({ x: 300, y: 0 });
+  });
+
+  it("[drag.move#preview] the stand is drawn under the pointer before release", () => {
+    const game = newGame();
+    const { state, commands } = run(game, press(0, 0), move(150, 50));
+
+    expect(drawnPosition(state, theStand(game))).toEqual({ x: 150, y: 50 });
+    expect(commands).toEqual([]);
+  });
+
   it("[drag.move#offset] keeps the grabbed point under the pointer", () => {
     const game = newGame();
     const dragged = run(game, press(10, 10), move(200, 100));
@@ -92,7 +121,7 @@ describe("drag", () => {
     expect(drawnPosition(dragged.state, theStand(game))).toEqual({ x: 190, y: 90 });
     expect(state).toEqual(IDLE_DRAG);
     expect(commands).toEqual([
-      { type: "stand.move", args: { standId: STAND_ID, to: { x: 190, y: 90 } } },
+      { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 190, y: 90 } } },
     ]);
     expect(positionAfter(game, commands)).toEqual({ x: 190, y: 90 });
   });
@@ -102,7 +131,7 @@ describe("drag", () => {
     const { commands } = run(game, press(0.4, -0.2), move(100.3, 49.9), RELEASE);
 
     expect(commands).toEqual([
-      { type: "stand.move", args: { standId: STAND_ID, to: { x: 100, y: 50 } } },
+      { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 100, y: 50 } } },
     ]);
   });
 
@@ -245,7 +274,7 @@ function positionsAfter(
 describe("dragging the selection", () => {
   const twoStands = gameWith({ id: A, x: 0 }, { id: B, x: -200 });
 
-  it("[drag.move#selects] dragging an unselected stand selects only it and moves it alone", () => {
+  it("[drag.move#selects] dragging an unselected stand selects only its unit and moves it", () => {
     const { commands, selection } = runFrom(twoStands, unitsOf(twoStands, B), [
       grab(A, 0, 0),
       move(100, 100),
@@ -254,7 +283,7 @@ describe("dragging the selection", () => {
 
     expect(selection).toEqual(unitsOf(twoStands, A));
     expect(commands).toEqual([
-      { type: "stand.move", args: { standId: A, to: { x: 100, y: 100 } } },
+      { type: "units.move", args: { unitIds: unitsOf(twoStands, A).ids, by: { x: 100, y: 100 } } },
     ]);
     expect(positionsAfter(twoStands, commands)).toEqual({
       [A]: { x: 100, y: 100 },
@@ -285,7 +314,10 @@ describe("dragging the selection", () => {
       [B]: { x: -100, y: 100 },
     });
     expect(commands).toEqual([
-      { type: "stands.move", args: { standIds: [A, B], by: { x: 100, y: 100 } } },
+      {
+        type: "units.move",
+        args: { unitIds: unitsOf(twoStands, B, A).ids, by: { x: 100, y: 100 } },
+      },
     ]);
     expect(positionsAfter(twoStands, commands)).toEqual(drawnAll(twoStands, state));
     expect(selection).toEqual(unitsOf(twoStands, B, A));
@@ -300,7 +332,10 @@ describe("dragging the selection", () => {
 
     expect(selection).toEqual(unitsOf(twoStands, B, A));
     expect(commands).toEqual([
-      { type: "stands.move", args: { standIds: [A, B], by: { x: 100, y: 100 } } },
+      {
+        type: "units.move",
+        args: { unitIds: unitsOf(twoStands, B, A).ids, by: { x: 100, y: 100 } },
+      },
     ]);
     expect(positionsAfter(twoStands, commands)).toEqual({
       [A]: { x: 100, y: 100 },
@@ -328,7 +363,9 @@ describe("dragging the selection", () => {
     ]);
 
     expect(drawnAll(pastRound, state)[A]).toEqual({ x: 75, y: 0 });
-    expect(commands).toEqual([{ type: "stand.move", args: { standId: A, to: { x: 75, y: 0 } } }]);
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: unitsOf(pastRound, A).ids, by: { x: 75, y: 0 } } },
+    ]);
     expect(positionsAfter(pastRound, commands)[A]).toEqual({ x: 75, y: 0 });
   });
 
@@ -358,5 +395,79 @@ describe("dragging the selection", () => {
 
     expect(drawnAll(game, state)[A]).toEqual({ x: 175, y: 0 });
     expect(positionsAfter(game, commands)[A]).toEqual({ x: 175, y: 0 });
+  });
+});
+
+const S1 = REGIMENT_STAND_IDS[0] ?? "";
+const S5 = REGIMENT_STAND_IDS[4] ?? "";
+const S7 = REGIMENT_STAND_IDS[6] ?? "";
+const SKIRMISH_ID = "skirmish-unit-000000";
+
+function altGrab(id: string, x: number, y: number, shift = false): DragEvent {
+  return { type: "press", standId: id, point: { x, y }, shift, alt: true };
+}
+
+/** A skirmish unit of round 25 mm stands `A` at (0, 0) and `B` at (50, 0). */
+function skirmishPair(): GameState {
+  return tableWithUnits({
+    unit: unitOf(SKIRMISH_ID, [A, B], LONE_SKIRMISH),
+    stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 50)],
+  });
+}
+
+describe("dragging units and stands", () => {
+  it("[drag.move#regiment] dragging any stand moves the whole regiment", () => {
+    const game = regimentOfSeven();
+    const { state } = run(game, grab(S5, 25, -25), move(125, -25));
+    const { commands } = run(game, grab(S5, 25, -25), move(125, -25), RELEASE);
+
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: [REGIMENT_UNIT_ID], by: { x: 100, y: 0 } } },
+    ]);
+    const after = positionsAfter(game, commands);
+    expect(after[S1]).toEqual({ x: 100, y: 0 });
+    expect(after[S7]).toEqual({ x: 100, y: -50 });
+    expect(drawnAll(game, state)).toEqual(after);
+  });
+
+  it("[drag.alt#stand] Alt-dragging moves one skirmish stand with stand.move", () => {
+    const game = skirmishPair();
+    const { commands, selection } = runFrom(game, { kind: "units", ids: [SKIRMISH_ID] }, [
+      altGrab(A, 0, 0),
+      move(0, 100),
+      RELEASE,
+    ]);
+
+    expect(commands).toEqual([{ type: "stand.move", args: { standId: A, to: { x: 0, y: 100 } } }]);
+    expect(positionsAfter(game, commands)).toEqual({ [A]: { x: 0, y: 100 }, [B]: { x: 50, y: 0 } });
+    expect(selection).toEqual({ kind: "stands", ids: [A] });
+  });
+
+  it("[drag.alt#stand] Alt-dragging several selected stands applies one stands.move", () => {
+    const game = skirmishPair();
+    const { commands, selection } = runFrom(game, { kind: "stands", ids: [B] }, [
+      altGrab(A, 0, 0, true),
+      move(0, 100),
+      RELEASE,
+    ]);
+
+    expect(selection).toEqual({ kind: "stands", ids: [B, A] });
+    expect(commands).toEqual([
+      { type: "stands.move", args: { standIds: [A, B], by: { x: 0, y: 100 } } },
+    ]);
+    expect(positionsAfter(game, commands)).toEqual({
+      [A]: { x: 0, y: 100 },
+      [B]: { x: 50, y: 100 },
+    });
+  });
+
+  it("[drag.alt#close-order] Alt-dragging a regiment's stand moves nothing", () => {
+    const game = regimentOfSeven();
+    const { state } = run(game, altGrab(S5, 25, -25), move(300, 0));
+    const { commands, selection } = run(game, altGrab(S5, 25, -25), move(300, 0), RELEASE);
+
+    expect(drawnAll(game, state)).toEqual(positionsAfter(game, []));
+    expect(commands).toEqual([]);
+    expect(selection).toEqual({ kind: "stands", ids: [S5] });
   });
 });
