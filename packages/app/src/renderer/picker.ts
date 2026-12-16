@@ -24,8 +24,11 @@ function standIdOf(object: Object3D | null): EntityId | null {
   return null;
 }
 
-function standObjects(scene: Scene): Object3D[] {
-  return scene.children.filter((child) => child.name.startsWith(STAND_PREFIX));
+function standObjects(scene: Scene, except: EntityId | undefined): Object3D[] {
+  const skipped = except === undefined ? null : `${STAND_PREFIX}${except}`;
+  return scene.children.filter(
+    (child) => child.name.startsWith(STAND_PREFIX) && child.name !== skipped,
+  );
 }
 
 // req: drag.move, drag.cursor, rotate.drag, measure.ruler
@@ -41,9 +44,10 @@ export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: S
     raycaster.setFromCamera(ndc, camera);
   };
   return {
-    standAt(point: ScreenPoint): EntityId | null {
+    /** The nearest stand under the point, looking through `except` (a dragged stand). */
+    standAt(point: ScreenPoint, except?: EntityId): EntityId | null {
       aim(point);
-      const [first] = raycaster.intersectObjects(standObjects(scene), true);
+      const [first] = raycaster.intersectObjects(standObjects(scene, except), true);
       return standIdOf(first?.object ?? null);
     },
     handleAt(point: ScreenPoint): boolean {

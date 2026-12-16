@@ -26,7 +26,7 @@ type TablePoint = { x: number; y: number };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
-const [S1 = "", S5 = "", S7 = ""] = [0, 4, 6].map((i) => REGIMENT_STAND_IDS[i]);
+const [S1 = "", S2 = "", S5 = "", S7 = ""] = [0, 1, 4, 6].map((i) => REGIMENT_STAND_IDS[i]);
 const SKIRMISH_ID = "skirmish-unit-000000";
 
 const ROUND_25 = { shape: "round", diameter: 25 } as const;
@@ -90,6 +90,14 @@ describe("dragging the selection", () => {
       throw new Error(`No stand object for ${id}`);
     }
     return { x: object.position.x, y: -object.position.z };
+  }
+
+  /** The stands drawn with a swap-target outline. */
+  function swapTargets(): string[] {
+    return store
+      .getState()
+      .stands.map(({ id }) => id)
+      .filter((id) => getScene()?.getObjectByName(`stand-swap-target:${id}`)?.visible === true);
   }
 
   /** How far a point is from where it should be, along the worse axis, in mm. */
@@ -282,14 +290,92 @@ describe("dragging the selection", () => {
 
     await userEvent.keyboard("{Alt>}");
     await grab(S5, { x: 300, y: 0 });
-    await frames(3);
-    expect(drawn(S5)).toEqual({ x: 25, y: -25 });
+    await expect.poll(() => offBy(drawn(S5), { x: 300, y: 0 })).toBeLessThanOrEqual(2);
     await release();
     await userEvent.keyboard("{/Alt}");
 
     expect(applied).toEqual([]);
-    expect(drawn(S5)).toEqual({ x: 25, y: -25 });
+    await expect.poll(() => drawn(S5)).toEqual({ x: 25, y: -25 });
     expect(standAt(S5)).toEqual({ x: 25, y: -25 });
     expect(window.__wargaming?.getSelection()).toEqual({ kind: "stands", ids: [S5] });
+  });
+
+  it("[drag.alt#close-order-several] several regiment stands neither move nor swap", async () => {
+    await show(regimentOfSeven());
+    await userEvent.keyboard("{Alt>}");
+    await click(S1);
+    await userEvent.keyboard("{Shift>}");
+    await click(S2);
+    await userEvent.keyboard("{/Shift}");
+    expect(window.__wargaming?.getSelection()).toEqual({ kind: "stands", ids: [S1, S2] });
+
+    await grab(S1, { x: 25, y: -25 });
+    await frames(3);
+    const during = store.getState().stands.map(({ id }) => ({ id, at: drawn(id) }));
+    const targets = swapTargets();
+    await release();
+    await userEvent.keyboard("{/Alt}");
+
+    expect(during).toEqual(
+      store.getState().stands.map(({ id, position }) => ({ id, at: position })),
+    );
+    expect(targets).toEqual([]);
+    expect(applied).toEqual([]);
+  });
+
+  it("[drag.swap#swap] Alt-dragging S1 onto S5 outlines S5 and swaps them", async () => {
+    await show(regimentOfSeven());
+
+    await userEvent.keyboard("{Alt>}");
+    await grab(S1, { x: 25, y: -25 });
+    await expect.poll(() => swapTargets()).toEqual([S5]);
+    expect(offBy(drawn(S1), { x: 25, y: -25 })).toBeLessThanOrEqual(2);
+    await release();
+    await userEvent.keyboard("{/Alt}");
+
+    expect(applied).toEqual([
+      { type: "unit.swap", args: { unitId: REGIMENT_UNIT_ID, a: S1, b: S5 } },
+    ]);
+    expect(standAt(S1)).toEqual({ x: 25, y: -25 });
+    expect(standAt(S5)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => drawn(S5)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => swapTargets()).toEqual([]);
+    expect(window.__wargaming?.getSelection()).toEqual({ kind: "stands", ids: [S1] });
+  });
+
+  it("[drag.swap#escape] Escape cancels a swap", async () => {
+    await show(regimentOfSeven());
+
+    await userEvent.keyboard("{Alt>}");
+    await grab(S1, { x: 25, y: -25 });
+    await expect.poll(() => swapTargets()).toEqual([S5]);
+    await userEvent.keyboard("{Escape}");
+    await release();
+    await userEvent.keyboard("{/Alt}");
+
+    expect(applied).toEqual([]);
+    await expect.poll(() => drawn(S1)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => swapTargets()).toEqual([]);
+  });
+
+  it("[drag.swap#other-unit] dropping on another unit's stand applies nothing", async () => {
+    const regiment = regimentOfSeven();
+    await show({
+      ...regiment,
+      stands: [...regiment.stands, placedStand(B, { shape: "rect", width: 25, depth: 25 }, 200)],
+      units: [...regiment.units, unitWith(SKIRMISH_ID, [B], LONE_SKIRMISH)],
+    });
+
+    await userEvent.keyboard("{Alt>}");
+    await grab(S1, { x: 200, y: 0 });
+    await expect.poll(() => offBy(drawn(S1), { x: 200, y: 0 })).toBeLessThanOrEqual(2);
+    await frames(3);
+    const targets = swapTargets();
+    await release();
+    await userEvent.keyboard("{/Alt}");
+
+    expect(targets).toEqual([]);
+    expect(applied).toEqual([]);
+    await expect.poll(() => drawn(S1)).toEqual({ x: 0, y: 0 });
   });
 });

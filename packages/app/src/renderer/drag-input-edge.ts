@@ -148,9 +148,17 @@ function hoverCursor(picker: Picker, pointer: ScreenPoint | null): Cursor {
   return picker.handleAt(pointer) || picker.standAt(pointer) !== null ? "grab" : "default";
 }
 
+// req: drag.swap
+// Only a swap needs the stand under the pointer, looking through the dragged one.
+function swapCandidate(picker: Picker, state: DragState, at: ScreenPoint): EntityId | null {
+  return state.kind === "dragging" && state.swap !== undefined
+    ? picker.standAt(at, state.standIds[0])
+    : null;
+}
+
 // req: drag.move, drag.cursor, camera.edge-pan
 function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, selection, invalidate, picker, enabled } = options;
+  const { canvas, scene, store, selection, hover: hovered, invalidate, picker, enabled } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -171,6 +179,8 @@ function createDragController(options: ControllerOptions): DragController {
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
     state = result.state;
+    // req: drag.swap
+    hovered.setSwapTarget(state.kind === "dragging" ? (state.swap?.targetId ?? null) : null);
     if (result.select !== undefined) {
       selection.dispatch(result.select);
     }
@@ -180,8 +190,8 @@ function createDragController(options: ControllerOptions): DragController {
   const follow = () => {
     stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
-    if (state.kind === "dragging" && point !== null) {
-      reduce({ type: "move", point });
+    if (state.kind === "dragging" && pointer !== null && point !== null) {
+      reduce({ type: "move", point, hoverStandId: swapCandidate(picker, state, pointer) });
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }

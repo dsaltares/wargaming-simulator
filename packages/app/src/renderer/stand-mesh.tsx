@@ -1,10 +1,11 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { memo, useSyncExternalStore } from "react";
+import { memo, useCallback, useSyncExternalStore } from "react";
 import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
 import { SELECTION_COLOUR, STAND_COLOUR, STAND_FRONT_COLOUR, WARNING_COLOUR } from "./colours.ts";
 import { useIsWarned, useStand } from "./game-store-hooks.ts";
+import type { HoverStore } from "./hover-store.ts";
 import type { SelectionStore } from "./selection-store.ts";
 import { useIsSelected } from "./selection-store-hooks.ts";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
@@ -15,8 +16,9 @@ export const STAND_HEIGHT = 3;
 export const STAND_PREFIX = "stand:";
 export const HIGHLIGHT_PREFIX = "stand-selected:";
 export const WARNING_PREFIX = "stand-warning:";
+export const SWAP_TARGET_PREFIX = "stand-swap-target:";
 /** Everything drawn at a stand's place: a drag or turn preview moves them together. */
-export const DRAWN_PREFIXES = [STAND_PREFIX, HIGHLIGHT_PREFIX, WARNING_PREFIX];
+export const DRAWN_PREFIXES = [STAND_PREFIX, HIGHLIGHT_PREFIX, WARNING_PREFIX, SWAP_TARGET_PREFIX];
 /** How deep the front marker reaches into the base from its front edge, in mm. */
 const FRONT_MARKER_DEPTH = 2;
 const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, STAND_HEIGHT, 64);
@@ -29,6 +31,8 @@ const HIGHLIGHT_MARGIN = 1.5;
 const HIGHLIGHT_HEIGHT = 0.1;
 // req: unit.coherency-warning
 const WARNING_MARGIN = 3.5;
+// req: drag.swap
+const SWAP_TARGET_MARGIN = 0.75;
 const UNIT_SQUARE = new PlaneGeometry(1, 1);
 const UNIT_DISC = new CircleGeometry(0.5, 64);
 /** The highlight never takes pointer hits: they belong to the stand under it. */
@@ -117,6 +121,15 @@ const WARNING: Omit<OutlineStyle, "colour"> = {
   renderOrder: 1,
 };
 
+// req: drag.swap
+// Thinner than the highlight and drawn over it, so it differs from both other outlines.
+const SWAP_TARGET: OutlineStyle = {
+  prefix: SWAP_TARGET_PREFIX,
+  margin: SWAP_TARGET_MARGIN,
+  colour: SELECTION_COLOUR,
+  renderOrder: 3,
+};
+
 type OutlineProps = {
   id: EntityId;
   base: Base;
@@ -161,17 +174,29 @@ function Outline({ id, base, position, rotationY, visible, style }: OutlineProps
   );
 }
 
-type StandMeshProps = { store: GameStore; selection: SelectionStore; id: EntityId };
+type StandMeshProps = {
+  store: GameStore;
+  selection: SelectionStore;
+  hover: HoverStore;
+  id: EntityId;
+};
 
-// req: table.render, select.highlight, unit.coherency-warning
+// req: drag.swap
+function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
+  const select = useCallback(() => hover.getSwapTarget() === id, [hover, id]);
+  return useSyncExternalStore(hover.subscribe, select);
+}
+
+// req: table.render, select.highlight, unit.coherency-warning, drag.swap
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the table plane, turned to its
  * facing. It subscribes to its own slice of the state, so moving it re-renders only this.
  */
-export const StandMesh = memo(function StandView({ store, selection, id }: StandMeshProps) {
+export const StandMesh = memo(function StandView({ store, selection, hover, id }: StandMeshProps) {
   const stand = useStand(store, id);
   const selected = useIsSelected(selection, store, id);
   const warned = useIsWarned(store, id);
+  const swapTarget = useIsSwapTarget(hover, id);
   const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
   if (stand === undefined) {
     return null;
@@ -198,6 +223,14 @@ export const StandMesh = memo(function StandView({ store, selection, id }: Stand
         rotationY={rotationY}
         visible={selected}
         style={{ ...HIGHLIGHT, colour: SELECTION_COLOUR }}
+      />
+      <Outline
+        id={stand.id}
+        base={stand.base}
+        position={position}
+        rotationY={rotationY}
+        visible={swapTarget}
+        style={SWAP_TARGET}
       />
     </>
   );
