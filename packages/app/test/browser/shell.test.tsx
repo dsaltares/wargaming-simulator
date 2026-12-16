@@ -31,7 +31,7 @@ describe("app shell", () => {
     });
   });
 
-  it("[shell.toolbar#stand-controls] Add unit, Group and Delete sit left of Reset view", async () => {
+  it("[shell.toolbar#stand-controls] Add unit, Group, Edit unit and Delete sit left of Reset view", async () => {
     await resetTheme();
     await renderApp();
 
@@ -45,6 +45,7 @@ describe("app shell", () => {
 
     expect(right("Add unit")).toBeLessThan(resetLeft);
     expect(right("Group")).toBeLessThan(resetLeft);
+    expect(right("Edit unit")).toBeLessThan(resetLeft);
     expect(right("Delete")).toBeLessThan(resetLeft);
   });
 
@@ -64,6 +65,7 @@ describe("app shell", () => {
     expect(names).toEqual([
       "Add unit",
       "Group",
+      "Edit unit",
       "Delete",
       "Ruler",
       "Range",

@@ -14,13 +14,19 @@ import {
   followGame,
   type SelectionStore,
 } from "#/renderer/selection-store.ts";
-import { useHasSelection, useSelectedStandCount } from "#/renderer/selection-store-hooks.ts";
+import {
+  useHasSelection,
+  useSelectedStandCount,
+  useSelectedUnit,
+} from "#/renderer/selection-store-hooks.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
+import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
+import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -59,12 +65,34 @@ function WebglMissing() {
 // req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
 // req: unit.group-dialog
 // req: measure.exclusive
+// req: unit.edit-menu
+/** The "Edit unit" menu's unit and actions: enabled for exactly one unit outside measure mode. */
+function useEditUnit(
+  { store, selection }: Pick<WorkspaceProps, "store" | "selection">,
+  measureOn: boolean,
+): Omit<EditUnitMenuProps, "units"> {
+  const selected = useSelectedUnit(selection, store);
+  return {
+    unit: measureOn ? null : selected,
+    standsOf: (unit) => standsOf(store, unit),
+    onRename: (unit, name) => renameUnit(store, unit.id, name),
+    onFormation: (unit, formation) => {
+      const result = setFormation(store, unit.id, formation);
+      if (!result.ok && result.error.code === "no-room") {
+        toast(NO_ROOM_MESSAGE);
+      }
+    },
+    onUngroup: (unit) => ungroupUnit({ store, selection }, unit),
+  };
+}
+
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
+  const editUnit = useEditUnit({ store, selection }, tool !== null);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -83,6 +111,7 @@ function Workspace({ store, camera, selection, units, measure }: WorkspaceProps)
             toast(NO_ROOM_MESSAGE);
           }
         }}
+        editUnit={editUnit}
         canDelete={canDelete}
         onDelete={() => deleteSelected(selection, store)}
         tool={tool}

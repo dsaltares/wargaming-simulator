@@ -1,0 +1,49 @@
+import type { CommandResult } from "@wargaming/core/commands/command-result.ts";
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import { unitStands } from "@wargaming/core/model/formation.ts";
+import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
+import { nanoid } from "nanoid";
+import { unitFormationArgs } from "#/logic/unit-form.ts";
+import { ungroupNames } from "#/logic/unit-names.ts";
+import type { SelectionStore } from "#/renderer/selection-store.ts";
+
+export type EditUnitStores = { store: GameStore; selection: SelectionStore };
+
+/** The unit's stands, in its order, as the game has them now. */
+export function standsOf(store: GameStore, unit: Unit): Stand[] {
+  return unitStands(unit, store.getState().stands);
+}
+
+// req: unit.rename-dialog
+export function renameUnit(store: GameStore, unitId: EntityId, name: string): CommandResult {
+  return store.dispatch({ type: "unit.rename", args: { unitId, name } });
+}
+
+// req: unit.formation-dialog
+export function setFormation(
+  store: GameStore,
+  unitId: EntityId,
+  formation: Formation,
+): CommandResult {
+  return store.dispatch({ type: "unit.formation", args: unitFormationArgs(unitId, formation) });
+}
+
+// req: unit.ungroup-action
+/** Applies one `unit.ungroup` of the unit; on success its new units are all that's selected. */
+export function ungroupUnit(
+  { store, selection }: EditUnitStores,
+  unit: Unit,
+  newId: () => EntityId = nanoid,
+): CommandResult {
+  const units = ungroupNames(unit.name, unit.standIds.length).map((name) => ({
+    id: newId(),
+    name,
+  }));
+  const result = store.dispatch({ type: "unit.ungroup", args: { unitId: unit.id, units } });
+  if (result.ok) {
+    selection.dispatch({ type: "ungrouped", unitIds: units.map(({ id }) => id) });
+  }
+  return result;
+}

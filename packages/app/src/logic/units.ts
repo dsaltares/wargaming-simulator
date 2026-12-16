@@ -15,10 +15,15 @@ export function toWholeMm(distance: number, units: Units): number {
   return Math.round(distance * MM_PER_UNIT[units]);
 }
 
+// req: unit.formation-dialog
+/** A distance in mm, in the units rounded to tenths. */
+export function toTenths(mm: number, units: Units): number {
+  return Math.round((mm / MM_PER_UNIT[units]) * 10) / 10;
+}
+
 // req: measure.format
 export function formatDistance(mm: number, units: Units): string {
-  const tenths = Math.round((mm / MM_PER_UNIT[units]) * 10) / 10;
-  return tenths.toFixed(1) + SUFFIX[units];
+  return toTenths(mm, units).toFixed(1) + SUFFIX[units];
 }
 
 // req: measure.units-storage
