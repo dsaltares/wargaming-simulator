@@ -69,10 +69,11 @@ without them.
 - **Contact snapping.** A moved unit snaps into contact front to front, side to side or back
   to back with another, aligned edge to edge. Triumph! moves blocks of elements in contact;
   it also helps charges and deployment.
-- **Dice.** Roll a pool of D6 from a dice tray and keep a roll log. Dice are 3D but use no
-  physics: the result is drawn first, and a scripted tumble lands on it, so every player and
-  every replay sees the same roll. A die is data (faces, labels, art), so packs can add their
-  own later. A roll is a command, so it goes in the log.
+- **Dice** (`dice`). D6, D3, Artillery and Scatter dice from a dice panel, with a target,
+  rerolls of failures or successes, and a roll log. Dice are 3D, in a tray off the near table
+  edge, but use no physics: the result is drawn first, and a scripted tumble lands on it, so
+  every player and every replay sees the same roll. A die is data (faces, labels), so packs
+  can add their own later. A roll is a command, so it goes in the log.
 - **Tokens.** Objective and status tokens from a small generic set. A token sits on the table
   or attaches to a unit and moves with it.
 - **Terrain, placed by hand.** Place, move, turn and delete terrain pieces from a gallery:
