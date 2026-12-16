@@ -54,9 +54,10 @@ describe("inCoherency", () => {
   });
 
   it("counts a distance within 0.01 mm of a limit as within it", () => {
-    expect(coherent(tableWithUnits(skirmishers(15, 55, 0, 40, 80)))).toBe(true);
-    expect(coherent(tableWithUnits(skirmishers(14, 55, 0, 40, 80)))).toBe(false);
-    expect(coherent(tableWithUnits(skirmishers(15, 54, 0, 40, 80)))).toBe(false);
+    expect(coherent(tableWithUnits(skirmishers(15, 229, 0, 40.005)))).toBe(true);
+    expect(coherent(tableWithUnits(skirmishers(15, 229, 0, 40.02)))).toBe(false);
+    expect(coherent(tableWithUnits(skirmishers(15, 15, 0, 40.005)))).toBe(true);
+    expect(coherent(tableWithUnits(skirmishers(15, 15, 0, 40.02)))).toBe(false);
   });
 
   it("keeps a close-order unit always in coherency", () => {
