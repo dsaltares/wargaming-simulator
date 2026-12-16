@@ -1,11 +1,12 @@
 import { Canvas, useThree } from "@react-three/fiber";
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { FIELD_OF_VIEW } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
+import type { AppStore } from "#/shell/app-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
-import { attachDicePoses, restingPoses } from "./dice-poses.ts";
+import { attachDiceAnimation, browserPrefersReducedMotion } from "./dice-animation-edge.ts";
+import { attachDicePoses } from "./dice-poses.ts";
 import { DiceTrayMesh } from "./dice-tray-mesh.tsx";
 import { DiceMeshes } from "./die-mesh.tsx";
 import { attachDragInput } from "./drag-input-edge.ts";
@@ -58,7 +59,7 @@ function SceneBackground() {
 }
 
 type SceneProps = {
-  store: GameStore;
+  store: AppStore;
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
@@ -69,6 +70,8 @@ type SceneProps = {
   moveLabelRef: RefObject<HTMLDivElement | null>;
   selectionBoxRef: RefObject<HTMLDivElement | null>;
   keys: GameKeysContext;
+  /** Whether the player prefers reduced motion: dice then land at once. */
+  prefersReducedMotion: () => boolean;
 };
 
 type GameKeysContext = {
@@ -80,10 +83,18 @@ type GameKeysContext = {
 
 type TableViewProps = Omit<
   SceneProps,
-  "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef" | "selectionBoxRef" | "keys"
+  | "hover"
+  | "labelRef"
+  | "unitLabelRef"
+  | "moveLabelRef"
+  | "selectionBoxRef"
+  | "keys"
+  | "prefersReducedMotion"
 > &
   ShellShortcuts & {
     units: UnitsStore;
+    /** Whether the player prefers reduced motion; the browser's setting when omitted. Tests pass one. */
+    prefersReducedMotion?: () => boolean;
     /** The platform name; the browser's own when omitted. Tests pass one. */
     platform?: string;
   };
@@ -218,13 +229,25 @@ function useLabelEdges({
   );
 }
 
-// req: dice.tray
-/** Poses the dice each frame, and asks for a frame whenever the game changes under them. */
-function useDiceEdges(store: GameStore): readonly FrameEdge[] {
+// req: dice.tray, dice.tumble
+/**
+ * Poses the dice each frame, tumbling or at rest, and asks for a frame whenever the game
+ * changes under them. The poses are drawn before the tumble's clocks advance.
+ */
+function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly FrameEdge[] {
   const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);
+  const [edges, setEdges] = useState<readonly FrameEdge[]>(NO_EDGES);
   useEffect(() => store.subscribe(() => invalidate()), [store, invalidate]);
-  return useMemo(() => [attachDicePoses(scene, restingPoses(store))], [scene, store]);
+  useEffect(() => {
+    const animation = attachDiceAnimation({ store, invalidate, prefersReducedMotion });
+    setEdges([attachDicePoses(scene, animation.pose), animation]);
+    return () => {
+      animation.dispose();
+      setEdges(NO_EDGES);
+    };
+  }, [scene, store, invalidate, prefersReducedMotion]);
+  return edges;
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
@@ -234,7 +257,7 @@ function GameScene(props: SceneProps) {
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
   const labelEdges = useLabelEdges(props);
-  const diceEdges = useDiceEdges(store);
+  const diceEdges = useDiceEdges(props);
   const edges = useMemo(
     () => [...inputEdges, ...diceEdges, ...labelEdges],
     [inputEdges, diceEdges, labelEdges],
@@ -267,6 +290,7 @@ export function TableView({
   onSave,
   onLoad,
   onSelectAll,
+  prefersReducedMotion,
   ...props
 }: TableViewProps) {
   const labelRef = useRef<HTMLDivElement>(null);
@@ -277,6 +301,7 @@ export function TableView({
   const moveLabelRef = useRef<HTMLDivElement>(null);
   const selectionBoxRef = useRef<HTMLDivElement>(null);
   const [hover] = useState(createHoverStore);
+  const [reducedMotion] = useState(() => prefersReducedMotion ?? browserPrefersReducedMotion);
   // Frames are drawn on demand: R3F draws after every scene change, and an edge with work in
   // progress (held keys, a drag) calls `invalidate()` to keep frames coming. A still scene then
   // costs nothing, which matters under software WebGL and on battery.
@@ -290,6 +315,7 @@ export function TableView({
         <GameScene
           {...props}
           keys={keys}
+          prefersReducedMotion={reducedMotion}
           hover={hover}
           labelRef={labelRef}
           unitLabelRef={unitLabelRef}

@@ -31,12 +31,11 @@ function dieObjects(): Object3D[] {
   return found;
 }
 
-/** Applies a `dice.roll` and lets 1200 ms of frames pass. */
+/** Applies a `dice.roll` and lets its dice, which land at once with reduced motion, be drawn. */
 async function roll(store: AppStore, dice: Die[], target: number | null) {
   const result = store.dispatch({ type: "dice.roll", args: { dice, target, seed: 7 } });
   expect(result.ok).toBe(true);
   await sceneObject(`die:${dice.length - 1}`);
-  await new Promise((resolve) => setTimeout(resolve, 1200));
   await frames(2);
 }
 
@@ -46,7 +45,7 @@ describe("the dice tray", () => {
   beforeEach(async () => {
     await resetTheme();
     store = createAppStore(createNewGame());
-    await render(<App store={store} />);
+    await render(<App store={store} prefersReducedMotion={() => true} />);
   });
 
   it("[dice.tray#place] a new game shows the 300 × 200 mm tray centred at (0, −739.5) and no die", async () => {

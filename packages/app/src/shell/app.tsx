@@ -1,4 +1,3 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -66,10 +65,12 @@ type AppProps = {
   autosave?: AutosaveStorage;
   /** Shown once on mount: why the autosaved game wasn't restored. */
   restoreMessage?: string;
+  /** Whether the player prefers reduced motion; the browser's setting when omitted. Tests pass one. */
+  prefersReducedMotion?: () => boolean;
 };
 
 type WorkspaceProps = {
-  store: GameStore;
+  store: AppStore;
   camera: CameraStore;
   selection: SelectionStore;
   units: UnitsStore;
@@ -77,6 +78,7 @@ type WorkspaceProps = {
   drag: DragStore;
   platform: string;
   files: GameFiles;
+  prefersReducedMotion?: () => boolean;
 };
 
 const NO_HISTORY_CONTROLS: HistoryControls = { canUndo: false, canRedo: false };
@@ -218,6 +220,7 @@ function Workspace(props: WorkspaceProps) {
           drag={drag}
           units={units}
           platform={platform}
+          prefersReducedMotion={props.prefersReducedMotion}
           onSave={gameMenu.onSave}
           onLoad={gameMenu.onLoad}
           // req: select.all-keys
@@ -282,6 +285,7 @@ export function App(props: AppProps) {
           drag={drag}
           platform={platform}
           files={props.files ?? BROWSER_FILES}
+          prefersReducedMotion={props.prefersReducedMotion}
         />
       ) : (
         <WebglMissing />
