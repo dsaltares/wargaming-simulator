@@ -20,6 +20,7 @@ import {
   type UnitFormErrors,
   type UnitFormField,
   type UnitFormFields,
+  withFormation,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { BASE_PRESETS } from "./base-presets.ts";
@@ -207,17 +208,22 @@ export function BaseFields({ props }: { props: FieldsProps }) {
 // req: unit.formation-fields
 // req: unit.mixed-bases
 /**
- * Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`. Without
- * `closeOrder`, "Close order" is disabled and the form says why.
+ * Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`, and Files
+ * too with `layoutSkirmish`. Without `closeOrder`, "Close order" is disabled and the form says
+ * why. With `filesDefaults`, choosing a formation resets Files to its default.
  */
 export function FormationFields({
   props,
   units,
   closeOrder = true,
+  layoutSkirmish = false,
+  filesDefaults,
 }: {
   props: FieldsProps<FormationFormFields>;
   units: Units;
   closeOrder?: boolean;
+  layoutSkirmish?: boolean;
+  filesDefaults?: Readonly<Record<FormationType, string>>;
 }) {
   const { fields, onChange } = props;
   const choices = FORMATIONS.map((choice) =>
@@ -229,13 +235,20 @@ export function FormationFields({
         label="Formation"
         choices={choices}
         value={fields.formation}
-        onChange={(formation) => onChange({ formation })}
+        onChange={(formation) =>
+          onChange(
+            filesDefaults === undefined
+              ? { formation }
+              : withFormation(fields, formation, filesDefaults),
+          )
+        }
       />
       {closeOrder ? null : <p className="text-muted-foreground text-sm">{MIXED_BASES_MESSAGE}</p>}
       {fields.formation === "close-order" ? (
         <TextField field="files" label="Files" props={props} />
       ) : (
         <>
+          {layoutSkirmish ? <TextField field="files" label="Files" props={props} /> : null}
           <TextField field="chain" label="Chain" suffix={units} props={props} />
           <TextField field="spread" label="Spread" suffix={units} props={props} />
         </>

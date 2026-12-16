@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import {
+  NEW_UNIT_FILES,
   readUnitForm,
   type UnitFormFields,
   type UnitSpec,
@@ -94,7 +95,7 @@ function AddUnitForm({
       <TextField field="name" label="Name" props={props} />
       <BaseFields props={props} />
       <TextField field="stands" label="Stands" props={props} />
-      <FormationFields props={props} units={units} />
+      <FormationFields props={props} units={units} layoutSkirmish filesDefaults={NEW_UNIT_FILES} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
