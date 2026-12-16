@@ -34,6 +34,7 @@ export function EditUnitMenu(props: EditUnitMenuProps) {
   const close = () => setDialog(null);
   return (
     <>
+      {/* Non-modal so a dialog opened from an item doesn't leave pointer-events: none on the body. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" disabled={unit === null}>

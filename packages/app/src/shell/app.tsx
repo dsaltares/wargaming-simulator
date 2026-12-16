@@ -62,9 +62,6 @@ function WebglMissing() {
   );
 }
 
-// req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
-// req: unit.group-dialog
-// req: measure.exclusive
 // req: unit.edit-menu
 /** The "Edit unit" menu's unit and actions: enabled for exactly one unit outside measure mode. */
 function useEditUnit(
@@ -86,6 +83,9 @@ function useEditUnit(
   };
 }
 
+// req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
+// req: unit.group-dialog
+// req: measure.exclusive
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
   const hasSelection = useHasSelection(selection);
