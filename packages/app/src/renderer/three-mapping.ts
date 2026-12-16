@@ -1,6 +1,7 @@
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { Camera } from "three";
-import type { CameraPose } from "#/logic/camera.ts";
+import type { CameraPose, Vec3 } from "#/logic/camera.ts";
+import type { Quaternion } from "#/logic/quaternion.ts";
 
 // req: table.render
 // Core works on the table plane: x east, y north, in mm. Three's y axis is up, so core (x, y)
@@ -19,4 +20,23 @@ export function facingToRotationY(facing: number): number {
 export function applyPose(camera: Camera, pose: CameraPose): void {
   camera.position.set(pose.eye.x, pose.eye.z, -pose.eye.y);
   camera.lookAt(pose.target.x, pose.target.z, -pose.target.y);
+}
+
+// req: dice.tray
+/** A core point (z up) as Three coordinates. */
+export function vec3ToThree({ x, y, z }: Vec3): [x: number, y: number, z: number] {
+  return [x, z, -y];
+}
+
+export function vec3FromThree({ x, y, z }: Vec3): Vec3 {
+  return { x, y: -z, z: y };
+}
+
+// The axis change is a proper rotation, so a quaternion's vector part maps like a point.
+export function quaternionToThree(q: Quaternion): [x: number, y: number, z: number, w: number] {
+  return [q.x, q.z, -q.y, q.w];
+}
+
+export function quaternionFromThree(q: Quaternion): Quaternion {
+  return { x: q.x, y: -q.z, z: q.y, w: q.w };
 }
