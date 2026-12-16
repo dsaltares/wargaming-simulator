@@ -95,7 +95,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
-  `delete-selected.ts`, `custom-stand.ts`, `theme.ts`, `measure.ts` (`reduceMeasure`,
+  `delete-selected.ts`, `unit-form.ts`, `unit-names.ts`, `theme.ts`, `measure.ts` (`reduceMeasure`,
   `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7; SOT §5; MEA §2, §5)
 - **R3F is a thin layer.** (WS §3)
   - Input comes from DOM events on the canvas, hit-tested with our own `Raycaster` against
@@ -133,8 +133,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `measure-ring`. (WS §3; SOT §6; MEA §4)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
-  - `toolbar.tsx`, `add-stand-menu.tsx` (presets in `base-presets.ts`),
-    `custom-stand-dialog.tsx`, `units-menu.tsx` and `theme-menu.tsx` build the toolbar. "Ruler"
+  - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
+    `base-presets.ts`, placement in `add-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build
+    the toolbar. "Ruler"
     and "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme".
     (MEA §6)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in

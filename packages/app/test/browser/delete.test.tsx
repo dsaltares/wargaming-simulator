@@ -111,32 +111,33 @@ describe("deleting the selected units or stands", () => {
     expect(store.getState().stands).toHaveLength(1);
   });
 
-  it("[delete.selected#dialog] Backspace in the custom dialog's Width field deletes nothing", async () => {
+  it("[delete.selected#dialog] Backspace in the Add unit dialog's Name field deletes nothing", async () => {
     const state = createNewGame();
     const id = state.stands[0]?.id ?? "";
     await show(state, unitsOf(state, id));
-    await userEvent.click(page.getByRole("button", { name: "Add stand" }));
-    await userEvent.click(page.getByRole("menuitem", { name: "Custom…" }));
-    const width = page.getByRole("dialog", { name: "Custom stand" }).getByLabelText("Width");
+    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Add unit" }));
+    const name = page.getByRole("dialog", { name: "Add unit" }).getByLabelText("Name");
 
-    await userEvent.fill(width, "40");
+    await userEvent.click(name);
     await userEvent.keyboard("{Backspace}");
 
-    await expect.element(width).toHaveValue("4");
+    await expect.element(name).toHaveValue("Unit ");
     expect(bridge().commandCount()).toBe(0);
     expect(standIds(store)).toEqual([id]);
     expect(bridge().getSelection()).toEqual(unitsOf(state, id));
   });
 
-  it("[delete.selected] Delete does nothing while the Add stand menu is open", async () => {
+  it("[delete.selected] Delete does nothing while the Base menu is open", async () => {
     const state = game([A, 0]);
     await show(state, unitsOf(state, A));
-    await userEvent.click(page.getByRole("button", { name: "Add stand" }));
+    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Add unit" }));
+    await userEvent.click(page.getByRole("dialog", { name: "Add unit" }).getByLabelText("Base"));
     await expect.element(page.getByRole("menu")).toBeVisible();
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", code: "Delete" }));
 
     expect(bridge().commandCount()).toBe(0);
+    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{Escape}");
   });
 

@@ -1,14 +1,14 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 
 export type BasePreset = {
-  /** The menu heading the preset sits under. */
+  /** The Base menu heading the preset sits under. */
   group: "Square" | "Rectangle" | "Round" | "Oval";
   label: string;
   base: Base;
 };
 
-// req: add.menu
-/** The "Add stand" menu's presets, in menu order: the only place their sizes live. */
+// req: unit.bases
+/** The Base field's presets, in menu order: the only place their sizes live. */
 export const BASE_PRESETS: readonly BasePreset[] = [
   { group: "Square", label: "Square 20 mm", base: { shape: "rect", width: 20, depth: 20 } },
   { group: "Square", label: "Square 25 mm", base: { shape: "rect", width: 25, depth: 25 } },

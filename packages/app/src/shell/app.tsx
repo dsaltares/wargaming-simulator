@@ -1,8 +1,10 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
+import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
@@ -17,7 +19,7 @@ import { TableView } from "#/renderer/table-view.tsx";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
-import { addStandAtFocus } from "./add-stand.ts";
+import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -53,7 +55,7 @@ function WebglMissing() {
   );
 }
 
-// req: shell.toolbar, table.render, camera.reset, add.place, delete.selected, measure.mode
+// req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
 // req: measure.exclusive
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
 function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
@@ -64,7 +66,12 @@ function Workspace({ store, camera, selection, units, measure }: WorkspaceProps)
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
         onResetView={camera.requestReset}
-        onAddStand={(base) => addStandAtFocus({ store, camera, selection }, base)}
+        defaultUnitName={() => defaultUnitName(store.getState())}
+        onAddUnit={(unit) => {
+          if (!addUnitAtFocus({ store, camera, selection }, unit)) {
+            toast(NO_ROOM_MESSAGE);
+          }
+        }}
         canDelete={canDelete}
         onDelete={() => deleteSelected(selection, store)}
         tool={tool}
