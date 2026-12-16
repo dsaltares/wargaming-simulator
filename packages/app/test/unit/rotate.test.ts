@@ -2,6 +2,7 @@ import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { idsFrom, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
   drawnFacing,
@@ -16,11 +17,11 @@ import {
 const STAND_ID = "stand-1";
 
 function newGame(): GameState {
-  return createNewGame({ newId: () => STAND_ID });
+  return createNewGame({ newId: idsFrom(STAND_ID, "unit-1") });
 }
 
 function gameWith(stand: Omit<Stand, "id">): GameState {
-  return { table: { width: 1829, depth: 1219 }, stands: [{ id: STAND_ID, ...stand }] };
+  return tableWith({ id: STAND_ID, ...stand });
 }
 
 function theStand(game: GameState): Stand {

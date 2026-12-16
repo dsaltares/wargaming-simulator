@@ -6,19 +6,28 @@ import { type Footprint, footprint } from "#/model/footprint.ts";
 import type { GameState, Stand } from "#/model/game-state.ts";
 import type { PlanePoint } from "#/model/geometry.ts";
 import { footprintsOverlap, standsOverlap } from "#/model/overlap.ts";
+import {
+  okState,
+  standAt as stand,
+  tableWith as table,
+  tableWithUnits,
+  unitId,
+  unitOf,
+} from "./fixtures.ts";
 import { oval, randomBase, randomInt, round, seededRandom } from "./random-stands.ts";
-import { standAt as stand, tableWith as table } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND: Base = { shape: "round", diameter: 25 };
 
+/** Adds a one-stand skirmish unit holding `added`. */
 function addResult(s0: GameState, added: Stand): CommandResult {
-  return applyCommand(s0, { type: "stand.add", args: { stand: added } });
+  const unit = unitOf(unitId(99), [added.id]);
+  return applyCommand(s0, { type: "unit.add", args: { unit, stands: [added] } });
 }
 
-/** The error code of adding each stand separately to s0, or "added". */
+/** The error code of adding each stand, in its own unit, separately to s0, or "added". */
 function outcomes(s0: GameState, ...added: Stand[]) {
   return added.map((s) => {
     const result = addResult(s0, s);
@@ -61,6 +70,20 @@ describe("overlap scenarios", () => {
       "added",
       "stand-overlap",
     ]);
+  });
+});
+
+describe("overlap within a unit", () => {
+  it("[state.overlap#same-skirmish] a stand of a skirmish unit stops against another of the same unit", () => {
+    const a = stand(A, ROUND, 0);
+    const b = stand(B, ROUND, 50);
+    const s0 = tableWithUnits({ unit: unitOf(unitId(0), [A, B]), stands: [a, b] });
+
+    const s1 = okState(
+      applyCommand(s0, { type: "stand.move", args: { standId: B, to: { x: 24, y: 0 } } }),
+    );
+
+    expect(s1.stands[1]?.position).toEqual({ x: 25, y: 0 });
   });
 });
 

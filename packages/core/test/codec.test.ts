@@ -2,14 +2,24 @@ import { describe, expect, it } from "vitest";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { CommandSchema } from "#/commands/command.ts";
 import { GameStateSchema } from "#/model/game-state.ts";
-import { createNewGame } from "#/new-game.ts";
+import { NEW_GAME_STAND_ID as FIXED_ID, newGame } from "./fixtures.ts";
 
-const FIXED_ID = "V1StGXR8_Z5jdHi6B-myT";
 const DEFAULT_GAME_JSON =
-  '{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}';
+  '{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}]}';
+const SECOND_UNIT =
+  '{"id":"BBBBBBBBBBBBBBBBBBBBB","name":"Unit 2","formation":{"type":"close-order","files":1},"standIds":[]}';
 
-function newGame() {
-  return createNewGame({ newId: () => FIXED_ID });
+/** The default-game JSON with `from` replaced by `to`; fails the test if `from` is not in it. */
+function defaultGameWith(from: string, to: string): string {
+  if (!DEFAULT_GAME_JSON.includes(from)) {
+    throw new Error(`${from} is not in the default game`);
+  }
+  return DEFAULT_GAME_JSON.replace(from, to);
+}
+
+/** The default-game JSON with a second unit appended to `units`. */
+function withSecondUnit(unit: string): string {
+  return DEFAULT_GAME_JSON.replace(/\]\}$/, `,${unit}]}`);
 }
 
 /** The error decoding the text as a game state gives, or undefined if it decodes. */
@@ -59,7 +69,9 @@ describe("game state codec", () => {
 
   it("[state.model#duplicate-id] rejects a repeated stand ID at stands.1.id", () => {
     const stand = `{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}`;
-    const text = `{"table":{"width":1829,"depth":1219},"stands":[${stand},${stand.replace('"x":0', '"x":100')}]}`;
+    const unit = (id: string) =>
+      `{"id":"${id}","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA"]}`;
+    const text = `{"table":{"width":1829,"depth":1219},"stands":[${stand},${stand.replace('"x":0', '"x":100')}],"units":[${unit("UUUUUUUUUUUUUUUUUUUU1")},${unit("UUUUUUUUUUUUUUUUUUUU2")}]}`;
     expect(decodeError(text)).toEqual({
       code: "invalid-shape",
       path: "stands.1.id",
@@ -90,10 +102,97 @@ describe("game state codec", () => {
   });
 });
 
+describe("units in the game state", () => {
+  it.each([
+    ["an empty name", '"name":""', "units.0.name"],
+    ["a leading space", '"name":" Unit 1"', "units.0.name"],
+    ["a 41-character name", `"name":"${"x".repeat(41)}"`, "units.0.name"],
+    ["no files", '"formation":{"type":"close-order","files":0}', "units.0.formation.files"],
+    [
+      "a spread below the chain",
+      '"formation":{"type":"skirmish","chain":50,"spread":40}',
+      "units.0.formation.spread",
+    ],
+  ])("[state.unit-shape#fields] rejects %s at %s", (_label, field, path) => {
+    const original = field.startsWith('"name"')
+      ? '"name":"Unit 1"'
+      : '"formation":{"type":"skirmish","chain":25,"spread":229}';
+    expect(decodeError(defaultGameWith(original, field))?.path).toBe(path);
+  });
+
+  it("accepts a 40-character name and spread equal to the chain", () => {
+    const text = defaultGameWith('"name":"Unit 1"', `"name":"${"x".repeat(40)}"`).replace(
+      '"chain":25,"spread":229',
+      '"chain":50,"spread":50',
+    );
+    expect(decodeError(text)).toBeUndefined();
+  });
+
+  it("[state.unit-shape#empty] rejects a unit with no stands at units.1.standIds", () => {
+    expect(decodeError(withSecondUnit(SECOND_UNIT))).toEqual({
+      code: "invalid-shape",
+      path: "units.1.standIds",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("rejects a state without units at units", () => {
+    const text = DEFAULT_GAME_JSON.replace(/,"units":.*\}$/, "}");
+    expect(decodeError(text)?.path).toBe("units");
+  });
+
+  it("[state.membership#id-clash] rejects a unit ID used by a stand at units.0.id", () => {
+    const text = defaultGameWith('"id":"U1nitXq8_Pw3rTz-k7Ld5"', `"id":"${FIXED_ID}"`);
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path: "units.0.id",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.membership#orphan] rejects a stand in no unit at stands.0.id", () => {
+    const text = DEFAULT_GAME_JSON.replace(/"units":.*\}$/, '"units":[]}');
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path: "stands.0.id",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.membership#two-units] rejects a stand in two units at units.1.standIds.0", () => {
+    const unit = SECOND_UNIT.replace('"standIds":[]', `"standIds":["${FIXED_ID}"]`);
+    expect(decodeError(withSecondUnit(unit))).toEqual({
+      code: "invalid-shape",
+      path: "units.1.standIds.0",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("[state.membership#unknown-stand] rejects an unknown stand at units.0.standIds.1", () => {
+    const text = defaultGameWith(
+      `"standIds":["${FIXED_ID}"]`,
+      `"standIds":["${FIXED_ID}","CCCCCCCCCCCCCCCCCCCCC"]`,
+    );
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path: "units.0.standIds.1",
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("rejects two units with the same ID at the later one", () => {
+    const unit = SECOND_UNIT.replace("BBBBBBBBBBBBBBBBBBBBB", "U1nitXq8_Pw3rTz-k7Ld5").replace(
+      '"standIds":[]',
+      `"standIds":["${FIXED_ID}"]`,
+    );
+    expect(decodeError(withSecondUnit(unit))?.path).toBe("units.1.id");
+  });
+});
+
 describe("bases", () => {
   it("[state.bases#shapes] decodes round and oval bases and encodes them back to the same text", () => {
     const text =
-      '{"table":{"width":1829,"depth":1219},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}]}';
+      '{"table":{"width":1829,"depth":1219},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}],"units":[{"id":"UUUUUUUUUUUUUUUUUUUUU","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA","BBBBBBBBBBBBBBBBBBBBB"]}]}';
 
     const decoded = decodeJson(GameStateSchema, text);
     if (!decoded.ok) {
@@ -200,6 +299,14 @@ describe("canonical encoding", () => {
         },
       ],
       table: { depth: 1219, width: 1829 },
+      units: [
+        {
+          standIds: [FIXED_ID],
+          formation: { spread: 229, chain: 25, type: "skirmish" as const },
+          name: "Unit 1",
+          id: "U1nitXq8_Pw3rTz-k7Ld5",
+        },
+      ],
     };
 
     const fromModelOrder = encodeJson(GameStateSchema, modelOrder);

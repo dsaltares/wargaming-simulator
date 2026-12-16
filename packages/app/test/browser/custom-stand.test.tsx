@@ -58,7 +58,7 @@ describe("custom stand dialog", () => {
 
     await expect.element(dialog()).not.toBeInTheDocument();
     expect(bridge().commandCount()).toBe(1);
-    expect(bridge().lastCommandType()).toBe("stand.add");
+    expect(bridge().lastCommandType()).toBe("unit.add");
     const added = addedStands(before, store.getState());
     expect(added).toMatchObject([
       { base: { shape: "rect", width: 40, depth: 30 }, position: { x: 300, y: 200 } },
@@ -76,7 +76,7 @@ describe("custom stand dialog", () => {
     await userEvent.click(addButton());
 
     expect(bridge().commandCount()).toBe(1);
-    expect(bridge().lastCommandType()).toBe("stand.add");
+    expect(bridge().lastCommandType()).toBe("unit.add");
     expect(addedStands(before, store.getState()).map((stand) => stand.base)).toEqual([
       { shape: "round", diameter: 45 },
     ]);

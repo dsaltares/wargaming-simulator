@@ -1,5 +1,5 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -72,18 +72,10 @@ describe("browser engines", () => {
   });
 
   it('[shell.browsers#engines] a ruler between two stands reads 3.5"', async () => {
-    const game = {
-      table: { width: 1829, depth: 1219 },
-      stands: [
-        {
-          id: A,
-          base: { shape: "rect", width: 25, depth: 25 },
-          position: { x: 0, y: 0 },
-          facing: 0,
-        },
-        { id: B, base: { shape: "round", diameter: 25 }, position: { x: 114, y: 0 }, facing: 0 },
-      ],
-    } as GameState;
+    const game = tableWith(
+      standAt(A, { shape: "rect", width: 25, depth: 25 }, 0),
+      standAt(B, { shape: "round", diameter: 25 }, 114),
+    );
     await render(<App store={createAppStore(game)} />);
     const view = await mountedCamera();
     await userEvent.keyboard("{KeyM}");

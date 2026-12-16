@@ -1,4 +1,5 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
   type Anchor,
@@ -13,7 +14,7 @@ import {
   shownLabel,
 } from "#/logic/measure.ts";
 
-const GAME: GameState = { table: { width: 1829, depth: 1219 }, stands: [] } as GameState;
+const GAME: GameState = tableWith();
 
 function point(x: number, y: number): Anchor {
   return { kind: "point", at: { x, y } };
@@ -200,7 +201,7 @@ function round(id: string, x: number, y: number) {
 }
 
 function gameWith(...stands: ReturnType<typeof rect | typeof round>[]): GameState {
-  return { table: GAME.table, stands } as GameState;
+  return tableWith(...(stands as Stand[]));
 }
 
 function standAnchor(standId: string): Anchor {
@@ -325,7 +326,7 @@ describe("resolveRange", () => {
     position: { x: 0, y: 0 },
     facing: 0,
   };
-  const game = { ...GAME, stands: [square] } as GameState;
+  const game = tableWith(square as Stand);
   const stand: Anchor = { kind: "stand", standId: square.id };
 
   /** How close the closed line through the points passes to (x, y). */

@@ -8,16 +8,28 @@ export type NewGameOptions = {
 };
 
 // req: state.initial
-/** A 6 × 4 ft table (1829 × 1219 mm) with one 25 mm square stand at the centre, facing north. */
+/**
+ * A 6 × 4 ft table (1829 × 1219 mm) with one 25 mm square stand at the centre, facing north, alone
+ * in the skirmish unit "Unit 1".
+ */
 export function createNewGame({ newId = () => nanoid() }: NewGameOptions = {}): GameState {
+  const standId = newId(); // req: state.ids
   return {
     table: { width: 1829, depth: 1219 },
     stands: [
       {
-        id: newId(), // req: state.ids
+        id: standId,
         base: { shape: "rect", width: 25, depth: 25 },
         position: { x: 0, y: 0 },
         facing: 0,
+      },
+    ],
+    units: [
+      {
+        id: newId(),
+        name: "Unit 1",
+        formation: { type: "skirmish", chain: 25, spread: 229 },
+        standIds: [standId],
       },
     ],
   };

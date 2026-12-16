@@ -2,6 +2,7 @@ import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { standsOverlap } from "@wargaming/core/model/overlap.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -88,7 +89,7 @@ describe("adding stands", () => {
     await choosePreset("Round 32 mm");
 
     expect(bridge().commandCount()).toBe(1);
-    expect(bridge().lastCommandType()).toBe("stand.add");
+    expect(bridge().lastCommandType()).toBe("unit.add");
     const [added] = addedStands(before, store.getState());
     expect(added).toMatchObject({
       base: { shape: "round", diameter: 32 },
@@ -97,6 +98,12 @@ describe("adding stands", () => {
     });
     expect(added?.id).toMatch(/^[A-Za-z0-9_-]{21}$/);
     expect(bridge().getSelection()).toEqual([added?.id]);
+    expect(store.getState().units.at(-1)).toEqual({
+      id: expect.stringMatching(/^[A-Za-z0-9_-]{21}$/),
+      name: "Unit 2",
+      formation: { type: "skirmish", chain: 25, spread: 229 },
+      standIds: [added?.id],
+    });
   });
 
   it("[add.place#nearest] puts the stand beside a taken focus without overlapping", async () => {
@@ -118,17 +125,9 @@ describe("adding stands", () => {
   });
 
   it("[add.place#full] a full table shows the message and applies no command", async () => {
-    await show({
-      table: { width: 1829, depth: 1219 },
-      stands: [
-        {
-          id: "stand-A-0000000000000",
-          base: { shape: "rect", width: 1829, depth: 1219 },
-          position: { x: 0, y: 0 },
-          facing: 0,
-        },
-      ],
-    });
+    await show(
+      tableWith(standAt("stand-A-0000000000000", { shape: "rect", width: 1829, depth: 1219 }, 0)),
+    );
 
     await choosePreset("Round 25 mm");
 

@@ -1,6 +1,7 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { overlapsAnother } from "@wargaming/core/model/overlap.ts";
+import { standAt as placedStand, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -21,15 +22,15 @@ type Placed = { id: string; x: number; round?: boolean };
 
 /** A game on the 6 × 4 ft table: 25 mm rect stands, or round ones 25 mm across, on y = 0. */
 function gameWith(...placed: Placed[]): GameState {
-  return {
-    table: { width: 1829, depth: 1219 },
-    stands: placed.map(({ id, x, round }) => ({
-      id,
-      base: round ? { shape: "round", diameter: 25 } : { shape: "rect", width: 25, depth: 25 },
-      position: { x, y: 0 },
-      facing: 0,
-    })),
-  };
+  return tableWith(
+    ...placed.map(({ id, x, round }) =>
+      placedStand(
+        id,
+        round ? { shape: "round", diameter: 25 } : { shape: "rect", width: 25, depth: 25 },
+        x,
+      ),
+    ),
+  );
 }
 
 function selection(): readonly string[] {

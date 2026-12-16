@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Base } from "#/model/base.ts";
 import { type Footprint, footprint } from "#/model/footprint.ts";
 import type { PlanePoint } from "#/model/geometry.ts";
-import { standAt } from "./states.ts";
+import { standAt } from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const RECT_40_20: Base = { shape: "rect", width: 40, depth: 20 };

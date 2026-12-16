@@ -1,21 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Command } from "#/commands/command.ts";
 import { createGameStore } from "#/game-store.ts";
-import { createNewGame } from "#/new-game.ts";
-
-const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
+import { newGame, NEW_GAME_STAND_ID as STAND_ID } from "./fixtures.ts";
 
 function move(x: number, y: number, standId = STAND_ID): Command {
   return { type: "stand.move", args: { standId, to: { x, y } } };
 }
 
 function newStore() {
-  return createGameStore(createNewGame({ newId: () => STAND_ID }));
+  return createGameStore(newGame());
 }
 
 describe("createGameStore", () => {
   it("starts with the initial state", () => {
-    const initial = createNewGame({ newId: () => STAND_ID });
+    const initial = newGame();
 
     expect(createGameStore(initial).getState()).toBe(initial);
   });

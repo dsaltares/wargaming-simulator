@@ -1,5 +1,6 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { type Camera, type Object3D, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -15,7 +16,6 @@ type TablePoint = { x: number; y: number };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const EMPTY_TABLE: TablePoint = { x: -500, y: 300 };
-const TABLE = { width: 1829, depth: 1219 };
 
 function rectStand(id: string, x: number, y = 0): Stand {
   return { id, base: { shape: "rect", width: 25, depth: 25 }, position: { x, y }, facing: 0 };
@@ -151,17 +151,7 @@ describe("the rotate handle", () => {
   });
 
   it("[rotate.handle#turned] a turned oval has its handle at (145, 0)", async () => {
-    await show({
-      table: TABLE,
-      stands: [
-        {
-          id: A,
-          base: { shape: "oval", width: 35, depth: 60 },
-          position: { x: 100, y: 0 },
-          facing: 900,
-        },
-      ],
-    });
+    await show(tableWith(standAt(A, { shape: "oval", width: 35, depth: 60 }, 100, 0, 900)));
 
     await select(A);
 
@@ -169,7 +159,7 @@ describe("the rotate handle", () => {
   });
 
   it("[rotate.handle#hidden] no handle with nothing or two stands selected", async () => {
-    await show({ table: TABLE, stands: [rectStand(A, 0), rectStand(B, -200)] });
+    await show(tableWith(rectStand(A, 0), rectStand(B, -200)));
     await frames(2);
     expect(handleShown()).toBe(false);
 
@@ -283,7 +273,7 @@ describe("the rotate handle", () => {
   });
 
   it("[rotate.drag#edge] a turn toward (912, 10) stops at 23 by the table edge", async () => {
-    await show({ table: TABLE, stands: [rectStand(A, 902)] });
+    await show(tableWith(rectStand(A, 902)));
     await select(A);
 
     await turnTowards({ x: 912, y: 10 });
