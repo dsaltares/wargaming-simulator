@@ -53,6 +53,10 @@ generic tabletop. You install nothing, and it's played on desktop.
   can undo and redo. The game saves to a file with its whole history, loads from one, and is
   autosaved in the browser. The log is what online play, replays and battle reports build on.
 
+- **Table mat** (`table-mat`). Pick the table's mat from seven tileable CC0 textures (grass,
+  grass and dirt, forest floor, wasteland, desert, snow, volcanic). The mat is game state, so
+  it is undoable and saved with the game.
+
 ## Next: a solo sandbox
 
 The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves
