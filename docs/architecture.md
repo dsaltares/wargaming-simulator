@@ -10,7 +10,7 @@ what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
-[undo and redo] (UR). The factory
+[undo and redo] (UR), [box select] (BOX). The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
@@ -21,6 +21,7 @@ itself is in [add-software-factory] and
 [regiment composition]: ../openspec/changes/archive/2026-12-16-regiment-composition/design.md
 [movement feedback]: ../openspec/changes/archive/2026-12-16-movement-feedback/design.md
 [undo and redo]: ../openspec/changes/archive/2026-12-16-undo-redo/design.md
+[box select]: ../openspec/changes/archive/2026-12-16-box-select/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -150,13 +151,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   shadcn/ui vendored in `src/components/ui/` (`button`, `dropdown-menu`, `dialog`,
   `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
-  `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
+  `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `box-select.ts`,
+  `turn-keys.ts`,
   `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
   (`wargame-YYYY-MM-DD-HHmm.json` from local fields). (WS §7; SOT §5; MEA §2, §5; UAF §7;
-  UR §4, §6)
+  UR §4, §6; BOX §1)
+- **The camera pose carries its up.** `CameraPose` is `{ eye, target, up }`; `up` is the yaw's
+  direction tilted to stay perpendicular to the view, and `applyPose` sets `camera.up` from it
+  before `lookAt`, so a top-down view (pitch 0°) keeps the yaw. (BOX §8)
 - **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
   `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
   `formation-…`. (UAF Context)
@@ -164,7 +169,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `{ kind: "units" | "stands"; ids }`. A click selects a whole unit; Alt (Option on macOS)
   works on a single stand of a skirmish unit. `selectedStandIds` drives highlighting and
   dragging, and `turnTarget` (a unit, a stand that may turn alone, or none) drives the handle
-  and Q/E. (UAF §5)
+  and Q/E. (UAF §5) `reduceSelection` is the only way the selection changes; besides clicks
+  it takes `boxed` (the stands a box caught, in game order: their units, or with Alt the
+  stands; Shift adds and never removes) and `all` (every unit in game order). (BOX §2, §7)
+- **Box select.** `logic/box-select.ts`: `reduceBox` (press, move, release, Escape; a press
+  and release on one pixel stays a click) and `caughtStandIds(game, rect, project)`, which
+  keeps the stands whose projected centre is inside the screen rectangle, with an injected
+  projection so it is unit-tested. Projecting centres was chosen over casting the box onto
+  the table, which breaks for corners above the horizon. (BOX §1)
 - **R3F is a thin layer.** (WS §3)
   - Input comes from DOM events on the canvas, hit-tested with our own `Raycaster` against
     named objects. R3F pointer events are off.
@@ -187,13 +199,21 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the preview stale so it redraws with the pointer still. Shift at the press still adds to
     the selection. A swap ignores Shift. After each `reduce` the controller publishes the drag
     state to `drag-store.ts`. (MOV §2, §3)
+    A left press without Ctrl on empty table (no handle, no stand, a `picker.tableAt` point)
+    goes to `box-controller.ts`. Its `frame()` runs after the camera edge and re-projects the
+    pressed table point (`picker.screenAt`), so the corner stays pinned through edge pans; it
+    recomputes the rectangle, the catch and the preview at most once a frame, and places the
+    `selection-box.tsx` DOM rectangle (`data-testid="selection-box"`) through a ref. A box
+    that has moved counts as `busy()`, which pauses Q/E, Delete, undo, redo, the rotate handle
+    and the unit label, and Escape ends it with the selection unchanged. (BOX §4, §5)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove` or
     `stands.remove`) and Escape. (UAF §6)
   - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
     Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
-    redo off macOS, S save, O load. It prevents the browser's own action. Undo and redo are
-    off in measure mode and while `busy()`; save and load are not. `onSave` and `onLoad` come
-    from the shell through `TableView`. (UR §4)
+    redo off macOS, S save, O load, A select all. It prevents the browser's own action. Undo
+    and redo are off in measure mode and while `busy()`; save, load and select all are not
+    affected by measure mode. `onSave`, `onLoad` and `onSelectAll` come from the shell
+    through `TableView`. (UR §4; BOX §7)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
     M/R by `event.code` and Escape in measure mode. (MEA §3)
@@ -204,7 +224,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - Key handlers skip events that belong to menus, dialogs or form controls
     (`key-owners.ts`). (WS §3; SOT §5)
 - **Stores.** Each store sits next to the game store: `camera-store.ts`,
-  `selection-store.ts`, which prunes units and stands that leave the game, `hover-store.ts`
+  `selection-store.ts`, which prunes units and stands that leave the game and holds a box's
+  preview (`preview`, `getShown`: highlights read the shown selection, everything else the
+  real one, which changes only on release), `hover-store.ts`
   (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
   frame), `measure-store.ts` and `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
@@ -246,6 +268,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
+  - `select-menu.tsx` ("Select", right after "Game": "Select all" and "Deselect all", with
+    their shortcut hints through the vendored `DropdownMenuShortcut`; enabled by
+    `useHasUnits` and `useHasSelection`, in measure mode too). (BOX §7)
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
     `base-presets.ts`, placement in `add-unit.ts`), `group-dialog.tsx` (`group-selected.ts`),
     `edit-unit-menu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`
@@ -267,9 +292,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     touch the player's autosave. IndexedDB and debounced writes were rejected for now. (UR §7)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
   `getState`, `setGame` (a fresh history at step 0, never unsaved), `getCamera`, `setCamera`,
-  `getSelection` (the tagged units-or-stands selection), `getMeasurement`, `getMoveFeedback`,
+  `getSelection` (the tagged units-or-stands selection), `getShownSelection` (with a box's
+  preview), `getSelectionBox` (`{ corner, pointer }` in CSS px, or null), `getMeasurement`, `getMoveFeedback`,
   `getHistory` (`{ commands, step, saved }`), `commandCount` and `lastCommandType`. (WS §4;
-  SOT §8; MEA §7; UAF §5; MOV §5; UR §8)
+  SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6)
 
 ## Server (`packages/server`)
 
