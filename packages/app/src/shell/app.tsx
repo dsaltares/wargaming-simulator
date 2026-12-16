@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
+import type { RandomSource } from "#/logic/dice-draw.ts";
 import { isMac } from "#/logic/platform.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { type HistoryControls, useHasUnits, useHistory } from "#/renderer/game-store-hooks.ts";
@@ -29,6 +31,7 @@ import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
+import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
@@ -42,6 +45,7 @@ import {
 } from "./game-actions.ts";
 import type { GameMenuProps } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
+import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
 import { Toolbar } from "./toolbar.tsx";
@@ -67,6 +71,8 @@ type AppProps = {
   restoreMessage?: string;
   /** Whether the player prefers reduced motion; the browser's setting when omitted. Tests pass one. */
   prefersReducedMotion?: () => boolean;
+  /** Where dice results are drawn from; the browser's cryptographic source when omitted. Tests pass fakes. */
+  random?: RandomSource;
 };
 
 type WorkspaceProps = {
@@ -76,9 +82,11 @@ type WorkspaceProps = {
   units: UnitsStore;
   measure: MeasureStore;
   drag: DragStore;
+  dice: DiceStore;
   platform: string;
   files: GameFiles;
   prefersReducedMotion?: () => boolean;
+  random: RandomSource;
 };
 
 const NO_HISTORY_CONTROLS: HistoryControls = { canUndo: false, canRedo: false };
@@ -169,9 +177,11 @@ function useSelectMenu(
   };
 }
 
-/** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
+// req: shell.toolbar, dice.panel
+/** The toolbar on top; below it the 3D view, with the dice panel at its right when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, drag, platform, files } = props;
+  const { store, camera, selection, units, measure, drag, dice, platform, files, random } = props;
+  const diceOpen = useDiceOpen(dice);
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
@@ -205,28 +215,33 @@ function Workspace(props: WorkspaceProps) {
         onDelete={() => deleteSelected(selection, store)}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
+        diceOpen={diceOpen}
+        onToggleDice={dice.toggle}
         units={units}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
         onUndo={store.undo}
         onRedo={store.redo}
       />
-      <main aria-label="3D view" className="relative min-h-0 flex-1">
-        <TableView
-          store={store}
-          camera={camera}
-          selection={selection}
-          measure={measure}
-          drag={drag}
-          units={units}
-          platform={platform}
-          prefersReducedMotion={props.prefersReducedMotion}
-          onSave={gameMenu.onSave}
-          onLoad={gameMenu.onLoad}
-          // req: select.all-keys
-          onSelectAll={selectMenu.onSelectAll}
-        />
-      </main>
+      <div className="flex min-h-0 flex-1">
+        <main aria-label="3D view" className="relative min-w-0 flex-1">
+          <TableView
+            store={store}
+            camera={camera}
+            selection={selection}
+            measure={measure}
+            drag={drag}
+            units={units}
+            platform={platform}
+            prefersReducedMotion={props.prefersReducedMotion}
+            onSave={gameMenu.onSave}
+            onLoad={gameMenu.onLoad}
+            // req: select.all-keys
+            onSelectAll={selectMenu.onSelectAll}
+          />
+        </main>
+        {diceOpen ? <DicePanel store={store} dice={dice} random={random} /> : null}
+      </div>
       <DiscardDialog
         open={gameMenu.pending !== null}
         onDiscard={gameMenu.onDiscard}
@@ -262,6 +277,8 @@ export function App(props: AppProps) {
   const [units] = useState(() => props.units ?? createUnitsStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [drag] = useState(createDragStore);
+  const [dice] = useState(createDiceStore);
+  const [random] = useState(() => props.random ?? cryptoRandom());
   const [platform] = useState(() => props.platform ?? browserPlatform());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
@@ -269,8 +286,8 @@ export function App(props: AppProps) {
   useEffect(() => store.subscribe(() => measure.dispatch({ type: "prune" })), [store, measure]);
   useAutosave(store, props);
   useEffect(
-    () => installTestBridge({ store, camera, selection, measure, drag }),
-    [store, camera, selection, measure, drag],
+    () => installTestBridge({ store, camera, selection, measure, drag, dice }),
+    [store, camera, selection, measure, drag, dice],
   );
   return (
     <ThemeProvider>
@@ -283,9 +300,11 @@ export function App(props: AppProps) {
           units={units}
           measure={measure}
           drag={drag}
+          dice={dice}
           platform={platform}
           files={props.files ?? BROWSER_FILES}
           prefersReducedMotion={props.prefersReducedMotion}
+          random={random}
         />
       ) : (
         <WebglMissing />

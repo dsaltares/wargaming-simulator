@@ -3,12 +3,14 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { LineLoop, type Material, Mesh, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
+import type { DiceControls } from "#/logic/dice-controls.ts";
 import type { DiePose } from "#/logic/dice-tray.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
 import { type MoveFeedback, moveFeedback } from "#/logic/move-feedback.ts";
 import type { Selection } from "#/logic/selection.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { dieIndex } from "#/renderer/dice-poses.ts";
+import type { DiceStore } from "#/renderer/dice-store.ts";
 import { DICE_GROUP_NAME } from "#/renderer/die-mesh.tsx";
 import type { DragStore } from "#/renderer/drag-store.ts";
 import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
@@ -49,6 +51,8 @@ export type TestBridge = {
   getSelectionBox(): SelectionBoxCorners | null;
   /** Each drawn `die:<i>`, in index order: its pose in core coordinates and its opacity. */
   getDicePoses(): BridgeDiePose[];
+  /** The dice panel's counts and target, kept while the panel is closed. */
+  getDiceControls(): DiceControls;
 };
 
 export type BridgeDiePose = DiePose & { opacity: number };
@@ -62,6 +66,7 @@ export type BridgeStores = {
   selection: SelectionStore;
   measure: MeasureStore;
   drag: DragStore;
+  dice: DiceStore;
 };
 
 export type BridgeMeasurement = {
@@ -85,6 +90,7 @@ export function installTestBridge({
   selection,
   measure,
   drag,
+  dice,
 }: BridgeStores): () => void {
   let count = 0;
   let lastType: CommandType | null = null;
@@ -109,6 +115,8 @@ export function installTestBridge({
     // req: select.box
     getSelectionBox: getDrawnSelectionBox,
     getDicePoses: drawnDicePoses,
+    // req: dice.controls
+    getDiceControls: () => dice.getDice().controls,
   };
   window.__wargaming = bridge;
   return () => {

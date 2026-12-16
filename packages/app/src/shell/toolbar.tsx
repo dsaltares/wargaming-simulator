@@ -40,6 +40,10 @@ type ToolbarProps = {
   tool: Tool | null;
   /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
   onToggleTool: (tool: Tool) => void;
+  /** Whether the dice panel is open. */
+  diceOpen: boolean;
+  /** Opens or closes the dice panel. */
+  onToggleDice: () => void;
   /** The units distances are shown in. */
   units: UnitsStore;
   /** Whether "Undo" and "Redo" are enabled. */
@@ -54,8 +58,8 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 ];
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
-// req: unit.edit-menu, history.controls, file.menu, select.menu
-/** The fixed 48 px bar across the top: the game and select menus, stand and measure tools at its left end, app-wide controls at its right. */
+// req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel
+/** The fixed 48 px bar across the top: the game and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
     game,
@@ -71,6 +75,8 @@ export function Toolbar(props: ToolbarProps) {
     onDelete,
     tool,
     onToggleTool,
+    diceOpen,
+    onToggleDice,
     units,
     history,
     onUndo,
@@ -108,6 +114,9 @@ export function Toolbar(props: ToolbarProps) {
           {button.label}
         </Button>
       ))}
+      <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
+        Dice
+      </Button>
       <div className="flex-1" />
       <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
         Undo
