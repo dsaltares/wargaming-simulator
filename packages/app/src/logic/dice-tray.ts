@@ -40,6 +40,11 @@ export function cellCentre(table: Size, i: number): Vec2 {
   return { x: centre.x + FIRST_COLUMN + CELL * column, y: centre.y + FIRST_ROW - CELL * row };
 }
 
+// req: dice.tray
+export function southRimOffset(i: number): number {
+  return FIRST_ROW + TRAY_DEPTH / 2 - CELL * Math.floor(i / COLUMNS);
+}
+
 /** A well-mixed 32-bit hash of `i`, as a fraction in [0, 1). */
 function hashFraction(i: number): number {
   let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
