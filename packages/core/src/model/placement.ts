@@ -38,6 +38,37 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
   return { x: 0, y: 0 };
 }
 
+// req: drag.straight
+/**
+ * `by` projected onto the line of `facing`, shortened along that line so every listed stand
+ * stays on the table, rounded to whole mm.
+ */
+export function straightOffset(
+  state: GameState,
+  ids: readonly EntityId[],
+  by: Point,
+  facing: number,
+): Point {
+  const listed = new Set(ids);
+  const range = offsetRange(
+    state,
+    state.stands.filter(({ id }) => listed.has(id)),
+  );
+  const direction = { x: sinF(facing), y: cosF(facing) };
+  const along = intersect(alongLine(range.x, direction.x), alongLine(range.y, direction.y));
+  const length = Math.min(Math.max(by.x * direction.x + by.y * direction.y, along.min), along.max);
+  return { x: roundMm(length * direction.x), y: roundMm(length * direction.y) };
+}
+
+/** The lengths along a line whose `component` on an axis keeps that axis within `range`. */
+function alongLine({ min, max }: Range, component: number): Range {
+  if (component === 0) {
+    return { min: -Infinity, max: Infinity };
+  }
+  const ends = [min / component, max / component];
+  return { min: Math.min(...ends), max: Math.max(...ends) };
+}
+
 // req: state.move-group
 function clampGroupDelta(state: GameState, members: readonly Stand[], by: Point): Point {
   const range = offsetRange(state, members);

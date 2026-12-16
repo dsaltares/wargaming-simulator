@@ -67,8 +67,8 @@ function press(x: number, y: number): DragEvent {
   return { type: "press", standId: STAND_ID, point: { x, y }, shift: false, alt: false };
 }
 
-function move(x: number, y: number): DragEvent {
-  return { type: "move", point: { x, y } };
+function move(x: number, y: number, shift = false): DragEvent {
+  return { type: "move", point: { x, y }, shift };
 }
 
 /** The game's only stand. */
@@ -410,7 +410,7 @@ function altGrab(id: string, x: number, y: number, shift = false): DragEvent {
 
 /** A move whose pointer is over `standId`, or over no stand, looking through the dragged one. */
 function hoverMove(x: number, y: number, hoverStandId: string | null): DragEvent {
-  return { type: "move", point: { x, y }, hoverStandId };
+  return { type: "move", point: { x, y }, shift: false, hoverStandId };
 }
 
 function swapTarget(state: DragState): string | undefined {
@@ -570,3 +570,69 @@ describe("swapping a regiment's stands", () => {
     expect(commands).toEqual([]);
   });
 });
+
+describe("dragging straight", () => {
+  it("[drag.straight#turned] Shift keeps a units drag on its facing line", () => {
+    const game = tableWith(standAt(A, SQUARE_25, 0, 0, 450));
+    const { state } = run(game, grab(A, 0, 0), move(100, 0, true));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 50, y: 50 } });
+  });
+
+  it("[drag.straight#contact] Shift stops the units drag short of a stand on the line", () => {
+    const game = tableWith(standAt(A, SQUARE_25, 0), standAt(B, ROUND_25, 0, 100));
+    const { state } = run(game, grab(A, 0, 0), move(20, 100, true));
+
+    expect(drawnAll(game, state)[A]).toEqual({ x: 0, y: 75 });
+  });
+
+  it("a units drag of a skirmish unit follows the unit's facing", () => {
+    const game = skirmishFacingApart();
+    const { state } = run(game, grab(B, 50, 0), move(150, 30, true));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 0, y: 30 }, [B]: { x: 50, y: 30 } });
+  });
+
+  it("an Alt-dragged stand follows its own facing", () => {
+    const game = skirmishFacingApart();
+    const { commands } = run(game, altGrab(B, 50, 0), move(150, 30, true), RELEASE);
+
+    expect(commands).toEqual([{ type: "stand.move", args: { standId: B, to: { x: 150, y: 0 } } }]);
+  });
+
+  it("stops on the line at the table edge rather than sliding along it", () => {
+    const game = tableWith({ ...standAt(A, ROUND_25, 850, 0, 450) });
+    const { state } = run(game, grab(A, 850, 0), move(950, 100, true));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 902, y: 52 } });
+  });
+
+  it("Shift off follows the pointer as before", () => {
+    const game = skirmishFacingApart();
+    const { state } = run(game, grab(B, 50, 0), move(150, 30));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 100, y: 30 }, [B]: { x: 150, y: 30 } });
+  });
+
+  it("a swap drag ignores Shift", () => {
+    const game = regimentOfSeven();
+    const plain = run(game, altGrab(S1, 0, 0), hoverMove(25, -25, S5));
+    const straight = run(game, altGrab(S1, 0, 0), {
+      type: "move",
+      point: { x: 25, y: -25 },
+      shift: true,
+      hoverStandId: S5,
+    });
+
+    expect(straight.state).toEqual(plain.state);
+    expect(drawnAll(game, straight.state)[S1]).toEqual({ x: 25, y: -25 });
+  });
+});
+
+/** A skirmish unit of round 25 mm stands `A` at (0, 0) facing 0 (first) and `B` at (50, 0) facing 900. */
+function skirmishFacingApart(): GameState {
+  return tableWithUnits({
+    unit: unitOf(SKIRMISH_ID, [A, B], LONE_SKIRMISH),
+    stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 50, 0, 900)],
+  });
+}
