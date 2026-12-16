@@ -9,13 +9,14 @@ added or replaced (`docs/factory/conventions.md`). A change's own `design.md` de
 what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
-[units and formations] (UAF). The factory itself is in [add-software-factory] and
+[units and formations] (UAF), [regiment composition] (REG). The factory itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
 [walking skeleton]: ../openspec/changes/archive/2026-12-15-table-walking-skeleton/design.md
 [stands on the table]: ../openspec/changes/archive/2026-12-15-stands-on-the-table/design.md
 [measuring]: ../openspec/changes/archive/2026-12-15-measuring/design.md
 [units and formations]: ../openspec/changes/archive/2026-12-16-units-and-formations/design.md
+[regiment composition]: ../openspec/changes/archive/2026-12-16-regiment-composition/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -61,22 +62,30 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `units`), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
-  `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename` and
-  `unit-formation` (shared checks in `unit-checks.ts`). `apply-command.ts` dispatches with an
+  `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
+  `unit-formation` and `unit-swap` (shared checks in `unit-checks.ts`). `apply-command.ts` dispatches with an
   exhaustive switch. Commands carry intent only; new IDs, names and random results travel in
-  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3)
-- **Units.** (UAF §1, §2, §4)
+  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3)
+- **Units.** (UAF §1, §2, §4; REG §1–§4)
   - `model/unit.ts` holds `UnitSchema`, `UnitNameSchema` and `FormationSchema`, a union on
     `type`: `close-order` (with `files`) or `skirmish` (with coherency distances). Every stand
     belongs to exactly one unit; cross-field rules (unique IDs, membership, close-order layout)
     are in the `GameStateSchema` `superRefine`.
   - Stands keep their own integer `position` and `facing`, even in close order, so footprints,
     overlap, distance, measuring and rendering work on stands unchanged.
-  - `model/formation.ts`: `closeOrderLayout` (packs mixed bases into slots, rounded with
-    `roundMm`), `closeOrderMisfit`, `unitCentre`, `unitFacing`,
-    `layoutCloseOrder` (re-seats every stand from slot 0), `checkCloseOrder` and `refill`
-    (casualties are refilled from the rear rank). The `stand.*` commands refuse a stand of a
-    close-order unit with more than one stand.
+  - `model/formation.ts` holds the one close-order layout used by the decoder, every command
+    and the app's previews. `slotSize` picks the most common base; `slotSpan` gives a base's
+    block of slots (or `undefined`: it doesn't fit, error `base-misfit`); `packBlocks` places
+    blocks first fit in unit order, front rank first; `closeOrderLayout` turns them into
+    centres from the first stand, rounded with `roundMm`. Positions stay derived from
+    `standIds`, `files` and the first stand: no slots are stored. `relayFromSlot0` re-lays a
+    reordered unit from the old slot 0 and is shared by `refill` (casualties refilled from the
+    rear by one-slot stands), `unit.swap` and `unit.group`. Also `unitCentre` (bounding box
+    of the taken blocks), `unitFacing`, `checkCloseOrder` and `closeOrderMisfit`. The
+    `stand.*` commands refuse a stand of a close-order unit with more than one stand.
+  - `model/stagger.ts`: `staggeredLayout`, rows of F and F + 1 stands about a centre and
+    facing. `unit.formation`'s optional `stagger` re-lays a unit going to skirmish with it,
+    and "Add unit" uses it for new skirmish units.
   - `model/coherency.ts`: `inCoherency`, by `standDistance` with a 0.01 mm allowance.
     `model/leave-units.ts` prunes removed stands from their units.
 - **Store.** `game-store.ts` (`getState`, `dispatch`, `subscribe`) is the single funnel where
@@ -138,7 +147,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `camera-input-edge.ts` handles pan keys by `event.code`, edge pan, orbit and zoom to the
     cursor.
   - `drag-input-edge.ts` moves the selection: `units.move` for units, `stand.move` or
-    `stands.move` for Alt-selected stands. It hit-tests the rotate handle via
+    `stands.move` for Alt-selected stands. Alt-dragging one stand of a close-order unit is a
+    swap: `reduceDrag` tracks the stand under the pointer in the same unit (`swap.targetId`,
+    published as the hover store's swap target) and releases `unit.swap`. (REG §5) It hit-tests the rotate handle via
     `rotate-controller.ts`, feeds the hover store on `pointermove`, and prevents Alt `keyup`
     over the canvas (Windows Firefox opens its menu bar otherwise). The handle sits past the
     unit's footprints along its facing. (UAF §5, §6)
@@ -165,17 +176,22 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **Units on screen.** Hovering a stand shows its unit's name in `unit-label.tsx`
   (`data-testid="unit-label"`), projected like the measure label. A stand of an
   out-of-coherency skirmish unit gets a `stand-warning:<id>` outline in `WARNING_COLOUR`
-  (`colours.ts`), distinct from the selection's amber. (UAF §7)
+  (`colours.ts`), distinct from the selection's amber. A swap target gets a thinner
+  `stand-swap-target:<id>` outline in the selection colour. (UAF §7; REG §5)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
-  `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`, `rotate-handle`,
+  `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`,
+  `stand-swap-target:<id>`, `rotate-handle`,
   `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
     `base-presets.ts`, placement in `add-unit.ts`), `group-dialog.tsx` (`group-selected.ts`),
     `edit-unit-menu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`
-    (`edit-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build the toolbar. "Ruler" and
+    (`edit-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build the toolbar. The unit
+    dialogs share `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is
+    asked in skirmish too in "Add unit" and when the Formation dialog takes a regiment to
+    skirmish (REG §6). "Ruler" and
     "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme". (MEA §6;
     UAF §7)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
