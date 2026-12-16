@@ -30,6 +30,8 @@ export type SelectionEvent =
   | { type: "added"; unitId: EntityId }
   /** A unit was ungrouped: its new units are all that's selected. */
   | { type: "ungrouped"; unitIds: readonly EntityId[] }
+  /** "Select all": every unit of the game, in `state.units` order. */
+  | { type: "all"; unitIds: readonly EntityId[] }
   /** The game state changed: these are the units and stands it still has. */
   | { type: "pruned"; unitIds: readonly EntityId[]; standIds: readonly EntityId[] };
 
@@ -52,6 +54,9 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
       return only(selection, "units", event.unitId);
     case "ungrouped":
       // req: unit.ungroup-action
+      return { kind: "units", ids: [...event.unitIds] };
+    case "all":
+      // req: select.menu
       return { kind: "units", ids: [...event.unitIds] };
     case "pruned":
       return prune(selection, event);

@@ -148,6 +148,15 @@ describe("reduceSelection", () => {
   it("selects only an added unit", () => {
     expect(reduceSelection(stands("A"), { type: "added", unitId: "U" })).toEqual(units("U"));
   });
+
+  it("[select.menu#items] select all replaces a stand selection with every unit in game order", () => {
+    const unitIds = threeStands.units.map(({ id }) => id);
+    const all = { type: "all", unitIds } as const;
+    expect(steps(stands("A"), all, { type: "cleared" })).toEqual([
+      units(unitA ?? "", unitB ?? "", unitC ?? ""),
+      NOTHING_SELECTED,
+    ]);
+  });
 });
 
 describe("selected stands", () => {
