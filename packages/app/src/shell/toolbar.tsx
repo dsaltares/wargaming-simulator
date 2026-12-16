@@ -1,16 +1,19 @@
-import type { Base } from "@wargaming/core/model/base.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
+import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
-import { AddStandMenu } from "./add-stand-menu.tsx";
+import { useUnits } from "#/renderer/units-store-hooks.ts";
+import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
 
 type ToolbarProps = {
   /** Returns the camera to the initial overview. */
   onResetView: () => void;
-  /** Adds a stand with the base; false when the table has no room for it. */
-  onAddStand: (base: Base) => boolean;
+  /** The name the "Add unit" dialog offers when it opens. */
+  defaultUnitName: () => string;
+  /** Adds the unit the "Add unit" dialog describes. */
+  onAddUnit: (unit: UnitSpec) => void;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -28,17 +31,27 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "range", label: "Range" },
 ];
 
-// req: shell.toolbar, camera.reset, add.menu, delete.selected, measure.mode, measure.units
+// req: shell.toolbar, camera.reset, unit.add-dialog, delete.selected, measure.mode, measure.units
 /** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
-  const { onResetView, onAddStand, canDelete, onDelete, tool, onToggleTool, units } = props;
+  const {
+    onResetView,
+    defaultUnitName,
+    onAddUnit,
+    canDelete,
+    onDelete,
+    tool,
+    onToggleTool,
+    units,
+  } = props;
+  const currentUnits = useUnits(units);
   return (
     <div
       role="toolbar"
       aria-label="App toolbar"
       className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
-      <AddStandMenu onAdd={onAddStand} />
+      <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
       <Button variant="ghost" size="sm" disabled={!canDelete} onClick={onDelete}>
         Delete
       </Button>
