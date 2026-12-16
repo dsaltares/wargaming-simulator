@@ -6,6 +6,7 @@ import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
 import {
@@ -50,6 +51,7 @@ type WorkspaceProps = {
   selection: SelectionStore;
   units: UnitsStore;
   measure: MeasureStore;
+  drag: DragStore;
 };
 
 // req: table.webgl-missing
@@ -87,7 +89,7 @@ function useEditUnit(
 }
 
 /** The toolbar on top, the 3D view filling the rest of the window, and its messages. */
-function Workspace({ store, camera, selection, units, measure }: WorkspaceProps) {
+function Workspace({ store, camera, selection, units, measure, drag }: WorkspaceProps) {
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
   const canDelete = hasSelection && tool === null;
@@ -124,6 +126,7 @@ function Workspace({ store, camera, selection, units, measure }: WorkspaceProps)
           camera={camera}
           selection={selection}
           measure={measure}
+          drag={drag}
           units={units}
         />
       </main>
@@ -140,13 +143,14 @@ export function App(props: AppProps) {
   const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [units] = useState(() => props.units ?? createUnitsStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
+  const [drag] = useState(createDragStore);
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
   // req: measure.lifetime
   useEffect(() => store.subscribe(() => measure.dispatch({ type: "prune" })), [store, measure]);
   useEffect(
-    () => installTestBridge(store, camera, selection, measure),
-    [store, camera, selection, measure],
+    () => installTestBridge({ store, camera, selection, measure, drag }),
+    [store, camera, selection, measure, drag],
   );
   return (
     <ThemeProvider>
@@ -158,6 +162,7 @@ export function App(props: AppProps) {
           selection={selection}
           units={units}
           measure={measure}
+          drag={drag}
         />
       ) : (
         <WebglMissing />

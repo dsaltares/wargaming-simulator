@@ -45,26 +45,36 @@ function Dot({ at, colour }: { at: PlanePoint; colour: string }) {
   );
 }
 
-// req: measure.ruler
-/** A flat strip from end to end with a dot on each end. */
-function Ruler({ ends: { from, to }, colour }: { ends: RulerEnds; colour: string }) {
+type TableStripProps = { from: PlanePoint; to: PlanePoint; colour: string };
+
+// req: measure.ruler, drag.distance
+/** A flat strip on the table from end to end, just above it. */
+export function TableStrip({ from, to, colour }: TableStripProps) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   // Turning about Three's up axis by the table angle takes Three's +x to that table direction.
   const angle = Math.atan2(dy, dx);
   return (
+    <group position={toThree(middle, RULER_HEIGHT)} rotation={[0, angle, 0]}>
+      <mesh
+        geometry={UNIT_SQUARE}
+        rotation={FLAT}
+        scale={[Math.max(Math.hypot(dx, dy), MIN_LENGTH), STRIP_WIDTH, 1]}
+        raycast={NO_RAYCAST}
+      >
+        <MeasureMaterial colour={colour} />
+      </mesh>
+    </group>
+  );
+}
+
+// req: measure.ruler
+/** A flat strip from end to end with a dot on each end. */
+function Ruler({ ends: { from, to }, colour }: { ends: RulerEnds; colour: string }) {
+  return (
     <group name={MEASURE_RULER_NAME}>
-      <group position={toThree(middle, RULER_HEIGHT)} rotation={[0, angle, 0]}>
-        <mesh
-          geometry={UNIT_SQUARE}
-          rotation={FLAT}
-          scale={[Math.max(Math.hypot(dx, dy), MIN_LENGTH), STRIP_WIDTH, 1]}
-          raycast={NO_RAYCAST}
-        >
-          <MeasureMaterial colour={colour} />
-        </mesh>
-      </group>
+      <TableStrip from={from} to={to} colour={colour} />
       <Dot at={from} colour={colour} />
       <Dot at={to} colour={colour} />
     </group>

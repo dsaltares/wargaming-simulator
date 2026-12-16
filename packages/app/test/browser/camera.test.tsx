@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { CameraParams } from "#/logic/camera.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createDragStore } from "#/renderer/drag-store.ts";
 import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -52,6 +53,7 @@ describe("camera framing", () => {
           camera={camera}
           selection={createSelectionStore()}
           measure={createMeasureStore(store.getState)}
+          drag={createDragStore()}
           units={createUnitsStore()}
         />
       </div>,
