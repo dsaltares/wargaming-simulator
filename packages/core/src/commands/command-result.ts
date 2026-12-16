@@ -16,7 +16,8 @@ export type CommandErrorCode =
   | "formation-mismatch"
   | "stand-in-close-order"
   | "unit-not-found"
-  | "invalid-unit-list";
+  | "invalid-unit-list"
+  | "no-room";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

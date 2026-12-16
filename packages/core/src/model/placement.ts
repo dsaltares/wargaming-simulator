@@ -1,6 +1,12 @@
 import type { Base } from "./base.ts";
 import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
-import { slotCentres, unitCentre, unitFacing, unitStands } from "./formation.ts";
+import {
+  laidOutInCloseOrder,
+  slotCentres,
+  unitCentre,
+  unitFacing,
+  unitStands,
+} from "./formation.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { PlanePoint, Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
@@ -35,14 +41,8 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
 
 // req: state.move-group
 function clampGroupDelta(state: GameState, members: readonly Stand[], by: Point): Point {
-  let rangeX: Range = { min: -Infinity, max: Infinity };
-  let rangeY: Range = { min: -Infinity, max: Infinity };
-  for (const { base, facing, position } of members) {
-    const limits = onTableLimits(state.table, base, facing);
-    rangeX = intersect(rangeX, { min: limits.minX - position.x, max: limits.maxX - position.x });
-    rangeY = intersect(rangeY, { min: limits.minY - position.y, max: limits.maxY - position.y });
-  }
-  return { x: clampTo(by.x, rangeX), y: clampTo(by.y, rangeY) };
+  const range = offsetRange(state, members);
+  return { x: clampTo(by.x, range.x), y: clampTo(by.y, range.y) };
 }
 
 function intersect(a: Range, b: Range): Range {
@@ -188,30 +188,72 @@ export function findFreeSpot(
   facing: number,
   from: Point,
 ): Point | null {
-  const limits = onTableLimits(state.table, base, facing);
-  if (limits.minX > limits.maxX || limits.minY > limits.maxY) {
+  const offset = findFreeOffset(state, [{ id: "", base, facing, position: from }]);
+  return offset === null ? null : { x: from.x + offset.x, y: from.y + offset.y };
+}
+
+// req: state.placement
+/**
+ * The first offset on a 5 mm grid, in rings of growing Chebyshev radius, by which every one of
+ * `stands` lies on the table and overlaps no other stand of the state. `null` if none is free.
+ */
+export function findFreeOffset(state: GameState, stands: readonly Stand[]): Point | null {
+  if (stands.length === 0) {
+    return { x: 0, y: 0 };
+  }
+  const range = offsetRange(state, stands);
+  if (range.x.min > range.x.max || range.y.min > range.y.max) {
     return null;
   }
-  const isFreeAt = (position: Point) => {
-    const probe = { id: "", base, facing, position };
-    return isOnTable(state.table, probe) && !overlapsAnother(probe, state.stands, state);
-  };
-  const reach = Math.max(
-    Math.abs(limits.minX - from.x),
-    Math.abs(limits.maxX - from.x),
-    Math.abs(limits.minY - from.y),
-    Math.abs(limits.maxY - from.y),
-  );
+  const listed = new Set(stands.map(({ id }) => id));
+  const others = state.stands.filter(({ id }) => !listed.has(id));
+  const isFree = (by: Point) =>
+    stands.every((stand) => {
+      const moved = movedBy(stand, by);
+      return isOnTable(state.table, moved) && !overlapsAnother(moved, others, state);
+    });
+  const reach = Math.max(...[range.x, range.y].flatMap(({ min, max }) => [-min, max]));
   const lastRing = Math.ceil(reach / SPOT_GRID_MM);
   for (let radius = 0; radius <= lastRing; radius++) {
-    const spot = ringOffsets(radius)
-      .map(({ i, j }) => ({ x: from.x + i * SPOT_GRID_MM, y: from.y + j * SPOT_GRID_MM }))
-      .find(isFreeAt);
-    if (spot !== undefined) {
-      return spot;
+    const offset = ringOffsets(radius)
+      .map(({ i, j }) => ({ x: i * SPOT_GRID_MM, y: j * SPOT_GRID_MM }))
+      .find(isFree);
+    if (offset !== undefined) {
+      return offset;
     }
   }
   return null;
+}
+
+/** The offsets along each axis by which every stand stays on the table. */
+function offsetRange(state: GameState, stands: readonly Stand[]): { x: Range; y: Range } {
+  let x: Range = { min: -Infinity, max: Infinity };
+  let y: Range = { min: -Infinity, max: Infinity };
+  for (const { base, facing, position } of stands) {
+    const limits = onTableLimits(state.table, base, facing);
+    x = intersect(x, { min: limits.minX - position.x, max: limits.maxX - position.x });
+    y = intersect(y, { min: limits.minY - position.y, max: limits.maxY - position.y });
+  }
+  return { x, y };
+}
+
+// req: state.placement
+// req: state.close-order
+/**
+ * The unit's stands, in `standIds` order, laid out from slot 0 if close order, then moved by the
+ * first free offset (`findFreeOffset`); `null` if no offset is free.
+ */
+export function placeNewUnit(
+  state: GameState,
+  unit: Unit,
+  stands: readonly Stand[],
+): Stand[] | null {
+  const laidOut =
+    unit.formation.type === "close-order"
+      ? laidOutInCloseOrder(stands, unit.formation.files)
+      : [...stands];
+  const offset = findFreeOffset(state, laidOut);
+  return offset === null ? null : laidOut.map((stand) => movedBy(stand, offset));
 }
 
 /** The grid offsets at Chebyshev distance `radius`, nearest first; ties: lower y, then lower x. */
@@ -229,4 +271,10 @@ function ringOffsets(radius: number): GridOffset[] {
   return offsets.sort(
     (p, q) => p.i * p.i + p.j * p.j - (q.i * q.i + q.j * q.j) || p.j - q.j || p.i - q.i,
   );
+}
+
+/** The state with each of `stands` replacing the stand of its ID; the rest shared unchanged. */
+export function withStandsReplaced(state: GameState, stands: readonly Stand[]): GameState {
+  const byId = new Map(stands.map((stand) => [stand.id, stand]));
+  return { ...state, stands: state.stands.map((stand) => byId.get(stand.id) ?? stand) };
 }

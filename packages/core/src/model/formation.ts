@@ -97,27 +97,30 @@ export function unitFacing(unit: Unit, stands: readonly Stand[]): number {
 }
 
 // req: state.close-order
+/** The stands, in slot order, re-seated from slot 0: same facing, each at its slot's centre. */
+export function laidOutInCloseOrder(members: readonly Stand[], files: number): Stand[] {
+  const [first] = members;
+  if (first === undefined) {
+    return [];
+  }
+  const slots = slotCentres(first.position, first.facing, first.base, files, members.length);
+  return members.map((stand, i) => ({
+    ...stand,
+    facing: first.facing,
+    position: slots[i] ?? stand.position,
+  }));
+}
+
+// req: state.close-order
 /** The state with every stand of the close-order unit re-seated in its slot, from slot 0. */
 export function layoutCloseOrder(state: GameState, unit: Unit): GameState {
   if (unit.formation.type !== "close-order") {
     return state;
   }
-  const members = unitStands(unit, state.stands);
-  const [first] = members;
-  if (first === undefined) {
-    return state;
-  }
-  const slots = slotCentres(
-    first.position,
-    first.facing,
-    first.base,
-    unit.formation.files,
-    members.length,
-  );
   const seated = new Map(
-    members.map((stand, i) => [
+    laidOutInCloseOrder(unitStands(unit, state.stands), unit.formation.files).map((stand) => [
       stand.id,
-      { ...stand, facing: first.facing, position: slots[i] ?? stand.position },
+      stand,
     ]),
   );
   return { ...state, stands: state.stands.map((stand) => seated.get(stand.id) ?? stand) };
@@ -137,7 +140,7 @@ export function checkCloseOrder(
   if (unit.formation.type !== "close-order" || first === undefined) {
     return undefined;
   }
-  if (members.some(({ base }) => !sameBase(base, first.base))) {
+  if (hasMixedBases(members)) {
     return { code: "mixed-bases" };
   }
   const slots = slotCentres(
@@ -157,6 +160,12 @@ export function checkCloseOrder(
     }
   }
   return undefined;
+}
+
+// req: state.close-order
+export function hasMixedBases(members: readonly Stand[]): boolean {
+  const [first] = members;
+  return first !== undefined && members.some(({ base }) => !sameBase(base, first.base));
 }
 
 function sameBase(a: Base, b: Base): boolean {

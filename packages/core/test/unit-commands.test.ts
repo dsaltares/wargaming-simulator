@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
-import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import {
@@ -12,6 +11,7 @@ import {
   okState,
   REGIMENT_UNIT_ID,
   regimentOfSeven,
+  rejectedCode,
   standAt as stand,
   tableWithUnits,
   unitOf,
@@ -36,15 +36,6 @@ function rename(unitId: string, name: string): Command {
 
 function ungroup(unitId: string, ...units: { id: string; name: string }[]): Command {
   return { type: "unit.ungroup", args: { unitId, units } };
-}
-
-/** Applies the command, expecting an error and the state left exactly as it was. */
-function rejectedCode(s0: GameState, command: Command) {
-  const copy = structuredClone(s0);
-  const result: CommandResult = applyCommand(s0, command);
-  expect(result).not.toHaveProperty("state");
-  expect(s0).toEqual(copy);
-  return result.ok ? undefined : result.error.code;
 }
 
 /** The unit of `state.ungroup#regiment`: "Spearmen", 2 files of `A` at (0, 0) and `B` at (25, 0). */
@@ -174,10 +165,15 @@ describe("unit.ungroup", () => {
 
 describe("unit command JSON", () => {
   it.each([
+    '{"type":"unit.add","args":{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Spearmen","formation":{"type":"close-order","files":5},"standIds":["Uakgb_J5m9g-0JDMbcJqL"]},"stands":[{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":-50},"facing":900}]}}',
+    '{"type":"units.move","args":{"unitIds":["U1nitXq8_Pw3rTz-k7Ld5"],"by":{"x":10,"y":-5}}}',
+    '{"type":"unit.rotate","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","facing":450}}',
     '{"type":"units.remove","args":{"unitIds":["U1nitXq8_Pw3rTz-k7Ld5"]}}',
+    '{"type":"unit.group","args":{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Skinks","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT","Uakgb_J5m9g-0JDMbcJqL"]}}}',
     '{"type":"unit.ungroup","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","units":[{"id":"BBBBBBBBBBBBBBBBBBBBB","name":"Skinks 1"}]}}',
     '{"type":"unit.rename","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","name":"Saurus"}}',
-  ])("decodes and encodes back %s", (text) => {
+    '{"type":"unit.formation","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"close-order","files":4}}}',
+  ])("[state.unit-commands#json] decodes and encodes back %s", (text) => {
     const decoded = decodeJson(CommandSchema, text);
     if (!decoded.ok) {
       throw new Error(`expected a command, got ${decoded.error.code}`);

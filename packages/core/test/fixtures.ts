@@ -1,3 +1,6 @@
+import { expect } from "vitest";
+import { applyCommand } from "#/apply-command.ts";
+import type { Command } from "#/commands/command.ts";
 import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import type { GameState, Stand } from "#/model/game-state.ts";
@@ -73,6 +76,15 @@ export function okState(result: CommandResult): GameState {
     throw new Error(`expected ok, got ${result.error.code}`);
   }
   return result.state;
+}
+
+/** Applies the command, expecting an error and the state left exactly as it was; its code. */
+export function rejectedCode(s0: GameState, command: Command) {
+  const copy = structuredClone(s0);
+  const result = applyCommand(s0, command);
+  expect(result).not.toHaveProperty("state");
+  expect(s0).toEqual(copy);
+  return result.ok ? undefined : result.error.code;
 }
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };

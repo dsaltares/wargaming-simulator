@@ -5,6 +5,8 @@ import * as standRotate from "./commands/stand-rotate.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
 import * as unitAdd from "./commands/unit-add.ts";
+import * as unitFormation from "./commands/unit-formation.ts";
+import * as unitGroup from "./commands/unit-group.ts";
 import * as unitRename from "./commands/unit-rename.ts";
 import * as unitRotate from "./commands/unit-rotate.ts";
 import * as unitUngroup from "./commands/unit-ungroup.ts";
@@ -39,5 +41,9 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unitsMove.apply(state, command.args);
     case "unit.rotate":
       return unitRotate.apply(state, command.args);
+    case "unit.group":
+      return unitGroup.apply(state, command.args);
+    case "unit.formation":
+      return unitFormation.apply(state, command.args);
   }
 }

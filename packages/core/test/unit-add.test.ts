@@ -3,7 +3,7 @@ import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import type { Command } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
-import { type GameState, GameStateSchema, type Stand } from "#/model/game-state.ts";
+import { GameStateSchema, type Stand } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import type { Formation, Unit } from "#/model/unit.ts";
 import {
@@ -11,6 +11,7 @@ import {
   NEW_GAME_UNIT_ID,
   newGame,
   okState,
+  rejectedCode,
   standAt as stand,
   unitOf,
 } from "./fixtures.ts";
@@ -38,15 +39,6 @@ function regiment(): { unit: Unit; stands: Stand[] } {
 function loneUnit(overrides: Partial<Unit> = {}, standOverrides: Partial<Stand> = {}) {
   const added = { ...stand(S1, ROUND, 300), ...standOverrides };
   return add({ ...unitOf(SPEARMEN, [added.id]), ...overrides }, [added]);
-}
-
-/** Applies the command, expecting an error and the state left exactly as it was. */
-function rejectedCode(s0: GameState, command: Command) {
-  const copy = structuredClone(s0);
-  const result = applyCommand(s0, command);
-  expect(result).not.toHaveProperty("state");
-  expect(s0).toEqual(copy);
-  return result.ok ? undefined : result.error.code;
 }
 
 describe("unit.add", () => {
