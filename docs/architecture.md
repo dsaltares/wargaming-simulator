@@ -9,7 +9,8 @@ added or replaced (`docs/factory/conventions.md`). A change's own `design.md` de
 what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
-[units and formations] (UAF), [regiment composition] (REG). The factory itself is in [add-software-factory] and
+[units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV). The factory
+itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
 [walking skeleton]: ../openspec/changes/archive/2026-12-15-table-walking-skeleton/design.md
@@ -17,6 +18,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [measuring]: ../openspec/changes/archive/2026-12-15-measuring/design.md
 [units and formations]: ../openspec/changes/archive/2026-12-16-units-and-formations/design.md
 [regiment composition]: ../openspec/changes/archive/2026-12-16-regiment-composition/design.md
+[movement feedback]: ../openspec/changes/archive/2026-12-16-movement-feedback/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -117,6 +119,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     re-lays the block, skirmish turns each centre about the centroid). `placeNewUnit` and
     `findFreeOffset` search a 5 mm grid for a free spot for a set of stands. Commands and
     previews both call these, so a preview always equals the command's result. (UAF §3)
+    `straightOffset` limits an offset to a facing's line: it projects the offset onto the
+    direction and clamps the signed length to the group's on-table range, so a straight move
+    stops on its line at the edge instead of sliding along it. The result then goes through
+    `moveGroup` as usual. (MOV §1)
 
 ## App (`packages/app`)
 
@@ -125,7 +131,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `turn-keys.ts`,
-  `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
+  `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`) and `units.ts` (`formatDistance`, saved units). (WS §7;
   SOT §5; MEA §2, §5; UAF §7)
@@ -153,6 +159,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `rotate-controller.ts`, feeds the hover store on `pointermove`, and prevents Alt `keyup`
     over the canvas (Windows Firefox opens its menu bar otherwise). The handle sits past the
     unit's footprints along its facing. (UAF §5, §6)
+    A drag stores its `axis` at the press (the grabbed unit's facing, or the grabbed stand's
+    for a stands drag). Shift is read live from `pointermove`, `keydown` and `keyup`; while it
+    is held, `nextDelta` passes the target through `straightOffset`, and a Shift change marks
+    the preview stale so it redraws with the pointer still. Shift at the press still adds to
+    the selection. A swap ignores Shift. After each `reduce` the controller publishes the drag
+    state to `drag-store.ts`. (MOV §2, §3)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove` or
     `stands.remove`) and Escape. (UAF §6)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
@@ -166,7 +178,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (`key-owners.ts`). (WS §3; SOT §5)
 - **Stores.** Each store sits next to the game store: `camera-store.ts`,
   `selection-store.ts`, which prunes units and stands that leave the game, `hover-store.ts`
-  (the stand under the pointer), `measure-store.ts` and `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
+  (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
+  frame), `measure-store.ts` and `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -178,11 +191,20 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   out-of-coherency skirmish unit gets a `stand-warning:<id>` outline in `WARNING_COLOUR`
   (`colours.ts`), distinct from the selection's amber. A swap target gets a thinner
   `stand-swap-target:<id>` outline in the selection colour. (UAF §7; REG §5)
+- **Move feedback on screen.** `logic/move-feedback.ts`'s `moveFeedback(drag, game)` derives
+  the ghosts (the dragged stands as the game state still has them), the line from the grabbed
+  stand's start to `start + delta`, and its length. It is null when idle, before the drag
+  selects, for a swap and for a held drag. `move-feedback-mesh.tsx` draws one
+  `stand-ghost:<id>` per ghost (the base geometry shared with `stand-mesh.tsx` through
+  `stand-base.tsx`, at opacity 0.35, never picked) and the `move-line` strip in the
+  `measure` colour. `move-label.tsx` (`data-testid="move-label"`) is projected at the line's
+  end, raised 24 px, and reads `formatDistance`. Nothing of it enters `GameState`; a straight
+  move is an ordinary move command. (MOV §3, §4)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
   `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`,
-  `stand-swap-target:<id>`, `rotate-handle`,
-  `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7)
+  `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `move-line`,
+  `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
@@ -200,8 +222,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     §7a; MEA §5)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
   `getState`, `setGame`, `getCamera`, `setCamera`, `getSelection` (the tagged units-or-stands
-  selection), `getMeasurement`, `commandCount` and `lastCommandType`. (WS §4; SOT §8; MEA §7;
-  UAF §5)
+  selection), `getMeasurement`, `getMoveFeedback`, `commandCount` and `lastCommandType`. (WS §4; SOT §8;
+  MEA §7; UAF §5; MOV §5)
 
 ## Server (`packages/server`)
 
