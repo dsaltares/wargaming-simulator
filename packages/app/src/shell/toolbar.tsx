@@ -2,6 +2,7 @@ import type { Stand } from "@wargaming/core/model/game-state.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
+import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
@@ -35,6 +36,10 @@ type ToolbarProps = {
   onToggleTool: (tool: Tool) => void;
   /** The units distances are shown in. */
   units: UnitsStore;
+  /** Whether "Undo" and "Redo" are enabled. */
+  history: HistoryControls;
+  onUndo: () => void;
+  onRedo: () => void;
 };
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
@@ -43,7 +48,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 ];
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
-// req: unit.edit-menu
+// req: unit.edit-menu, history.controls
 /** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
@@ -59,6 +64,9 @@ export function Toolbar(props: ToolbarProps) {
     tool,
     onToggleTool,
     units,
+    history,
+    onUndo,
+    onRedo,
   } = props;
   const currentUnits = useUnits(units);
   return (
@@ -91,6 +99,12 @@ export function Toolbar(props: ToolbarProps) {
         </Button>
       ))}
       <div className="flex-1" />
+      <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
+        Undo
+      </Button>
+      <Button variant="ghost" size="sm" disabled={!history.canRedo} onClick={onRedo}>
+        Redo
+      </Button>
       <Button variant="ghost" size="sm" onClick={onResetView}>
         Reset view
       </Button>

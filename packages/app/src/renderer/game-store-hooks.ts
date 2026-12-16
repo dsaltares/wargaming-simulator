@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { canRedo as historyCanRedo, canUndo as historyCanUndo } from "@wargaming/core/history.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { useCallback, useSyncExternalStore } from "react";
@@ -38,4 +39,14 @@ export function useStand(store: GameStore, id: EntityId): Stand | undefined {
 export function useIsWarned(store: GameStore, id: EntityId): boolean {
   const select = useCallback(() => isStandWarned(store.getState(), id), [store, id]);
   return useSyncExternalStore(store.subscribe, select);
+}
+
+export type HistoryControls = { canUndo: boolean; canRedo: boolean };
+
+// req: history.controls
+/** Whether the game has a step to undo and one to redo. */
+export function useHistory(store: GameStore): HistoryControls {
+  const canUndo = useSyncExternalStore(store.subscribe, () => historyCanUndo(store.getHistory()));
+  const canRedo = useSyncExternalStore(store.subscribe, () => historyCanRedo(store.getHistory()));
+  return { canUndo, canRedo };
 }

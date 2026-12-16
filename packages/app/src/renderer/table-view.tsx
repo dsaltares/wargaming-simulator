@@ -2,11 +2,13 @@ import { Canvas, useThree } from "@react-three/fiber";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { FIELD_OF_VIEW } from "#/logic/camera.ts";
+import { isMac } from "#/logic/platform.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";
 import type { DragStore } from "./drag-store.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
+import { attachGameKeys, browserPlatform, type FileShortcuts } from "./game-keys-edge.ts";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { createHoverStore, type HoverStore } from "./hover-store.ts";
 import { attachMeasureInput } from "./measure-input-edge.ts";
@@ -61,14 +63,56 @@ type SceneProps = {
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
   moveLabelRef: RefObject<HTMLDivElement | null>;
+  keys: GameKeysContext;
 };
 
-type TableViewProps = Omit<SceneProps, "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef"> & {
-  units: UnitsStore;
+type GameKeysContext = {
+  /** The platform name, as the browser reports it: it picks Ctrl or Cmd for the game keys. */
+  platform: string;
+  /** The shell's current save and load actions. */
+  files: RefObject<FileShortcuts>;
 };
+
+type TableViewProps = Omit<
+  SceneProps,
+  "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef" | "keys"
+> &
+  FileShortcuts & {
+    units: UnitsStore;
+    /** The platform name; the browser's own when omitted. Tests pass one. */
+    platform?: string;
+  };
+
+type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "keys"> & {
+  /** Whether a drag or turn is in progress. */
+  busy: () => boolean;
+};
+
+// req: measure.exclusive, history.keys
+/** The keyboard edges; returns the function that removes them. */
+function attachKeys({ store, selection, measure, keys, busy }: KeysOptions) {
+  const enabled = () => measure.getMeasure().tool === null;
+  // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
+  // still in progress, and leaves the selection alone.
+  const removeStandKeys = attachStandKeys({ store, selection, busy, enabled });
+  // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
+  const removeMeasureKeys = attachMeasureKeys({ measure, busy });
+  const removeGameKeys = attachGameKeys({
+    store,
+    mac: isMac(keys.platform),
+    busy,
+    measureOn: () => !enabled(),
+    files: () => keys.files.current,
+  });
+  return () => {
+    removeGameKeys();
+    removeMeasureKeys();
+    removeStandKeys();
+  };
+}
 
 // req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
-// req: measure.ruler
+// req: measure.ruler, history.keys
 // The camera edge goes first, so the drag and the measure recast against this frame's pose.
 function useInputEdges({
   store,
@@ -77,6 +121,7 @@ function useInputEdges({
   measure,
   drag,
   hover,
+  keys,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);
@@ -93,18 +138,9 @@ function useInputEdges({
       invalidate,
     });
     let dragBusy = () => false;
+    const removeKeys = attachKeys({ store, selection, measure, keys, busy: () => dragBusy() });
     // req: measure.exclusive
     const enabled = () => measure.getMeasure().tool === null;
-    // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
-    // still in progress, and leaves the selection alone.
-    const removeStandKeys = attachStandKeys({
-      store,
-      selection,
-      busy: () => dragBusy(),
-      enabled,
-    });
-    // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
-    const removeMeasureKeys = attachMeasureKeys({ measure, busy: () => dragBusy() });
     const dragEdge = attachDragInput({
       canvas,
       camera,
@@ -131,12 +167,23 @@ function useInputEdges({
       measureEdge.dispose();
       unsubscribeMeasure();
       dragEdge.dispose();
-      removeMeasureKeys();
-      removeStandKeys();
+      removeKeys();
       cameraEdge.dispose();
       setEdges(NO_EDGES);
     };
-  }, [canvas, camera, scene, invalidate, store, cameraStore, selection, measure, drag, hover]);
+  }, [
+    canvas,
+    camera,
+    scene,
+    invalidate,
+    store,
+    cameraStore,
+    selection,
+    measure,
+    drag,
+    hover,
+    keys,
+  ]);
   return edges;
 }
 
@@ -191,8 +238,11 @@ function GameScene(props: SceneProps) {
 
 // req: table.render, measure.ruler, unit.label, drag.distance
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
-export function TableView({ units, ...props }: TableViewProps) {
+export function TableView({ units, platform, onSave, onLoad, ...props }: TableViewProps) {
   const labelRef = useRef<HTMLDivElement>(null);
+  const files = useRef<FileShortcuts>({});
+  files.current = { onSave, onLoad };
+  const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), files }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
   const [hover] = useState(createHoverStore);
@@ -208,6 +258,7 @@ export function TableView({ units, ...props }: TableViewProps) {
       >
         <GameScene
           {...props}
+          keys={keys}
           hover={hover}
           labelRef={labelRef}
           unitLabelRef={unitLabelRef}

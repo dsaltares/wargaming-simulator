@@ -1,4 +1,4 @@
-import type { CommandType } from "@wargaming/core/commands/command.ts";
+import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { LineLoop, Vector3 } from "three";
@@ -34,9 +34,13 @@ export type TestBridge = {
    * resolved ends and the drawn `measure-ring`'s vertices on the table; null with measure mode off.
    */
   getMeasurement(): BridgeMeasurement | null;
+  /** The game's commands, its current step and its saved step. */
+  getHistory(): BridgeHistory;
   /** What the drag in progress shows: its ghosts and move line; null when it shows none. */
   getMoveFeedback(): MoveFeedback | null;
 };
+
+export type BridgeHistory = { commands: Command[]; step: number; saved: number | null };
 
 /** The stores the bridge reads. */
 export type BridgeStores = {
@@ -84,6 +88,7 @@ export function installTestBridge({
     commandCount: () => count,
     lastCommandType: () => lastType,
     getMeasurement: () => bridgeMeasurement(measure, store),
+    getHistory: () => bridgeHistory(store),
     // req: drag.ghost, drag.distance
     getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
   };
@@ -94,6 +99,12 @@ export function installTestBridge({
       delete window.__wargaming;
     }
   };
+}
+
+// req: history.record
+function bridgeHistory(store: AppStore): BridgeHistory {
+  const { commands, step, saved } = store.getHistory();
+  return { commands: [...commands], step, saved };
 }
 
 // req: measure.mode, measure.ruler, measure.range
