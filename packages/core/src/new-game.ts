@@ -32,5 +32,6 @@ export function createNewGame({ newId = () => nanoid() }: NewGameOptions = {}): 
         standIds: [standId],
       },
     ],
+    rolls: [], // req: dice.state
   };
 }

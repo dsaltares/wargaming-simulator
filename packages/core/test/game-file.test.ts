@@ -16,7 +16,7 @@ import type { GameState } from "#/model/game-state.ts";
 import { NEW_GAME_STAND_ID as A, newGame, standAt, tableWith } from "./fixtures.ts";
 
 const EXAMPLE_FILE =
-  '{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}]},"commands":[{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}],"step":0}';
+  '{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]},"commands":[{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}],"step":0}';
 const UNKNOWN_STAND = "AAAAAAAAAAAAAAAAAAAAA";
 
 function move(x: number, y: number, standId = A): Command {
@@ -70,6 +70,15 @@ describe("file.format", () => {
 
   it("[file.format#step-range] accepts a step at the last command", () => {
     expect(decodeJson(GameFileSchema, exampleWith('"step":0', '"step":1')).ok).toBe(true);
+  });
+});
+
+describe("dice.state", () => {
+  it("[dice.state#legacy-file] loads a file saved before dice at step 0 of 1 command with no rolls", () => {
+    const { history, states } = replayedOf(readGameFile(exampleWith(',"rolls":[]', "")));
+    expect(history.step).toBe(0);
+    expect(history.commands).toHaveLength(1);
+    expect(states.map(({ rolls }) => rolls)).toEqual([[], []]);
   });
 });
 

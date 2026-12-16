@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BaseSchema, FacingSchema } from "./base.ts";
+import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
 import { PointSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
@@ -18,6 +19,7 @@ export const GameStateSchema = z
     table: TableSchema,
     stands: z.array(StandSchema),
     units: z.array(UnitSchema),
+    rolls: z.array(RollSchema).default([]), // req: dice.state
   })
   .superRefine(({ stands, units }, ctx) => {
     const issues = [
