@@ -96,12 +96,13 @@ describe("dragging a stand", () => {
     return getComputedStyle(canvasElement()).cursor;
   }
 
-  it("[drag.move#centre] dragging from the centre to (300, 0) applies one stand.move", async () => {
+  it("[drag.move#centre] dragging from the centre to (300, 0) applies one units.move", async () => {
     await grabAndMoveTo({ x: 300, y: 0 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(applied).toBe(1);
     expect(window.__wargaming?.commandCount()).toBe(1);
+    expect(window.__wargaming?.lastCommandType()).toBe("units.move");
     expectNear(stand().position, { x: 300, y: 0 });
     await expect.poll(drawn).toEqual(stand().position);
   });
@@ -124,6 +125,7 @@ describe("dragging a stand", () => {
 
     await expect.poll(() => applied).toBe(1);
     expectNear(stand().position, { x: 150, y: 50 });
+    expect(window.__wargaming?.lastCommandType()).toBe("units.move");
   });
 
   it("[drag.cursor#states] the cursor goes default, grab, grabbing, default", async () => {

@@ -40,6 +40,23 @@ Then open http://localhost:5173.
 | `yarn build` | Writes the production app to `packages/app/dist` |
 | `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 wargaming-simulator` | The production image at http://localhost:8080 |
 
+### Controls
+
+| Input | |
+|---|---|
+| Click a stand | Selects its unit; click empty table to clear |
+| Shift+click | Adds or removes a unit from the selection |
+| Alt+click, Alt+Shift+click | The same, for single stands |
+| Drag a stand | Moves the selected units as one group |
+| Alt+drag a stand | Moves single stands; stands held in close order don't move |
+| Drag the rotate handle | Turns the selected unit or stand; Shift snaps to 15° |
+| Q / E | Turns the selected unit or stand 15° left / right, 1° with Shift |
+| Delete or Backspace | Removes the selected units or stands |
+| Escape | Cancels a drag or turn, else clears the selection |
+
+Alt is Option on macOS. Some Linux window managers take Alt+drag to move windows: turn that
+off, or remap it to another key, to Alt+drag stands.
+
 Browser tests need Chromium, Firefox and WebKit. Install them once:
 
 ```sh

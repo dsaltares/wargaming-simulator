@@ -244,7 +244,8 @@ type Gestures = {
   enabled: () => boolean;
 };
 
-// req: drag.move, drag.empty-table, camera.orbit, select.click, select.toggle, rotate.drag
+// req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
+// req: rotate.drag
 // req: measure.exclusive
 /** A left press goes to the rotate handle first, then to the stands, then to the selection. */
 function press(canvas: HTMLCanvasElement, gestures: Gestures, event: PointerEvent) {
