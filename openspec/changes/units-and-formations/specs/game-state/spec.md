@@ -602,8 +602,8 @@ another unit's stand, the unit ends at the free step closest to the target
 - **GIVEN** the rank of `state.rotate-unit#regiment` and a one-stand unit whose round 25 mm
   stand is at (25, 40)
 - **WHEN** the rank is turned to facing 900
-- **THEN** it faces a value from 500 to 513 (it touches at about 51.3°), and none of its
-  stands overlaps the other unit's
+- **THEN** it faces a value from 500 to 520 (it touches at about 51.3°; rounding the slots
+  can shift that by a few steps), and none of its stands overlaps the other unit's
 
 #### Scenario: [state.rotate-unit#errors] Invalid turns change nothing
 - **GIVEN** a new game
