@@ -44,6 +44,11 @@ export async function openSession(): Promise<Session> {
 /** Opens the served app and waits until the 3D view has framed the table. */
 export async function openApp(page: Page): Promise<void> {
   await page.goto(inject("baseUrl"));
+  await tableFramed(page);
+}
+
+/** Waits until the 3D view has framed the table, after opening or reloading the app. */
+export async function tableFramed(page: Page): Promise<void> {
   await page.locator("canvas").waitFor();
   // The camera store starts at distance 1000 until the view measures itself and frames the table.
   await page.waitForFunction(() => {

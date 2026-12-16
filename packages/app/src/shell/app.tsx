@@ -27,6 +27,7 @@ import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
+import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
@@ -52,6 +53,10 @@ type AppProps = {
   platform?: string;
   /** Downloads and the clock; the browser's own when omitted. Tests pass fakes. */
   files?: GameFiles;
+  /** Where every change is autosaved; no autosave when omitted, as in browser tests. */
+  autosave?: AutosaveStorage;
+  /** Shown once on mount: why the autosaved game wasn't restored. */
+  restoreMessage?: string;
 };
 
 type WorkspaceProps = {
@@ -194,6 +199,22 @@ function Workspace(props: WorkspaceProps) {
   );
 }
 
+// req: autosave.write, autosave.restore
+function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): void {
+  useEffect(() => {
+    if (autosave === undefined) {
+      return;
+    }
+    return attachAutosave(store, autosave, (message) => toast(message));
+  }, [store, autosave]);
+  useEffect(() => {
+    if (restoreMessage !== undefined) {
+      // A fixed id keeps StrictMode's second effect run from showing it twice.
+      toast(restoreMessage, { id: restoreMessage });
+    }
+  }, [restoreMessage]);
+}
+
 // req: table.webgl-missing
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
@@ -207,6 +228,7 @@ export function App(props: AppProps) {
   useEffect(() => followGame(selection, store), [selection, store]);
   // req: measure.lifetime
   useEffect(() => store.subscribe(() => measure.dispatch({ type: "prune" })), [store, measure]);
+  useAutosave(store, props);
   useEffect(
     () => installTestBridge({ store, camera, selection, measure, drag }),
     [store, camera, selection, measure, drag],
