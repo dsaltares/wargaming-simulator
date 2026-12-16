@@ -70,3 +70,15 @@ export const RollSchema = z
     });
   });
 export type Roll = z.infer<typeof RollSchema>;
+
+// req: dice.reroll
+/** The positions of the roll's D6s below (`failed`) or at least (`successes`) its target. */
+export function rerollIndices(roll: Roll, which: RerollWhich): number[] {
+  const { target } = roll;
+  if (target === null) {
+    return [];
+  }
+  return roll.dice.flatMap((die, index) =>
+    die.kind === "d6" && die.face < target === (which === "failed") ? [index] : [],
+  );
+}

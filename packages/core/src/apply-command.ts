@@ -1,5 +1,7 @@
 import type { Command } from "./commands/command.ts";
 import type { CommandResult } from "./commands/command-result.ts";
+import * as diceReroll from "./commands/dice-reroll.ts";
+import * as diceRoll from "./commands/dice-roll.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
 import * as standsMove from "./commands/stands-move.ts";
@@ -48,5 +50,9 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unitFormation.apply(state, command.args);
     case "unit.swap":
       return unitSwap.apply(state, command.args);
+    case "dice.roll":
+      return diceRoll.apply(state, command.args);
+    case "dice.reroll":
+      return diceReroll.apply(state, command.args);
   }
 }

@@ -93,6 +93,8 @@ describe("command model", () => {
       | "unit.group"
       | "unit.formation"
       | "unit.swap"
+      | "dice.roll"
+      | "dice.reroll"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

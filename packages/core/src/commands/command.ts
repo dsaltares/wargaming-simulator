@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DiceRerollSchema } from "./dice-reroll.ts";
+import { DiceRollSchema } from "./dice-roll.ts";
 import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
@@ -29,6 +31,8 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitGroupSchema,
   UnitFormationSchema,
   UnitSwapSchema,
+  DiceRollSchema,
+  DiceRerollSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];
