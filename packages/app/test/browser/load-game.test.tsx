@@ -14,7 +14,7 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { frames, mountedCamera } from "./view-helpers.ts";
 
 const STAND = "V1StGXR8_Z5jdHi6B-myT";
-const EXAMPLE = `{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219},"stands":[{"id":"${STAND}","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["${STAND}"]}]},"commands":[{"type":"stand.move","args":{"standId":"${STAND}","to":{"x":300,"y":-200}}}],"step":0}`;
+const EXAMPLE = `{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219},"stands":[{"id":"${STAND}","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["${STAND}"]}],"rolls":[]},"commands":[{"type":"stand.move","args":{"standId":"${STAND}","to":{"x":300,"y":-200}}}],"step":0}`;
 const AWAY: CameraParams = { focus: { x: 300, y: -200 }, distance: 450, yaw: 130, pitch: 60 };
 
 const toolbarButton = (name: string) =>

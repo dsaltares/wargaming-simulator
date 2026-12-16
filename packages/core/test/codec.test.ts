@@ -5,7 +5,7 @@ import { GameStateSchema } from "#/model/game-state.ts";
 import { NEW_GAME_STAND_ID as FIXED_ID, newGame } from "./fixtures.ts";
 
 const DEFAULT_GAME_JSON =
-  '{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}]}';
+  '{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}';
 const SECOND_UNIT =
   '{"id":"BBBBBBBBBBBBBBBBBBBBB","name":"Unit 2","formation":{"type":"close-order","files":1},"standIds":[]}';
 
@@ -19,7 +19,7 @@ function defaultGameWith(from: string, to: string): string {
 
 /** The default-game JSON with a second unit appended to `units`. */
 function withSecondUnit(unit: string): string {
-  return DEFAULT_GAME_JSON.replace(/\]\}$/, `,${unit}]}`);
+  return DEFAULT_GAME_JSON.replace('}],"rolls"', `},${unit}],"rolls"`);
 }
 
 /** The error decoding the text as a game state gives, or undefined if it decodes. */
@@ -137,7 +137,7 @@ describe("units in the game state", () => {
   });
 
   it("rejects a state without units at units", () => {
-    const text = DEFAULT_GAME_JSON.replace(/,"units":.*\}$/, "}");
+    const text = DEFAULT_GAME_JSON.replace(/,"units":.*\}$/, ',"rolls":[]}');
     expect(decodeError(text)?.path).toBe("units");
   });
 
@@ -151,7 +151,7 @@ describe("units in the game state", () => {
   });
 
   it("[state.membership#orphan] rejects a stand in no unit at stands.0.id", () => {
-    const text = DEFAULT_GAME_JSON.replace(/"units":.*\}$/, '"units":[]}');
+    const text = DEFAULT_GAME_JSON.replace(/"units":.*\}$/, '"units":[],"rolls":[]}');
     expect(decodeError(text)).toEqual({
       code: "invalid-shape",
       path: "stands.0.id",
@@ -192,7 +192,7 @@ describe("units in the game state", () => {
 describe("bases", () => {
   it("[state.bases#shapes] decodes round and oval bases and encodes them back to the same text", () => {
     const text =
-      '{"table":{"width":1829,"depth":1219},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}],"units":[{"id":"UUUUUUUUUUUUUUUUUUUUU","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA","BBBBBBBBBBBBBBBBBBBBB"]}]}';
+      '{"table":{"width":1829,"depth":1219},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}],"units":[{"id":"UUUUUUUUUUUUUUUUUUUUU","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA","BBBBBBBBBBBBBBBBBBBBB"]}],"rolls":[]}';
 
     const decoded = decodeJson(GameStateSchema, text);
     if (!decoded.ok) {

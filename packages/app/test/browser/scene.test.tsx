@@ -168,7 +168,7 @@ describe("3D scene", () => {
   });
 
   it("setGame replaces the game state without counting a command", () => {
-    const game = { table: { width: 1000, depth: 800 }, stands: [], units: [] };
+    const game = { table: { width: 1000, depth: 800 }, stands: [], units: [], rolls: [] };
     window.__wargaming?.setGame(game);
     expect(window.__wargaming?.getState()).toBe(game);
     expect(store.getState()).toBe(game);
