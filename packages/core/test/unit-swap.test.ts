@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import type { Command } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
+import { laidOutInCloseOrder } from "#/model/formation.ts";
 import { GameStateSchema } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
 import {
@@ -96,6 +97,28 @@ describe("unit.swap", () => {
       { x: 0, y: 0 },
       { x: 50, y: 0 },
     ]);
+  });
+
+  it("fails with base-misfit when the swap flips the slot-size tie", () => {
+    const square = (size: number): Base => ({ shape: "rect", width: size, depth: size });
+    const ids = ["P", "Q", "R", "T"].map((letter) => letter.repeat(21)) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    const sizes = [40, 20, 20, 40];
+    const stands = laidOutInCloseOrder(
+      ids.map((id, i) => standAt(id, square(sizes[i] ?? 20), 0, 0)),
+      1,
+    );
+    const s0 = tableWithUnits({
+      unit: unitOf(MIXED_UNIT_ID, ids, { type: "close-order", files: 1 }),
+      stands,
+    });
+
+    expect(GameStateSchema.safeParse(s0).success).toBe(true);
+    expect(rejectedCode(s0, swap(MIXED_UNIT_ID, ids[0], ids[1]))).toBe("base-misfit");
   });
 
   it("fails with no-room when the re-packed block fits nowhere", () => {

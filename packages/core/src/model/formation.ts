@@ -242,22 +242,7 @@ export function relayFromSlot0(
   const centre = offsetFrom(origin, axes, first.across * after.slot.w, first.back * after.slot.d);
   const firstCentre = { x: roundMm(centre.x), y: roundMm(centre.y) };
   const slots = closeOrderLayout(firstCentre, facing, newOrder, files);
-  return newOrder.map((stand, i) => ({ ...stand, facing, position: slots[i] ?? firstCentre }));
-}
-
-// req: state.close-order
-/** The state with every stand of the close-order unit re-seated in its slot, from slot 0. */
-export function layoutCloseOrder(state: GameState, unit: Unit): GameState {
-  if (unit.formation.type !== "close-order") {
-    return state;
-  }
-  const seated = new Map(
-    laidOutInCloseOrder(unitStands(unit, state.stands), unit.formation.files).map((stand) => [
-      stand.id,
-      stand,
-    ]),
-  );
-  return { ...state, stands: state.stands.map((stand) => seated.get(stand.id) ?? stand) };
+  return newOrder.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
 }
 
 export type CloseOrderIssue =

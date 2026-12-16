@@ -5,6 +5,7 @@ import { type EntityId, EntityIdSchema } from "#/model/ids.ts";
 import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
 import type { Unit } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
+import { baseMisfit } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Swap two stands of a close-order unit. */
@@ -15,6 +16,7 @@ export const UnitSwapSchema = z.strictObject({
 export type UnitSwap = z.infer<typeof UnitSwapSchema>;
 
 // req: state.swap
+// req: state.slot-span
 // req: state.relayout
 // req: state.placement
 /**
@@ -29,11 +31,11 @@ export function apply(state: GameState, args: UnitSwap["args"]): CommandResult {
   if (unit.formation.type !== "close-order") {
     return commandError("not-close-order", "Only stands of a close-order unit can swap places");
   }
-  const invalid = invalidPair(unit, args.a, args.b);
+  const swapped = { ...unit, standIds: unit.standIds.map((id) => swappedId(id, args)) };
+  const invalid = invalidPair(unit, args.a, args.b) ?? baseMisfit(state, swapped);
   if (invalid !== undefined) {
     return invalid;
   }
-  const swapped = { ...unit, standIds: unit.standIds.map((id) => swappedId(id, args)) };
   const next = { ...state, units: state.units.map((other) => (other === unit ? swapped : other)) };
   const relaid = relayFromSlot0(
     unitStands(unit, state.stands),

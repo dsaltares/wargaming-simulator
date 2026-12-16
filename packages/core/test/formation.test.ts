@@ -6,7 +6,7 @@ import {
   closeOrderLayout,
   closeOrderMisfit,
   closeOrderUnitHolding,
-  layoutCloseOrder,
+  laidOutInCloseOrder,
   packBlocks,
   slotSize,
   slotSpan,
@@ -329,29 +329,23 @@ describe("unit centre and facing", () => {
   });
 });
 
-describe("layoutCloseOrder", () => {
+describe("laidOutInCloseOrder", () => {
   it("re-seats every stand from slot 0, at slot 0's facing", () => {
     const unit = unitOf(UNIT, [A, B, C], TWO_FILES);
-    const state = tableWithUnits({
-      unit,
-      stands: [stand(A, SQUARE, 100, 0, 900), stand(B, SQUARE, 0, 0), stand(C, SQUARE, 0, 300)],
-    });
+    const stands = [
+      stand(A, SQUARE, 100, 0, 900),
+      stand(B, SQUARE, 0, 0),
+      stand(C, SQUARE, 0, 300),
+    ];
 
-    const laidOut = layoutCloseOrder(state, unit);
+    const laidOut = laidOutInCloseOrder(stands, 2);
 
-    expect(laidOut.stands.map(({ position, facing }) => ({ ...position, facing }))).toEqual([
+    expect(laidOut.map(({ position, facing }) => ({ ...position, facing }))).toEqual([
       { x: 100, y: 0, facing: 900 },
       { x: 100, y: -25, facing: 900 },
       { x: 75, y: 0, facing: 900 },
     ]);
-    expect(checkCloseOrder(unit, laidOut.stands)).toBeUndefined();
-  });
-
-  it("leaves a skirmish unit as it is", () => {
-    const state = tableWith(stand(A, SQUARE, 0), stand(B, SQUARE, 100));
-    const [unit] = state.units;
-
-    expect(unit && layoutCloseOrder(state, unit)).toBe(state);
+    expect(checkCloseOrder(unit, laidOut)).toBeUndefined();
   });
 });
 
