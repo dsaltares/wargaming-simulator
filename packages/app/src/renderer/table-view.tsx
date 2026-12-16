@@ -5,6 +5,7 @@ import { FIELD_OF_VIEW } from "#/logic/camera.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";
+import type { DragStore } from "./drag-store.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { createHoverStore, type HoverStore } from "./hover-store.ts";
@@ -13,6 +14,7 @@ import { attachMeasureKeys } from "./measure-keys-edge.ts";
 import { attachMeasureLabel, MeasureLabel } from "./measure-label.tsx";
 import { MeasureMesh } from "./measure-mesh.tsx";
 import type { MeasureStore } from "./measure-store.ts";
+import { MoveFeedbackMesh } from "./move-feedback-mesh.tsx";
 import { RotateHandle } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
@@ -53,6 +55,7 @@ type SceneProps = {
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
+  drag: DragStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -70,6 +73,7 @@ function useInputEdges({
   camera: cameraStore,
   selection,
   measure,
+  drag,
   hover,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
@@ -106,6 +110,7 @@ function useInputEdges({
       store,
       selection,
       hover,
+      dragStore: drag,
       invalidate,
       enabled,
     });
@@ -129,7 +134,7 @@ function useInputEdges({
       cameraEdge.dispose();
       setEdges(NO_EDGES);
     };
-  }, [canvas, camera, scene, invalidate, store, cameraStore, selection, measure, hover]);
+  }, [canvas, camera, scene, invalidate, store, cameraStore, selection, measure, drag, hover]);
   return edges;
 }
 
@@ -153,9 +158,9 @@ function useLabelEdges({
   );
 }
 
-// req: table.render, rotate.handle, measure.ruler, unit.label
+// req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost
 function GameScene(props: SceneProps) {
-  const { store, selection, measure, hover } = props;
+  const { store, selection, measure, drag, hover } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
@@ -171,6 +176,7 @@ function GameScene(props: SceneProps) {
       ))}
       <RotateHandle />
       <MeasureMesh measure={measure} store={store} />
+      <MoveFeedbackMesh drag={drag} store={store} />
       <SceneAccess />
       <SceneBackground />
       <FrameLoop edges={edges} />

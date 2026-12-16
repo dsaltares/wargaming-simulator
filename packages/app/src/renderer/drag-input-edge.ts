@@ -5,12 +5,14 @@ import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
 import {
   type DragEvent,
+  type DragResult,
   type DragState,
   drawnPosition,
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
 import { type StandHit, unitHolding } from "#/logic/selection.ts";
+import type { DragStore } from "./drag-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
@@ -35,6 +37,8 @@ export type DragInputOptions = {
   store: GameStore;
   selection: SelectionStore;
   hover: HoverStore;
+  /** Where the drag state is published for the move feedback. */
+  dragStore: DragStore;
   invalidate: () => void;
   /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
   enabled: () => boolean;
@@ -156,9 +160,20 @@ function swapCandidate(picker: Picker, state: DragState, at: ScreenPoint): Entit
     : null;
 }
 
+// req: drag.ghost, drag.swap
+/** Publishes a drag step: the drag state, the swap target, and the selection change to apply. */
+function publish({ dragStore, hover, selection }: ControllerOptions, result: DragResult) {
+  const { state, select } = result;
+  dragStore.set(state);
+  hover.setSwapTarget(state.kind === "dragging" ? (state.swap?.targetId ?? null) : null);
+  if (select !== undefined) {
+    selection.dispatch(select);
+  }
+}
+
 // req: drag.move, drag.cursor, camera.edge-pan
 function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, selection, hover: hovered, invalidate, picker, enabled } = options;
+  const { canvas, scene, store, selection, invalidate, picker, enabled } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -179,11 +194,7 @@ function createDragController(options: ControllerOptions): DragController {
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
     state = result.state;
-    // req: drag.swap
-    hovered.setSwapTarget(state.kind === "dragging" ? (state.swap?.targetId ?? null) : null);
-    if (result.select !== undefined) {
-      selection.dispatch(result.select);
-    }
+    publish(options, result);
     return result;
   };
   // req: drag.clamp, drag.contact
@@ -415,6 +426,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       for (const remove of removers) {
         remove();
       }
+      options.dragStore.set(IDLE_DRAG);
     },
   };
 }

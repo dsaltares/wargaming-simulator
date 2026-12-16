@@ -4,8 +4,10 @@ import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { LineLoop, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
+import { type MoveFeedback, moveFeedback } from "#/logic/move-feedback.ts";
 import type { Selection } from "#/logic/selection.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
+import type { DragStore } from "#/renderer/drag-store.ts";
 import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
@@ -32,6 +34,17 @@ export type TestBridge = {
    * resolved ends and the drawn `measure-ring`'s vertices on the table; null with measure mode off.
    */
   getMeasurement(): BridgeMeasurement | null;
+  /** What the drag in progress shows: its ghosts and move line; null when it shows none. */
+  getMoveFeedback(): MoveFeedback | null;
+};
+
+/** The stores the bridge reads. */
+export type BridgeStores = {
+  store: AppStore;
+  camera: CameraStore;
+  selection: SelectionStore;
+  measure: MeasureStore;
+  drag: DragStore;
 };
 
 export type BridgeMeasurement = {
@@ -49,12 +62,13 @@ declare global {
 }
 
 /** Installs `window.__wargaming` for the stores; returns the function that removes it. */
-export function installTestBridge(
-  store: AppStore,
-  camera: CameraStore,
-  selection: SelectionStore,
-  measure: MeasureStore,
-): () => void {
+export function installTestBridge({
+  store,
+  camera,
+  selection,
+  measure,
+  drag,
+}: BridgeStores): () => void {
   let count = 0;
   let lastType: CommandType | null = null;
   const unsubscribe = store.onApplied((command) => {
@@ -70,6 +84,8 @@ export function installTestBridge(
     commandCount: () => count,
     lastCommandType: () => lastType,
     getMeasurement: () => bridgeMeasurement(measure, store),
+    // req: drag.ghost, drag.distance
+    getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
   };
   window.__wargaming = bridge;
   return () => {
