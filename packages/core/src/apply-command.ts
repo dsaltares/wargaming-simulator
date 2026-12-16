@@ -1,10 +1,10 @@
 import type { Command } from "./commands/command.ts";
 import type { CommandResult } from "./commands/command-result.ts";
-import * as standAdd from "./commands/stand-add.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
+import * as unitAdd from "./commands/unit-add.ts";
 import type { GameState } from "./model/game-state.ts";
 
 // req: state.commands
@@ -18,11 +18,11 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return standMove.apply(state, command.args);
     case "stand.rotate":
       return standRotate.apply(state, command.args);
-    case "stand.add":
-      return standAdd.apply(state, command.args);
     case "stands.move":
       return standsMove.apply(state, command.args);
     case "stands.remove":
       return standsRemove.apply(state, command.args);
+    case "unit.add":
+      return unitAdd.apply(state, command.args);
   }
 }

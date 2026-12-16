@@ -1,4 +1,5 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -14,7 +15,6 @@ export type TablePoint = { x: number; y: number };
 
 export const A = "stand-A-0000000000000";
 export const B = "stand-B-0000000000000";
-const TABLE = { width: 1829, depth: 1219 };
 export const CLOSE_VIEW: CameraParams = { focus: { x: 0, y: 0 }, distance: 500, yaw: 0, pitch: 0 };
 
 export function rect(id: string, x: number, y = 0) {
@@ -26,7 +26,7 @@ export function round(id: string, x: number, y = 0) {
 }
 
 export function gameWith(...stands: ReturnType<typeof rect | typeof round>[]): GameState {
-  return { table: TABLE, stands } as GameState;
+  return tableWith(...(stands as Stand[]));
 }
 
 export function bridge() {

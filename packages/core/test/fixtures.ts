@@ -1,0 +1,76 @@
+import type { CommandResult } from "#/commands/command-result.ts";
+import type { Base } from "#/model/base.ts";
+import type { GameState, Stand } from "#/model/game-state.ts";
+import type { EntityId } from "#/model/ids.ts";
+import type { Formation, Unit } from "#/model/unit.ts";
+import { createNewGame } from "#/new-game.ts";
+
+/** The IDs `state.model#example` gives a new game's stand and unit. */
+export const NEW_GAME_STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
+export const NEW_GAME_UNIT_ID = "U1nitXq8_Pw3rTz-k7Ld5";
+
+/** A new game with the IDs of `state.model#example`. */
+export function newGame(): GameState {
+  return createNewGame({ newId: idsFrom(NEW_GAME_STAND_ID, NEW_GAME_UNIT_ID) });
+}
+
+/** An ID generator handing out the given IDs in turn. */
+export function idsFrom(...ids: EntityId[]): () => EntityId {
+  let next = 0;
+  return () => {
+    const id = ids[next++];
+    if (id === undefined) {
+      throw new Error("ran out of IDs");
+    }
+    return id;
+  };
+}
+
+export function standAt(id: string, base: Base, x: number, y = 0, facing = 0): Stand {
+  return { id, base, position: { x, y }, facing };
+}
+
+// req: state.membership
+/** The skirmish formation a stand gets when a scenario names no unit. */
+export const LONE_SKIRMISH: Formation = { type: "skirmish", chain: 25, spread: 229 };
+
+/** A unit ID for test states: "U" and the index, padded to 21 characters. */
+export function unitId(index: number): EntityId {
+  return `U${String(index).padStart(20, "0")}`;
+}
+
+export function unitOf(
+  id: EntityId,
+  standIds: EntityId[],
+  formation: Formation = LONE_SKIRMISH,
+  name = "Unit",
+): Unit {
+  return { id, name, formation, standIds };
+}
+
+// req: state.membership
+/** A 6 × 4 ft table holding only the given stands, each alone in its own skirmish unit. */
+export function tableWith(...stands: Stand[]): GameState {
+  return {
+    table: { width: 1829, depth: 1219 },
+    stands,
+    units: stands.map((stand, index) => unitOf(unitId(index), [stand.id])),
+  };
+}
+
+/** A 6 × 4 ft table holding only the given units and their stands, in that order. */
+export function tableWithUnits(...units: { unit: Unit; stands: Stand[] }[]): GameState {
+  return {
+    table: { width: 1829, depth: 1219 },
+    stands: units.flatMap(({ stands }) => stands),
+    units: units.map(({ unit }) => unit),
+  };
+}
+
+/** The state a successful command produced; fails the test on an error. */
+export function okState(result: CommandResult): GameState {
+  if (!result.ok) {
+    throw new Error(`expected ok, got ${result.error.code}`);
+  }
+  return result.state;
+}

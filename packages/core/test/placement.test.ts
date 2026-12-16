@@ -6,7 +6,7 @@ import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import { moveGroup } from "#/model/placement.ts";
-import { okState, standAt as stand, tableWith as table } from "./states.ts";
+import { okState, standAt as stand, tableWith as table } from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";

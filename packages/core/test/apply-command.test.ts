@@ -2,27 +2,12 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
-import type { CommandResult } from "#/commands/command-result.ts";
 import { clampStandPosition, roundMm } from "#/model/clamp.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
-import { createNewGame } from "#/new-game.ts";
-
-const STAND_ID = "V1StGXR8_Z5jdHi6B-myT";
-
-function newGame(): GameState {
-  return createNewGame({ newId: () => STAND_ID });
-}
+import { newGame, okState, NEW_GAME_STAND_ID as STAND_ID, unitId, unitOf } from "./fixtures.ts";
 
 function move(x: number, y: number, standId = STAND_ID): Command {
   return { type: "stand.move", args: { standId, to: { x, y } } };
-}
-
-/** The state a successful command produced; fails the test on an error. */
-function okState(result: CommandResult): GameState {
-  if (!result.ok) {
-    throw new Error(`expected ok, got ${result.error.code}`);
-  }
-  return result.state;
 }
 
 function positionAfter(state: GameState, command: Command) {
@@ -48,7 +33,11 @@ describe("stand.move", () => {
 
   it("leaves other stands and the table shared and untouched", () => {
     const other = { ...newGame().stands[0], id: "BBBBBBBBBBBBBBBBBBBBB" } as GameState["stands"][0];
-    const s0: GameState = { ...newGame(), stands: [...newGame().stands, other] };
+    const s0: GameState = {
+      ...newGame(),
+      stands: [...newGame().stands, other],
+      units: [...newGame().units, unitOf(unitId(1), [other.id])],
+    };
 
     const s1 = okState(applyCommand(s0, move(10, 20)));
 

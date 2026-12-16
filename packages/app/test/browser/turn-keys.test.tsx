@@ -1,5 +1,6 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -99,10 +100,7 @@ describe("turning with Q and E", () => {
   });
 
   it("[rotate.keys#several] E with two stands selected applies no command", async () => {
-    await show({
-      table: { width: 1829, depth: 1219 },
-      stands: [rectStand(A, 0), rectStand(B, -200)],
-    } as GameState);
+    await show(tableWith(rectStand(A, 0) as Stand, rectStand(B, -200) as Stand));
     await click(A);
     await click(B, "Shift");
     expect(selection()).toEqual([A, B]);

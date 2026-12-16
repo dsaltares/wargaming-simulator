@@ -1,18 +1,18 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { turnForKey } from "#/logic/turn-keys.ts";
 
 /** A game with one 25 × 25 mm rect stand per `[id, facing]` pair. */
 function gameFacing(...facings: [string, number][]): GameState {
-  return {
-    table: { width: 1829, depth: 1219 },
-    stands: facings.map(([id, facing], i) => ({
+  return tableWith(
+    ...facings.map(([id, facing], i) => ({
       id,
-      base: { shape: "rect", width: 25, depth: 25 },
+      base: { shape: "rect", width: 25, depth: 25 } as const,
       position: { x: i * 100, y: 0 },
       facing,
     })),
-  } as GameState;
+  );
 }
 
 const facingAfter = (code: string, shift: boolean, facing: number) =>

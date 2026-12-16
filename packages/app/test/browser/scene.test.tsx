@@ -1,4 +1,5 @@
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { Box3, type Object3D, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -118,29 +119,13 @@ describe("3D scene", () => {
       oval: "oval-stand-0000000000",
       rect: "rect-stand-0000000000",
     };
-    window.__wargaming?.setGame({
-      table: { width: 1829, depth: 1219 },
-      stands: [
-        {
-          id: ids.round,
-          base: { shape: "round", diameter: 32 },
-          position: { x: 100, y: 0 },
-          facing: 0,
-        },
-        {
-          id: ids.oval,
-          base: { shape: "oval", width: 35, depth: 60 },
-          position: { x: -200, y: 0 },
-          facing: 900,
-        },
-        {
-          id: ids.rect,
-          base: { shape: "rect", width: 40, depth: 20 },
-          position: { x: 0, y: 300 },
-          facing: 900,
-        },
-      ],
-    });
+    window.__wargaming?.setGame(
+      tableWith(
+        standAt(ids.round, { shape: "round", diameter: 32 }, 100),
+        standAt(ids.oval, { shape: "oval", width: 35, depth: 60 }, -200, 0, 900),
+        standAt(ids.rect, { shape: "rect", width: 40, depth: 20 }, 0, 300, 900),
+      ),
+    );
     await nextFrame();
 
     const expected = {
@@ -183,7 +168,7 @@ describe("3D scene", () => {
   });
 
   it("setGame replaces the game state without counting a command", () => {
-    const game = { table: { width: 1000, depth: 800 }, stands: [] };
+    const game = { table: { width: 1000, depth: 800 }, stands: [], units: [] };
     window.__wargaming?.setGame(game);
     expect(window.__wargaming?.getState()).toBe(game);
     expect(store.getState()).toBe(game);

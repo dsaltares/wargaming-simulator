@@ -9,7 +9,9 @@ export type CommandErrorCode =
   | "duplicate-id"
   | "off-table"
   | "stand-overlap"
-  | "invalid-stand-list";
+  | "invalid-stand-list"
+  | "invalid-name"
+  | "invalid-formation";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

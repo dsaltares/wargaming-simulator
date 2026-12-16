@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Base } from "#/model/base.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import { findFreeSpot } from "#/model/placement.ts";
-import { standAt as stand, tableWith as table } from "./states.ts";
+import { standAt as stand, tableWith as table } from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };

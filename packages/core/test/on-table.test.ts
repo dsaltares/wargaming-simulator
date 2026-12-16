@@ -5,7 +5,7 @@ import type { Base } from "#/model/base.ts";
 import { onTableLimits } from "#/model/clamp.ts";
 import { footprint } from "#/model/footprint.ts";
 import type { GameState } from "#/model/game-state.ts";
-import { okState, standAt, tableWith } from "./states.ts";
+import { okState, standAt, tableWith } from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 

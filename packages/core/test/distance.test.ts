@@ -10,8 +10,8 @@ import {
 import { type Footprint, footprint } from "#/model/footprint.ts";
 import type { Stand } from "#/model/game-state.ts";
 import type { PlanePoint } from "#/model/geometry.ts";
+import { standAt as stand } from "./fixtures.ts";
 import { oval, randomBase, randomInt, round, seededRandom } from "./random-stands.ts";
-import { standAt as stand } from "./states.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";

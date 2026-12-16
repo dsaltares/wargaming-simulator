@@ -1,7 +1,9 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { idsFrom, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
   type DragEvent,
@@ -15,7 +17,7 @@ import { NOTHING_SELECTED, reduceSelection, type Selection } from "#/logic/selec
 const STAND_ID = "stand-1";
 
 function newGame(): GameState {
-  return createNewGame({ newId: () => STAND_ID });
+  return createNewGame({ newId: idsFrom(STAND_ID, "unit-1") });
 }
 
 type Run = { state: DragState; commands: Command[]; selection: Selection };
@@ -181,13 +183,15 @@ describe("drag", () => {
   it("ends the drag if the stand leaves the game", () => {
     const game = newGame();
     const dragging = run(game, press(0, 0)).state;
-    const empty = { ...game, stands: [] };
+    const empty = { ...game, stands: [], units: [] };
     const moved = reduceDrag(dragging, move(100, 0), empty, NOTHING_SELECTED);
 
     expect(moved).toEqual({ state: IDLE_DRAG });
   });
 });
 
+const ROUND_25: Base = { shape: "round", diameter: 25 };
+const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -196,15 +200,14 @@ type Placed = { id: string; x: number; round?: boolean };
 
 /** A game on the 6 × 4 ft table: 25 mm rect stands, or round ones 25 mm across, on y = 0. */
 function gameWith(...placed: Placed[]): GameState {
-  return {
-    table: { width: 1829, depth: 1219 },
-    stands: placed.map(({ id, x, round }) => ({
+  return tableWith(
+    ...placed.map(({ id, x, round }) => ({
       id,
-      base: round ? { shape: "round", diameter: 25 } : { shape: "rect", width: 25, depth: 25 },
+      base: round ? ROUND_25 : SQUARE_25,
       position: { x, y: 0 },
       facing: 0,
     })),
-  };
+  );
 }
 
 function grab(id: string, x: number, y: number, shift = false): DragEvent {

@@ -1,5 +1,6 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -23,10 +24,7 @@ function rectStand(id: string, x: number) {
 
 /** A game with 25 × 25 mm rect stands at the given x positions, on the 6 × 4 ft table. */
 function gameWith(stands: Record<string, number>): GameState {
-  return {
-    table: { width: 1829, depth: 1219 },
-    stands: Object.entries(stands).map(([id, x]) => rectStand(id, x)),
-  } as GameState;
+  return tableWith(...Object.entries(stands).map(([id, x]) => rectStand(id, x) as Stand));
 }
 
 function selection(): readonly string[] {

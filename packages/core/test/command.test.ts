@@ -36,7 +36,6 @@ describe("command model", () => {
 
   it.each([
     '{"type":"stand.rotate","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","facing":450}}',
-    '{"type":"stand.add","args":{"stand":{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":-50},"facing":900}}}',
     '{"type":"stands.move","args":{"standIds":["V1StGXR8_Z5jdHi6B-myT","Uakgb_J5m9g-0JDMbcJqL"],"by":{"x":10,"y":-5}}}',
     '{"type":"stands.remove","args":{"standIds":["Uakgb_J5m9g-0JDMbcJqL"]}}',
   ])("[state.command-model#new-types] decodes and encodes back %s", (text) => {
@@ -46,6 +45,23 @@ describe("command model", () => {
     }
 
     expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+
+  it("decodes and encodes back a unit.add command", () => {
+    const text =
+      '{"type":"unit.add","args":{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Spearmen","formation":{"type":"close-order","files":5},"standIds":["Uakgb_J5m9g-0JDMbcJqL"]},"stands":[{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":-50},"facing":900}]}}';
+    const decoded = decodeJson(CommandSchema, text);
+    if (!decoded.ok) {
+      throw new Error(`expected a command, got ${decoded.error.code}`);
+    }
+
+    expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+
+  it("no longer knows stand.add", () => {
+    const text =
+      '{"type":"stand.add","args":{"stand":{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"round","diameter":25},"position":{"x":0,"y":0},"facing":0}}}';
+    expect(decodeError(text)?.code).toBe("invalid-shape");
   });
 
   it("[state.command-model#rotate-args] rejects stand.rotate args without facing, at args.facing", () => {
@@ -64,7 +80,7 @@ describe("command model", () => {
 
   it("types commands from the schema", () => {
     expectTypeOf<CommandType>().toEqualTypeOf<
-      "stand.move" | "stand.rotate" | "stand.add" | "stands.move" | "stands.remove"
+      "stand.move" | "stand.rotate" | "stands.move" | "stands.remove" | "unit.add"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;
