@@ -17,6 +17,7 @@ type TestBridge = {
   getState(): GameState;
   getCamera(): CameraParams;
   commandCount(): number;
+  getHistory(): { step: number; saved: number | null };
 };
 
 declare global {

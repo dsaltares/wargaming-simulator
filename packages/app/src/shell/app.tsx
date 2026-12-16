@@ -32,7 +32,13 @@ import { DiscardDialog } from "./discard-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
-import { type GameActionStores, newGame, requestReplace, saveGame } from "./game-actions.ts";
+import {
+  type GameActionStores,
+  loadGame,
+  newGame,
+  requestReplace,
+  saveGame,
+} from "./game-actions.ts";
 import type { GameMenuProps } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { installTestBridge } from "./test-bridge.ts";
@@ -51,7 +57,7 @@ type AppProps = {
   measure?: MeasureStore;
   /** The platform name, as the browser reports it; the browser's own when omitted. */
   platform?: string;
-  /** Downloads and the clock; the browser's own when omitted. Tests pass fakes. */
+  /** Downloads, the file picker and the clock; the browser's own when omitted. Tests pass fakes. */
   files?: GameFiles;
   /** Where every change is autosaved; no autosave when omitted, as in browser tests. */
   autosave?: AutosaveStorage;
@@ -109,25 +115,30 @@ function useEditUnit(
 type GameMenuActions = {
   game: GameMenuProps;
   onSave: () => void;
+  onLoad: () => void;
   /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
   pending: (() => void) | null;
   onDiscard: () => void;
   onCancel: () => void;
 };
 
-// req: file.menu, file.save, file.new-game, file.unsaved
-/** What the "Game" menu and Ctrl+S do, and the discard dialog they may open. */
+// req: file.menu, file.save, file.load, file.new-game, file.unsaved
+/** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard dialog they may open. */
 function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuActions {
   const [pending, setPending] = useState<(() => void) | null>(null);
   const askDiscard = (action: () => void) => setPending(() => action);
   const onSave = () => saveGame(stores.store, files);
+  // After "Discard" the picker opens from the dialog's click handler: a user activation.
+  const onLoad = () =>
+    requestReplace(stores.store, () => void loadGame(stores, files, toast), askDiscard);
   return {
     game: {
       onNewGame: () => requestReplace(stores.store, () => newGame(stores), askDiscard),
       onSaveGame: onSave,
-      onLoadGame: () => {},
+      onLoadGame: onLoad,
     },
     onSave,
+    onLoad,
     pending,
     onDiscard: () => {
       setPending(null);
@@ -187,6 +198,7 @@ function Workspace(props: WorkspaceProps) {
           units={units}
           platform={platform}
           onSave={gameMenu.onSave}
+          onLoad={gameMenu.onLoad}
         />
       </main>
       <DiscardDialog

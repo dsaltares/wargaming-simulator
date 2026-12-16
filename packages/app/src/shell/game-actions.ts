@@ -1,4 +1,4 @@
-import { encodeGameFile } from "@wargaming/core/game-file.ts";
+import { encodeGameFile, type ReadError, readGameFile } from "@wargaming/core/game-file.ts";
 import type { GameStore, Replayed } from "@wargaming/core/game-store.ts";
 import { isUnsaved, startHistory } from "@wargaming/core/history.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
@@ -51,5 +51,36 @@ export function requestReplace(
     askDiscard(action);
   } else {
     action();
+  }
+}
+
+// req: file.load-errors
+export function loadErrorMessage(name: string, error: ReadError): string {
+  switch (error.code) {
+    case "not-a-game":
+      return `"${name}" isn't a saved game.`;
+    case "unsupported-version":
+      return `"${name}" was saved by an unsupported version.`;
+    case "damaged":
+      return `"${name}" is damaged: step ${error.step} can't be applied.`;
+  }
+}
+
+// req: file.load, file.load-errors
+/** Opens the picker and replaces the game with the file's; a bad file only shows `refuse`'s message. */
+export async function loadGame(
+  stores: GameActionStores,
+  files: GameFiles,
+  refuse: (message: string) => void,
+): Promise<void> {
+  const picked = await files.pick();
+  if (picked === null) {
+    return;
+  }
+  const read = readGameFile(picked.text);
+  if (read.ok) {
+    replaceGame(stores, read.replayed);
+  } else {
+    refuse(loadErrorMessage(picked.name, read.error));
   }
 }

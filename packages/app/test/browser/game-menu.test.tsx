@@ -30,6 +30,7 @@ describe("the Game menu", () => {
     downloads = [];
     const files: GameFiles = {
       download: (text, name) => downloads.push({ text, name }),
+      pick: () => Promise.resolve(null),
       now: () => now,
     };
     await render(<App store={store} selection={selection} platform="Windows" files={files} />);
