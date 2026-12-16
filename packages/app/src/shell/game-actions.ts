@@ -28,8 +28,13 @@ export function replaceGame(stores: GameActionStores, replayed: Replayed): void 
 
 // req: file.new-game
 /** A new game with an empty history at step 0, which is the saved step. */
+export function newGameReplayed(initial = createNewGame()): Replayed {
+  return { history: startHistory(initial), states: [initial] };
+}
+
+// req: file.new-game
 export function newGame(stores: GameActionStores, initial = createNewGame()): void {
-  replaceGame(stores, { history: startHistory(initial), states: [initial] });
+  replaceGame(stores, newGameReplayed(initial));
 }
 
 // req: file.save

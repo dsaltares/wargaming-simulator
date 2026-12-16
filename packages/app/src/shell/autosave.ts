@@ -1,8 +1,7 @@
 import { encodeAutosave, readAutosave } from "@wargaming/core/game-file.ts";
 import type { GameStore, Replayed } from "@wargaming/core/game-store.ts";
-import { startHistory } from "@wargaming/core/history.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
+import { newGameReplayed } from "./game-actions.ts";
 
 export const AUTOSAVE_KEY = "wargaming.game";
 export const STORAGE_FULL_MESSAGE = "The game couldn't be autosaved: browser storage is full.";
@@ -13,11 +12,6 @@ export const RESTORE_FAILED_MESSAGE =
 export type AutosaveStorage = Pick<Storage, "getItem" | "setItem">;
 
 export type Restored = { replayed: Replayed; message?: string };
-
-function newGameReplayed(): Replayed {
-  const initial = createNewGame();
-  return { history: startHistory(initial), states: [initial] };
-}
 
 // req: autosave.restore
 /** The autosaved game; a new game when there is none, with a message when it can't be read. */
