@@ -24,8 +24,11 @@ const UNKNOWN = "UnknownXXXXXXXXXXXXXX";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };
 const SKIRMISH: Formation = { type: "skirmish", chain: 25, spread: 229 };
 
-function setFormation(unitId: string, formation: Formation): Command {
-  return { type: "unit.formation", args: { unitId, formation } };
+function setFormation(unitId: string, formation: Formation, stagger?: number): Command {
+  return {
+    type: "unit.formation",
+    args: stagger === undefined ? { unitId, formation } : { unitId, formation, stagger },
+  };
 }
 
 function positions(state: GameState): [number, number][] {
@@ -77,6 +80,47 @@ describe("unit.formation", () => {
     expect(s1.stands.map(({ position, facing }) => [position.x, position.y, facing])).toEqual([
       [0, 0, 0],
       [25, 0, 0],
+    ]);
+  });
+
+  it("[state.set-formation#stagger] spreads the regiment out in rows of 3 and 4 about (25, -25)", () => {
+    const s1 = okState(
+      applyCommand(regimentOfSeven(), setFormation(REGIMENT_UNIT_ID, SKIRMISH, 3)),
+    );
+
+    expect(s1.stands.map(({ id }) => id)).toEqual(REGIMENT_STAND_IDS);
+    expect(positions(s1)).toEqual([
+      [-12, -7],
+      [25, -7],
+      [62, -7],
+      [-30, -39],
+      [7, -39],
+      [44, -39],
+      [81, -39],
+    ]);
+    expect(s1.stands.every(({ facing }) => facing === 0)).toBe(true);
+    expect(s1.units[0]?.formation).toEqual(SKIRMISH);
+  });
+
+  it("[state.set-formation#stagger-close-order] refuses stagger with close order", () => {
+    const s0 = regimentOfSeven();
+
+    expect(
+      rejectedCode(s0, setFormation(REGIMENT_UNIT_ID, { type: "close-order", files: 3 }, 3)),
+    ).toBe("invalid-formation");
+  });
+
+  it("staggers a skirmish unit about its centre at its first stand's facing", () => {
+    const s0 = tableWithUnits({
+      unit: unitOf(SKINKS, [A, B], SKIRMISH),
+      stands: [stand(A, SQUARE, 0, 0, 900), stand(B, SQUARE, 0, 40, 0)],
+    });
+
+    const s1 = okState(applyCommand(s0, setFormation(SKINKS, SKIRMISH, 2)));
+
+    expect(s1.stands.map(({ position, facing }) => [position.x, position.y, facing])).toEqual([
+      [0, 39, 900],
+      [0, 2, 900],
     ]);
   });
 

@@ -173,6 +173,8 @@ describe("unit command JSON", () => {
     '{"type":"unit.ungroup","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","units":[{"id":"BBBBBBBBBBBBBBBBBBBBB","name":"Skinks 1"}]}}',
     '{"type":"unit.rename","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","name":"Saurus"}}',
     '{"type":"unit.formation","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"close-order","files":4}}}',
+    '{"type":"unit.formation","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"skirmish","chain":25,"spread":229},"stagger":3}}',
+    '{"type":"unit.swap","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","a":"V1StGXR8_Z5jdHi6B-myT","b":"Uakgb_J5m9g-0JDMbcJqL"}}',
   ])("[state.unit-commands#json] decodes and encodes back %s", (text) => {
     const decoded = decodeJson(CommandSchema, text);
     if (!decoded.ok) {
@@ -180,5 +182,22 @@ describe("unit command JSON", () => {
     }
 
     expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+});
+
+describe("unit.formation stagger", () => {
+  const Staggered =
+    '{"type":"unit.formation","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"skirmish","chain":25,"spread":229},"stagger":3}}';
+
+  it.each(["0", "2.5"])("[state.stagger-arg#range] rejects stagger %s at args.stagger", (value) => {
+    const decoded = decodeJson(
+      CommandSchema,
+      Staggered.replace('"stagger":3', `"stagger":${value}`),
+    );
+
+    expect(decoded).toEqual({
+      ok: false,
+      error: { code: "invalid-shape", path: "args.stagger", message: expect.stringMatching(/./) },
+    });
   });
 });

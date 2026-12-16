@@ -13,8 +13,9 @@ import {
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { staggeredLayout } from "@wargaming/core/model/stagger.ts";
 import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
-import { add, scale, sub } from "@wargaming/core/model/vector.ts";
+import { sub } from "@wargaming/core/model/vector.ts";
 import { toTenths, toWholeMm, type Units } from "./units.ts";
 
 export type CustomShape = Base["shape"];
@@ -69,6 +70,7 @@ export const MAX_NAME_LENGTH = 40;
 const MAX_SIZE_MM = 300;
 const MAX_STANDS = 100;
 const DEFAULT_FILES = 5;
+const NEW_SKIRMISH_FILES = 3;
 const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
 const MIN_DISTANCE = 0.1;
 const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
@@ -379,7 +381,13 @@ function withoutUndefined(errors: UnitFormErrors): UnitFormErrors {
 export function newUnitLayout(unit: UnitSpec, centre: PlanePoint): Point[] {
   return unit.formation.type === "close-order"
     ? newCloseOrderLayout(unit, unit.formation.files, centre)
-    : skirmishLayout(unit, unit.formation.chain, centre);
+    : staggeredLayout(
+        Array.from({ length: unit.count }, () => ({ base: unit.base })),
+        NEW_SKIRMISH_FILES,
+        unit.formation.chain,
+        0,
+        centre,
+      );
 }
 
 // req: unit.add-place
@@ -403,40 +411,6 @@ function newCloseOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint):
   );
   const anchor = sub(centre, offset);
   return closeOrderLayout({ x: roundMm(anchor.x), y: roundMm(anchor.y) }, 0, members, files);
-}
-
-const SKIRMISH_ROWS = [3, 4] as const;
-
-// req: unit.skirmish-layout
-function skirmishLayout(unit: UnitSpec, chain: number, centre: PlanePoint): Point[] {
-  const { width, depth } = footprintSize(unit.base);
-  const gap = Math.floor(chain / 2);
-  const pitch = width + gap;
-  const rowPitch = Math.max(depth, Math.round(((depth + gap) * Math.sqrt(3)) / 2));
-  const centres = Array.from({ length: unit.count }, (_, i) => skirmishSlot(i, pitch, rowPitch));
-  const mean = scale(
-    centres.reduce((sum, point) => add(sum, point), { x: 0, y: 0 }),
-    1 / centres.length,
-  );
-  return centres.map((point) => {
-    const placed = add(centre, sub(point, mean));
-    return { x: roundMm(placed.x), y: roundMm(placed.y) };
-  });
-}
-
-/** The i-th stand's centre, relative to the front row's first stand: rows of 3 and 4 in turn. */
-function skirmishSlot(i: number, pitch: number, rowPitch: number): PlanePoint {
-  const perPair = SKIRMISH_ROWS[0] + SKIRMISH_ROWS[1];
-  const pair = Math.floor(i / perPair);
-  const inPair = i % perPair;
-  const row = 2 * pair + (inPair < SKIRMISH_ROWS[0] ? 0 : 1);
-  const file = inPair < SKIRMISH_ROWS[0] ? inPair : inPair - SKIRMISH_ROWS[0];
-  const shift = row % 2 === 0 ? 0 : -pitch / 2;
-  return { x: shift + file * pitch, y: -row * rowPitch };
-}
-
-function footprintSize(base: Base): { width: number; depth: number } {
-  return base.shape === "round" ? { width: base.diameter, depth: base.diameter } : base;
 }
 
 // req: unit.add-place
