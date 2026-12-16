@@ -5,6 +5,7 @@ import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
+import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
@@ -22,6 +23,8 @@ type ToolbarProps = {
   selectedStands: () => readonly Stand[];
   /** Groups the selected stands into the unit the "Group" dialog describes. */
   onGroup: (group: GroupSpec) => void;
+  /** The selected unit and what "Edit unit" does with it. */
+  editUnit: Omit<EditUnitMenuProps, "units">;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -40,6 +43,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 ];
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
+// req: unit.edit-menu
 /** The fixed 48 px bar across the top: stand and measure tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
@@ -49,6 +53,7 @@ export function Toolbar(props: ToolbarProps) {
     canGroup,
     selectedStands,
     onGroup,
+    editUnit,
     canDelete,
     onDelete,
     tool,
@@ -70,6 +75,7 @@ export function Toolbar(props: ToolbarProps) {
         units={currentUnits}
         onGroup={onGroup}
       />
+      <EditUnitMenu {...editUnit} units={currentUnits} />
       <Button variant="ghost" size="sm" disabled={!canDelete} onClick={onDelete}>
         Delete
       </Button>

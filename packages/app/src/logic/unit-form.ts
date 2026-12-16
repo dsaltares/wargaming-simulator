@@ -1,4 +1,5 @@
 import type { UnitAdd } from "@wargaming/core/commands/unit-add.ts";
+import type { UnitFormation } from "@wargaming/core/commands/unit-formation.ts";
 import type { UnitGroup } from "@wargaming/core/commands/unit-group.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
@@ -6,24 +7,26 @@ import { hasMixedBases, slotCentres, unitCentre } from "@wargaming/core/model/fo
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { Formation } from "@wargaming/core/model/unit.ts";
+import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
 import { add, scale, sub } from "@wargaming/core/model/vector.ts";
-import { toWholeMm, type Units } from "./units.ts";
+import { toTenths, toWholeMm, type Units } from "./units.ts";
 
 export type CustomShape = Base["shape"];
 export type FormationType = Formation["type"];
 
-/** The Name and Formation fields, as typed: all a form over existing stands has. */
+/** The Formation field with Files, Chain and Spread, as typed. */
 export type FormationFormFields = {
-  name: string;
   formation: FormationType;
   files: string;
   chain: string;
   spread: string;
 };
 
+/** The Name and Formation fields, as typed: all a form over existing stands has. */
+export type GroupFormFields = FormationFormFields & { name: string };
+
 /** A unit form's fields as typed. `base` is a preset's base, or "custom" for the sizes. */
-export type UnitFormFields = FormationFormFields & {
+export type UnitFormFields = GroupFormFields & {
   base: Base | "custom";
   shape: CustomShape;
   width: string;
@@ -45,13 +48,17 @@ export type GroupSpec = { name: string; formation: Formation };
 
 export type GroupFormResult = { errors: UnitFormErrors; group: GroupSpec | null };
 
+export type FormationFormResult = { errors: UnitFormErrors; formation: Formation | null };
+
+export type RenameFormResult = { errors: UnitFormErrors; name: string | null };
+
 export const NAME_ERROR = "Enter a name of 1 to 40 characters.";
 export const SIZE_ERROR = "Enter a whole number from 1 to 300.";
 export const STANDS_ERROR = "Enter a whole number from 1 to 100.";
 export const SPREAD_BELOW_CHAIN_ERROR = "Spread must be at least the chain distance.";
 export const MIXED_BASES_MESSAGE = "Close order needs every stand on the same base.";
 
-const MAX_NAME_LENGTH = 40;
+export const MAX_NAME_LENGTH = 40;
 const MAX_SIZE_MM = 300;
 const MAX_STANDS = 100;
 const DEFAULT_FILES = 5;
@@ -206,7 +213,7 @@ export function groupFormDefaults(
   name: string,
   stands: readonly Stand[],
   units: Units,
-): FormationFormFields {
+): GroupFormFields {
   return {
     name,
     formation: closeOrderAllowed(stands) ? "close-order" : "skirmish",
@@ -219,7 +226,7 @@ export function groupFormDefaults(
 // req: unit.mixed-bases
 /** The "Group" form's field errors, and the new unit's name and formation when there are none. */
 export function readGroupForm(
-  fields: FormationFormFields,
+  fields: GroupFormFields,
   stands: readonly Stand[],
   units: Units,
 ): GroupFormResult {
@@ -259,6 +266,56 @@ export function unitGroupArgs(
   return {
     unit: { id: unitId, name: group.name, formation: group.formation, standIds: [...standIds] },
   };
+}
+
+// req: unit.rename-dialog
+// req: unit.form-validation
+/** The "Rename unit" form's error, and the trimmed name when there is none. */
+export function readRenameForm(name: string): RenameFormResult {
+  const error = nameError(name);
+  return error === undefined
+    ? { errors: {}, name: name.trim() }
+    : { errors: { name: error }, name: null };
+}
+
+// req: unit.formation-dialog
+// req: unit.mixed-bases
+/** The "Formation" fields for a unit: its formation, with the defaults for the other type. */
+export function formationFormDefaults(
+  unit: Unit,
+  stands: readonly Stand[],
+  units: Units,
+): FormationFormFields {
+  const { formation } = unit;
+  if (formation.type === "skirmish") {
+    return {
+      formation: "skirmish",
+      files: String(Math.min(DEFAULT_FILES, stands.length)),
+      chain: String(toTenths(formation.chain, units)),
+      spread: String(toTenths(formation.spread, units)),
+    };
+  }
+  return { formation: "close-order", files: String(formation.files), ...DEFAULT_COHERENCY[units] };
+}
+
+// req: unit.formation-dialog
+// req: unit.form-validation
+// req: unit.mixed-bases
+/** The "Formation" form's field errors, and the formation when there are none. */
+export function readFormationForm(
+  fields: FormationFormFields,
+  stands: readonly Stand[],
+  units: Units,
+): FormationFormResult {
+  const errors = withoutUndefined(formationErrorsFor(fields, stands, units));
+  return Object.keys(errors).length > 0
+    ? { errors, formation: null }
+    : { errors, formation: formationOf(fields, units) };
+}
+
+// req: unit.formation-dialog
+export function unitFormationArgs(unitId: EntityId, formation: Formation): UnitFormation["args"] {
+  return { unitId, formation };
 }
 
 /** The whole number from 1 to `max` that `text` holds, if it holds one. */

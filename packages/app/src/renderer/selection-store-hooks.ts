@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useSyncExternalStore } from "react";
 import { isStandSelected, selectedStandIds } from "#/logic/selection.ts";
 import type { SelectionStore } from "./selection-store.ts";
@@ -32,6 +33,21 @@ export function useSelectedStandCount(selection: SelectionStore, game: GameStore
     () => selectedStandIds(selection.getSelection(), game.getState()).length,
     [selection, game],
   );
+  return useSyncExternalStore(subscribe, select);
+}
+
+// req: unit.edit-menu
+/** The selected unit when exactly one unit is selected, else null. */
+export function useSelectedUnit(selection: SelectionStore, game: GameStore): Unit | null {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(() => {
+    const { kind, ids } = selection.getSelection();
+    const [id] = ids;
+    if (kind !== "units" || ids.length !== 1) {
+      return null;
+    }
+    return game.getState().units.find((unit) => unit.id === id) ?? null;
+  }, [selection, game]);
   return useSyncExternalStore(subscribe, select);
 }
 

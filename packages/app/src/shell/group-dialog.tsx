@@ -12,7 +12,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import {
   closeOrderAllowed,
-  type FormationFormFields,
+  type GroupFormFields,
   type GroupSpec,
   groupFormDefaults,
   readGroupForm,
@@ -80,7 +80,7 @@ function GroupForm({
   units,
   onGroup,
 }: {
-  initial: () => FormationFormFields;
+  initial: () => GroupFormFields;
   stands: readonly Stand[];
   units: Units;
   onGroup: (group: GroupSpec) => void;
@@ -90,7 +90,7 @@ function GroupForm({
   const props = {
     fields,
     errors,
-    onChange: (changes: Partial<FormationFormFields>) => setFields({ ...fields, ...changes }),
+    onChange: (changes: Partial<GroupFormFields>) => setFields({ ...fields, ...changes }),
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
