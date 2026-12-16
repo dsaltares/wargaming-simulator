@@ -61,7 +61,12 @@ export type GroupSpec = { name: string; formation: Formation };
 
 export type GroupFormResult = { errors: UnitFormErrors; group: GroupSpec | null };
 
-export type FormationFormResult = { errors: UnitFormErrors; formation: Formation | null };
+/** The new formation, and the Files to stagger the stands in when it lays them out. */
+export type FormationFormResult = {
+  errors: UnitFormErrors;
+  formation: Formation | null;
+  stagger?: number;
+};
 
 export type RenameFormResult = { errors: UnitFormErrors; name: string | null };
 
@@ -357,23 +362,55 @@ export function formationFormDefaults(
 }
 
 // req: unit.formation-dialog
+/** Whether the "Formation" dialog lays the unit out in skirmish: only from close order. */
+export function laysOutSkirmish(unit: Unit): boolean {
+  return unit.formation.type === "close-order";
+}
+
+// req: unit.formation-dialog
+// req: unit.formation-fields
+/** The Files the "Formation" dialog resets to: the unit's files, or the close-order default. */
+export function formationFilesDefaults(
+  unit: Unit,
+  stands: readonly Stand[],
+): Readonly<Record<FormationType, string>> {
+  const files =
+    unit.formation.type === "close-order" ? String(unit.formation.files) : defaultFiles(stands);
+  return { "close-order": files, skirmish: files };
+}
+
+// req: unit.formation-dialog
 // req: unit.form-validation
 // req: unit.mixed-bases
-/** The "Formation" form's field errors, and the formation when there are none. */
+/**
+ * The "Formation" form's field errors, and the formation when there are none. With
+ * `layoutSkirmish`, Skirmish's Files (1 to the stand count) is the `stagger`.
+ */
 export function readFormationForm(
   fields: FormationFormFields,
   stands: readonly Stand[],
   units: Units,
+  layoutSkirmish = false,
 ): FormationFormResult {
-  const errors = withoutUndefined(formationErrorsFor(fields, stands, units));
-  return Object.keys(errors).length > 0
-    ? { errors, formation: null }
-    : { errors, formation: formationOf(fields, units) };
+  const staggers = layoutSkirmish && fields.formation === "skirmish";
+  const errors = withoutUndefined({
+    ...formationErrorsFor(fields, stands, units),
+    ...(staggers ? { files: filesErrorFor(fields.files, { min: 1, max: stands.length }) } : {}),
+  });
+  if (Object.keys(errors).length > 0) {
+    return { errors, formation: null };
+  }
+  const formation = formationOf(fields, units);
+  return staggers ? { errors, formation, stagger: Number(fields.files) } : { errors, formation };
 }
 
 // req: unit.formation-dialog
-export function unitFormationArgs(unitId: EntityId, formation: Formation): UnitFormation["args"] {
-  return { unitId, formation };
+export function unitFormationArgs(
+  unitId: EntityId,
+  formation: Formation,
+  stagger?: number,
+): UnitFormation["args"] {
+  return stagger === undefined ? { unitId, formation } : { unitId, formation, stagger };
 }
 
 /** The whole number from 1 to `max` that `text` holds, if it holds one. */

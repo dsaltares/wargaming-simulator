@@ -26,8 +26,12 @@ export function setFormation(
   store: GameStore,
   unitId: EntityId,
   formation: Formation,
+  stagger?: number,
 ): CommandResult {
-  return store.dispatch({ type: "unit.formation", args: unitFormationArgs(unitId, formation) });
+  return store.dispatch({
+    type: "unit.formation",
+    args: unitFormationArgs(unitId, formation, stagger),
+  });
 }
 
 // req: unit.ungroup-action

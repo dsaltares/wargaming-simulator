@@ -20,7 +20,8 @@ export type EditUnitMenuProps = {
   /** The units Chain and Spread are typed in. */
   units: Units;
   onRename: (unit: Unit, name: string) => void;
-  onFormation: (unit: Unit, formation: Formation) => void;
+  /** Called with the new formation, and `stagger` when it lays the stands out in skirmish. */
+  onFormation: (unit: Unit, formation: Formation, stagger?: number) => void;
   onUngroup: (unit: Unit) => void;
 };
 

@@ -76,8 +76,8 @@ function useEditUnit(
     unit: measureOn ? null : selected,
     standsOf: (unit) => standsOf(store, unit),
     onRename: (unit, name) => renameUnit(store, unit.id, name),
-    onFormation: (unit, formation) => {
-      const result = setFormation(store, unit.id, formation);
+    onFormation: (unit, formation, stagger) => {
+      const result = setFormation(store, unit.id, formation, stagger);
       if (!result.ok && result.error.code === "no-room") {
         toast(NO_ROOM_MESSAGE);
       }
