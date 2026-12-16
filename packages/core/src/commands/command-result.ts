@@ -19,7 +19,11 @@ export type CommandErrorCode =
   | "invalid-unit-list"
   | "no-room"
   | "stand-not-in-unit"
-  | "not-close-order";
+  | "not-close-order"
+  | "no-roll"
+  | "no-target"
+  | "nothing-to-reroll"
+  | "reroll-mismatch";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands
