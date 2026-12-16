@@ -19,7 +19,6 @@ export type GameStore = {
   /** Steps forward one command; false, and no notification, when at the last step. */
   redo(): boolean;
   getHistory(): History;
-  /** Makes the current step the saved step. */
   markSaved(): void;
   /** Replaces the whole game with a replayed history, shown at its step. */
   load(replayed: Replayed): void;
@@ -55,6 +54,7 @@ export function createGameStore(initial: GameState): GameStore {
   };
   // req: history.undo
   // req: history.redo
+  // req: state.commands
   const moveTo = (history: History) => {
     if (history === game.history) {
       return false;
