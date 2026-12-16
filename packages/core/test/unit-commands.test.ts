@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
-import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import {
@@ -12,6 +11,7 @@ import {
   okState,
   REGIMENT_UNIT_ID,
   regimentOfSeven,
+  rejectedCode,
   standAt as stand,
   tableWithUnits,
   unitOf,
@@ -36,15 +36,6 @@ function rename(unitId: string, name: string): Command {
 
 function ungroup(unitId: string, ...units: { id: string; name: string }[]): Command {
   return { type: "unit.ungroup", args: { unitId, units } };
-}
-
-/** Applies the command, expecting an error and the state left exactly as it was. */
-function rejectedCode(s0: GameState, command: Command) {
-  const copy = structuredClone(s0);
-  const result: CommandResult = applyCommand(s0, command);
-  expect(result).not.toHaveProperty("state");
-  expect(s0).toEqual(copy);
-  return result.ok ? undefined : result.error.code;
 }
 
 /** The unit of `state.ungroup#regiment`: "Spearmen", 2 files of `A` at (0, 0) and `B` at (25, 0). */

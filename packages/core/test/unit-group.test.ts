@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import type { Command } from "#/commands/command.ts";
-import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import type { Formation } from "#/model/unit.ts";
@@ -11,6 +10,7 @@ import {
   REGIMENT_STAND_IDS,
   REGIMENT_UNIT_ID,
   regimentOfSeven,
+  rejectedCode,
   standAt as stand,
   tableWith,
   unitOf,
@@ -40,15 +40,6 @@ function closeOrder(files: number): Formation {
 function at(state: GameState, id: string) {
   const found = state.stands.find((candidate) => candidate.id === id);
   return found === undefined ? undefined : [found.position.x, found.position.y, found.facing];
-}
-
-/** Applies the command, expecting an error and the state left exactly as it was. */
-function rejectedCode(s0: GameState, command: Command) {
-  const copy = structuredClone(s0);
-  const result: CommandResult = applyCommand(s0, command);
-  expect(result).not.toHaveProperty("state");
-  expect(s0).toEqual(copy);
-  return result.ok ? undefined : result.error.code;
 }
 
 describe("unit.group", () => {
