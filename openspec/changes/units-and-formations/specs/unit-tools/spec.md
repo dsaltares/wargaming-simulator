@@ -120,19 +120,21 @@ selected unit.
 - **WHEN** a unit of 1 "Square 25 mm" stand is added
 - **THEN** its stand is centred at (0, -25), touching the first stand
 
-### Requirement: [unit.skirmish-layout] A new skirmish unit is spaced out
-A new skirmish unit's stands SHALL be laid out like a close-order block with 5 files (or as
-many as there are stands, if fewer), with a gap of ⌊chain / 2⌋ mm between neighbouring bases
-across and front to back. Its centre is the centre of that layout, gaps included.
+### Requirement: [unit.skirmish-layout] A new skirmish unit is staggered
+A new skirmish unit's stands SHALL be laid out in staggered rows, front to back, of 3 and 4
+stands in turn (front row 3; a short last row fills from the left). In a row, centres are
+p = base width + ⌊chain / 2⌋ mm apart; a row of 4 starts p / 2 left of a row of 3. Rows are
+max(base depth, round((base depth + ⌊chain / 2⌋) · √3 / 2)) mm apart. The layout's centre is
+the mean of its centres, and each centre is rounded per axis with `Math.round`.
 
 #### Scenario: [unit.skirmish-layout#gaps] Skirmish stands with gaps
 - **GIVEN** a game with no stands and the camera's focus at (0, 0)
-- **WHEN** a unit of 7 "Round 25 mm" stands in skirmish with Chain 1 in and Spread 9 in is
+- **WHEN** a unit of 10 "Round 25 mm" stands in skirmish with Chain 1 in and Spread 9 in is
   added
 - **THEN** the unit's formation is `{ type: "skirmish", chain: 25, spread: 229 }`
-- **AND** its stands are 37 mm apart (25 mm plus a 12 mm gap): five in a front row at y = 19
-  (18.5 rounded up), at x = -74, -37, 0, 37 and 74, and two behind at y = -18, at x = -74 and
-  -37
+- **AND** its stands are in rows 32 mm apart, 37 mm apart in a row (25 mm plus a 12 mm gap):
+  three at y = 32, at x = -37, 0 and 37; four at y = 0, at x = -55, -18, 19 and 56 (the
+  halves rounded up); and three at y = -32, at x = -37, 0 and 37
 
 ### Requirement: [unit.no-room] No room for a unit
 When a unit cannot be placed (`state.placement` finds no free offset), adding, grouping or

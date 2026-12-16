@@ -140,7 +140,7 @@ when they change, so an unchanged unit costs nothing per frame.
   `shell/group-dialog.tsx`, `shell/edit-unit-menu.tsx`, `shell/rename-unit-dialog.tsx` and
   `shell/formation-dialog.tsx` are new.
 - Placement (`unit.add-place`): the app builds the layout with `slotCentres` (skirmish uses the
-  pitch base + ⌊chain/2⌋), offsets it to the focus, and calls the generalised `findFreeSpot`
+  staggered 3/4 rows of `unit.skirmish-layout`), offsets it to the focus, and calls the generalised `findFreeSpot`
   for the set. Then it dispatches `unit.add`.
 - `renderer/unit-label.tsx` (`data-testid="unit-label"`) is a DOM label projected each frame,
   like `measure-label.tsx`. A new `hover-store.ts` holds the hovered stand, fed by the drag
