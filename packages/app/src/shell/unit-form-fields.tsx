@@ -209,8 +209,7 @@ export function BaseFields({ props }: { props: FieldsProps }) {
 // req: unit.mixed-bases
 /**
  * Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`, and Files
- * too with `layoutSkirmish`. Without `closeOrder`, "Close order" is disabled and the form says
- * why. With `filesDefaults`, choosing a formation resets Files to its default.
+ * too with `layoutSkirmish`. Without `closeOrder`, "Close order" is disabled and the form says why.
  */
 export function FormationFields({
   props,
