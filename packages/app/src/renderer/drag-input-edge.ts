@@ -10,6 +10,7 @@ import {
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
+import type { StandHit } from "#/logic/selection.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
@@ -40,8 +41,11 @@ export type DragInputOptions = {
 // req: drag.cursor
 type Cursor = "default" | "grab" | "grabbing";
 
+/** The modifier keys held during a press. */
+type Modifiers = { shift: boolean; alt: boolean };
+
 type DragController = {
-  press(point: ScreenPoint, shift: boolean): boolean;
+  press(point: ScreenPoint, modifiers: Modifiers): boolean;
   move(point: ScreenPoint | null): void;
   release(): void;
   cancel(): void;
@@ -56,19 +60,34 @@ type ControllerOptions = Omit<DragInputOptions, "camera"> & {
 };
 
 type ClickWatcher = {
-  press(point: ScreenPoint, shift: boolean): void;
+  press(point: ScreenPoint, modifiers: Modifiers): void;
   move(point: ScreenPoint | null): void;
   release(): void;
   forget(): void;
 };
 
+// req: select.click
+/** The stand at a screen point and the unit holding it, or null over empty table. */
+function hitAt(picker: Picker, store: GameStore, point: ScreenPoint): StandHit | null {
+  const standId = picker.standAt(point);
+  const unit =
+    standId === null
+      ? undefined
+      : store.getState().units.find(({ standIds }) => standIds.includes(standId));
+  return standId === null || unit === undefined ? null : { standId, unitId: unit.id };
+}
+
 // req: select.click, select.toggle
 /** A left press and release without moving is a click: it goes to the selection. */
-function createClickWatcher(picker: Picker, selection: SelectionStore): ClickWatcher {
-  let pressed: { at: ScreenPoint; standId: EntityId | null; shift: boolean } | null = null;
+function createClickWatcher(
+  picker: Picker,
+  store: GameStore,
+  selection: SelectionStore,
+): ClickWatcher {
+  let pressed: ({ at: ScreenPoint; hit: StandHit | null } & Modifiers) | null = null;
   return {
-    press(point, shift) {
-      pressed = { at: point, standId: picker.standAt(point), shift };
+    press(point, modifiers) {
+      pressed = { at: point, hit: hitAt(picker, store, point), ...modifiers };
     },
     move(point) {
       if (point === null || (pressed !== null && !samePixel(point, pressed.at))) {
@@ -77,9 +96,9 @@ function createClickWatcher(picker: Picker, selection: SelectionStore): ClickWat
     },
     release() {
       if (pressed !== null) {
-        const { standId, shift } = pressed;
+        const { hit, shift, alt } = pressed;
         pressed = null;
-        selection.dispatch({ type: "click", standId, shift });
+        selection.dispatch({ type: "click", hit, shift, alt });
       }
     },
     forget() {
@@ -186,14 +205,14 @@ function createDragController(options: ControllerOptions): DragController {
     hover();
   };
   return {
-    press(point, shift) {
+    press(point, modifiers) {
       pointer = point;
       const standId = picker.standAt(point);
       const grabbed = standId === null ? null : picker.tableAt(point);
       if (standId === null || grabbed === null) {
         return false;
       }
-      reduce({ type: "press", standId, point: grabbed, shift });
+      reduce({ type: "press", standId, point: grabbed, ...modifiers });
       if (state.kind !== "dragging") {
         return false;
       }
@@ -238,13 +257,14 @@ function press(canvas: HTMLCanvasElement, gestures: Gestures, event: PointerEven
     return;
   }
   const point = pointIn(canvas, event);
+  const modifiers = { shift: event.shiftKey, alt: event.altKey };
   const turning = rotate.press(point);
   if (turning) {
     click.forget();
   } else {
-    click.press(point, event.shiftKey);
+    click.press(point, modifiers);
   }
-  if ((turning || drag.press(point, event.shiftKey)) && event.isTrusted) {
+  if ((turning || drag.press(point, modifiers)) && event.isTrusted) {
     // The release still arrives when it happens outside the view or the window.
     canvas.setPointerCapture(event.pointerId);
   }
@@ -267,6 +287,27 @@ function listenToKeys({ drag, rotate }: Gestures): Remove[] {
       rotate.shift(event.shiftKey);
     }),
     listenOnWindow("keyup", (event) => rotate.shift(event.shiftKey)),
+  ];
+}
+
+// req: select.click
+// Windows Firefox opens its menu bar when a lone Alt is released: not while Alt picks a stand.
+function listenToAltRelease(canvas: HTMLCanvasElement): Remove[] {
+  let over = false;
+  const enter = () => {
+    over = true;
+  };
+  return [
+    listen(canvas, "pointerenter", enter),
+    listen(canvas, "pointermove", enter),
+    listen(canvas, "pointerleave", () => {
+      over = false;
+    }),
+    listenOnWindow("keyup", (event) => {
+      if (over && event.key === "Alt") {
+        event.preventDefault();
+      }
+    }),
   ];
 }
 
@@ -315,12 +356,13 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       }
     },
   });
-  const click = createClickWatcher(picker, selection);
+  const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
   const gestures = { drag, rotate, click, enabled };
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [
     ...listenToDrag(canvas, gestures),
+    ...listenToAltRelease(canvas),
     listen(canvas, "pointerdown", invalidate),
     listen(canvas, "pointerup", invalidate),
     selection.subscribe(invalidate),

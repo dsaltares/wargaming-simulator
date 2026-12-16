@@ -38,7 +38,7 @@ export function addStandAtFocus({ store, camera, selection }: AddStandStores, ba
     args: { unit, stands: [{ id, base, position, facing: 0 }] },
   });
   if (result.ok) {
-    selection.dispatch({ type: "added", standId: id });
+    selection.dispatch({ type: "added", unitId: unit.id });
   }
   return result.ok;
 }

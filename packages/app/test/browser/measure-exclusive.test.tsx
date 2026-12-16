@@ -4,7 +4,14 @@ import { page, userEvent } from "vitest/browser";
 import type { CameraParams } from "#/logic/camera.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, drag, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import {
+  canvasElement,
+  drag,
+  frames,
+  mountedCamera,
+  pixelOf,
+  selectedStands,
+} from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -53,7 +60,7 @@ describe("measure mode pauses the stand tools", () => {
       coords: over({ x: 0, y: 0 }),
       keys: "[MouseLeft]",
     });
-    expect(bridge().getSelection()).toEqual([standId()]);
+    expect(selectedStands()).toEqual([standId()]);
   }
 
   beforeEach(async () => {
@@ -78,7 +85,7 @@ describe("measure mode pauses the stand tools", () => {
     expect(bridge().commandCount()).toBe(0);
     expect(bridge().getState().stands).toHaveLength(1);
     expect(bridge().getState().stands[0]?.facing).toBe(0);
-    expect(bridge().getSelection()).toEqual([standId()]);
+    expect(selectedStands()).toEqual([standId()]);
 
     await userEvent.keyboard("{KeyM}");
 
@@ -98,7 +105,7 @@ describe("measure mode pauses the stand tools", () => {
     ]);
     await frames(5);
 
-    expect(bridge().getSelection()).toEqual([]);
+    expect(selectedStands()).toEqual([]);
     expect(bridge().commandCount()).toBe(0);
     expect(standPosition()).toEqual({ x: 0, y: 0 });
   });

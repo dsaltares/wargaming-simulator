@@ -11,6 +11,7 @@ import {
   reduceRotate,
   showsHandle,
 } from "#/logic/rotate.ts";
+import { selectedStandIds } from "#/logic/selection.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { HIGHLIGHT_PREFIX, STAND_PREFIX } from "./stand-mesh.tsx";
@@ -70,7 +71,7 @@ function placeHandle(options: RotateControllerOptions, state: RotateState): void
   if (handle === undefined) {
     return;
   }
-  const ids = selection.getSelection();
+  const ids = selectedStandIds(selection.getSelection(), store.getState());
   const stand =
     enabled() && showsHandle(ids, dragging())
       ? store.getState().stands.find(({ id }) => id === ids[0])
@@ -126,8 +127,9 @@ export function createRotateController(options: RotateControllerOptions): Rotate
   };
   return {
     press(point) {
-      const standId = options.selection.getSelection()[0];
-      if (standId === undefined || !picker.handleAt(point)) {
+      const selected = selectedStandIds(options.selection.getSelection(), store.getState());
+      const [standId] = selected;
+      if (standId === undefined || selected.length !== 1 || !picker.handleAt(point)) {
         return false;
       }
       pointer = point;

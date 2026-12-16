@@ -9,7 +9,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
@@ -20,10 +20,6 @@ function rectStand(id: string, x: number) {
 
 function commandCount(): number {
   return window.__wargaming?.commandCount() ?? -1;
-}
-
-function selection(): readonly string[] {
-  return window.__wargaming?.getSelection() ?? [];
 }
 
 describe("turning with Q and E", () => {
@@ -63,7 +59,7 @@ describe("turning with Q and E", () => {
     await show(createNewGame());
     const id = store.getState().stands[0]?.id ?? "";
     await click(id);
-    expect(selection()).toEqual([id]);
+    expect(selectedStands()).toEqual([id]);
   }
 
   afterEach(async () => {
@@ -103,7 +99,7 @@ describe("turning with Q and E", () => {
     await show(tableWith(rectStand(A, 0) as Stand, rectStand(B, -200) as Stand));
     await click(A);
     await click(B, "Shift");
-    expect(selection()).toEqual([A, B]);
+    expect(selectedStands()).toEqual([A, B]);
 
     await userEvent.keyboard("{KeyE}");
 

@@ -145,7 +145,7 @@ type StandMeshProps = { store: GameStore; selection: SelectionStore; id: EntityI
  */
 export const StandMesh = memo(function StandView({ store, selection, id }: StandMeshProps) {
   const stand = useStand(store, id);
-  const selected = useIsSelected(selection, id);
+  const selected = useIsSelected(selection, store, id);
   if (stand === undefined) {
     return null;
   }

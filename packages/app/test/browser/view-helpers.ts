@@ -1,9 +1,16 @@
 import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
+import { selectedStandIds } from "#/logic/selection.ts";
 import { getViewCamera } from "#/renderer/scene-access.ts";
 
 export type ScreenPoint = { x: number; y: number };
+
+/** The stands the app's selection covers: those of the selected units, or the selected stands. */
+export function selectedStands(): string[] {
+  const bridge = window.__wargaming;
+  return bridge === undefined ? [] : selectedStandIds(bridge.getSelection(), bridge.getState());
+}
 
 export function frames(count: number): Promise<void> {
   return new Promise((resolve) => {

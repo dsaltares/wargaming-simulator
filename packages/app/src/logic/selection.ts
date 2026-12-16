@@ -1,70 +1,125 @@
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 
-/** The selected stands' IDs, in the order they were selected: view state, never game state. */
-export type Selection = readonly EntityId[];
+// req: select.click
+/** Selected units or selected stands, never both, in the order they were selected: view state. */
+export type Selection = {
+  readonly kind: "units" | "stands";
+  readonly ids: readonly EntityId[];
+};
+
+export type SelectionKind = Selection["kind"];
+
+/** A stand under the pointer, and the unit that holds it. */
+export type StandHit = { standId: EntityId; unitId: EntityId };
 
 export type SelectionEvent =
-  /** A left click without Ctrl: on a stand, or on empty table (`standId` null). */
-  | { type: "click"; standId: EntityId | null; shift: boolean }
+  /** A left click without Ctrl: on a stand, or on empty table (`hit` null). */
+  | { type: "click"; hit: StandHit | null; shift: boolean; alt: boolean }
   /** A left drag of a stand started: the stand joins the selection as `drag.move` says. */
-  | { type: "grabbed"; standId: EntityId; shift: boolean }
+  | { type: "grabbed"; hit: StandHit; shift: boolean; alt: boolean }
   | { type: "escape" }
-  | { type: "added"; standId: EntityId }
-  /** The game state changed: `stateIds` are the stands it still has. */
-  | { type: "pruned"; stateIds: readonly EntityId[] };
+  | { type: "added"; unitId: EntityId }
+  /** The game state changed: these are the units and stands it still has. */
+  | { type: "pruned"; unitIds: readonly EntityId[]; standIds: readonly EntityId[] };
 
-export const NOTHING_SELECTED: Selection = [];
+export const NOTHING_SELECTED: Selection = { kind: "units", ids: [] };
 
-/** The next selection; the same array when nothing changed. */
+/** The next selection; the same object when nothing changed. */
 export function reduceSelection(selection: Selection, event: SelectionEvent): Selection {
   switch (event.type) {
     case "click":
-      return event.shift
-        ? toggle(selection, event.standId)
-        : only(selection, event.standId ?? undefined);
+      return click(selection, event);
     case "grabbed":
-      return grab(selection, event.standId, event.shift);
+      return grab(selection, event);
     case "escape":
       // req: select.click
-      return only(selection, undefined);
+      return only(selection, "units", undefined);
     case "added":
-      return only(selection, event.standId);
+      return only(selection, "units", event.unitId);
     case "pruned":
-      return prune(selection, event.stateIds);
+      return prune(selection, event);
   }
 }
 
 // req: select.click
-function only(selection: Selection, standId: EntityId | undefined): Selection {
-  const next = standId === undefined ? NOTHING_SELECTED : [standId];
-  return sameIds(selection, next) ? selection : next;
-}
-
-// req: select.toggle
-function toggle(selection: Selection, standId: EntityId | null): Selection {
-  if (standId === null) {
-    return selection;
+/** The stands a selection covers: every stand of each selected unit, or the selected stands. */
+export function selectedStandIds(selection: Selection, state: GameState): EntityId[] {
+  if (selection.kind === "stands") {
+    return [...selection.ids];
   }
-  return selection.includes(standId)
-    ? selection.filter((id) => id !== standId)
-    : [...selection, standId];
-}
-
-// req: drag.move
-function grab(selection: Selection, standId: EntityId, shift: boolean): Selection {
-  if (selection.includes(standId)) {
-    return selection;
-  }
-  return shift ? [...selection, standId] : only(selection, standId);
+  return selection.ids.flatMap(
+    (unitId) => state.units.find(({ id }) => id === unitId)?.standIds ?? [],
+  );
 }
 
 // req: select.highlight
-function prune(selection: Selection, stateIds: readonly EntityId[]): Selection {
-  const kept = new Set(stateIds);
-  const next = selection.filter((id) => kept.has(id));
-  return next.length === selection.length ? selection : next;
+export function isStandSelected(
+  selection: Selection,
+  state: GameState,
+  standId: EntityId,
+): boolean {
+  if (selection.kind === "stands") {
+    return selection.ids.includes(standId);
+  }
+  return state.units.some(
+    ({ id, standIds }) => standIds.includes(standId) && selection.ids.includes(id),
+  );
 }
 
-function sameIds(a: Selection, b: Selection): boolean {
-  return a.length === b.length && a.every((id, index) => id === b[index]);
+/** The kind and ID a press on `hit` picks: the stand with Alt, else its unit. */
+function picked(hit: StandHit, alt: boolean): { kind: SelectionKind; id: EntityId } {
+  return alt ? { kind: "stands", id: hit.standId } : { kind: "units", id: hit.unitId };
+}
+
+// req: select.click, select.toggle
+function click(selection: Selection, event: Extract<SelectionEvent, { type: "click" }>) {
+  const { hit, shift, alt } = event;
+  if (hit === null) {
+    return shift ? selection : only(selection, "units", undefined);
+  }
+  const { kind, id } = picked(hit, alt);
+  return shift ? toggle(selection, kind, id) : only(selection, kind, id);
+}
+
+// req: select.click
+function only(selection: Selection, kind: SelectionKind, id: EntityId | undefined): Selection {
+  const next: Selection = { kind, ids: id === undefined ? [] : [id] };
+  return sameSelection(selection, next) ? selection : next;
+}
+
+// req: select.toggle
+function toggle(selection: Selection, kind: SelectionKind, id: EntityId): Selection {
+  if (selection.kind !== kind) {
+    return { kind, ids: [id] };
+  }
+  const ids = selection.ids.includes(id)
+    ? selection.ids.filter((selected) => selected !== id)
+    : [...selection.ids, id];
+  return { kind, ids };
+}
+
+// req: drag.move
+function grab(selection: Selection, event: Extract<SelectionEvent, { type: "grabbed" }>) {
+  const { kind, id } = picked(event.hit, event.alt);
+  if (selection.kind === kind && selection.ids.includes(id)) {
+    return selection;
+  }
+  return event.shift ? toggle(selection, kind, id) : only(selection, kind, id);
+}
+
+// req: select.highlight
+function prune(selection: Selection, event: Extract<SelectionEvent, { type: "pruned" }>) {
+  const kept = new Set(selection.kind === "units" ? event.unitIds : event.standIds);
+  const ids = selection.ids.filter((id) => kept.has(id));
+  return ids.length === selection.ids.length ? selection : { kind: selection.kind, ids };
+}
+
+function sameSelection(a: Selection, b: Selection): boolean {
+  if (a.ids.length === 0 && b.ids.length === 0) {
+    return true;
+  }
+  return (
+    a.kind === b.kind && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i])
+  );
 }

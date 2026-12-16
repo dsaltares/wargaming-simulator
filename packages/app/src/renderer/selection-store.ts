@@ -38,16 +38,22 @@ export function createSelectionStore(initial: Selection = NOTHING_SELECTED): Sel
 }
 
 // req: select.highlight
-/** Prunes stands that leave the game from the selection; returns the unsubscribe function. */
+/** Prunes units and stands that leave the game from the selection; returns the unsubscribe function. */
 export function followGame(selection: SelectionStore, game: GameStore): () => void {
-  const prune = () =>
-    selection.dispatch({ type: "pruned", stateIds: game.getState().stands.map(({ id }) => id) });
+  const prune = () => {
+    const { units, stands } = game.getState();
+    selection.dispatch({
+      type: "pruned",
+      unitIds: units.map(({ id }) => id),
+      standIds: stands.map(({ id }) => id),
+    });
+  };
   prune();
   return game.subscribe(prune);
 }
 
 // req: delete.selected
-/** Applies one `stands.remove` with every selected stand; pruning then empties the selection. */
+/** Applies one `units.remove` or `stands.remove` for the selection; pruning then empties it. */
 export function deleteSelected(selection: SelectionStore, game: GameStore): void {
   const command = removeSelected(selection.getSelection());
   if (command !== null) {

@@ -4,7 +4,6 @@ import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { rotateStand } from "@wargaming/core/model/placement.ts";
-import type { Selection } from "./selection.ts";
 
 // req: rotate.handle
 /** How far beyond the base's front the handle's centre lies, in mm. */
@@ -38,9 +37,9 @@ export type RotateResult = { state: RotateState; command?: Command };
 export const IDLE_ROTATE: RotateState = { kind: "idle" };
 
 // req: rotate.handle
-/** Whether the handle is drawn: exactly one stand selected and no drag in progress. */
-export function showsHandle(selection: Selection, dragging: boolean): boolean {
-  return selection.length === 1 && !dragging;
+/** Whether the handle is drawn: the selection covers exactly one stand and no drag is in progress. */
+export function showsHandle(selectedStands: readonly EntityId[], dragging: boolean): boolean {
+  return selectedStands.length === 1 && !dragging;
 }
 
 // req: rotate.handle
