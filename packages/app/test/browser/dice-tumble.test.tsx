@@ -155,8 +155,11 @@ describe("the dice tumble", () => {
     }
   });
 
-  it("starts no clock for commands other than rolls", () => {
+  it("any other store change puts tumbling dice at rest at once", () => {
     rollDice(store, d6s(1), null, 7);
+    step(animation, 100);
+    expect(atRest(animation, store, 0)).toBe(false);
+
     store.markSaved();
 
     expect(atRest(animation, store, 0)).toBe(true);

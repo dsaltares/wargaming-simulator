@@ -41,11 +41,7 @@ function throwOf(command: Command, store: AppStore): Throw | null {
 }
 
 // req: dice.tumble
-/**
- * Starts a clock for every die a `dice.roll` throws, and for the rerolled dice of a
- * `dice.reroll`; any other change to the game drops the clocks, so the dice rest at once.
- * `update(dt)` runs after the dice are posed, so a new tumble is first drawn at 0 ms.
- */
+/** `update(dt)` runs after the dice are posed, so a new tumble is first drawn at 0 ms. */
 export function attachDiceAnimation(options: DiceAnimationOptions): DiceAnimation {
   const { store, invalidate, prefersReducedMotion } = options;
   const clocks = new Map<number, number>();
