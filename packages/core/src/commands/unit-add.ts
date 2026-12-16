@@ -5,9 +5,9 @@ import { checkCloseOrder } from "#/model/formation.ts";
 import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
-import { FormationSchema, type Unit, UnitSchema } from "#/model/unit.ts";
+import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { firstDefined, nameError, repeatedId } from "./unit-checks.ts";
+import { firstDefined, formationError, nameError, repeatedId } from "./unit-checks.ts";
 
 // req: state.unit-commands
 /** Add a unit: the whole unit and its stands, as in the game state. */
@@ -55,15 +55,7 @@ function mismatchedStands(unit: Unit, stands: readonly Stand[]): CommandResult |
 // req: state.add-unit-errors
 // A command built in code skips the schema (state.integers), so apply checks every field.
 function invalidUnit(unit: Unit): CommandResult | undefined {
-  const name = nameError(unit.name);
-  if (name !== undefined) {
-    return name;
-  }
-  const formation = FormationSchema.safeParse(unit.formation);
-  if (!formation.success) {
-    return commandError("invalid-formation", z.prettifyError(formation.error));
-  }
-  return undefined;
+  return nameError(unit.name) ?? formationError(unit.formation);
 }
 
 // req: state.add-unit-errors

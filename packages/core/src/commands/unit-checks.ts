@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { hasMixedBases, unitStands } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
-import { UnitNameSchema } from "#/model/unit.ts";
+import { type Formation, FormationSchema, type Unit, UnitNameSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-errors
@@ -27,6 +28,23 @@ export function nameError(name: string): CommandResult | undefined {
         "invalid-name",
         `A name is 1 to 40 characters with no space at either end: ${z.prettifyError(parsed.error)}`,
       );
+}
+
+// req: state.unit-shape
+// A command built in code skips the schema (state.integers), so apply checks the formation.
+export function formationError(formation: Formation): CommandResult | undefined {
+  const parsed = FormationSchema.safeParse(formation);
+  return parsed.success
+    ? undefined
+    : commandError("invalid-formation", z.prettifyError(parsed.error));
+}
+
+// req: state.group-errors
+// req: state.set-formation
+export function mixedBases(state: GameState, unit: Unit): CommandResult | undefined {
+  return unit.formation.type === "close-order" && hasMixedBases(unitStands(unit, state.stands))
+    ? commandError("mixed-bases", "Every stand in close order must have the same base")
+    : undefined;
 }
 
 export function firstDefined<T, R>(
