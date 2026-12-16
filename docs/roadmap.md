@@ -55,17 +55,25 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Next: a solo sandbox
 
-Ordered so that a solo OPR game (single stands, a ruler, dice) is playable as early as
-possible, before game packs and regiment moves.
+The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves
+are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
+without them.
 
 - **Undo, redo, save and load.** Every change is a command in a log; the game saves to a file
   and loads from one. The log is what online play, replays and battle reports build on.
-- **Selecting and moving many units.** Left-drag on empty table draws a selection box;
-  Shift+click adds and removes units. Selected units move together, each keeping its offset
-  and following the same rules as a single move.
+- **Box select.** Left-drag on empty table draws a selection box. (Shift+click and moving
+  every selected unit as one group already exist.)
 - **Movement feedback.** While moving, a ghost marks where the unit started and an overlay
   shows the distance moved. Holding Shift while dragging keeps the move straight ahead along
   the unit's facing.
+- **Wheeling.** Wheel a unit from handles at its front corners, showing the distance the
+  outer corner travels.
+- **Block moves.** Wheel a block of several units as one.
+- **Pivot, reform and casualties.** Pivot and reform a regiment, and remove casualties
+  (stands or models).
+- **Contact snapping.** A moved unit snaps into contact front to front, side to side or back
+  to back with another, aligned edge to edge. Triumph! moves blocks of elements in contact;
+  it also helps charges and deployment.
 - **Dice.** Roll a pool of D6 from a dice tray and keep a roll log. Dice are 3D but use no
   physics: the result is drawn first, and a scripted tumble lands on it, so every player and
   every replay sees the same roll. A die is data (faces, labels, art), so packs can add their
@@ -78,17 +86,6 @@ possible, before game packs and regiment moves.
   with their distance from the table edge shown.
 
 ## Later
-
-**Regiment and block movement**
-- Wheeling a unit from handles at its front corners, showing the distance the outer corner
-  travels.
-- Wheeling a block of several units as one.
-- Pivot, reform, and removing casualties (stands or models).
-- Contact snapping: a moved unit snaps into contact front to front, side to side or back to
-  back with another, aligned edge to edge. Triumph! moves blocks of elements in contact; it
-  also helps charges and deployment.
-- Arcs and templates: a generic arc from a base edge may sit with measuring; game-specific
-  templates (blasts, breath weapons) come through packs.
 
 **Game packs**
 - The pack format: its data schema, loading and validating packs at runtime, and choosing a
@@ -136,6 +133,8 @@ possible, before game packs and regiment moves.
 - Rewatching a game command by command, or jumping turn by turn.
 
 **Line of sight**
+- Arcs and templates: a generic arc from a base edge may sit with measuring; game-specific
+  templates (blasts, breath weapons) come through packs.
 - Selecting a unit shows what it can see. The core offers line-of-sight models (an arc from
   the front edge, blocking by unit and terrain footprints, blocking by height), and each pack
   picks and tunes one.
