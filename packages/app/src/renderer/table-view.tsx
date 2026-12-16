@@ -8,7 +8,7 @@ import type { CameraStore } from "./camera-store.ts";
 import { attachDragInput } from "./drag-input-edge.ts";
 import type { DragStore } from "./drag-store.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
-import { attachGameKeys, browserPlatform, type FileShortcuts } from "./game-keys-edge.ts";
+import { attachGameKeys, browserPlatform, type ShellShortcuts } from "./game-keys-edge.ts";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { createHoverStore, type HoverStore } from "./hover-store.ts";
 import { attachMeasureInput } from "./measure-input-edge.ts";
@@ -71,15 +71,15 @@ type SceneProps = {
 type GameKeysContext = {
   /** The platform name, as the browser reports it: it picks Ctrl or Cmd for the game keys. */
   platform: string;
-  /** The shell's current save and load actions. */
-  files: RefObject<FileShortcuts>;
+  /** The shell's current save, load and select-all actions. */
+  actions: RefObject<ShellShortcuts>;
 };
 
 type TableViewProps = Omit<
   SceneProps,
   "hover" | "labelRef" | "unitLabelRef" | "moveLabelRef" | "selectionBoxRef" | "keys"
 > &
-  FileShortcuts & {
+  ShellShortcuts & {
     units: UnitsStore;
     /** The platform name; the browser's own when omitted. Tests pass one. */
     platform?: string;
@@ -90,7 +90,7 @@ type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "keys"> 
   busy: () => boolean;
 };
 
-// req: measure.exclusive, history.keys
+// req: measure.exclusive, history.keys, select.all-keys
 /** The keyboard edges; returns the function that removes them. */
 function attachKeys({ store, selection, measure, keys, busy }: KeysOptions) {
   const enabled = () => measure.getMeasure().tool === null;
@@ -104,7 +104,7 @@ function attachKeys({ store, selection, measure, keys, busy }: KeysOptions) {
     mac: isMac(keys.platform),
     busy,
     measureOn: () => !enabled(),
-    files: () => keys.files.current,
+    actions: () => keys.actions.current,
   });
   return () => {
     removeGameKeys();
@@ -243,11 +243,18 @@ function GameScene(props: SceneProps) {
 
 // req: table.render, measure.ruler, unit.label, drag.distance
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
-export function TableView({ units, platform, onSave, onLoad, ...props }: TableViewProps) {
+export function TableView({
+  units,
+  platform,
+  onSave,
+  onLoad,
+  onSelectAll,
+  ...props
+}: TableViewProps) {
   const labelRef = useRef<HTMLDivElement>(null);
-  const files = useRef<FileShortcuts>({});
-  files.current = { onSave, onLoad };
-  const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), files }));
+  const actions = useRef<ShellShortcuts>({});
+  actions.current = { onSave, onLoad, onSelectAll };
+  const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), actions }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
   const selectionBoxRef = useRef<HTMLDivElement>(null);

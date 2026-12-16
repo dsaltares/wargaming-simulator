@@ -42,6 +42,20 @@ describe("game shortcuts", () => {
     expect([cmd("s"), cmd("O")].map((k) => gameShortcut(k, true))).toEqual(["save", "load"]);
   });
 
+  it("[select.all-keys#windows] Ctrl+A selects all, upper or lower case; Shift or Cmd does not", () => {
+    expect(
+      [ctrl("a"), ctrl("A"), ctrl("A", true), cmd("a")].map((k) => gameShortcut(k, false)),
+    ).toEqual(["select-all", "select-all", null, null]);
+  });
+
+  it("[select.all-keys#mac] Cmd+A selects all on macOS; Ctrl+A does nothing", () => {
+    expect([cmd("a"), cmd("A"), ctrl("a")].map((k) => gameShortcut(k, true))).toEqual([
+      "select-all",
+      "select-all",
+      null,
+    ]);
+  });
+
   it("[history.keys#mac] macOS platforms are recognised, others are not", () => {
     expect(["macOS", "MacIntel", "Windows", "Win32", "Linux x86_64", ""].map(isMac)).toEqual([
       true,
