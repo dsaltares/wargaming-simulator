@@ -1,18 +1,22 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import { LineLoop, Vector3 } from "three";
+import { LineLoop, type Material, Mesh, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
+import type { DiePose } from "#/logic/dice-tray.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
 import { type MoveFeedback, moveFeedback } from "#/logic/move-feedback.ts";
 import type { Selection } from "#/logic/selection.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
+import { dieIndex } from "#/renderer/dice-poses.ts";
+import { DICE_GROUP_NAME } from "#/renderer/die-mesh.tsx";
 import type { DragStore } from "#/renderer/drag-store.ts";
 import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { getDrawnSelectionBox, type SelectionBoxCorners } from "#/renderer/selection-box.tsx";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
+import { quaternionFromThree, vec3FromThree } from "#/renderer/three-mapping.ts";
 import type { AppStore } from "./app-store.ts";
 
 /** Access for the production e2e test, installed in every build (design §4). */
@@ -41,7 +45,11 @@ export type TestBridge = {
   getMoveFeedback(): MoveFeedback | null;
   /** The selection box shown: its pressed corner and the pointer, in CSS px from the canvas. */
   getSelectionBox(): SelectionBoxCorners | null;
+  /** Each drawn `die:<i>`, in index order: its pose in core coordinates and its opacity. */
+  getDicePoses(): BridgeDiePose[];
 };
+
+export type BridgeDiePose = DiePose & { opacity: number };
 
 export type BridgeHistory = { commands: Command[]; step: number; saved: number | null };
 
@@ -96,6 +104,7 @@ export function installTestBridge({
     getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
     // req: select.box
     getSelectionBox: getDrawnSelectionBox,
+    getDicePoses: drawnDicePoses,
   };
   window.__wargaming = bridge;
   return () => {
@@ -136,4 +145,21 @@ function drawnRing(): PlanePoint[] | null {
     const world = ring.localToWorld(new Vector3().fromBufferAttribute(position, i));
     return { x: world.x, y: -world.z };
   });
+}
+
+// req: dice.tray, dice.tray-failed
+/** The drawn dice's poses, read back from the scene, and their materials' opacity. */
+function drawnDicePoses(): BridgeDiePose[] {
+  const dice = getScene()?.getObjectByName(DICE_GROUP_NAME)?.children ?? [];
+  return [...dice]
+    .sort((a, b) => dieIndex(a) - dieIndex(b))
+    .map((die) => ({
+      position: vec3FromThree(die.position),
+      rotation: quaternionFromThree(die.quaternion),
+      opacity: die instanceof Mesh ? opacityOf(die.material) : 1,
+    }));
+}
+
+function opacityOf(material: Material | Material[]): number {
+  return (Array.isArray(material) ? material[0] : material)?.opacity ?? 1;
 }

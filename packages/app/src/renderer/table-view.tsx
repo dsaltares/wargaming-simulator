@@ -5,6 +5,9 @@ import { FIELD_OF_VIEW } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
+import { attachDicePoses, restingPoses } from "./dice-poses.ts";
+import { DiceTrayMesh } from "./dice-tray-mesh.tsx";
+import { DiceMeshes } from "./die-mesh.tsx";
 import { attachDragInput } from "./drag-input-edge.ts";
 import type { DragStore } from "./drag-store.ts";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
@@ -215,19 +218,34 @@ function useLabelEdges({
   );
 }
 
-// req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost
+// req: dice.tray
+/** Poses the dice each frame, and asks for a frame whenever the game changes under them. */
+function useDiceEdges(store: GameStore): readonly FrameEdge[] {
+  const scene = useThree((state) => state.scene);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => store.subscribe(() => invalidate()), [store, invalidate]);
+  return useMemo(() => [attachDicePoses(scene, restingPoses(store))], [scene, store]);
+}
+
+// req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
 function GameScene(props: SceneProps) {
   const { store, selection, measure, drag, hover } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
   const labelEdges = useLabelEdges(props);
-  const edges = useMemo(() => [...inputEdges, ...labelEdges], [inputEdges, labelEdges]);
+  const diceEdges = useDiceEdges(store);
+  const edges = useMemo(
+    () => [...inputEdges, ...diceEdges, ...labelEdges],
+    [inputEdges, diceEdges, labelEdges],
+  );
   return (
     <>
       <ambientLight intensity={1.5} />
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
+      <DiceTrayMesh table={table} />
+      <DiceMeshes store={store} />
       {standIds.map((id) => (
         <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
       ))}
