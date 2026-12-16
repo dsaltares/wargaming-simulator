@@ -191,7 +191,8 @@ function createDragController(options: ControllerOptions): DragController {
     stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && pointer !== null && point !== null) {
-      reduce({ type: "move", point, hoverStandId: swapCandidate(picker, state, pointer) });
+      const hoverStandId = swapCandidate(picker, state, pointer);
+      reduce({ type: "move", point, shift: false, hoverStandId });
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }

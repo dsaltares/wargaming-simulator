@@ -5,7 +5,7 @@ import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
-import { moveGroup } from "#/model/placement.ts";
+import { moveGroup, straightOffset } from "#/model/placement.ts";
 import {
   okState,
   REGIMENT_STAND_IDS,
@@ -218,5 +218,46 @@ describe("moveGroup", () => {
     const s0 = table(stand(A, SQUARE, 0), stand(B, ROUND, 100, 100));
 
     expect(moveGroup(s0, [A], { x: 100, y: 100 })).toEqual({ x: 78, y: 78 });
+  });
+});
+
+describe("straightOffset", () => {
+  it("[drag.straight#turned] projects the target onto a turned facing", () => {
+    const s0 = table(stand(A, SQUARE, 0, 0, 450));
+
+    const by = straightOffset(s0, [A], { x: 100, y: 0 }, 450);
+
+    expect(by).toEqual({ x: 50, y: 50 });
+    expect(moveGroup(s0, [A], by)).toEqual({ x: 50, y: 50 });
+  });
+
+  it("[drag.straight#contact] stops short of a stand on the line", () => {
+    const s0 = table(stand(A, SQUARE, 0), stand(B, ROUND, 0, 100));
+
+    const by = straightOffset(s0, [A], { x: 20, y: 100 }, 0);
+
+    expect(by).toEqual({ x: 0, y: 100 });
+    expect(moveGroup(s0, [A], by)).toEqual({ x: 0, y: 75 });
+  });
+
+  it("stays on the line at the table edge rather than sliding along it", () => {
+    const s0 = table(stand(A, ROUND, 850, 0, 450));
+
+    const by = straightOffset(s0, [A], { x: 100, y: 100 }, 450);
+
+    expect(by).toEqual({ x: 52, y: 52 });
+    expect(moveGroup(s0, [A], by)).toEqual({ x: 52, y: 52 });
+  });
+
+  it("limits a backward move by the edge behind", () => {
+    const s0 = table(stand(A, SQUARE, 0, -580));
+
+    expect(straightOffset(s0, [A], { x: 30, y: -100 }, 0)).toEqual({ x: 0, y: -17 });
+  });
+
+  it("limits the group by its every stand", () => {
+    const s0 = table(stand(A, SQUARE, 0), stand(B, SQUARE, 800, 0));
+
+    expect(straightOffset(s0, [A, B], { x: 300, y: 5 }, 900)).toEqual({ x: 102, y: 0 });
   });
 });
