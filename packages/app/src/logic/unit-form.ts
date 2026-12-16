@@ -3,7 +3,7 @@ import type { UnitFormation } from "@wargaming/core/commands/unit-formation.ts";
 import type { UnitGroup } from "@wargaming/core/commands/unit-group.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
-import { hasMixedBases, slotCentres, unitCentre } from "@wargaming/core/model/formation.ts";
+import { closeOrderLayout, closeOrderMisfit, unitCentre } from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -203,7 +203,7 @@ function formationOf(fields: FormationFormFields, units: Units): Formation {
 // req: unit.mixed-bases
 /** Whether the stands can form up in close order: every one on the same base. */
 export function closeOrderAllowed(stands: readonly Stand[]): boolean {
-  return !hasMixedBases(stands);
+  return !closeOrderMisfit(stands);
 }
 
 // req: unit.group-dialog
@@ -347,19 +347,18 @@ function withoutUndefined(errors: UnitFormErrors): UnitFormErrors {
 /** The stand centres of a new unit facing 0, with the layout's centre on `centre`. */
 export function newUnitLayout(unit: UnitSpec, centre: PlanePoint): Point[] {
   return unit.formation.type === "close-order"
-    ? closeOrderLayout(unit, unit.formation.files, centre)
+    ? newCloseOrderLayout(unit, unit.formation.files, centre)
     : skirmishLayout(unit, unit.formation.chain, centre);
 }
 
 // req: unit.add-place
 // req: state.unit-centre
-function closeOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint): Point[] {
+function newCloseOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint): Point[] {
   const origin = { x: 0, y: 0 };
-  const slots = slotCentres(origin, 0, unit.base, files, unit.count);
-  const stands: Stand[] = slots.map((position, i) => ({
+  const members: Stand[] = Array.from({ length: unit.count }, (_, i) => ({
     id: String(i),
     base: unit.base,
-    position,
+    position: origin,
     facing: 0,
   }));
   const offset = unitCentre(
@@ -367,18 +366,12 @@ function closeOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint): Po
       id: "layout",
       name: unit.name,
       formation: unit.formation,
-      standIds: stands.map(({ id }) => id),
+      standIds: members.map(({ id }) => id),
     },
-    stands,
+    members,
   );
   const anchor = sub(centre, offset);
-  return slotCentres(
-    { x: roundMm(anchor.x), y: roundMm(anchor.y) },
-    0,
-    unit.base,
-    files,
-    unit.count,
-  );
+  return closeOrderLayout({ x: roundMm(anchor.x), y: roundMm(anchor.y) }, 0, members, files);
 }
 
 const SKIRMISH_ROWS = [3, 4] as const;

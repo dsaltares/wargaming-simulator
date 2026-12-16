@@ -7,14 +7,110 @@ import { cosF, sinF } from "./trig.ts";
 import type { Unit } from "./unit.ts";
 import { add, scale, type Vector } from "./vector.ts";
 
-type Slot = { w: number; d: number };
+export type Slot = { w: number; d: number };
+export type Span = { files: number; ranks: number };
 type Axes = { forward: Vector; right: Vector };
+/** A block's front-left slot and its centre's offset from slot 0's centre, in slots. */
+type Block = { slot: number; span: Span; across: number; back: number };
 
-// req: state.slot-centre
-function slotOf(base: Base): Slot {
+// req: state.slot-size
+function footprintOf(base: Base): Slot {
   return base.shape === "round"
     ? { w: base.diameter, d: base.diameter }
     : { w: base.width, d: base.depth };
+}
+
+// req: state.slot-size
+/** The most common footprint among the stands' bases; a tie goes to the first stand's. */
+export function slotSize(members: readonly { base: Base }[]): Slot {
+  const counts = new Map<string, { slot: Slot; count: number }>();
+  for (const { base } of members) {
+    const slot = footprintOf(base);
+    const key = `${slot.w}x${slot.d}`;
+    const entry = counts.get(key) ?? { slot, count: 0 };
+    counts.set(key, { slot, count: entry.count + 1 });
+  }
+  let best: { slot: Slot; count: number } | undefined;
+  for (const entry of counts.values()) {
+    if (best === undefined || entry.count > best.count) {
+      best = entry;
+    }
+  }
+  if (best === undefined) {
+    throw new Error("A unit with no stands has no slot size");
+  }
+  return best.slot;
+}
+
+// req: state.slot-span
+function slotsAlong(size: number, slot: number): number | undefined {
+  if (size <= slot) {
+    return 1;
+  }
+  return size % slot === 0 ? size / slot : undefined;
+}
+
+// req: state.slot-span
+/** The slots the base takes, files across and ranks deep; `undefined` if it doesn't fit. */
+export function slotSpan(base: Base, slot: Slot): Span | undefined {
+  const { w, d } = footprintOf(base);
+  const files = slotsAlong(w, slot.w);
+  const ranks = slotsAlong(d, slot.d);
+  return files === undefined || ranks === undefined ? undefined : { files, ranks };
+}
+
+// req: state.packing
+/** Each span's front-left slot: the first block, by slot number, within `files` and free. */
+export function packBlocks(spans: readonly Span[], files: number): number[] {
+  const taken = new Set<number>();
+  return spans.map((span) => {
+    const slot = firstFreeBlock(span, files, taken);
+    for (const index of blockSlots(slot, span, files)) {
+      taken.add(index);
+    }
+    return slot;
+  });
+}
+
+function firstFreeBlock(span: Span, files: number, taken: ReadonlySet<number>): number {
+  if (span.files > files) {
+    throw new Error(`A block ${span.files} files wide does not fit in ${files} files`);
+  }
+  for (let slot = 0; ; slot++) {
+    const fitsAcross = (slot % files) + span.files <= files;
+    if (fitsAcross && blockSlots(slot, span, files).every((index) => !taken.has(index))) {
+      return slot;
+    }
+  }
+}
+
+function blockSlots(slot: number, span: Span, files: number): number[] {
+  return Array.from({ length: span.files * span.ranks }, (_, k) => {
+    return slot + Math.floor(k / span.files) * files + (k % span.files);
+  });
+}
+
+// req: state.packing
+// req: state.slot-centre
+function packedBlocks(members: readonly Stand[], files: number): { slot: Slot; blocks: Block[] } {
+  const slot = slotSize(members);
+  const spans = members.map(({ base, id }) => {
+    const span = slotSpan(base, slot);
+    if (span === undefined) {
+      throw new Error(`Stand ${id}'s base does not fit a ${slot.w} × ${slot.d} mm slot`);
+    }
+    return span;
+  });
+  const blocks = packBlocks(spans, files).map((front, i): Block => {
+    const span = spans[i] ?? { files: 1, ranks: 1 };
+    return {
+      slot: front,
+      span,
+      across: (front % files) + (span.files - 1) / 2,
+      back: Math.floor(front / files) + (span.ranks - 1) / 2,
+    };
+  });
+  return { slot, blocks };
 }
 
 // req: state.slot-centre
@@ -29,20 +125,30 @@ function offsetFrom(anchor: PlanePoint, axes: Axes, across: number, back: number
   return add(add(anchor, scale(axes.right, across)), scale(axes.forward, -back));
 }
 
-// req: state.close-order
 // req: state.slot-centre
-/** The centres of slots 0 to count − 1, rounded to whole mm, with slot 0 at `anchor`. */
-export function slotCentres(
-  anchor: Point,
+/** P₀, slot 0's centre, unrounded: the first stand's centre less its block's offset. */
+function slotZero(firstCentre: PlanePoint, axes: Axes, slot: Slot, first: Block): PlanePoint {
+  return offsetFrom(firstCentre, axes, -first.across * slot.w, -first.back * slot.d);
+}
+
+// req: state.close-order
+// req: state.packing
+// req: state.slot-centre
+/** Every stand's centre, rounded to whole mm, with the first stand's centre at `firstCentre`. */
+export function closeOrderLayout(
+  firstCentre: Point,
   facing: number,
-  base: Base,
+  members: readonly Stand[],
   files: number,
-  count: number,
 ): Point[] {
-  const { w, d } = slotOf(base);
+  if (members.length === 0) {
+    return [];
+  }
+  const { slot, blocks } = packedBlocks(members, files);
   const axes = axesAt(facing);
-  return Array.from({ length: count }, (_, i) => {
-    const centre = offsetFrom(anchor, axes, (i % files) * w, Math.floor(i / files) * d);
+  const origin = slotZero(firstCentre, axes, slot, blocks[0] as Block);
+  return blocks.map(({ across, back }) => {
+    const centre = offsetFrom(origin, axes, across * slot.w, back * slot.d);
     return { x: roundMm(centre.x), y: roundMm(centre.y) };
   });
 }
@@ -74,16 +180,27 @@ export function unitCentre(unit: Unit, stands: readonly Stand[]): PlanePoint {
     });
     return scale(sum, 1 / members.length);
   }
-  const { w, d } = slotOf(first.base);
-  const files = Math.min(unit.formation.files, members.length);
-  const ranks = Math.ceil(members.length / unit.formation.files);
+  const { files } = unit.formation;
+  const { slot, blocks } = packedBlocks(members, files);
+  const axes = axesAt(first.facing);
+  const origin = slotZero(first.position, axes, slot, blocks[0] as Block);
+  const covered = coveredSpan(blocks, files);
   const centre = offsetFrom(
-    first.position,
-    axesAt(first.facing),
-    ((files - 1) * w) / 2,
-    ((ranks - 1) * d) / 2,
+    origin,
+    axes,
+    ((covered.files - 1) * slot.w) / 2,
+    ((covered.ranks - 1) * slot.d) / 2,
   );
   return { x: centre.x + 0, y: centre.y + 0 };
+}
+
+// req: state.unit-centre
+/** The files and ranks of the rectangle, from slot 0, that covers every block. */
+function coveredSpan(blocks: readonly Block[], files: number): Span {
+  return {
+    files: Math.max(...blocks.map(({ slot, span }) => (slot % files) + span.files)),
+    ranks: Math.max(...blocks.map(({ slot, span }) => Math.floor(slot / files) + span.ranks)),
+  };
 }
 
 // req: state.unit-centre
@@ -103,7 +220,7 @@ export function laidOutInCloseOrder(members: readonly Stand[], files: number): S
   if (first === undefined) {
     return [];
   }
-  const slots = slotCentres(first.position, first.facing, first.base, files, members.length);
+  const slots = closeOrderLayout(first.position, first.facing, members, files);
   return members.map((stand, i) => ({
     ...stand,
     facing: first.facing,
@@ -127,7 +244,7 @@ export function layoutCloseOrder(state: GameState, unit: Unit): GameState {
 }
 
 export type CloseOrderIssue =
-  | { code: "mixed-bases" }
+  | { code: "base-misfit" }
   | { code: "formation-mismatch"; standId: EntityId; field: "position" | "facing" };
 
 // req: state.close-order
@@ -140,16 +257,11 @@ export function checkCloseOrder(
   if (unit.formation.type !== "close-order" || first === undefined) {
     return undefined;
   }
-  if (hasMixedBases(members)) {
-    return { code: "mixed-bases" };
+  const { files } = unit.formation;
+  if (closeOrderMisfit(members, files)) {
+    return { code: "base-misfit" };
   }
-  const slots = slotCentres(
-    first.position,
-    first.facing,
-    first.base,
-    unit.formation.files,
-    members.length,
-  );
+  const slots = closeOrderLayout(first.position, first.facing, members, files);
   for (const [i, stand] of members.entries()) {
     if (stand.facing !== first.facing) {
       return { code: "formation-mismatch", standId: stand.id, field: "facing" };
@@ -162,16 +274,20 @@ export function checkCloseOrder(
   return undefined;
 }
 
-// req: state.close-order
-export function hasMixedBases(members: readonly Stand[]): boolean {
-  const [first] = members;
-  return first !== undefined && members.some(({ base }) => !sameBase(base, first.base));
-}
-
-function sameBase(a: Base, b: Base): boolean {
-  const slotA = slotOf(a);
-  const slotB = slotOf(b);
-  return a.shape === b.shape && slotA.w === slotB.w && slotA.d === slotB.d;
+// req: state.slot-span
+/**
+ * Whether a stand's base doesn't fit the unit's slots; with `files`, also whether a base takes
+ * more files than that.
+ */
+export function closeOrderMisfit(members: readonly Stand[], files?: number): boolean {
+  if (members.length === 0) {
+    return false;
+  }
+  const slot = slotSize(members);
+  return members.some(({ base }) => {
+    const span = slotSpan(base, slot);
+    return span === undefined || (files !== undefined && span.files > files);
+  });
 }
 
 // req: state.close-order

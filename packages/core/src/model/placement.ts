@@ -1,7 +1,7 @@
 import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
 import {
+  closeOrderLayout,
   laidOutInCloseOrder,
-  slotCentres,
   unitCentre,
   unitFacing,
   unitStands,
@@ -168,7 +168,7 @@ function turnedStands(
   }
   const facing = turnedFacing(first.facing, delta);
   const anchor = turnPoint(first.position, centre, delta);
-  const slots = slotCentres(anchor, facing, first.base, unit.formation.files, members.length);
+  const slots = closeOrderLayout(anchor, facing, members, unit.formation.files);
   return members.map((stand, i) => ({ ...stand, facing, position: slots[i] ?? anchor }));
 }
 

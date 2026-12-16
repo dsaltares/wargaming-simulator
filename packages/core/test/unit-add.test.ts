@@ -7,6 +7,7 @@ import { GameStateSchema, type Stand } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import type { Formation, Unit } from "#/model/unit.ts";
 import {
+  monsterUnit,
   NEW_GAME_STAND_ID,
   NEW_GAME_UNIT_ID,
   newGame,
@@ -148,17 +149,33 @@ describe("unit.add", () => {
     expect(s0.stands).toHaveLength(1);
   });
 
-  it("[state.add-unit-errors#codes] fails on name, formation, a used stand ID and mixed bases", () => {
+  it("[state.add-unit-errors#codes] fails on name, formation, a used stand ID and a misfit base", () => {
     const s0 = newGame();
-    const mixed = [stand(S1, { shape: "rect", width: 25, depth: 25 }, 300), stand(S2, SMALL, 325)];
+    const mixed = [
+      stand(S1, { shape: "rect", width: 25, depth: 25 }, 300),
+      stand(S2, { shape: "rect", width: 30, depth: 30 }, 328),
+    ];
 
     expect(rejectedCode(s0, loneUnit({ name: "" }))).toBe("invalid-name");
     expect(
       rejectedCode(s0, loneUnit({ formation: { type: "skirmish", chain: 50, spread: 40 } })),
     ).toBe("invalid-formation");
     expect(rejectedCode(s0, loneUnit({}, { id: NEW_GAME_STAND_ID }))).toBe("duplicate-id");
-    expect(rejectedCode(s0, add(unitOf(SPEARMEN, [S1, S2], TWO_FILES), mixed))).toBe("mixed-bases");
+    expect(rejectedCode(s0, add(unitOf(SPEARMEN, [S1, S2], TWO_FILES), mixed))).toBe("base-misfit");
     expect(s0.units).toHaveLength(1);
+  });
+
+  it("adds a close-order unit with a 40 mm stand among 20 mm stands, packed", () => {
+    const { units, ...monster } = monsterUnit();
+    const [unit] = units as [Unit];
+    const stands = monster.stands.map((s) => ({
+      ...s,
+      position: { ...s.position, x: s.position.x + 300 },
+    }));
+
+    const s1 = okState(applyCommand(newGame(), add(unit, stands)));
+
+    expect(s1.stands.slice(1)).toEqual(stands);
   });
 
   it("fails with formation-mismatch on a stand turned away from slot 0", () => {

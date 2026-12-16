@@ -12,7 +12,7 @@ export type CommandErrorCode =
   | "invalid-stand-list"
   | "invalid-name"
   | "invalid-formation"
-  | "mixed-bases"
+  | "base-misfit"
   | "formation-mismatch"
   | "stand-in-close-order"
   | "unit-not-found"

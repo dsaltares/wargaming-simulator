@@ -84,8 +84,9 @@ function closeOrderIssues(stands: readonly Stand[], units: readonly Unit[]): Iss
     if (issue === undefined) {
       return [];
     }
-    if (issue.code === "mixed-bases") {
-      return [{ path: ["units", i, "formation"], message: "Close order needs one base for all" }];
+    if (issue.code === "base-misfit") {
+      const message = "Close order needs bases that fill one slot or a whole block of slots";
+      return [{ path: ["units", i, "formation"], message }];
     }
     const { standId, field } = issue;
     const path = ["stands", indexById.get(standId) ?? 0, field];

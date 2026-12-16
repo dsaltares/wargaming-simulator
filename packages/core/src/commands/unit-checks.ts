@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasMixedBases, unitStands } from "#/model/formation.ts";
+import { closeOrderMisfit, unitStands } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
 import { type Formation, FormationSchema, type Unit, UnitNameSchema } from "#/model/unit.ts";
@@ -39,11 +39,15 @@ export function formationError(formation: Formation): CommandResult | undefined 
     : commandError("invalid-formation", z.prettifyError(parsed.error));
 }
 
+export const BASE_MISFIT_MESSAGE =
+  "Close order needs bases that fill one slot or a whole block of slots, within the files";
+
 // req: state.group-errors
 // req: state.set-formation
-export function mixedBases(state: GameState, unit: Unit): CommandResult | undefined {
-  return unit.formation.type === "close-order" && hasMixedBases(unitStands(unit, state.stands))
-    ? commandError("mixed-bases", "Every stand in close order must have the same base")
+export function baseMisfit(state: GameState, unit: Unit): CommandResult | undefined {
+  return unit.formation.type === "close-order" &&
+    closeOrderMisfit(unitStands(unit, state.stands), unit.formation.files)
+    ? commandError("base-misfit", BASE_MISFIT_MESSAGE)
     : undefined;
 }
 

@@ -124,12 +124,25 @@ describe("unit.group errors", () => {
     expect(rejectedCode(s0, group([A, B], closeOrder(1)))).toBe("no-room");
   });
 
-  it("[state.group-errors#codes] returns mixed-bases and stand-not-found, changing nothing", () => {
-    const s0 = tableWith(stand(A, SQUARE, 0), stand(B, SMALL_SQUARE, 100));
+  it("[state.group-errors#codes] returns base-misfit and stand-not-found, changing nothing", () => {
+    const s0 = tableWith(
+      stand(A, SQUARE, 0),
+      stand(B, { shape: "rect", width: 30, depth: 30 }, 100),
+    );
 
-    expect(rejectedCode(s0, group([A, B], closeOrder(2)))).toBe("mixed-bases");
+    expect(rejectedCode(s0, group([A, B], closeOrder(2)))).toBe("base-misfit");
     expect(rejectedCode(s0, group([A, UNKNOWN], LONE_SKIRMISH))).toBe("stand-not-found");
     expect(s0.units).toHaveLength(2);
+  });
+
+  it("[state.slot-span#too-wide] fails with base-misfit for a 40 mm base in 1 file", () => {
+    const s0 = tableWith(
+      stand(A, SMALL_SQUARE, 0),
+      stand(B, SMALL_SQUARE, 100),
+      stand(C, { shape: "rect", width: 40, depth: 40 }, 200),
+    );
+
+    expect(rejectedCode(s0, group([A, B, C], closeOrder(1)))).toBe("base-misfit");
   });
 
   it.each([
