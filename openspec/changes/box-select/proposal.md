@@ -61,6 +61,8 @@ None.
   Ctrl+A, and the requirements the box changes: `drag.empty-table`, `select.click`,
   `select.highlight` and `drag.cursor`.
 - `app-shell`: `shell.toolbar` gains the "Select" menu after "Game".
+- `camera`: `camera.model` keeps the yaw's direction up the screen at pitch 0°, where a
+  top-down view used to ignore the yaw, which `select.box-catch#screen` relies on.
 
 ## Impact
 

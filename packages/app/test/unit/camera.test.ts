@@ -58,6 +58,14 @@ describe("camera pose", () => {
     expect(Math.abs(pose.eye.z - 939.7)).toBeLessThanOrEqual(0.1);
     expect(pose.target).toEqual({ x: 100, y: 50, z: 0 });
   });
+
+  it("[camera.model#top-down] points the screen's up along the yaw when looking straight down", () => {
+    const pose = poseFromParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 90, pitch: 0 });
+
+    expect(pose.up.x).toBeCloseTo(1, 6);
+    expect(pose.up.y).toBeCloseTo(0, 6);
+    expect(pose.up.z).toBeCloseTo(0, 6);
+  });
 });
 
 describe("key panning", () => {

@@ -349,9 +349,10 @@ describe("what a box catches", () => {
   it("[select.box-catch#regiment] one caught stand selects its whole regiment", async () => {
     await show(regimentOfSeven());
 
-    await boxDrag({ x: 15, y: -15 }, { x: 35, y: -35 });
+    await boxDrag({ x: -20, y: -40 }, { x: 10, y: -70 });
 
     expect(bridge().getSelection()).toEqual({ kind: "units", ids: [REGIMENT_UNIT_ID] });
+    expect(bridge().commandCount()).toBe(0);
     await expect.poll(() => highlighted(...REGIMENT_STAND_IDS)).toEqual(REGIMENT_STAND_IDS);
   });
 
@@ -359,9 +360,10 @@ describe("what a box catches", () => {
     await show(regimentOfSeven());
     await clickStand(S1);
 
-    await boxDrag({ x: 60, y: -35 }, { x: 15, y: -15 }, "Alt");
+    await boxDrag({ x: 70, y: -20 }, { x: 20, y: -45 }, "Alt");
 
     expect(bridge().getSelection()).toEqual(stands(S5, S6));
+    expect(bridge().commandCount()).toBe(0);
   });
 
   it("[select.box-catch#empty] a box over nothing clears the selection", async () => {

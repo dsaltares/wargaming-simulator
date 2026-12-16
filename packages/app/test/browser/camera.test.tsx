@@ -76,6 +76,36 @@ describe("camera framing", () => {
   });
 });
 
+describe("camera model", () => {
+  it("[camera.model#top-down] a top-down view turned to yaw 90 has east up and north left", async () => {
+    const store = createAppStore(createNewGame());
+    const camera = createCameraStore();
+    await render(
+      <div style={{ width: 1280, height: 720 }}>
+        <TableView
+          store={store}
+          camera={camera}
+          selection={createSelectionStore()}
+          measure={createMeasureStore(store.getState)}
+          drag={createDragStore()}
+          units={createUnitsStore()}
+        />
+      </div>,
+    );
+    await mountedCamera();
+    camera.setParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 90, pitch: 0 });
+    await frames(2);
+    const view = await mountedCamera();
+
+    const east = pixelOf(view, { x: 100, y: 0 });
+    const north = pixelOf(view, { x: 0, y: 100 });
+    expect(Math.abs(east.x - 640)).toBeLessThanOrEqual(1);
+    expect(east.y).toBeLessThan(360);
+    expect(Math.abs(north.y - 360)).toBeLessThanOrEqual(1);
+    expect(north.x).toBeLessThan(640);
+  });
+});
+
 describe("camera input", () => {
   let store: AppStore;
   let camera: CameraStore;

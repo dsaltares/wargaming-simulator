@@ -143,6 +143,14 @@ MOV §2) and the DOM labels projected over the canvas (MEA §4). The parts this 
 - *Alternative:* select all through the drag edge or the stand keys. Rejected: those are
   paused in measure mode, and the human wants select-all to work there.
 
+### 8. The camera's up direction (`camera.model`)
+
+- `CameraPose` gains `up: Vec3`, the yaw's horizontal direction tilted towards the sky:
+  `(forward.x · cos pitch, forward.y · cos pitch, sin pitch)`, which is perpendicular to the
+  view. `applyPose` sets `camera.up` from it before `lookAt`. Three's default up `(0, 1, 0)`
+  is parallel to the view at pitch 0°, so `lookAt` dropped the yaw there; for any other pitch
+  the new up gives the same view as before.
+
 ### Testing by scenario
 
 | Scenarios | Layer |
