@@ -5,6 +5,9 @@ import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 
 // req: rotate.handle
 export const ROTATE_HANDLE_NAME = "rotate-handle";
+// req: wheel.handles
+/** The wheel handles, named by the rear corner they sit behind: left, then right. */
+export const WHEEL_HANDLE_NAMES = ["wheel-handle:left", "wheel-handle:right"] as const;
 // req: terrain-turn.handle
 export const TERRAIN_ROTATE_HANDLE_NAME = "terrain-rotate-handle";
 /** How high above the table the handle's centre is, in mm. */

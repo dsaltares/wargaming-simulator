@@ -78,7 +78,7 @@ export function pieceTurns({ scene, terrain, dragging }: PieceTurnsOptions) {
     end: (state, how, game) => reducePieceTurn(state, { type: how }, game),
     handle(state, game) {
       const turned = piece(game);
-      return turned === null ? null : pieceHandlePose(state, turned);
+      return turned === null ? [] : [pieceHandlePose(state, turned)];
     },
     draw(state, game) {
       const turned =

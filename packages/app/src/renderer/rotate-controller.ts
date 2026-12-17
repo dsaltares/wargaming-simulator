@@ -45,8 +45,8 @@ export type TurnSubject<S extends TurnKind> = {
   move(state: S, point: PlanePoint, shift: boolean, game: GameState): S;
   /** Ends the turn; a release that turned the target gives the command to dispatch. */
   end(state: S, how: "release" | "cancel", game: GameState): { state: S; command?: Command };
-  /** Where the handle is drawn for the current target, or null while it is hidden. */
-  handle(state: S, game: GameState): HandlePose | null;
+  /** Where each handle is drawn for the current target, in `handleNames` order; none while hidden. */
+  handle(state: S, game: GameState): readonly HandlePose[];
   /** Draws the target as `state` turns it, or as the game has it when idle; whether it changed. */
   draw(state: S, game: GameState): boolean;
   /** Draws the target of `turning` back as the game has it: after a cancel or a failed command. */
@@ -58,8 +58,8 @@ export type RotateControllerOptions<S extends TurnKind> = {
   store: GameStore;
   invalidate: () => void;
   subject: TurnSubject<S>;
-  /** The handle's object name in the scene. */
-  handleName: string;
+  /** The handles' object names in the scene. */
+  handleNames: readonly string[];
   picker: {
     handleAt(point: ScreenPoint, name: string): boolean;
     tableAt(point: ScreenPoint): TablePoint | null;
@@ -112,7 +112,8 @@ export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState>
     end: (state, how, game) => reduceRotate(state, { type: how }, game),
     handle(state, game) {
       const turned = target(game);
-      return showsHandle(turned, dragging()) ? handlePose(state, turned, game) : null;
+      const pose = showsHandle(turned, dragging()) ? handlePose(state, turned, game) : null;
+      return pose === null ? [] : [pose];
     },
     draw: (state, game) =>
       state.kind === "turning" && drawStands(scene, game.terrain, state.stands),
@@ -125,18 +126,21 @@ export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState>
 }
 
 // req: rotate.handle, terrain-turn.handle
-/** Shows the handle for the turn target, ahead of its drawn facing. */
-function placeHandle<S extends TurnKind>(options: RotateControllerOptions<S>, state: S): void {
-  const handle = options.scene.getObjectByName(options.handleName);
-  if (handle === undefined) {
-    return;
-  }
-  const pose = options.subject.handle(state, options.store.getState());
-  handle.visible = pose !== null;
-  if (pose !== null) {
-    handle.position.set(...toThree(pose.centre, HANDLE_HEIGHT));
-    handle.rotation.set(0, facingToRotationY(pose.facing), 0);
-  }
+/** Shows the handles for the turn target, at its drawn facing. */
+function placeHandles<S extends TurnKind>(options: RotateControllerOptions<S>, state: S): void {
+  const poses = options.subject.handle(state, options.store.getState());
+  options.handleNames.forEach((name, index) => {
+    const handle = options.scene.getObjectByName(name);
+    const pose = poses[index];
+    if (handle === undefined) {
+      return;
+    }
+    handle.visible = pose !== undefined;
+    if (pose !== undefined) {
+      handle.position.set(...toThree(pose.centre, HANDLE_HEIGHT));
+      handle.rotation.set(0, facingToRotationY(pose.facing), 0);
+    }
+  });
 }
 
 // req: rotate.drag, rotate.handle, terrain-turn.handle
@@ -185,7 +189,7 @@ export function createRotateController<S extends TurnKind>(
   };
   return {
     press(point) {
-      if (!picker.handleAt(point, options.handleName)) {
+      if (!options.handleNames.some((name) => picker.handleAt(point, name))) {
         return false;
       }
       pointer = point;
@@ -213,7 +217,7 @@ export function createRotateController<S extends TurnKind>(
       if (stale) {
         turnTo();
       }
-      placeHandle(options, state);
+      placeHandles(options, state);
     },
     busy: () => state.kind === "turning",
   };
