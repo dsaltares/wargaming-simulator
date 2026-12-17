@@ -5,6 +5,8 @@ import { render } from "vitest-browser-react";
 import type { CameraParams } from "#/logic/camera.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDragStore } from "#/renderer/drag-store.ts";
+import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
+import { createMatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -12,6 +14,7 @@ import { TableView } from "#/renderer/table-view.tsx";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { loadFakeTexture } from "./mat-texture-helpers.ts";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
 import {
   canvasElement,
@@ -48,14 +51,16 @@ describe("camera framing", () => {
     const camera = createCameraStore();
     await render(
       <div style={{ width: 1280, height: 720 }}>
-        <TableView
-          store={store}
-          camera={camera}
-          selection={createSelectionStore()}
-          measure={createMeasureStore(store.getState)}
-          drag={createDragStore()}
-          units={createUnitsStore()}
-        />
+        <MatTexturesProvider matTextures={createMatTextures(loadFakeTexture)}>
+          <TableView
+            store={store}
+            camera={camera}
+            selection={createSelectionStore()}
+            measure={createMeasureStore(store.getState)}
+            drag={createDragStore()}
+            units={createUnitsStore()}
+          />
+        </MatTexturesProvider>
       </div>,
     );
     const view = await mountedCamera();
@@ -82,14 +87,16 @@ describe("camera model", () => {
     const camera = createCameraStore();
     await render(
       <div style={{ width: 1280, height: 720 }}>
-        <TableView
-          store={store}
-          camera={camera}
-          selection={createSelectionStore()}
-          measure={createMeasureStore(store.getState)}
-          drag={createDragStore()}
-          units={createUnitsStore()}
-        />
+        <MatTexturesProvider matTextures={createMatTextures(loadFakeTexture)}>
+          <TableView
+            store={store}
+            camera={camera}
+            selection={createSelectionStore()}
+            measure={createMeasureStore(store.getState)}
+            drag={createDragStore()}
+            units={createUnitsStore()}
+          />
+        </MatTexturesProvider>
       </div>,
     );
     await mountedCamera();

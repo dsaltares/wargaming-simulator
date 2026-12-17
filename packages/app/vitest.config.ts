@@ -40,6 +40,7 @@ export default mergeConfig(
             name: "browser",
             include: ["test/browser/**/*.test.{ts,tsx}"],
             exclude: ["test/browser/engines.test.tsx"],
+            setupFiles: ["test/browser/setup.ts"],
             browser: {
               enabled: true,
               provider: playwright(),
@@ -55,6 +56,7 @@ export default mergeConfig(
           test: {
             name: "engines",
             include: ["test/browser/engines.test.tsx"],
+            setupFiles: ["test/browser/setup.ts"],
             browser: {
               enabled: true,
               provider: playwright(),
