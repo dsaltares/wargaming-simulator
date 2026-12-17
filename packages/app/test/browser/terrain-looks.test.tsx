@@ -102,7 +102,6 @@ function pieceGroup(piece: TerrainPiece): Promise<Object3D> {
   return sceneObject(`terrain:${piece.id}`);
 }
 
-// An InstancedMesh given a material array draws only its geometry's groups.
 /** The scattered items' meshes over the pieces, by item. */
 function builtMeshes(pieces: readonly TerrainPiece[], items: readonly string[]): InstancedMesh[] {
   const meshes: InstancedMesh[] = [];

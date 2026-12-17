@@ -10,7 +10,7 @@ if (!container) {
   throw new Error('index.html has no element with id "root"');
 }
 
-function Page() {
+function page() {
   // req: gallery.open
   const thumbnail = thumbnailKind(window.location.search);
   if (thumbnail !== null) {
@@ -20,8 +20,4 @@ function Page() {
   return <App store={store} autosave={window.localStorage} restoreMessage={message} />;
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <Page />
-  </StrictMode>,
-);
+createRoot(container).render(<StrictMode>{page()}</StrictMode>);
