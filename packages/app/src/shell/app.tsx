@@ -28,6 +28,8 @@ import {
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
 import { TableView } from "#/renderer/table-view.tsx";
+import { createModelCache, type LoadModel, loadNoModel } from "#/renderer/terrain/model-cache.ts";
+import { TerrainModelsProvider } from "#/renderer/terrain/model-cache-context.tsx";
 import {
   createTerrainStore,
   followGame as followTerrain,
@@ -85,6 +87,8 @@ type AppProps = {
   random?: RandomSource;
   /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
   matTextures?: MatTextures;
+  /** Loads a terrain model by kind; none load when omitted. Tests pass fakes. */
+  terrainModels?: LoadModel;
 };
 
 type WorkspaceProps = {
@@ -305,7 +309,7 @@ function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): v
   }, [restoreMessage]);
 }
 
-// req: table.webgl-missing, mat.render
+// req: table.webgl-missing, mat.render, terrain.models
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
   const [store] = useState(() => props.store ?? createAppStore(createNewGame()));
@@ -318,6 +322,7 @@ export function App(props: AppProps) {
   const [dice] = useState(createDiceStore);
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
+  const [terrainModels] = useState(() => createModelCache(props.terrainModels ?? loadNoModel));
   const [platform] = useState(() => props.platform ?? browserPlatform());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
@@ -342,25 +347,27 @@ export function App(props: AppProps) {
   return (
     <ThemeProvider>
       <MatTexturesProvider matTextures={matTextures}>
-        <title>Wargaming Simulator</title>
-        {webgl ? (
-          <Workspace
-            store={store}
-            camera={camera}
-            selection={selection}
-            units={units}
-            measure={measure}
-            terrain={terrain}
-            drag={drag}
-            dice={dice}
-            platform={platform}
-            files={props.files ?? BROWSER_FILES}
-            prefersReducedMotion={props.prefersReducedMotion}
-            random={random}
-          />
-        ) : (
-          <WebglMissing />
-        )}
+        <TerrainModelsProvider terrainModels={terrainModels}>
+          <title>Wargaming Simulator</title>
+          {webgl ? (
+            <Workspace
+              store={store}
+              camera={camera}
+              selection={selection}
+              units={units}
+              measure={measure}
+              terrain={terrain}
+              drag={drag}
+              dice={dice}
+              platform={platform}
+              files={props.files ?? BROWSER_FILES}
+              prefersReducedMotion={props.prefersReducedMotion}
+              random={random}
+            />
+          ) : (
+            <WebglMissing />
+          )}
+        </TerrainModelsProvider>
       </MatTexturesProvider>
     </ThemeProvider>
   );
