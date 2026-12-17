@@ -174,7 +174,7 @@ export function editedSize(
 ): TerrainFormSize {
   const kept = (field: TerrainFormField) => fieldText(shown, field) === fieldText(fields, field);
   if (before.type === "path" || after.type === "path") {
-    return before.type === after.type && kept("width") ? before : after;
+    return kept("width") ? before : after;
   }
   const height = kept("height") ? before.height : after.height;
   return {

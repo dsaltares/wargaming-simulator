@@ -264,7 +264,7 @@ function useEditTerrain({
   store,
   terrain,
 }: Pick<WorkspaceProps, "store" | "terrain">): EditTerrainControls {
-  const piece = useTerrainPiece(store, useOnlySelectedPiece(terrain) ?? "");
+  const piece = useTerrainPiece(store, useOnlySelectedPiece(terrain));
   return {
     piece: isEditable(piece) ? piece : null,
     onResize: (resized: EditablePiece, size) =>

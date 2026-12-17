@@ -40,8 +40,8 @@ export function useTerrainIds(store: GameStore): readonly EntityId[] {
 }
 
 // req: terrain.render
-/** One terrain piece by ID, or undefined once it is gone. */
-export function useTerrainPiece(store: GameStore, id: EntityId): TerrainPiece | undefined {
+/** One terrain piece by ID, or undefined once it is gone or with no ID. */
+export function useTerrainPiece(store: GameStore, id: EntityId | null): TerrainPiece | undefined {
   const select = useCallback(
     () => store.getState().terrain.find((piece) => piece.id === id),
     [store, id],
