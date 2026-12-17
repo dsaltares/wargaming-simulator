@@ -3,7 +3,8 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { LineLoop, type Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { type TokenKind, TokenKindSchema } from "@wargaming/core/model/tokens.ts";
+import { LineLoop, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
 import type { DiceControls } from "#/logic/dice-controls.ts";
 import type { DiePose } from "#/logic/dice-tray.ts";
@@ -23,6 +24,7 @@ import type { SelectionStore } from "#/renderer/selection-store.ts";
 import { TOP_FACE } from "#/renderer/table-mesh.tsx";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import { quaternionFromThree, vec3FromThree } from "#/renderer/three-mapping.ts";
+import { TOKEN_PREFIX } from "#/renderer/token-layer.tsx";
 import type { AppStore } from "./app-store.ts";
 
 /** Access for the production e2e test, installed in every build (design §4). */
@@ -67,6 +69,16 @@ export type TestBridge = {
   getPathDraw(): Point[] | null;
   /** The ground height at a table point, in mm. */
   getGroundHeight(x: number, y: number): number;
+  /** Each drawn token disc: its unit, its kind, its centre in table mm and the count it shows. */
+  getTokenDiscs(): BridgeTokenDisc[];
+};
+
+export type BridgeTokenDisc = {
+  unitId: EntityId;
+  kind: TokenKind;
+  x: number;
+  y: number;
+  shown: string;
 };
 
 export type BridgeTableTop = { map: string; repeat: { x: number; y: number } };
@@ -146,6 +158,7 @@ export function installTestBridge({
     },
     // req: ground.height
     getGroundHeight: (x, y) => groundHeight(store.getState().terrain, { x, y }),
+    getTokenDiscs: drawnTokenDiscs,
   };
   window.__wargaming = bridge;
   return () => {
@@ -213,4 +226,26 @@ function drawnTableTop(): BridgeTableTop | null {
     return null;
   }
   return { map: top.map.name, repeat: { x: top.map.repeat.x, y: top.map.repeat.y } };
+}
+
+// req: token.discs
+/** The drawn `token:<unit ID>:<kind>` discs, read back from the scene. */
+function drawnTokenDiscs(): BridgeTokenDisc[] {
+  const discs: Object3D[] = [];
+  getScene()?.traverse((object) => {
+    if (object.name.startsWith(TOKEN_PREFIX)) {
+      discs.push(object);
+    }
+  });
+  return discs.map((disc) => {
+    const [unitId = "", kind] = disc.name.slice(TOKEN_PREFIX.length).split(":");
+    const at = disc.getWorldPosition(new Vector3());
+    return {
+      unitId,
+      kind: TokenKindSchema.parse(kind),
+      x: at.x,
+      y: -at.z,
+      shown: String(disc.userData.shown),
+    };
+  });
 }

@@ -61,3 +61,6 @@ export const THUMBNAIL_BACKGROUND = "#d9dcd6";
 // req: token.pips
 export const WOUND_COLOUR = "#b91c1c";
 export const WOUND_INK_COLOUR = "#ffffff";
+// req: token.discs
+export const TOKEN_INK_COLOUR = "#ffffff";
+export const TOKEN_BADGE_COLOUR = "#1f2937";
