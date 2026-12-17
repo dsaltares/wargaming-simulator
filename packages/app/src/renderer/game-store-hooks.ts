@@ -4,6 +4,7 @@ import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { isStandWarned } from "#/logic/unit-coherency.ts";
 
@@ -111,4 +112,43 @@ export function useHasPieces(store: GameStore): boolean {
 /** The game's rolls, oldest first; stable while no roll is added or removed. */
 export function useRolls(store: GameStore): readonly Roll[] {
   return useSyncExternalStore(store.subscribe, () => store.getState().rolls);
+}
+
+// req: token.discs
+/** The IDs of the units with tokens, in state order; stable while that list doesn't change. */
+export function useTokenUnitIds(store: GameStore): readonly EntityId[] {
+  const key = useSyncExternalStore(store.subscribe, () =>
+    store
+      .getState()
+      .units.filter(({ tokens }) => tokens !== undefined)
+      .map(({ id }) => id)
+      .join(ID_SEPARATOR),
+  );
+  return key === "" ? [] : key.split(ID_SEPARATOR);
+}
+
+/** One unit by ID, or undefined once it is gone. */
+export function useUnit(store: GameStore, id: EntityId): Unit | undefined {
+  const select = useCallback(
+    () => store.getState().units.find((unit) => unit.id === id),
+    [store, id],
+  );
+  return useSyncExternalStore(store.subscribe, select);
+}
+
+const NO_STANDS: readonly Stand[] = [];
+
+// req: token.discs
+/** The unit's stands in `standIds` order; stable while none of them changes. */
+export function useUnitStands(store: GameStore, unit: Unit | undefined): readonly Stand[] {
+  const last = useRef(NO_STANDS);
+  const select = useCallback(() => {
+    const { stands } = store.getState();
+    const members = (unit?.standIds ?? []).flatMap((id) => stands.filter((s) => s.id === id));
+    if (!sameItems(members, last.current)) {
+      last.current = members;
+    }
+    return last.current;
+  }, [store, unit]);
+  return useSyncExternalStore(store.subscribe, select);
 }

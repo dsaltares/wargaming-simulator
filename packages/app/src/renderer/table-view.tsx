@@ -42,6 +42,7 @@ import { attachTerrainInput } from "./terrain-input-edge.ts";
 import { attachTerrainKeys } from "./terrain-keys-edge.ts";
 import { attachTerrainLabel, TerrainLabel } from "./terrain-label.tsx";
 import type { TerrainStore } from "./terrain-store.ts";
+import { TokenLayer } from "./token-layer.tsx";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
 import type { UnitsStore } from "./units-store.ts";
 
@@ -318,7 +319,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
-// req: terrain.render, terrain-turn.handle, path-draw.points
+// req: terrain.render, terrain-turn.handle, path-draw.points, token.discs
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover } = props;
   const table = useTable(store);
@@ -338,6 +339,7 @@ function GameScene(props: SceneProps) {
       <TerrainLayer store={store} terrain={terrain} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
+      <TokenLayer store={store} />
       {standIds.map((id) => (
         <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
       ))}
