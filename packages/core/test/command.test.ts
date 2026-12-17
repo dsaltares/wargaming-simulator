@@ -90,6 +90,7 @@ describe("command model", () => {
       | "unit.ungroup"
       | "units.move"
       | "unit.rotate"
+      | "units.wheel"
       | "unit.group"
       | "unit.formation"
       | "unit.swap"

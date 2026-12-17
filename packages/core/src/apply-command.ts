@@ -21,6 +21,7 @@ import * as unitSwap from "./commands/unit-swap.ts";
 import * as unitUngroup from "./commands/unit-ungroup.ts";
 import * as unitsMove from "./commands/units-move.ts";
 import * as unitsRemove from "./commands/units-remove.ts";
+import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
 
 // req: state.commands
@@ -50,6 +51,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unitsMove.apply(state, command.args);
     case "unit.rotate":
       return unitRotate.apply(state, command.args);
+    case "units.wheel":
+      return unitsWheel.apply(state, command.args);
     case "unit.group":
       return unitGroup.apply(state, command.args);
     case "unit.formation":
