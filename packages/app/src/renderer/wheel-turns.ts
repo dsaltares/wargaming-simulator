@@ -1,9 +1,19 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { IDLE_WHEEL, type WheelState, wheelHandlePoses, wheelTarget } from "#/logic/wheel.ts";
-import type { TurnSubject } from "./rotate-controller.ts";
+import { withStandsReplaced } from "@wargaming/core/model/placement.ts";
+import type { Scene } from "three";
+import {
+  IDLE_WHEEL,
+  reduceWheel,
+  WHEEL_HANDLES,
+  type WheelState,
+  wheelHandlePoses,
+  wheelTarget,
+} from "#/logic/wheel.ts";
+import { drawStands, type TurnSubject } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
 
 export type WheelTurnsOptions = {
+  scene: Scene;
   selection: SelectionStore;
   /** Whether a stand drag or a turn is in progress: the handles are hidden meanwhile. */
   busy: () => boolean;
@@ -11,9 +21,10 @@ export type WheelTurnsOptions = {
   enabled: () => boolean;
 };
 
-// req: wheel.handles
-/** The selected units, wheeled about a front corner: for now only their handles are drawn. */
+// req: wheel.handles, wheel.drag, wheel.release
+/** The selected units, wheeled about a front corner by dragging a wheel handle. */
 export function wheelTurns({
+  scene,
   selection,
   busy,
   enabled,
@@ -22,11 +33,33 @@ export function wheelTurns({
     enabled() && !busy() ? wheelTarget(selection.getSelection(), game) : [];
   return {
     idle: IDLE_WHEEL,
-    start: () => IDLE_WHEEL,
-    move: (state) => state,
-    end: (state) => ({ state }),
-    handle: (_state, game) => wheelHandlePoses(game, shown(game)),
-    draw: () => false,
-    restore: () => undefined,
+    start(game, { handle, point }) {
+      const unitIds = shown(game);
+      const pressed = WHEEL_HANDLES[handle];
+      return unitIds.length === 0 || pressed === undefined
+        ? IDLE_WHEEL
+        : reduceWheel(IDLE_WHEEL, { type: "press", unitIds, handle: pressed, point }, game).state;
+    },
+    move: (state, point, shift, game) =>
+      reduceWheel(state, { type: "move", point, shift }, game).state,
+    end: (state, how, game) => reduceWheel(state, { type: how }, game),
+    handle(state, game) {
+      if (state.kind === "wheeling") {
+        return wheelHandlePoses(withStandsReplaced(game, state.stands), state.unitIds);
+      }
+      return wheelHandlePoses(game, shown(game));
+    },
+    draw: (state, game) =>
+      state.kind === "wheeling" && drawStands(scene, game.terrain, state.stands),
+    restore(wheeling, game) {
+      if (wheeling.kind === "wheeling") {
+        const listed = new Set(wheeling.stands.map(({ id }) => id));
+        drawStands(
+          scene,
+          game.terrain,
+          game.stands.filter(({ id }) => listed.has(id)),
+        );
+      }
+    },
   };
 }

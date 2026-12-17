@@ -34,14 +34,17 @@ export type RotateController = {
   busy(): boolean;
 };
 
-type TurnKind = { kind: "idle" } | { kind: "turning" };
+type TurnKind = { kind: "idle" } | { kind: "turning" | "wheeling" };
+
+/** A press on a handle: its index in `handleNames`, and the pointer's table point. */
+export type HandlePress = { handle: number; point: PlanePoint };
 
 // req: rotate.drag, terrain-turn.handle
 /** What a rotate controller turns: the selected unit or stand, or the selected terrain piece. */
 export type TurnSubject<S extends TurnKind> = {
   idle: S;
-  /** Starts a turn of the current target; stays idle when there is none. */
-  start(game: GameState): S;
+  /** Starts a turn of the current target from a press on a handle; stays idle when there is none. */
+  start(game: GameState, press: HandlePress): S;
   move(state: S, point: PlanePoint, shift: boolean, game: GameState): S;
   /** Ends the turn; a release that turned the target gives the command to dispatch. */
   end(state: S, how: "release" | "cancel", game: GameState): { state: S; command?: Command };
@@ -79,9 +82,13 @@ export type StandTurnsOptions = {
   enabled: () => boolean;
 };
 
-// req: rotate.drag, ground.stands
+// req: rotate.drag, wheel.drag, ground.stands
 // The outlines are the stand group's siblings, so they are moved and turned along with it.
-function drawStands(scene: Scene, terrain: readonly TerrainPiece[], stands: readonly Stand[]) {
+export function drawStands(
+  scene: Scene,
+  terrain: readonly TerrainPiece[],
+  stands: readonly Stand[],
+) {
   let changed = false;
   for (const stand of stands) {
     for (const { prefix, lift } of DRAWN_PARTS) {
@@ -158,7 +165,7 @@ export function createRotateController<S extends TurnKind>(
   const turnTo = () => {
     stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
-    if (state.kind === "turning" && point !== null) {
+    if (state.kind !== "idle" && point !== null) {
       state = subject.move(state, point, shift, store.getState());
       if (subject.draw(state, store.getState())) {
         invalidate();
@@ -171,7 +178,7 @@ export function createRotateController<S extends TurnKind>(
   };
   // A cancel, or a command that fails, leaves the target drawn at the preview: draw it back.
   const end = (how: "release" | "cancel") => {
-    if (state.kind !== "turning") {
+    if (state.kind === "idle") {
       return;
     }
     if (stale) {
@@ -189,12 +196,15 @@ export function createRotateController<S extends TurnKind>(
   };
   return {
     press(point) {
-      if (!options.handleNames.some((name) => picker.handleAt(point, name))) {
+      const handle = options.handleNames.findIndex((name) => picker.handleAt(point, name));
+      const at = handle === -1 ? null : picker.tableAt(point);
+      if (at === null) {
         return false;
       }
       pointer = point;
-      state = state.kind === "idle" ? subject.start(store.getState()) : state;
-      if (state.kind !== "turning") {
+      state =
+        state.kind === "idle" ? subject.start(store.getState(), { handle, point: at }) : state;
+      if (state.kind === "idle") {
         return false;
       }
       options.grabbing();
@@ -206,7 +216,7 @@ export function createRotateController<S extends TurnKind>(
       markStale();
     },
     shift(held) {
-      if (state.kind === "turning" && held !== shift) {
+      if (state.kind !== "idle" && held !== shift) {
         shift = held;
         markStale();
       }
@@ -219,6 +229,6 @@ export function createRotateController<S extends TurnKind>(
       }
       placeHandles(options, state);
     },
-    busy: () => state.kind === "turning",
+    busy: () => state.kind !== "idle",
   };
 }
