@@ -70,3 +70,24 @@ export function selectPieces(
     terrain.setTerrain({ ...view, selection });
   }
 }
+
+// req: terrain-select.all
+/** Selects every piece of the game, in `terrain` order. */
+export function selectAllPieces(
+  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">,
+  game: Pick<GameStore, "getState">,
+): void {
+  selectPieces(terrain, { type: "all", pieceIds: game.getState().terrain.map(({ id }) => id) });
+}
+
+// req: terrain-delete.selected
+/** Applies one `terrain.remove` naming every selected piece; pruning then empties the selection. */
+export function deleteSelectedPieces(
+  terrain: Pick<TerrainStore, "getTerrain">,
+  game: Pick<GameStore, "dispatch">,
+): void {
+  const terrainIds = [...terrain.getTerrain().selection];
+  if (terrainIds.length > 0) {
+    game.dispatch({ type: "terrain.remove", args: { terrainIds } });
+  }
+}

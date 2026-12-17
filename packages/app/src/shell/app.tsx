@@ -11,7 +11,12 @@ import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts"
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
-import { type HistoryControls, useHasUnits, useHistory } from "#/renderer/game-store-hooks.ts";
+import {
+  type HistoryControls,
+  useHasPieces,
+  useHasUnits,
+  useHistory,
+} from "#/renderer/game-store-hooks.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
 import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
@@ -32,10 +37,13 @@ import { createModelCache, type LoadModel, loadNoModel } from "#/renderer/terrai
 import { TerrainModelsProvider } from "#/renderer/terrain/model-cache-context.tsx";
 import {
   createTerrainStore,
+  deleteSelectedPieces,
   followGame as followTerrain,
+  selectAllPieces,
+  selectPieces,
   type TerrainStore,
 } from "#/renderer/terrain-store.ts";
-import { useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
+import { useHasPieceSelection, useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
@@ -178,25 +186,51 @@ function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuAction
   };
 }
 
-// req: select.menu, terrain-mode.exclusive
-/** What the "Select" menu does: it reads neither the measure store nor the drag; it selects no unit in terrain mode. */
+type SelectionStores = Pick<WorkspaceProps, "store" | "selection" | "terrain" | "platform">;
+
+// req: select.menu, terrain-select.all, terrain-mode.exclusive
+/**
+ * What the "Select" menu does: it reads neither the measure store nor the drag; in terrain mode it
+ * selects pieces and never a unit.
+ */
 function useSelectMenu(
-  {
-    store,
-    selection,
-    terrain,
-    platform,
-  }: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "platform">,
-  hasSelection: boolean,
+  { store, selection, terrain, platform }: SelectionStores,
+  terrainOn: boolean,
 ): SelectMenuProps {
+  const hasUnits = useHasUnits(store);
+  const hasPieces = useHasPieces(store);
+  const hasStandSelection = useHasSelection(selection);
+  const hasPieceSelection = useHasPieceSelection(terrain);
   return {
-    hasUnits: useHasUnits(store),
-    hasSelection,
+    canSelectAll: terrainOn ? hasPieces : hasUnits,
+    hasSelection: terrainOn ? hasPieceSelection : hasStandSelection,
     mac: isMac(platform),
     onSelectAll: () =>
-      terrain.getTerrain().mode ||
-      selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
-    onDeselectAll: () => selection.dispatch({ type: "cleared" }),
+      terrain.getTerrain().mode
+        ? selectAllPieces(terrain, store)
+        : selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
+    onDeselectAll: () =>
+      terrain.getTerrain().mode
+        ? selectPieces(terrain, { type: "cleared" })
+        : selection.dispatch({ type: "cleared" }),
+  };
+}
+
+// req: delete.selected, terrain-delete.selected
+/** The "Delete" button: the selected pieces in terrain mode, else the selected units or stands. */
+function useDelete(
+  { store, selection, terrain }: SelectionStores,
+  terrainOn: boolean,
+  measureOn: boolean,
+): { canDelete: boolean; onDelete: () => void } {
+  const hasStandSelection = useHasSelection(selection);
+  const hasPieceSelection = useHasPieceSelection(terrain);
+  return {
+    canDelete: terrainOn ? hasPieceSelection : hasStandSelection && !measureOn,
+    onDelete: () =>
+      terrain.getTerrain().mode
+        ? deleteSelectedPieces(terrain, store)
+        : deleteSelected(selection, store),
   };
 }
 
@@ -218,15 +252,15 @@ function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, measure, terrain, drag, dice } = props;
   const { platform, files, random } = props;
   const diceOpen = useDiceOpen(dice);
-  const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
-  const canDelete = hasSelection && tool === null;
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files);
-  const selectMenu = useSelectMenu({ store, selection, terrain, platform }, hasSelection);
   const terrainMode = useTerrainSwitch({ terrain, selection, measure });
+  const selectionStores = { store, selection, terrain, platform };
+  const selectMenu = useSelectMenu(selectionStores, terrainMode.on);
+  const { canDelete, onDelete } = useDelete(selectionStores, terrainMode.on, tool !== null);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -251,7 +285,7 @@ function Workspace(props: WorkspaceProps) {
         }}
         editUnit={editUnit}
         canDelete={canDelete}
-        onDelete={() => deleteSelected(selection, store)}
+        onDelete={onDelete}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}

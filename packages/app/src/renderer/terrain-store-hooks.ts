@@ -18,3 +18,13 @@ export function useIsPieceSelected(terrain: TerrainStore, id: EntityId): boolean
   }, [terrain, id]);
   return useSyncExternalStore(terrain.subscribe, select);
 }
+
+// req: terrain-delete.selected, terrain-select.all
+/** Whether terrain mode is on with at least one piece selected. */
+export function useHasPieceSelection(terrain: TerrainStore): boolean {
+  const select = useCallback(() => {
+    const { mode, selection } = terrain.getTerrain();
+    return mode && selection.length > 0;
+  }, [terrain]);
+  return useSyncExternalStore(terrain.subscribe, select);
+}

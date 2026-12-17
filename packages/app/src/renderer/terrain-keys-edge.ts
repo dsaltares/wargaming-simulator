@@ -1,16 +1,30 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import { isDeleteKey } from "#/logic/delete-selected.ts";
 import { switchTerrainMode, type TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
-import { selectPieces } from "./terrain-store.ts";
+import { deleteSelectedPieces, selectPieces } from "./terrain-store.ts";
 
 export type TerrainKeysOptions = TerrainModeStores & {
+  store: Pick<GameStore, "dispatch">;
   /** Whether a drag or turn is in progress: keys then belong to it. */
   busy: () => boolean;
 };
 
-// req: terrain-mode.toggle, terrain-select.click
+// req: terrain-select.click, terrain-delete.selected
+/** Escape clears the terrain selection, and Delete and Backspace delete the selected pieces. */
+function onTerrainModeKey(event: KeyboardEvent, { terrain, store }: TerrainKeysOptions): void {
+  if (event.key === "Escape") {
+    selectPieces(terrain, { type: "cleared" });
+  } else if (isDeleteKey(event.key)) {
+    event.preventDefault();
+    deleteSelectedPieces(terrain, store);
+  }
+}
+
+// req: terrain-mode.toggle, terrain-select.click, terrain-delete.selected
 /**
- * T, by physical position, toggles terrain mode, and Escape clears the terrain selection; returns
- * the function that removes the listener.
+ * T, by physical position, toggles terrain mode; in terrain mode Escape clears the selection and
+ * Delete and Backspace delete it. Returns the function that removes the listener.
  */
 export function attachTerrainKeys(options: TerrainKeysOptions): () => void {
   const { terrain, busy } = options;
@@ -26,8 +40,8 @@ export function attachTerrainKeys(options: TerrainKeysOptions): () => void {
     }
     if (event.code === "KeyT" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       switchTerrainMode(options, !terrain.getTerrain().mode);
-    } else if (event.key === "Escape" && terrain.getTerrain().mode) {
-      selectPieces(terrain, { type: "cleared" });
+    } else if (terrain.getTerrain().mode) {
+      onTerrainModeKey(event, options);
     }
   };
   window.addEventListener("keydown", onKeyDown);

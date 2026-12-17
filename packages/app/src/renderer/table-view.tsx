@@ -128,7 +128,7 @@ function attachKeys({ store, selection, measure, terrain, keys, busy }: KeysOpti
   const removeStandKeys = attachStandKeys({ store, selection, busy, enabled });
   // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
   const removeMeasureKeys = attachMeasureKeys({ measure, busy });
-  const removeTerrainKeys = attachTerrainKeys({ terrain, selection, measure, busy });
+  const removeTerrainKeys = attachTerrainKeys({ store, terrain, selection, measure, busy });
   const removeGameKeys = attachGameKeys({
     store,
     mac: isMac(keys.platform),
