@@ -6,6 +6,7 @@ import { PointSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
+import { WoundsSchema } from "./tokens.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
 
 // req: state.model
@@ -14,6 +15,7 @@ export const StandSchema = z.strictObject({
   base: BaseSchema,
   position: PointSchema, // centre of the base
   facing: FacingSchema,
+  wounds: WoundsSchema.optional(), // req: token.wounds
 });
 export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default
