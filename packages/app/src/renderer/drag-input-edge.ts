@@ -21,9 +21,10 @@ import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
-import { ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
+import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
+import { wheelTurns } from "./wheel-turns.ts";
 
 export type DragInputEdge = FrameEdge & {
   /** Whether a stand is being dragged or turned, or a selection box has moved. */
@@ -434,25 +435,35 @@ function listenToHover(
 }
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
-// req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box
+// req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const { canvas, scene, selection, hover, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);
   const box = createBoxController({ ...options, picker, element: options.selectionBox });
   const drag = createDragController({ ...options, picker, boxing: box.active });
-  const rotate = createRotateController({
+  const turning = {
     ...options,
     picker,
-    handleName: ROTATE_HANDLE_NAME,
-    subject: standTurns({ ...options, dragging: () => drag.busy() || box.busy() }),
     grabbing: () => {
       canvas.style.cursor = "grabbing";
     },
-    hover: (point) => {
+    hover: (point: ScreenPoint | null) => {
       if (enabled()) {
         canvas.style.cursor = hoverCursor(picker, point, box.active());
       }
     },
+  };
+  const dragging = () => drag.busy() || box.busy();
+  const rotate = createRotateController({
+    ...turning,
+    handleNames: [ROTATE_HANDLE_NAME],
+    subject: standTurns({ ...options, dragging }),
+  });
+  // req: wheel.handles
+  const wheel = createRotateController({
+    ...turning,
+    handleNames: WHEEL_HANDLE_NAMES,
+    subject: wheelTurns({ ...options, busy: () => dragging() || rotate.busy() }),
   });
   const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
@@ -473,6 +484,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     update: () => {
       drag.frame();
       rotate.frame();
+      wheel.frame();
       box.frame();
     },
     busy,

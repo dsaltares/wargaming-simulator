@@ -24,7 +24,12 @@ import type { MeasureStore } from "./measure-store.ts";
 import { MoveFeedbackMesh } from "./move-feedback-mesh.tsx";
 import { attachMoveLabel, MoveLabel } from "./move-label.tsx";
 import { PathDrawMesh } from "./path-draw-mesh.tsx";
-import { ROTATE_HANDLE_NAME, RotateHandle, TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
+import {
+  ROTATE_HANDLE_NAME,
+  RotateHandle,
+  TERRAIN_ROTATE_HANDLE_NAME,
+  WHEEL_HANDLE_NAMES,
+} from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import { SelectionBox } from "./selection-box.tsx";
@@ -337,6 +342,9 @@ function GameScene(props: SceneProps) {
         <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
       ))}
       <RotateHandle name={ROTATE_HANDLE_NAME} />
+      {WHEEL_HANDLE_NAMES.map((name) => (
+        <RotateHandle key={name} name={name} />
+      ))}
       <RotateHandle name={TERRAIN_ROTATE_HANDLE_NAME} />
       <MeasureMesh measure={measure} store={store} />
       <MoveFeedbackMesh drag={drag} store={store} />

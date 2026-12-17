@@ -350,7 +350,7 @@ function createPieceRotate(
   return createRotateController({
     ...options,
     picker,
-    handleName: TERRAIN_ROTATE_HANDLE_NAME,
+    handleNames: [TERRAIN_ROTATE_HANDLE_NAME],
     subject: pieceTurns({ scene, terrain, dragging: () => drag().busy() }),
     grabbing: () => {
       canvas.style.cursor = "grabbing" satisfies Cursor;
