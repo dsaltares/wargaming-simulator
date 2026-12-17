@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { FacingSchema } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
-import { TerrainPieceSchema } from "#/model/terrain.ts";
+import { PointSchema } from "#/model/geometry.ts";
+import { type TerrainPiece, TerrainPieceSchema } from "#/model/terrain.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 import { onTable } from "./terrain-checks.ts";
 
@@ -19,9 +21,26 @@ export function apply(state: GameState, { piece }: TerrainAdd["args"]): CommandR
   if (ids.includes(piece.id)) {
     return commandError("duplicate-id", `The ID ${piece.id} is already in use`);
   }
+  const invalid = invalidPiece(piece);
+  if (invalid !== undefined) {
+    return invalid;
+  }
   // req: terrain.on-table
   if (!onTable(state.table, piece.position)) {
     return commandError("off-table", "A terrain piece's position must lie on the table");
   }
   return { ok: true, state: { ...state, terrain: [...state.terrain, piece] } };
+}
+
+// req: state.command-errors
+// A command built in code skips the schema (state.integers), so apply checks the piece.
+function invalidPiece(piece: TerrainPiece): CommandResult | undefined {
+  if (!PointSchema.safeParse(piece.position).success) {
+    return commandError("invalid-position", "Position must be whole millimetres");
+  }
+  if (!FacingSchema.safeParse(piece.facing).success) {
+    return commandError("invalid-facing", "Facing must be a whole number from 0 to 3599");
+  }
+  const parsed = TerrainPieceSchema.safeParse(piece);
+  return parsed.success ? undefined : commandError("invalid-size", z.prettifyError(parsed.error));
 }

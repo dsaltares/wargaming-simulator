@@ -109,6 +109,15 @@ describe("terrain.add", () => {
     expect(rejectedCode(newGame(), add(wood(W, 0, 610)))).toBe("off-table");
     expect(rejectedCode(newGame(), add(wood(W, 0, -610)))).toBe("off-table");
   });
+
+  it("re-checks a piece built in code", () => {
+    const s0 = newGame();
+
+    expect(rejectedCode(s0, add(wood(W, 0.5, 0)))).toBe("invalid-position");
+    expect(rejectedCode(s0, add(wood(W, Number.NaN, 0)))).toBe("invalid-position");
+    expect(rejectedCode(s0, add({ ...wood(W), facing: 3600 }))).toBe("invalid-facing");
+    expect(rejectedCode(s0, add({ ...hill(H), size: { ...wood(W).size } }))).toBe("invalid-size");
+  });
 });
 
 describe("terrain.on-table", () => {
