@@ -283,6 +283,17 @@ describe("the Tokens panel's wound rows", () => {
     await expect.poll(focusOutlines).toEqual([]);
   });
 
+  it("[token.panel-focus#hover] the outline goes when Escape clears the selection under the pointer", async () => {
+    await showRegiment();
+    await userEvent.hover(woundRow("Stand 5"));
+    await expect.poll(focusOutlines).toEqual([`stand-focus:${S5}`]);
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(woundRow("Stand 5")).not.toBeInTheDocument();
+    await expect.poll(focusOutlines).toEqual([]);
+  });
+
   it("[token.panel-focus#hover] closing the panel removes the outline", async () => {
     await showRegiment();
     await userEvent.hover(woundRow("Stand 5"));

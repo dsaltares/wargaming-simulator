@@ -1,7 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { MinusIcon, PlusIcon } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
 import { type TokenRow, tokenRows, type WoundRow, woundRows } from "#/logic/token-panel.ts";
@@ -89,6 +89,15 @@ function WoundRowControls({
   tokens: TokensStore;
 }) {
   const id = useId();
+  // A row unmounting under the pointer gets no pointerleave: let go of its stand then too.
+  useEffect(
+    () => () => {
+      if (tokens.getTokens().focus === row.standId) {
+        tokens.setFocus(null);
+      }
+    },
+    [tokens, row.standId],
+  );
   const setWounds = (wounds: number) =>
     store.dispatch({ type: "stand.set-wounds", args: { standId: row.standId, wounds } });
   return (
