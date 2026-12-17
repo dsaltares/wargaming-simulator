@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
-import { Mm, PointSchema } from "./geometry.ts";
+import { PointSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
 import { MatSchema } from "./mat.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
@@ -14,10 +14,7 @@ export const StandSchema = z.strictObject({
   position: PointSchema, // centre of the base
   facing: FacingSchema,
 });
-// width along x, depth along y
-export const TableSchema = z.strictObject({
-  width: Mm.positive(),
-  depth: Mm.positive(),
+export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default
 });
 export const GameStateSchema = z
