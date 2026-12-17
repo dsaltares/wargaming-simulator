@@ -18,6 +18,7 @@ type TestBridge = {
   getCamera(): CameraParams;
   commandCount(): number;
   getHistory(): { step: number; saved: number | null };
+  getTableTop(): { map: string; repeat: { x: number; y: number } } | null;
 };
 
 declare global {
@@ -25,23 +26,12 @@ declare global {
   var __wargaming: TestBridge | undefined;
 }
 
-/** A 1 × 1 white PNG. */
-const PLACEHOLDER_IMAGE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
-  "base64",
-);
-
 export type Session = { browser: Browser; context: BrowserContext; page: Page; errors: string[] };
 
 /** A Chromium page at 1280 × 800 with the OS preferring light, recording console errors. */
 export async function openSession(): Promise<Session> {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: "light" });
-  // The mat textures aren't committed yet (table-mat's next ticket); until then a placeholder
-  // keeps their 404s out of the console errors.
-  await context.route("**/mats/*.jpg", (route) =>
-    route.fulfill({ contentType: "image/png", body: PLACEHOLDER_IMAGE }),
-  );
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("console", (message) => {
