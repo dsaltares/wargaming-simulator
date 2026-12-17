@@ -1,7 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
-import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
 import {
@@ -24,6 +24,7 @@ import { createRotateController, type RotateController, standTurns } from "./rot
 import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
+import { drawTokenRows } from "./token-preview.ts";
 import { wheelTurns } from "./wheel-turns.ts";
 
 export type DragInputEdge = FrameEdge & {
@@ -129,25 +130,32 @@ type GroupDrawer = {
   draw(standIds: readonly EntityId[], state: DragState): void;
 };
 
-// req: select.highlight, ground.stands
+// req: select.highlight, ground.stands, token.discs-draw
 // The outlines are the stand group's siblings, so they are moved along with it.
 function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => void): GroupDrawer {
-  const place = (stand: Stand, at: Point) => {
-    const { terrain } = store.getState();
+  const place = (terrain: readonly TerrainPiece[], stand: Stand) => {
     for (const { prefix, lift } of DRAWN_PARTS) {
       const object = scene.getObjectByName(`${prefix}${stand.id}`);
-      if (object !== undefined && placeAt(object, groundPose(terrain, at, stand.facing, lift))) {
+      if (
+        object !== undefined &&
+        placeAt(object, groundPose(terrain, stand.position, stand.facing, lift))
+      ) {
         invalidate();
       }
     }
   };
   return {
     draw(standIds, state) {
+      const game = store.getState();
       const listed = new Set(standIds);
-      for (const stand of store.getState().stands) {
-        if (listed.has(stand.id)) {
-          place(stand, drawnPosition(state, stand));
-        }
+      const drawn = game.stands
+        .filter((stand) => listed.has(stand.id))
+        .map((stand) => ({ ...stand, position: drawnPosition(state, stand) }));
+      for (const stand of drawn) {
+        place(game.terrain, stand);
+      }
+      if (drawTokenRows(scene, game, drawn)) {
+        invalidate();
       }
     },
   };
