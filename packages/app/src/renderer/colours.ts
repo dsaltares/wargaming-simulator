@@ -1,3 +1,4 @@
+import type { Category } from "@wargaming/core/model/terrain-kinds.ts";
 import type { Theme } from "#/logic/theme.ts";
 
 // req: table.render
@@ -16,4 +17,16 @@ export const TRAY_RIM_COLOUR = "#5b3a24";
 export const DIE_COLOURS: Record<Theme, { face: string; ink: string }> = {
   light: { face: "#f5f1e6", ink: "#1f2937" },
   dark: { face: "#27272a", ink: "#f4f4f5" },
+};
+// req: terrain.models
+export const TERRAIN_CATEGORY_COLOURS: Record<Category, string> = {
+  hill: "#7a8b4a",
+  wood: "#2f5d34",
+  field: "#b59a4f",
+  rough: "#6e5a43",
+  impassable: "#5f5f5f",
+  water: "#3b6e9e",
+  obstacle: "#8b6b45",
+  building: "#a0522d",
+  road: "#9c8a6c",
 };
