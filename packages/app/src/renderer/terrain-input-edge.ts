@@ -1,8 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { Camera, Scene } from "three";
-import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { type Camera, Line, type Scene } from "three";
+import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
 import {
   IDLE_TERRAIN_DRAG,
   reduceTerrainDrag,
@@ -12,13 +12,14 @@ import {
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
+import { PATH_DRAW_LIFT, PATH_DRAW_POINTER_NAME } from "./path-draw-mesh.tsx";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { pieceTurns } from "./piece-turns.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import { TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
-import { selectPieces, type TerrainStore } from "./terrain-store.ts";
+import { addDrawnPoint, finishDrawing, selectPieces, type TerrainStore } from "./terrain-store.ts";
 import { toThree } from "./three-mapping.ts";
 
 export type TerrainInputOptions = {
@@ -32,15 +33,15 @@ export type TerrainInputOptions = {
 };
 
 export type TerrainInputEdge = FrameEdge & {
-  /** Whether pieces are being dragged or turned: keys then belong to the drag or turn. */
+  /** Whether pieces are dragged or turned, or a path drawn: keys then belong to that. */
   busy(): boolean;
   dispose(): void;
 };
 
 type Press = { at: ScreenPoint; pieceId: EntityId | null; shift: boolean };
 
-// req: terrain-drag.cursor
-type Cursor = "default" | "grab" | "grabbing";
+// req: terrain-drag.cursor, path-draw.points
+type Cursor = "default" | "grab" | "grabbing" | "crosshair";
 
 const NO_OFFSET: Point = { x: 0, y: 0 };
 
@@ -77,7 +78,7 @@ function listenToClicks(
   return [
     listen(canvas, "pointerdown", (event) => {
       // A press on the rotate handle starts a turn, never a click.
-      if (!isPieceButton(event) || !terrain.getTerrain().mode || turning()) {
+      if (!isPieceButton(event) || !piecesLive(terrain) || turning()) {
         return;
       }
       const at = pointIn(canvas, event);
@@ -110,7 +111,7 @@ function listenToClicks(
 function listenToHover(options: TerrainInputOptions, picker: Picker, busy: () => boolean) {
   const { canvas, terrain, hover, store } = options;
   const track = (point: ScreenPoint | null) => {
-    const on = point !== null && terrain.getTerrain().mode && !busy();
+    const on = point !== null && piecesLive(terrain) && !busy();
     hover.setHoveredPiece(on ? picker.pieceAt(point, getTable(store)) : null);
   };
   const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
@@ -358,15 +359,100 @@ function createPieceRotate(
   });
 }
 
+// req: path-draw.points
+/** Draws the line from the path's last point to the pointer, or hides it. */
+function drawPointerLine(options: TerrainInputOptions, pointer: TablePoint | null): void {
+  const line = options.scene.getObjectByName(PATH_DRAW_POINTER_NAME);
+  if (!(line instanceof Line)) {
+    return;
+  }
+  const last = options.terrain.getTerrain().drawing?.points.at(-1);
+  const shown = pointer !== null && last !== undefined;
+  if (shown) {
+    const position = line.geometry.getAttribute("position");
+    position.setXYZ(0, ...toThree(last, PATH_DRAW_LIFT));
+    position.setXYZ(1, ...toThree(pointer, PATH_DRAW_LIFT));
+    position.needsUpdate = true;
+    line.geometry.computeBoundingSphere();
+  }
+  if (shown || line.visible) {
+    line.visible = shown;
+    options.invalidate();
+  }
+}
+
+type DrawingInput = { removers: Remove[]; frame(): void };
+
+// req: path-draw.points, path-draw.finish
+/**
+ * While a path is drawn, a left click adds the table point under the pointer, a double-click
+ * adds its point and finishes the path, and the cursor is a crosshair.
+ */
+function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingInput {
+  const { canvas, terrain, store, invalidate } = options;
+  const drawing = () => terrain.getTerrain().drawing !== null;
+  let pressed: ScreenPoint | null = null;
+  let pointer: TablePoint | null = null;
+  const track = (point: ScreenPoint | null) => {
+    pointer = drawing() && point !== null ? picker.tableAt(point) : null;
+    invalidate();
+  };
+  const add = (point: ScreenPoint) => {
+    const at = picker.tableAt(point);
+    if (at !== null) {
+      addDrawnPoint({ terrain, store }, at);
+    }
+  };
+  const removers = [
+    listen(canvas, "pointerdown", (event) => {
+      pressed = isPieceButton(event) && drawing() ? pointIn(canvas, event) : null;
+    }),
+    listen(canvas, "pointermove", (event) => {
+      const point = viewPoint(canvas, event);
+      if (pressed !== null && (point === null || !samePixel(point, pressed))) {
+        pressed = null;
+      }
+      track(point);
+    }),
+    listen(canvas, "pointerup", (event) => {
+      if (event.button === 0 && pressed !== null && drawing()) {
+        add(pressed);
+      }
+      pressed = null;
+    }),
+    listen(canvas, "dblclick", (event) => {
+      if (event.button === 0 && drawing()) {
+        add(pointIn(canvas, event));
+        finishDrawing({ terrain, store });
+      }
+    }),
+    listen(canvas, "pointerleave", () => {
+      pressed = null;
+      track(null);
+    }),
+    terrain.subscribe(() => {
+      if (drawing()) {
+        canvas.style.cursor = "crosshair" satisfies Cursor;
+      } else {
+        pointer = null;
+      }
+      invalidate();
+    }),
+  ];
+  return { removers, frame: () => drawPointerLine(options, pointer) };
+}
+
 // req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive, terrain-drag.move
-// req: terrain-drag.cursor, terrain-turn.handle
-/** The left button picks, drags and turns pieces while terrain mode is on (design §4). */
+// req: terrain-drag.cursor, terrain-turn.handle, path-draw.points, path-draw.finish
+/** The left button picks, drags and turns pieces, or draws a path, in terrain mode (design §4). */
 export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEdge {
   const picker = createPicker(options.canvas, options.camera, options.scene);
   const rotate = createPieceRotate(options, picker, () => drag);
   const drag = createDragController(options, picker, rotate.busy);
-  const busy = () => drag.busy() || rotate.busy();
+  const drawing = listenToDrawing(options, picker);
+  const busy = () => drag.busy() || rotate.busy() || options.terrain.getTerrain().drawing !== null;
   const removers = [
+    ...drawing.removers,
     // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
     ...listenToTurn(options, rotate),
     ...listenToClicks(options, picker, rotate.busy),
@@ -378,6 +464,7 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
     update() {
       drag.frame();
       rotate.frame();
+      drawing.frame();
     },
     busy,
     dispose() {

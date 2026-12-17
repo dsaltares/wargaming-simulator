@@ -11,6 +11,7 @@ import { DiceTrayMesh } from "./dice-tray-mesh.tsx";
 import { DiceMeshes } from "./die-mesh.tsx";
 import { attachDragInput } from "./drag-input-edge.ts";
 import type { DragStore } from "./drag-store.ts";
+import { DrawHint } from "./draw-hint.tsx";
 import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { attachGameKeys, browserPlatform, type ShellShortcuts } from "./game-keys-edge.ts";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
@@ -22,6 +23,7 @@ import { MeasureMesh } from "./measure-mesh.tsx";
 import type { MeasureStore } from "./measure-store.ts";
 import { MoveFeedbackMesh } from "./move-feedback-mesh.tsx";
 import { attachMoveLabel, MoveLabel } from "./move-label.tsx";
+import { PathDrawMesh } from "./path-draw-mesh.tsx";
 import { ROTATE_HANDLE_NAME, RotateHandle, TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
@@ -311,7 +313,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
-// req: terrain.render, terrain-turn.handle
+// req: terrain.render, terrain-turn.handle, path-draw.points
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover } = props;
   const table = useTable(store);
@@ -338,6 +340,7 @@ function GameScene(props: SceneProps) {
       <RotateHandle name={TERRAIN_ROTATE_HANDLE_NAME} />
       <MeasureMesh measure={measure} store={store} />
       <MoveFeedbackMesh drag={drag} store={store} />
+      <PathDrawMesh terrain={terrain} />
       <SceneAccess />
       <SceneBackground />
       <FrameLoop edges={edges} />
@@ -345,7 +348,7 @@ function GameScene(props: SceneProps) {
   );
 }
 
-// req: table.render, measure.ruler, unit.label, drag.distance
+// req: table.render, measure.ruler, unit.label, drag.distance, path-draw.points
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
 export function TableView({
   units,
@@ -391,6 +394,7 @@ export function TableView({
       <SelectionBox boxRef={selectionBoxRef} />
       <UnitLabel labelRef={unitLabelRef} />
       <TerrainLabel labelRef={terrainLabelRef} />
+      <DrawHint terrain={props.terrain} />
       <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
       <MoveLabel drag={props.drag} store={props.store} units={units} labelRef={moveLabelRef} />
     </>

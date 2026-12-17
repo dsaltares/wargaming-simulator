@@ -1,10 +1,10 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
+import { nanoid } from "nanoid";
+import { addPathPoint, finishPathDraw, type PathDraw, startPathDraw } from "#/logic/path-draw.ts";
 import { reduceTerrainSelection, type TerrainSelectionEvent } from "#/logic/terrain-selection.ts";
-
-/** A path being drawn: its centre line's points so far, in mm. */
-export type PathDraw = { points: readonly PlanePoint[] };
 
 /** Terrain mode, the selected pieces in the order they were selected, and a path being drawn. */
 export type TerrainView = {
@@ -89,5 +89,64 @@ export function deleteSelectedPieces(
   const terrainIds = [...terrain.getTerrain().selection];
   if (terrainIds.length > 0) {
     game.dispatch({ type: "terrain.remove", args: { terrainIds } });
+  }
+}
+
+type DrawingStores = {
+  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">;
+  store: Pick<GameStore, "dispatch" | "getState">;
+};
+
+// req: gallery.path
+/** Starts drawing a path of the kind and width, in place of any drawing in progress. */
+export function startDrawing(
+  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">,
+  kind: TerrainKind,
+  width: number,
+): void {
+  terrain.setTerrain({ ...terrain.getTerrain(), drawing: startPathDraw(kind, width) });
+}
+
+/** Replaces the drawing in progress by `change` of it; nothing while none is drawn. */
+export function changeDrawing(
+  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">,
+  change: (drawing: PathDraw) => PathDraw | null,
+): void {
+  const view = terrain.getTerrain();
+  if (view.drawing === null) {
+    return;
+  }
+  const drawing = change(view.drawing);
+  if (drawing !== view.drawing) {
+    terrain.setTerrain({ ...view, drawing });
+  }
+}
+
+// req: path-draw.points
+export function addDrawnPoint({ terrain, store }: DrawingStores, at: PlanePoint): void {
+  changeDrawing(terrain, (drawing) => addPathPoint(drawing, at, store.getState().table));
+}
+
+// req: path-draw.finish
+/**
+ * Adds the path drawn so far with one `terrain.add`, facing 0, with a new ID, and makes it the
+ * only selected piece; nothing under 2 points.
+ */
+export function finishDrawing(
+  { terrain, store }: DrawingStores,
+  newId: () => EntityId = nanoid,
+): void {
+  const { drawing } = terrain.getTerrain();
+  const finished = drawing === null ? null : finishPathDraw(drawing);
+  if (drawing === null || finished === null) {
+    return;
+  }
+  const { kind, width } = drawing;
+  const { position, points } = finished;
+  const size = { type: "path" as const, width, points };
+  const piece = { id: newId(), kind, position, facing: 0, size };
+  const result = store.dispatch({ type: "terrain.add", args: { piece } });
+  if (result.ok) {
+    terrain.setTerrain({ ...terrain.getTerrain(), selection: [piece.id], drawing: null });
   }
 }

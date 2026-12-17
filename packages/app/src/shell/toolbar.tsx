@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
@@ -68,6 +69,8 @@ export type TerrainControls = {
   enter: () => void;
   /** Adds the piece the "Add terrain" gallery describes. */
   onAdd: (piece: NewTerrain) => void;
+  /** Starts drawing a path of the kind and width, in mm, the gallery describes. */
+  onDraw: (kind: TerrainKind, width: number) => void;
 };
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
@@ -148,6 +151,7 @@ export function Toolbar(props: ToolbarProps) {
         onOpen={terrainMode.enter}
         units={currentUnits}
         onAdd={terrainMode.onAdd}
+        onDraw={terrainMode.onDraw}
       />
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice

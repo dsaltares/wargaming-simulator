@@ -1,6 +1,6 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { LineLoop, type Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
@@ -63,6 +63,8 @@ export type TestBridge = {
   getTerrainMode(): boolean;
   /** The selected terrain pieces' IDs, in the order they were selected. */
   getTerrainSelection(): EntityId[];
+  /** The points of the path being drawn so far, or null while none is drawn. */
+  getPathDraw(): Point[] | null;
   /** The ground height at a table point, in mm. */
   getGroundHeight(x: number, y: number): number;
 };
@@ -137,6 +139,11 @@ export function installTestBridge({
     // req: terrain-mode.toggle, terrain-mode.switch
     getTerrainMode: () => terrain.getTerrain().mode,
     getTerrainSelection: () => [...terrain.getTerrain().selection],
+    // req: path-draw.points
+    getPathDraw: () => {
+      const { drawing } = terrain.getTerrain();
+      return drawing === null ? null : [...drawing.points];
+    },
     // req: ground.height
     getGroundHeight: (x, y) => groundHeight(store.getState().terrain, { x, y }),
   };
