@@ -2,18 +2,36 @@ import { unitCentre } from "@wargaming/core/model/formation.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { UnitToken } from "@wargaming/core/model/tokens.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import { unitHolding } from "./selection.ts";
+import { TOKEN_CATALOG } from "./token-catalog.ts";
 import { isOutOfCoherency } from "./unit-coherency.ts";
 
 export type UnitLabel = { text: string; at: PlanePoint };
 
-// req: unit.label
+// req: unit.label, token.label
 /** The label for the hovered stand's unit, over the unit's centre; null with nothing hovered. */
 export function hoverLabel(state: GameState, standId: EntityId | null): UnitLabel | null {
   const unit = standId === null ? undefined : unitHolding(state, standId);
   if (unit === undefined) {
     return null;
   }
-  const text = isOutOfCoherency(unit, state.stands) ? `${unit.name} — out of coherency` : unit.name;
-  return { text, at: unitCentre(unit, state.stands) };
+  const wounds = state.stands.find((stand) => stand.id === standId)?.wounds;
+  const parts = [
+    nameText(unit, state),
+    ...(unit.tokens ?? []).map(tokenText),
+    ...(wounds === undefined ? [] : [`Wounds ${wounds}`]),
+  ];
+  return { text: parts.join(" · "), at: unitCentre(unit, state.stands) };
+}
+
+function nameText(unit: Unit, state: GameState): string {
+  return isOutOfCoherency(unit, state.stands) ? `${unit.name} — out of coherency` : unit.name;
+}
+
+// req: token.label
+function tokenText({ kind, count }: UnitToken): string {
+  const { name } = TOKEN_CATALOG[kind];
+  return count > 1 ? `${name} ${count}` : name;
 }

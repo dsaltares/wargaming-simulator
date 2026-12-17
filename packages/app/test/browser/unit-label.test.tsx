@@ -1,5 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
@@ -102,6 +103,35 @@ describe("the unit label and coherency warning", () => {
     await pointAt({ x: 0, y: 0 });
 
     await expect.poll(shownLabel).toBe("Skinks — out of coherency");
+  });
+
+  it("[token.label#full] the label lists the unit's tokens and the stand's wounds", async () => {
+    const game = createNewGame();
+    const tokens: UnitToken[] = [
+      { kind: "activated", count: 1 },
+      { kind: "pinned", count: 2 },
+    ];
+    await show({
+      ...game,
+      stands: game.stands.map((stand) => ({ ...stand, wounds: 1 })),
+      units: game.units.map((unit) => ({ ...unit, tokens })),
+    });
+
+    await pointAt({ x: 0, y: 0 });
+
+    await expect.poll(shownLabel).toBe("Unit 1 · Activated · Pinned 2 · Wounds 1");
+  });
+
+  it("[token.label#incoherent] an out-of-coherency unit's tokens follow the warning", async () => {
+    const game = skirmishers("Skinks", 0, 40, 120);
+    await show({
+      ...game,
+      units: game.units.map((unit) => ({ ...unit, tokens: [{ kind: "fleeing", count: 1 }] })),
+    });
+
+    await pointAt({ x: 0, y: 0 });
+
+    await expect.poll(shownLabel).toBe("Skinks — out of coherency · Fleeing");
   });
 
   it("[unit.label#drag] no label is shown while a stand is dragged", async () => {
