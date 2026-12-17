@@ -15,6 +15,7 @@ import { useIsPieceSelected } from "#/renderer/terrain-store-hooks.ts";
 import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
 import { hillGeometry } from "./hill-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
+import { type Footprint, fitToFootprint } from "./model-fit.ts";
 import { PickProxy } from "./pick-proxy.tsx";
 import { TerrainHighlight } from "./terrain-highlight.tsx";
 
@@ -115,10 +116,16 @@ function clippedClone(
   return { object, materials };
 }
 
-// req: terrain.models, terrain.clip
-/** The loaded model, cut at the table's edges. */
-function LoadedModel({ model, look }: { model: Object3D; look: TerrainLook }) {
-  const clone = useMemo(() => clippedClone(model, look.edgePlanes), [model, look.edgePlanes]);
+type LoadedModelProps = { model: Object3D; footprint: Footprint; look: TerrainLook };
+
+// req: terrain.models, terrain.clip, terrain.render
+/** The loaded model, fitted to the footprint and cut at the table's edges. */
+function LoadedModel({ model, footprint, look }: LoadedModelProps) {
+  // One memo, so each copy is fitted in its own group (StrictMode runs memos twice).
+  const clone = useMemo(() => {
+    const { object, materials } = clippedClone(model, look.edgePlanes);
+    return { fitted: fitToFootprint(object, footprint), materials };
+  }, [model, footprint, look.edgePlanes]);
   useEffect(
     () => () => {
       for (const material of clone.materials) {
@@ -127,7 +134,7 @@ function LoadedModel({ model, look }: { model: Object3D; look: TerrainLook }) {
     },
     [clone],
   );
-  return <primitive object={clone.object} />;
+  return <primitive object={clone.fitted} />;
 }
 
 type ModelMeshProps = { store: GameStore; piece: TerrainPiece; kind: ModelKind; look: TerrainLook };
@@ -145,7 +152,7 @@ function ModelMesh({ store, piece, kind, look }: ModelMeshProps) {
       {model === undefined ? (
         <Placeholder kind={kind} look={look} />
       ) : (
-        <LoadedModel model={model} look={look} />
+        <LoadedModel model={model} footprint={kind.size} look={look} />
       )}
     </group>
   );
