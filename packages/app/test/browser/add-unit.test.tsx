@@ -203,7 +203,7 @@ describe("the Add unit dialog", () => {
     ]);
   });
 
-  it("[unit.bases#presets] lists the presets in order, then Custom, each giving its base", async () => {
+  it("[unit.bases#presets] lists the presets in order, then Custom", async () => {
     await show(tableWith());
     await openDialog();
     await userEvent.click(field("Base"));
@@ -213,14 +213,14 @@ describe("the Add unit dialog", () => {
       ...PRESETS.map(([label]) => label),
       "Custom",
     ]);
-    await userEvent.keyboard("{Escape}");
-    await userEvent.keyboard("{Escape}");
+  });
 
-    for (const [label, base] of PRESETS) {
-      const before = store.getState();
-      await addUnit(label, "1", "Skirmish", "1");
-      expect(addedStands(before, store.getState()).map((stand) => stand.base)).toEqual([base]);
-    }
+  // One test per preset: adding all of them in one test ran close to the test timeout on CI.
+  it.each(PRESETS)("[unit.bases#presets] %s gives its base", async (label, base) => {
+    await show(tableWith());
+    const before = store.getState();
+    await addUnit(label, "1", "Skirmish", "1");
+    expect(addedStands(before, store.getState()).map((stand) => stand.base)).toEqual([base]);
   });
 
   it("[unit.add-dialog] Custom offers Rectangle, Round and Oval, with sizes in whole mm", async () => {

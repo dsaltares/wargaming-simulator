@@ -7,6 +7,7 @@ import { render } from "vitest-browser-react";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
+import { dragOver, showMeasuring } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, mountedCamera, pixelOf, wheelAt } from "./view-helpers.ts";
 
@@ -76,16 +77,8 @@ describe("browser engines", () => {
       standAt(A, { shape: "rect", width: 25, depth: 25 }, 0),
       standAt(B, { shape: "round", diameter: 25 }, 114),
     );
-    await render(<App store={createAppStore(game)} />);
-    const view = await mountedCamera();
-    await userEvent.keyboard("{KeyM}");
-
-    const target = canvasElement();
-    await userEvent.pointer([
-      { target, coords: pixelOf(view, { x: 0, y: 0 }), keys: "[MouseLeft>]" },
-      { target, coords: pixelOf(view, { x: 114, y: 0 }) },
-      { keys: "[/MouseLeft]" },
-    ]);
+    const { view } = await showMeasuring(game, {});
+    await dragOver(view, { x: 0, y: 0 }, { x: 114, y: 0 });
 
     await expect.element(page.getByTestId("measure-label")).toHaveTextContent('3.5"');
     expect(errors).toEqual([]);
