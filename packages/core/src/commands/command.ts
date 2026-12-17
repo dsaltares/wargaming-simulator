@@ -5,6 +5,7 @@ import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";
+import { TableSetMatSchema } from "./table-set-mat.ts";
 import { UnitAddSchema } from "./unit-add.ts";
 import { UnitFormationSchema } from "./unit-formation.ts";
 import { UnitGroupSchema } from "./unit-group.ts";
@@ -33,6 +34,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitSwapSchema,
   DiceRollSchema,
   DiceRerollSchema,
+  TableSetMatSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

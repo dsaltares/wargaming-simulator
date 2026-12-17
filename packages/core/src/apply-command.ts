@@ -6,6 +6,7 @@ import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
+import * as tableSetMat from "./commands/table-set-mat.ts";
 import * as unitAdd from "./commands/unit-add.ts";
 import * as unitFormation from "./commands/unit-formation.ts";
 import * as unitGroup from "./commands/unit-group.ts";
@@ -54,5 +55,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return diceRoll.apply(state, command.args);
     case "dice.reroll":
       return diceReroll.apply(state, command.args);
+    case "table.set-mat":
+      return tableSetMat.apply(state, command.args);
   }
 }

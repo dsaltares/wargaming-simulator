@@ -55,7 +55,7 @@ export function unitOf(
 /** A 6 × 4 ft table holding only the given stands, each alone in its own skirmish unit. */
 export function tableWith(...stands: Stand[]): GameState {
   return {
-    table: { width: 1829, depth: 1219 },
+    table: { width: 1829, depth: 1219, mat: "grass" },
     stands,
     units: stands.map((stand, index) => unitOf(unitId(index), [stand.id])),
     rolls: [],
@@ -65,7 +65,7 @@ export function tableWith(...stands: Stand[]): GameState {
 /** A 6 × 4 ft table holding only the given units and their stands, in that order. */
 export function tableWithUnits(...units: { unit: Unit; stands: Stand[] }[]): GameState {
   return {
-    table: { width: 1829, depth: 1219 },
+    table: { width: 1829, depth: 1219, mat: "grass" },
     stands: units.flatMap(({ stands }) => stands),
     units: units.map(({ unit }) => unit),
     rolls: [],

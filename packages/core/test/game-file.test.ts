@@ -16,7 +16,7 @@ import type { GameState } from "#/model/game-state.ts";
 import { NEW_GAME_STAND_ID as A, newGame, standAt, tableWith } from "./fixtures.ts";
 
 const EXAMPLE_FILE =
-  '{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]},"commands":[{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}],"step":0}';
+  '{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219,"mat":"grass"},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]},"commands":[{"type":"stand.move","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","to":{"x":300,"y":-200}}}],"step":0}';
 const UNKNOWN_STAND = "AAAAAAAAAAAAAAAAAAAAA";
 
 function move(x: number, y: number, standId = A): Command {
@@ -79,6 +79,20 @@ describe("dice.state", () => {
     expect(history.step).toBe(0);
     expect(history.commands).toHaveLength(1);
     expect(states.map(({ rolls }) => rolls)).toEqual([[], []]);
+  });
+});
+
+describe("state.mat-default", () => {
+  it("loads a file saved before mats with Grass, and saves it with the mat", () => {
+    const { history, states } = replayedOf(readGameFile(exampleWith(',"mat":"grass"', "")));
+    expect(states.map(({ table }) => table.mat)).toEqual(["grass", "grass"]);
+    expect(encodeGameFile(history)).toBe(EXAMPLE_FILE);
+  });
+
+  it("loads an autosave saved before mats with Grass", () => {
+    const text = `{"file":${exampleWith(',"mat":"grass"', "")},"saved":0}`;
+    const { states } = replayedOf(readAutosave(text));
+    expect(states.map(({ table }) => table.mat)).toEqual(["grass", "grass"]);
   });
 });
 
