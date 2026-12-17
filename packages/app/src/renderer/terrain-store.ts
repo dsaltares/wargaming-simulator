@@ -1,6 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { reduceTerrainSelection, type TerrainSelectionEvent } from "#/logic/terrain-selection.ts";
 
 /** A path being drawn: its centre line's points so far, in mm. */
 export type PathDraw = { points: readonly PlanePoint[] };
@@ -55,4 +56,17 @@ export function followGame(terrain: TerrainStore, game: GameStore): () => void {
   };
   prune();
   return game.subscribe(prune);
+}
+
+// req: terrain-select.click
+/** Applies a selection event to the terrain selection, notifying only on a change. */
+export function selectPieces(
+  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">,
+  event: TerrainSelectionEvent,
+): void {
+  const view = terrain.getTerrain();
+  const selection = reduceTerrainSelection(view.selection, event);
+  if (selection !== view.selection) {
+    terrain.setTerrain({ ...view, selection });
+  }
 }
