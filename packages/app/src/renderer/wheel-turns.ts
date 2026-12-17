@@ -57,14 +57,14 @@ export function wheelTurns({
     },
     draw(state, game) {
       dragStore.setWheel(wheelFeedback(state, game));
-      return state.kind === "wheeling" && drawStands(scene, game.terrain, state.stands);
+      return state.kind === "wheeling" && drawStands(scene, game, state.stands);
     },
     restore(wheeling, game) {
       if (wheeling.kind === "wheeling") {
         const listed = new Set(wheeling.stands.map(({ id }) => id));
         drawStands(
           scene,
-          game.terrain,
+          game,
           game.stands.filter(({ id }) => listed.has(id)),
         );
       }
