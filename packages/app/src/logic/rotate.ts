@@ -113,9 +113,9 @@ export function targetStands(game: GameState, target: Turnable): Stand[] {
 }
 
 // req: rotate.drag, terrain-turn.handle
-/** The facing toward `point` from `centre`, to the tenth, or to 15° with Shift. */
-export function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
-  const degrees = (Math.atan2(point.x - centre.x, point.y - centre.y) * 180) / Math.PI;
+/** The facing toward `to` from `from`, to the tenth, or to 15° with Shift. */
+export function bearing(from: PlanePoint, to: PlanePoint, shift: boolean): number {
+  const degrees = (Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI;
   const tenths = shift ? Math.round(degrees / 15) * SHIFT_STEP : Math.round(degrees * 10);
   return (((tenths % FULL_TURN) + FULL_TURN) % FULL_TURN) + 0;
 }
@@ -141,7 +141,6 @@ function moveTurn(
   if (stands === undefined) {
     return IDLE_ROTATE;
   }
-  // The target faces away from the pointer, so the handle behind it stays under the pointer.
   const facing = bearing(event.point, turnCentre(game, state.target, stands), event.shift);
   // The same walk as the command, so the preview is what it will leave.
   const turned = nonEmpty(turnedStands(game, state.target, facing));
