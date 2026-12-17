@@ -178,6 +178,7 @@ function useInputEdges({
   const [edges, setEdges] = useState<readonly FrameEdge[]>(NO_EDGES);
   useEffect(() => {
     const getTable = () => store.getState().table;
+    const view = { canvas, camera, scene, invalidate };
     const cameraEdge = attachCameraInput({
       canvas,
       camera,
@@ -185,8 +186,8 @@ function useInputEdges({
       getTable,
       invalidate,
     });
-    let dragBusy = () => false;
-    const busy = () => dragBusy();
+    let edgesBusy = () => false;
+    const busy = () => edgesBusy();
     const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });
     // req: measure.exclusive, terrain-mode.exclusive
     const enabled = standToolsOn({ measure, terrain });
@@ -202,19 +203,16 @@ function useInputEdges({
       enabled,
       selectionBox: () => selectionBoxRef.current,
     });
-    dragBusy = dragEdge.busy;
+    // req: terrain-drag.move
+    // After the keys, so they see a drag that Escape cancels as still in progress.
+    const terrainEdge = attachTerrainInput({ ...view, store, terrain, hover });
+    edgesBusy = () => dragEdge.busy() || terrainEdge.busy();
     const unsubscribeModes = onModeChange({ measure, terrain }, dragEdge.refresh);
-    const measureEdge = attachMeasureInput({
-      canvas,
-      camera,
-      scene,
-      measure,
-      getTable,
-      invalidate,
-    });
-    setEdges([cameraEdge, dragEdge, measureEdge]);
+    const measureEdge = attachMeasureInput({ ...view, measure, getTable });
+    setEdges([cameraEdge, dragEdge, terrainEdge, measureEdge]);
     return () => {
       measureEdge.dispose();
+      terrainEdge.dispose();
       unsubscribeModes();
       dragEdge.dispose();
       removeKeys();
@@ -237,19 +235,6 @@ function useInputEdges({
     keys,
   ]);
   return edges;
-}
-
-// req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive
-/** In terrain mode the left button picks pieces, and the piece under the pointer is tracked. */
-function useTerrainInput({ store, terrain, hover }: SceneProps): void {
-  const canvas = useThree((state) => state.gl.domElement);
-  const camera = useThree((state) => state.camera);
-  const scene = useThree((state) => state.scene);
-  useEffect(() => {
-    const getTable = () => store.getState().table;
-    const edge = attachTerrainInput({ canvas, camera, scene, terrain, hover, getTable });
-    return edge.dispose;
-  }, [canvas, camera, scene, store, terrain, hover]);
 }
 
 // req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive, terrain-label.hover
@@ -332,7 +317,6 @@ function GameScene(props: SceneProps) {
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
-  useTerrainInput(props);
   const labelEdges = useLabelEdges(props);
   const diceEdges = useDiceEdges(props);
   const edges = useMemo(
