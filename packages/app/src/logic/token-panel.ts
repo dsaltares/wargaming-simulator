@@ -27,9 +27,7 @@ export type TokenRow = {
   kind: TokenKind;
   /** The panel unit's count of the kind; 0 without a panel unit. */
   count: number;
-  /** The count "Add" sets. */
   addCount: number;
-  /** The count "Remove" sets. */
   removeCount: number;
   canAdd: boolean;
   canRemove: boolean;
