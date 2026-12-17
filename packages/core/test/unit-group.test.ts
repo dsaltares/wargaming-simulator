@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
-import type { Command } from "#/commands/command.ts";
+import { decodeJson } from "#/codec.ts";
+import { type Command, CommandSchema } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
-import type { Formation } from "#/model/unit.ts";
+import { withToken, withWounds } from "#/model/tokens.ts";
+import type { Formation, Unit } from "#/model/unit.ts";
 import {
   LONE_SKIRMISH,
   okState,
@@ -13,6 +15,7 @@ import {
   rejectedCode,
   standAt as stand,
   tableWith,
+  tableWithUnits,
   unitOf,
 } from "./fixtures.ts";
 
@@ -159,5 +162,73 @@ describe("unit.group errors", () => {
     const s0 = tableWith(stand(A, SQUARE, 0), stand(B, SQUARE, 100));
 
     expect(rejectedCode(s0, command)).toBe(code);
+  });
+});
+
+describe("unit.group tokens", () => {
+  /** The game of `state.group#from-regiment` before grouping. */
+  function regimentAndLoner(): GameState {
+    const regiment = regimentOfSeven();
+    return {
+      ...regiment,
+      stands: [...regiment.stands, stand(B, SQUARE, 300)],
+      units: [...regiment.units, unitOf(LONER, [B])],
+    };
+  }
+
+  function unitIn(state: GameState, id: string): Unit | undefined {
+    return state.units.find((unit) => unit.id === id);
+  }
+
+  it("[token.group#sum] the new unit has activated 1 and pinned 99; Y's stand keeps 1 wound", () => {
+    const x = withToken(withToken(unitOf(X, [A]), "activated", 1), "pinned", 2);
+    const y = withToken(unitOf(LONER, [B]), "pinned", 98);
+    const s0 = tableWithUnits(
+      { unit: x, stands: [stand(A, SQUARE, 0)] },
+      { unit: y, stands: [withWounds(stand(B, SQUARE, 100), 1)] },
+    );
+
+    const s1 = okState(applyCommand(s0, group([A, B], LONE_SKIRMISH)));
+
+    expect(s1.units.map(({ id }) => id)).toEqual([NEW_UNIT]);
+    expect(unitIn(s1, NEW_UNIT)?.tokens).toEqual([
+      { kind: "activated", count: 1 },
+      { kind: "pinned", count: 99 },
+    ]);
+    expect(s1.stands.find(({ id }) => id === B)?.wounds).toBe(1);
+    expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+
+  it("[token.group#partial] the new unit has only hidden 1; the regiment keeps shaken 1", () => {
+    const plain = regimentAndLoner();
+    const s0 = {
+      ...plain,
+      units: plain.units.map((unit) => withToken(unit, unit.id === LONER ? "hidden" : "shaken", 1)),
+    };
+
+    const s1 = okState(applyCommand(s0, group([B, S1], LONE_SKIRMISH)));
+
+    expect(unitIn(s1, NEW_UNIT)?.tokens).toEqual([{ kind: "hidden", count: 1 }]);
+    expect(unitIn(s1, REGIMENT_UNIT_ID)?.tokens).toEqual([{ kind: "shaken", count: 1 }]);
+  });
+
+  it("gives the new unit no tokens field when no absorbed unit has tokens", () => {
+    const s1 = okState(applyCommand(regimentAndLoner(), group([B, S1], LONE_SKIRMISH)));
+
+    expect(unitIn(s1, NEW_UNIT)).not.toHaveProperty("tokens");
+  });
+
+  it("[token.group#args] fails with invalid-shape at args.unit.tokens", () => {
+    const standIds = '"standIds":["V1StGXR8_Z5jdHi6B-myT","Uakgb_J5m9g-0JDMbcJqL"]';
+    const text = `{"type":"unit.group","args":{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Skinks","formation":{"type":"skirmish","chain":25,"spread":229},${standIds},"tokens":[{"kind":"pinned","count":1}]}}}`;
+
+    expect(decodeJson(CommandSchema, text)).toEqual({
+      ok: false,
+      error: {
+        code: "invalid-shape",
+        path: "args.unit.tokens",
+        message: expect.stringMatching(/./),
+      },
+    });
   });
 });

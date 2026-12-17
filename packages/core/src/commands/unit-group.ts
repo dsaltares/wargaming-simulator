@@ -3,15 +3,17 @@ import { unitStands } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { withStandsLeavingUnits } from "#/model/leave-units.ts";
 import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
+import { sumTokens } from "#/model/tokens.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 import { baseMisfit, formationError, leavingMisfit, nameError, repeatedId } from "./unit-checks.ts";
 
 // req: state.unit-commands
-/** Group stands into a new unit: the whole unit, naming stands already in the game. */
+// req: token.group
+/** Group stands into a new unit: the whole unit but its tokens, naming stands in the game. */
 export const UnitGroupSchema = z.strictObject({
   type: z.literal("unit.group"),
-  args: z.strictObject({ unit: UnitSchema }),
+  args: z.strictObject({ unit: UnitSchema.omit({ tokens: true }) }),
 });
 export type UnitGroup = z.infer<typeof UnitGroupSchema>;
 
@@ -22,11 +24,11 @@ export type UnitGroup = z.infer<typeof UnitGroupSchema>;
  * places it where it overlaps nothing.
  */
 export function apply(state: GameState, args: UnitGroup["args"]): CommandResult {
-  const { unit } = args;
-  const invalid = invalidGroup(state, unit);
+  const invalid = invalidGroup(state, args.unit);
   if (invalid !== undefined) {
     return invalid;
   }
+  const unit = withAbsorbedTokens(state, args.unit);
   const left = withStandsLeavingUnits(state, new Set(unit.standIds));
   const grouped = { ...left, units: [...left.units, unit] };
   const placed = placeNewUnit(grouped, unit, unitStands(unit, grouped.stands));
@@ -34,6 +36,15 @@ export function apply(state: GameState, args: UnitGroup["args"]): CommandResult 
     return commandError("no-room", "There is no free space on the table for the new unit");
   }
   return { ok: true, state: withStandsReplaced(grouped, placed) };
+}
+
+// req: token.group
+/** The unit with the summed tokens of every unit all of whose stands it takes. */
+function withAbsorbedTokens(state: GameState, unit: Unit): Unit {
+  const taken = new Set(unit.standIds);
+  const absorbed = state.units.filter(({ standIds }) => standIds.every((id) => taken.has(id)));
+  const tokens = sumTokens(absorbed);
+  return tokens.length > 0 ? { ...unit, tokens } : unit;
 }
 
 // req: state.group-errors

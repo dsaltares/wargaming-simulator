@@ -17,7 +17,8 @@ export const UnitUngroupSchema = z.strictObject({
 export type UnitUngroup = z.infer<typeof UnitUngroupSchema>;
 
 // req: state.ungroup
-/** Replaces the unit, in place, with one one-stand unit per stand; no stand moves. */
+// req: token.ungroup
+/** Replaces the unit, in place, with one-stand units keeping its tokens; no stand moves. */
 export function apply(state: GameState, args: UnitUngroup["args"]): CommandResult {
   const unit = state.units.find(({ id }) => id === args.unitId);
   if (unit === undefined) {
@@ -37,7 +38,9 @@ export function apply(state: GameState, args: UnitUngroup["args"]): CommandResul
   const formation = singleStandFormation(unit.formation);
   const singles = unit.standIds.flatMap((standId, i): Unit[] => {
     const single = args.units[i];
-    return single === undefined ? [] : [{ ...single, formation, standIds: [standId] }];
+    return single === undefined
+      ? []
+      : [{ ...unit, id: single.id, name: single.name, formation, standIds: [standId] }];
   });
   return {
     ok: true,
