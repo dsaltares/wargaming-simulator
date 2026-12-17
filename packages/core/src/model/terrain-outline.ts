@@ -12,7 +12,7 @@ export const BLOB_FACTORS: Record<Blob, readonly number[]> = {
   "blob-3": [1.0, 0.7, 0.9, 1.0, 0.75, 0.95, 0.7, 0.9],
 };
 
-const DEGREE = 10;
+const FACINGS_PER_DEGREE = 10;
 const CORNER_RADIUS = 0.2;
 const BLOB_ROUNDS = 3;
 
@@ -31,7 +31,7 @@ export function outlinePolygon(size: OutlineSize): PlanePoint[] {
 
 /** The point at `degrees` counter-clockwise from +x on the ellipse of semi-axes a and b. */
 function onEllipse(degrees: number, a: number, b: number): PlanePoint {
-  const facing = degrees * DEGREE;
+  const facing = degrees * FACINGS_PER_DEGREE;
   return { x: a * cosF(facing), y: b * sinF(facing) };
 }
 

@@ -89,6 +89,11 @@ describe("terrain footprints", () => {
     }
   });
 
+  it("gives a model size on a kind that isn't a model no outline", () => {
+    const piece: TerrainPiece = { ...FENCE, size: { type: "model" } };
+    expect(terrainFootprint(piece)).toEqual({ kind: "polygon", points: [] });
+  });
+
   it("turns and places an area's outline", () => {
     const wood: TerrainPiece = {
       id: ID,

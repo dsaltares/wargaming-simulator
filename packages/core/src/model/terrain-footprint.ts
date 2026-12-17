@@ -42,9 +42,12 @@ function centreLine(kind: TerrainPiece["kind"], points: readonly PlanePoint[]): 
 }
 
 function modelRectangle(kind: TerrainPiece["kind"]): PlanePoint[] {
-  const { width, depth } = TERRAIN_KINDS[kind].size as { width: number; depth: number };
-  const u = width / 2;
-  const v = depth / 2;
+  const definition = TERRAIN_KINDS[kind];
+  if (definition.type !== "model") {
+    return [];
+  }
+  const u = definition.size.width / 2;
+  const v = definition.size.depth / 2;
   return [
     { x: -u, y: -v },
     { x: u, y: -v },
