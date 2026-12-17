@@ -47,6 +47,3 @@ export function createModelCache<Key extends string>(load: LoadModel<Key>): Mode
     },
   };
 }
-
-// Until the real loader lands, every model stays a placeholder.
-export const loadNoModel: LoadModel = () => new Promise(() => {});

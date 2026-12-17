@@ -25,11 +25,37 @@ const BARN_ID = "BaRNXq8_Pw3rTz-k7Ld5A";
 const HOUSE_ID = "HoUSEq8_Pw3rTz-k7Ld5A";
 const MODEL_NAME = "fake-model";
 
-function model(id: string, kind: TerrainKind, x: number): TerrainPiece {
-  return { id, kind, position: { x, y: 0 }, facing: 0, size: { type: "model" } };
+function model(id: string, kind: TerrainKind, x: number, facing = 0): TerrainPiece {
+  return { id, kind, position: { x, y: 0 }, facing, size: { type: "model" } };
 }
 
-/** Rejects the barn, resolves a small box scene for anything else, and records each request. */
+/** The plan bounds of everything drawn under the object, in core axes. */
+function planBounds(object: Object3D) {
+  object.updateWorldMatrix(true, true);
+  const box = new Box3().setFromObject(object, true);
+  return { x: [box.min.x, box.max.x], y: [-box.max.z, -box.min.z] };
+}
+
+/** How far the range reaches past the allowed one, and how far each end falls short of it. */
+function rangeFit([min, max]: number[], [low, high]: [number, number]) {
+  return {
+    overflow: Math.max(low - (min ?? 0), (max ?? 0) - high, 0),
+    gaps: [(min ?? 0) - low, high - (max ?? 0)],
+  };
+}
+
+/** Two box parts of different sizes, side by side, as an assembled recipe would be. */
+function boxParts(): Group {
+  const scene = new Group();
+  const wide = new Mesh(new BoxGeometry(20, 8, 10), new MeshBasicMaterial());
+  wide.position.set(-10, 4, 0);
+  const tall = new Mesh(new BoxGeometry(10, 12, 6), new MeshBasicMaterial());
+  tall.position.set(5, 6, 1);
+  scene.add(wide, tall);
+  return scene;
+}
+
+/** Rejects the barn, resolves box parts for anything else, and records each request. */
 function fakeModels() {
   const requests: string[] = [];
   const load: LoadModel = (kind) => {
@@ -37,8 +63,7 @@ function fakeModels() {
     if (kind === "barn") {
       return Promise.reject(new Error("No barn model"));
     }
-    const scene = new Group();
-    scene.add(new Mesh(new BoxGeometry(10, 10, 10), new MeshBasicMaterial()));
+    const scene = boxParts();
     scene.name = MODEL_NAME;
     return Promise.resolve(scene);
   };
@@ -101,5 +126,21 @@ describe("terrain models", () => {
     window.__wargaming?.setGame({ ...tableWith(), terrain: pieces.slice(0, 2) });
     await frames(2);
     expect(models.requests.toSorted()).toEqual(["barn", "house"]);
+  });
+
+  it("[terrain.render#model-fit] a house at (100, 0) facing 900 fits x 49 to 151 and y -76 to 76, touching one range's ends", async () => {
+    window.__wargaming?.setGame({ ...tableWith(), terrain: [model(HOUSE_ID, "house", 100, 900)] });
+    const house = await sceneObject(`terrain:${HOUSE_ID}`);
+    await expect.poll(() => house.getObjectByName(MODEL_NAME)).toBeDefined();
+    await frames(1);
+
+    const bounds = planBounds(house);
+    const across = rangeFit(bounds.x, [49, 151]);
+    const along = rangeFit(bounds.y, [-76, 76]);
+
+    expect(across.overflow).toBeLessThan(0.01);
+    expect(along.overflow).toBeLessThan(0.01);
+    const touching = [across, along].filter(({ gaps }) => gaps.every((gap) => gap < 1));
+    expect(touching.length).toBeGreaterThanOrEqual(1);
   });
 });

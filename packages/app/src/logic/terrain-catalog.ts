@@ -8,6 +8,7 @@ import {
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
+import { PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
 
 export type TerrainKindInfo = {
   name: string;
@@ -106,3 +107,96 @@ export const OUTLINE_NAMES: Record<Outline, string> = {
   "blob-2": "Irregular 2",
   "blob-3": "Irregular 3",
 };
+
+/**
+ * One file of a model, placed at facing 0 in the file's own units: `offset` across (x) and
+ * along (y) the facing, `turn` in tenths of a degree like a facing, `scale` evenly.
+ */
+export type ModelPart = {
+  file: string;
+  offset: { x: number; y: number };
+  turn: number;
+  scale: number;
+};
+
+export type ProceduralBuilder = "ruined-temple" | "standing-stones" | "comms-tower" | "containers";
+
+export type ModelRecipe = { parts: readonly ModelPart[] } | { builder: ProceduralBuilder };
+
+/** The folder under `public/` holding every model file; recipes name files relative to it. */
+export const MODELS_FOLDER = "terrain/models/";
+
+const MEDIEVAL = "kaykit-medieval-hexagon";
+const SPACE_BASE = "kaykit-space-base-bits";
+const NATURE = "kenney-nature-kit";
+const SPACE = "kenney-space-kit";
+
+function part(file: string, x = 0, y = 0, turn = 0, scale = 1): ModelPart {
+  return { file, offset: { x, y }, turn, scale };
+}
+
+function single(file: string, turn = 0): ModelRecipe {
+  return { parts: [part(file, 0, 0, turn)] };
+}
+
+// The Kenney bridge parts are 1 unit long along their x axis, a side's open end at -x.
+/** A bridge along the facing: a side, `centres` centre parts and a side turned back. */
+export function bridge(centres: number): { parts: ModelPart[] } {
+  const ends = (centres + 1) / 2;
+  const middle = Array.from({ length: centres }, (_, i) =>
+    part(`${NATURE}/bridge_center_wood.glb`, 0, i + 1 - ends, 900),
+  );
+  return {
+    parts: [
+      part(`${NATURE}/bridge_side_wood.glb`, 0, -ends, 2700),
+      ...middle,
+      part(`${NATURE}/bridge_side_wood.glb`, 0, ends, 900),
+    ],
+  };
+}
+
+// req: terrain.render, terrain.looks
+/** How each model kind is built; turns put a file's long side along its footprint's. */
+export const MODEL_RECIPES: Partial<Record<TerrainKind, ModelRecipe>> = {
+  "bridge-short": bridge(0),
+  "bridge-long": bridge(2),
+  house: single(`${MEDIEVAL}/building_home_B_red.gltf`, 900),
+  barn: single("quaternius/big-barn.glb", 900),
+  cottage: single(`${MEDIEVAL}/building_home_A_red.gltf`, 900),
+  chapel: single(`${MEDIEVAL}/building_church_red.gltf`),
+  watchtower: single(`${MEDIEVAL}/building_tower_B_red.gltf`),
+  "castle-wall": single(`${MEDIEVAL}/wall_straight.gltf`),
+  gatehouse: single(`${MEDIEVAL}/wall_straight_gate.gltf`),
+  well: single(`${MEDIEVAL}/building_well_red.gltf`),
+  "ruined-wall": single("kenney-graveyard-kit/stone-wall-damaged.glb"),
+  "wizard-tower": single(`${MEDIEVAL}/building_tower_A_red.gltf`),
+  "standing-stones": { builder: "standing-stones" },
+  "ruined-temple": { builder: "ruined-temple" },
+  crystals: {
+    parts: [
+      part(`${SPACE}/rock_crystalsLargeA.glb`, -0.45, 0),
+      part(`${SPACE}/rock_crystalsLargeB.glb`, 0.45, 0.1, 1200),
+    ],
+  },
+  bunker: single(`${SPACE_BASE}/basemodule_A.gltf`),
+  containers: { builder: "containers" },
+  "comms-tower": { builder: "comms-tower" },
+  "landing-pad": single(`${SPACE_BASE}/landingpad_large.gltf`),
+  barricade: {
+    parts: [
+      part("quaternius/barrier-single.glb", -0.96),
+      part("quaternius/barrier-single.glb", 0.96),
+    ],
+  },
+};
+
+export type ScatterModelItem = (typeof SCATTER_MODEL_ITEMS)[number];
+
+// req: terrain.looks
+/** The file of each scattered item that is loaded rather than built. */
+export const SCATTER_ITEM_FILES = Object.fromEntries(
+  SCATTER_MODEL_ITEMS.map((item) => [
+    item,
+    item === PIPE_SUPPORT ? `${SPACE}/${item}.glb` : `${NATURE}/${item}.glb`,
+  ]),
+) as Record<ScatterModelItem, string>;

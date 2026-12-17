@@ -28,8 +28,9 @@ import {
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
 import { TableView } from "#/renderer/table-view.tsx";
-import { createModelCache, type LoadModel, loadNoModel } from "#/renderer/terrain/model-cache.ts";
+import { createModelCache, type LoadModel } from "#/renderer/terrain/model-cache.ts";
 import { TerrainModelsProvider } from "#/renderer/terrain/model-cache-context.tsx";
+import { createTerrainModelLoader } from "#/renderer/terrain/model-loader.ts";
 import {
   createTerrainStore,
   followGame as followTerrain,
@@ -87,7 +88,7 @@ type AppProps = {
   random?: RandomSource;
   /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
   matTextures?: MatTextures;
-  /** Loads a terrain model by kind; none load when omitted. Tests pass fakes. */
+  /** Loads a terrain model by kind or scattered item; from `public/terrain/models/` when omitted. Tests pass fakes. */
   terrainModels?: LoadModel;
 };
 
@@ -322,7 +323,9 @@ export function App(props: AppProps) {
   const [dice] = useState(createDiceStore);
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
-  const [terrainModels] = useState(() => createModelCache(props.terrainModels ?? loadNoModel));
+  const [terrainModels] = useState(() =>
+    createModelCache(props.terrainModels ?? createTerrainModelLoader()),
+  );
   const [platform] = useState(() => props.platform ?? browserPlatform());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
