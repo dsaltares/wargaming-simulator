@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CylinderGeometry, type Mesh } from "three";
 
 // req: table.render
-const STAND_HEIGHT = 3;
+export const STAND_HEIGHT = 3;
 /** How deep the front marker reaches into the base from its front edge, in mm. */
 const FRONT_MARKER_DEPTH = 2;
 const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, STAND_HEIGHT, 64);

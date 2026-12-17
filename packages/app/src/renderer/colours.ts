@@ -58,3 +58,6 @@ export const TERRAIN_BLOCK_COLOURS = {
 // req: gallery.open
 /** The neutral background behind a gallery thumbnail's piece. */
 export const THUMBNAIL_BACKGROUND = "#d9dcd6";
+// req: token.pips
+export const WOUND_COLOUR = "#b91c1c";
+export const WOUND_INK_COLOUR = "#ffffff";
