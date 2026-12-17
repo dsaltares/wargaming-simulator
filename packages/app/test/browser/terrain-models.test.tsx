@@ -85,7 +85,7 @@ describe("terrain models", () => {
     expect(toastCount()).toBe(0);
   });
 
-  it("[terrain.models] a loaded model replaces the box, and each model is requested once", async () => {
+  it("[terrain.models] a loaded model replaces the box, cut at the table edges, and each model is requested once", async () => {
     const pieces = [
       model(BARN_ID, "barn", -300),
       model(HOUSE_ID, "house", 0),
@@ -96,6 +96,8 @@ describe("terrain models", () => {
 
     await expect.poll(() => house.getObjectByName(MODEL_NAME)).toBeDefined();
     expect(house.getObjectByName(PLACEHOLDER_NAME)).toBeUndefined();
+    const mesh = house.getObjectByName(MODEL_NAME)?.children[0] as Mesh;
+    expect((mesh.material as MeshBasicMaterial).clippingPlanes).toHaveLength(4);
     window.__wargaming?.setGame({ ...tableWith(), terrain: pieces.slice(0, 2) });
     await frames(2);
     expect(models.requests.toSorted()).toEqual(["barn", "house"]);

@@ -4,9 +4,9 @@ import type { Table } from "@wargaming/core/model/game-state.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import { TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
+import { type Category, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { memo, useEffect, useMemo } from "react";
-import { type Material, Plane, Vector3 } from "three";
+import { type Material, Mesh, type Object3D, Plane, Vector3 } from "three";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
 import { useMatMaterial } from "#/renderer/table-mesh.tsx";
@@ -66,13 +66,11 @@ function HillMesh({ piece, look }: { piece: TerrainPiece; look: TerrainLook }) {
   return <mesh geometry={geometry} material={look.hillMaterial} />;
 }
 
+type ModelKind = { category: Category; size: { width: number; depth: number } };
+
 // req: terrain.models
 /** A box over the model's footprint, standing on the ground. */
-function Placeholder({ piece, look }: { piece: TerrainPiece; look: TerrainLook }) {
-  const kind = TERRAIN_KINDS[piece.kind];
-  if (kind.type !== "model") {
-    return null;
-  }
+function Placeholder({ kind, look }: { kind: ModelKind; look: TerrainLook }) {
   const { category, size } = kind;
   return (
     <mesh name={PLACEHOLDER_NAME} position={[0, PLACEHOLDER_HEIGHT / 2, 0]}>
@@ -85,27 +83,65 @@ function Placeholder({ piece, look }: { piece: TerrainPiece; look: TerrainLook }
   );
 }
 
+// req: terrain.clip
+/** The piece's own copy of a cached model, its materials copied too and cut at the planes. */
+function clippedClone(
+  model: Object3D,
+  planes: Plane[],
+): { object: Object3D; materials: Material[] } {
+  const object = model.clone();
+  const materials: Material[] = [];
+  const clip = (material: Material) => {
+    const copy = material.clone();
+    copy.clippingPlanes = planes;
+    materials.push(copy);
+    return copy;
+  };
+  object.traverse((child) => {
+    if (child instanceof Mesh) {
+      child.material = Array.isArray(child.material)
+        ? child.material.map(clip)
+        : clip(child.material);
+    }
+  });
+  return { object, materials };
+}
+
+// req: terrain.models, terrain.clip
+/** The loaded model, cut at the table's edges. */
+function LoadedModel({ model, look }: { model: Object3D; look: TerrainLook }) {
+  const clone = useMemo(() => clippedClone(model, look.edgePlanes), [model, look.edgePlanes]);
+  useEffect(
+    () => () => {
+      for (const material of clone.materials) {
+        material.dispose();
+      }
+    },
+    [clone],
+  );
+  return <primitive object={clone.object} />;
+}
+
+type ModelMeshProps = { store: GameStore; piece: TerrainPiece; kind: ModelKind; look: TerrainLook };
+
 // req: terrain.models
 /** A model piece: its model once loaded, the placeholder box until then or if it fails. */
-function ModelMesh({ store, piece, look }: TerrainPieceProps) {
-  const state = useTerrainModel(piece.kind);
+function ModelMesh({ store, piece, kind, look }: ModelMeshProps) {
+  const { model } = useTerrainModel(piece.kind);
   const hills = useHills(store);
-  const model = useMemo(() => state.model?.clone(), [state.model]);
   return (
     <group
       position={toThree(piece.position, groundHeight(hills, piece.position))}
       rotation={[0, facingToRotationY(piece.facing), 0]}
     >
       {model === undefined ? (
-        <Placeholder piece={piece} look={look} />
+        <Placeholder kind={kind} look={look} />
       ) : (
-        <primitive object={model} />
+        <LoadedModel model={model} look={look} />
       )}
     </group>
   );
 }
-
-type TerrainPieceProps = { store: GameStore; piece: TerrainPiece; look: TerrainLook };
 
 type TerrainPieceMeshProps = { store: GameStore; id: EntityId; look: TerrainLook };
 
@@ -123,10 +159,11 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
   if (piece === undefined) {
     return null;
   }
+  const kind = TERRAIN_KINDS[piece.kind];
   return (
     <group name={`${TERRAIN_PREFIX}${piece.id}`}>
       {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
-      {piece.size.type === "model" && <ModelMesh store={store} piece={piece} look={look} />}
+      {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
     </group>
   );
 });
