@@ -71,6 +71,7 @@ const COMMANDS: Command[] = [
   },
   { type: "units.move", args: { unitIds: [REGIMENT_UNIT_ID, LONER], by: { x: 0, y: 100 } } },
   { type: "unit.rotate", args: { unitId: REGIMENT_UNIT_ID, facing: 900 } },
+  { type: "units.wheel", args: { unitIds: [REGIMENT_UNIT_ID], pivot: "right", turn: 450 } },
   {
     type: "unit.group",
     args: { unit: { id: NEW_UNIT, name: "Group", formation: LONE_SKIRMISH, standIds: [B, S1] } },
@@ -95,7 +96,22 @@ const COMMANDS: Command[] = [
     args: { terrainId: WOOD, size: { type: "area", outline: "oval", width: 300, depth: 200 } },
   },
   { type: "terrain.remove", args: { terrainIds: [WOOD] } },
+  { type: "unit.set-token", args: { unitId: LONER, kind: "activated", count: 3 } },
+  { type: "stand.set-wounds", args: { standId: B, wounds: 0 } },
+  { type: "tokens.clear", args: { kind: "fleeing" } },
 ];
+
+/** The unit or stand a command sets the tokens or wounds of, left out of the comparison. */
+function target(command: Command): string | undefined {
+  switch (command.type) {
+    case "unit.set-token":
+      return command.args.unitId;
+    case "stand.set-wounds":
+      return command.args.standId;
+    default:
+      return undefined;
+  }
+}
 
 function tokensById(state: GameState) {
   return new Map(state.units.map(({ id, tokens }) => [id, tokens]));
@@ -106,8 +122,8 @@ function woundsById(state: GameState) {
 }
 
 /** The entries of `after` whose key is also in `before`, beside `before`'s values for them. */
-function survivors<T>(before: Map<string, T>, after: Map<string, T>) {
-  const kept = [...after.keys()].filter((id) => before.has(id));
+function survivors<T>(before: Map<string, T>, after: Map<string, T>, skip?: string) {
+  const kept = [...after.keys()].filter((id) => before.has(id) && id !== skip);
   return {
     after: kept.map((id) => [id, after.get(id)]),
     before: kept.map((id) => [id, before.get(id)]),
@@ -128,8 +144,8 @@ describe("tokens and wounds through every command", () => {
 
       const s1 = okState(applyCommand(s0, command));
 
-      const units = survivors(tokensById(s0), tokensById(s1));
-      const stands = survivors(woundsById(s0), woundsById(s1));
+      const units = survivors(tokensById(s0), tokensById(s1), target(command));
+      const stands = survivors(woundsById(s0), woundsById(s1), target(command));
       expect(units.after).toEqual(units.before);
       expect(stands.after).toEqual(stands.before);
       expect(stands.after.length).toBeGreaterThan(0);
