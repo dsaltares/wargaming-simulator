@@ -80,7 +80,8 @@ without them.
   can add their own later. A roll is a command, so it goes in the log.
 - **Tokens** (`tokens`). Twelve generic status tokens with counts, attached to a unit as discs
   behind it that move with it, and wound counts on stands, edited from a Tokens panel.
-- **Loose tokens.** Objective and other markers that sit on the table on their own.
+- **Loose tokens** (`loose-tokens`). Objective and other markers that sit on the table on their
+  own, and area tokens that outline the stands under them.
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
