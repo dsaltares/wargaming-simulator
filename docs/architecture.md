@@ -10,7 +10,7 @@ what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
-[undo and redo] (UR), [box select] (BOX), [dice] (DICE). The factory
+[undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT). The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
@@ -23,6 +23,7 @@ itself is in [add-software-factory] and
 [undo and redo]: ../openspec/changes/archive/2026-12-16-undo-redo/design.md
 [box select]: ../openspec/changes/archive/2026-12-16-box-select/design.md
 [dice]: ../openspec/changes/archive/2026-12-17-dice/design.md
+[table mat]: ../openspec/changes/archive/2026-12-17-table-mat/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -64,16 +65,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 ## Core (`packages/core`)
 
-- **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table`, `stands`,
-  `units`, `rolls`; `rolls` defaults to `[]` when missing, so older files and autosaves still
-  load), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
+- **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
+  mat }`, `stands`, `units`, `rolls`; `rolls` defaults to `[]` and `table.mat` to `grass` when
+  missing, so older files and autosaves still load, and encoding always writes both),
+  `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
-  `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll` and
-  `dice-reroll`. `apply-command.ts` dispatches with an
+  `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
+  `dice-reroll` and `table-set-mat`. `apply-command.ts` dispatches with an
   exhaustive switch. Commands carry intent only; new IDs, names and random results travel in
-  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3; DICE §2, §3)
+  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3; DICE §2, §3; MAT §1)
 - **Dice.** `model/dice.ts`: `DieKindSchema` (`d6`, `d3`, `artillery`, `scatter`) and a
   `DICE` table per kind (name, six face labels, `value(face)`), so a die is data. `DieSchema`
   is one integer `face` per die (and a `heading` for Scatter); `RollSchema` is 1–50 dice, an
@@ -170,8 +172,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
-  (`wargame-YYYY-MM-DD-HHmm.json` from local fields), and the dice modules below. (WS §7;
-  SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7)
+  (`wargame-YYYY-MM-DD-HHmm.json` from local fields), `mats.ts` (`MATS`: each mat's name,
+  base colour and texture URL, a `Record<Mat, …>`, and `MAT_ORDER`), and the dice modules
+  below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7; MAT §1)
 - **Dice in the app.** (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
@@ -285,6 +288,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `measure` colour. `move-label.tsx` (`data-testid="move-label"`) is projected at the line's
   end, raised 24 px, and reads `formatDistance`. Nothing of it enters `GameState`; a straight
   move is an ordinary move command. (MOV §3, §4)
+- **The table and its mat.** `table-mesh.tsx` draws one box with six materials: the top face
+  (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
+  300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
+  `mat:<id>`), or the mat's base colour while it loads or if it fails; the other five share
+  `TABLE_EDGE_COLOUR` (`colours.ts`). The mat ignores the theme. `mat-textures.ts`
+  (`createMatTextures(load)`: `get(mat)` → `loading`/`ready`/`failed`, each mat loaded at most
+  once per page, never retried) is provided through `MatTexturesProvider` and read with
+  `useMatTexture`; `App` takes an optional `matTextures` prop, so browser tests pass a fake
+  loader and never wait on the network. R3F's `useLoader` with Suspense was rejected: it hides
+  the table and throws on a failed load. (MAT §4)
 - **Dice on screen.** `dice-tray-mesh.tsx` (`dice-tray`: felt floor and rim) and
   `die-mesh.tsx` (`die:<i>`: a rounded 16 mm cube). `die-face-art.ts` draws each kind's faces
   once into canvas textures in the theme's colours (pips, numerals, "Misfire", arrows, "Hit!")
@@ -309,7 +322,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
-  - `select-menu.tsx` ("Select", right after "Game": "Select all" and "Deselect all", with
+  - `table-menu.tsx` ("Table", between "Game" and "Select"): a "Mat" label and one radio
+    item per mat in `MAT_ORDER`, marked from `useTable`; choosing a different mat dispatches
+    `table.set-mat`, the current one dispatches nothing. Enabled in measure mode too. Later
+    table setup joins this menu. (MAT §3)
+  - `select-menu.tsx` ("Select", right after "Table": "Select all" and "Deselect all", with
     their shortcut hints through the vendored `DropdownMenuShortcut`; enabled by
     `useHasUnits` and `useHasSelection`, in measure mode too). (BOX §7)
   - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
@@ -347,6 +364,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Server (`packages/server`)
 
 Hono on Node. `createApp({ staticDir })` serves the SPA with a fallback and `/api/health`.
+Static assets live in `packages/app/public/`, which Vite copies into `dist/`: today the seven
+mat textures in `mats/` (1024 × 1024 CC0 JPEGs from ambientCG, each under 1 MB, sources in
+`mats/LICENSE.md`; a unit test checks every mat has its file and licence line). (MAT §2)
 `config.ts` is the only reader of `process.env`. JSON goes through `jsonResponse` and the
 codec. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed
 to the homelab. (WS §5, §6)
