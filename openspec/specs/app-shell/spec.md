@@ -11,7 +11,7 @@ light and dark themes every panel and control follows.
 The page SHALL show a toolbar across the top of the window, above the 3D view. At its left end
 are the "Game" menu, the "Table" menu, the "Select" menu, the "Add unit" button, the "Group"
 button, the "Edit unit" menu, and the "Delete", "Ruler", "Range", "Terrain", "Add terrain",
-"Edit terrain" and "Dice" buttons. At its right end are the "Undo" and "Redo" buttons, the
+"Edit terrain", "Dice" and "Tokens" buttons. At its right end are the "Undo" and "Redo" buttons, the
 "Reset view" button, a "Units" menu and a "Theme" menu. The page title SHALL be "Wargaming
 Simulator".
 
@@ -32,7 +32,7 @@ Simulator".
 - **WHEN** the app loads in a window 1280 × 800 px
 - **THEN** the toolbar's buttons read, from left to right, "Game", "Table", "Select", "Add
   unit", "Group", "Edit unit", "Delete", "Ruler", "Range", "Terrain", "Add terrain", "Edit
-  terrain", "Dice", "Undo", "Redo", "Reset view", "Units" and "Theme"
+  terrain", "Dice", "Tokens", "Undo", "Redo", "Reset view", "Units" and "Theme"
 
 ### Requirement: [shell.browsers] The app runs in the major desktop browsers
 The app SHALL work, with the same behaviour as every other requirement specifies, in the latest
