@@ -44,6 +44,8 @@ type ToolbarProps = {
   tool: Tool | null;
   /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
   onToggleTool: (tool: Tool) => void;
+  /** The "Terrain" button: whether terrain mode is on, and what turns it on or off. */
+  terrainMode: TerrainModeButton;
   /** Whether the dice panel is open. */
   diceOpen: boolean;
   /** Opens or closes the dice panel. */
@@ -56,6 +58,8 @@ type ToolbarProps = {
   onRedo: () => void;
 };
 
+export type TerrainModeButton = { on: boolean; onToggle: () => void };
+
 const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "ruler", label: "Ruler" },
   { tool: "range", label: "Range" },
@@ -63,6 +67,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 // req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
+// req: terrain-mode.toggle
 /** The fixed 48 px bar across the top: the game, table and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
@@ -80,6 +85,7 @@ export function Toolbar(props: ToolbarProps) {
     onDelete,
     tool,
     onToggleTool,
+    terrainMode,
     diceOpen,
     onToggleDice,
     units,
@@ -120,6 +126,14 @@ export function Toolbar(props: ToolbarProps) {
           {button.label}
         </Button>
       ))}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-pressed={terrainMode.on}
+        onClick={terrainMode.onToggle}
+      >
+        Terrain
+      </Button>
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice
       </Button>

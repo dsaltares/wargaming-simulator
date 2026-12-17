@@ -11,6 +11,7 @@ import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
+import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -57,6 +58,7 @@ describe("camera framing", () => {
             camera={camera}
             selection={createSelectionStore()}
             measure={createMeasureStore(store.getState)}
+            terrain={createTerrainStore()}
             drag={createDragStore()}
             units={createUnitsStore()}
           />
@@ -93,6 +95,7 @@ describe("camera model", () => {
             camera={camera}
             selection={createSelectionStore()}
             measure={createMeasureStore(store.getState)}
+            terrain={createTerrainStore()}
             drag={createDragStore()}
             units={createUnitsStore()}
           />

@@ -30,6 +30,8 @@ import type { SelectionStore } from "./selection-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
+import { attachTerrainKeys } from "./terrain-keys-edge.ts";
+import type { TerrainStore } from "./terrain-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
 import type { UnitsStore } from "./units-store.ts";
 
@@ -63,6 +65,7 @@ type SceneProps = {
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
+  terrain: TerrainStore;
   drag: DragStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
@@ -99,31 +102,52 @@ type TableViewProps = Omit<
     platform?: string;
   };
 
-type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "keys"> & {
+type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "terrain" | "keys"> & {
   /** Whether a drag or turn is in progress. */
   busy: () => boolean;
 };
 
-// req: measure.exclusive, history.keys, select.all-keys
+// req: measure.exclusive, terrain-mode.exclusive
+/** Whether the stand tools are live: neither measure nor terrain mode is on. */
+function standToolsOn({ measure, terrain }: Pick<SceneProps, "measure" | "terrain">) {
+  return () => measure.getMeasure().tool === null && !terrain.getTerrain().mode;
+}
+
+// req: measure.exclusive, history.keys, select.all-keys, terrain-mode.toggle, rotate.keys
 /** The keyboard edges; returns the function that removes them. */
-function attachKeys({ store, selection, measure, keys, busy }: KeysOptions) {
-  const enabled = () => measure.getMeasure().tool === null;
+function attachKeys({ store, selection, measure, terrain, keys, busy }: KeysOptions) {
+  const enabled = standToolsOn({ measure, terrain });
   // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
   // still in progress, and leaves the selection alone.
   const removeStandKeys = attachStandKeys({ store, selection, busy, enabled });
   // After the stand keys, so an Escape that leaves measure mode doesn't also clear the selection.
   const removeMeasureKeys = attachMeasureKeys({ measure, busy });
+  const removeTerrainKeys = attachTerrainKeys({ terrain, selection, measure, busy });
   const removeGameKeys = attachGameKeys({
     store,
     mac: isMac(keys.platform),
     busy,
-    measureOn: () => !enabled(),
+    measureOn: () => measure.getMeasure().tool !== null,
     actions: () => keys.actions.current,
   });
   return () => {
     removeGameKeys();
+    removeTerrainKeys();
     removeMeasureKeys();
     removeStandKeys();
+  };
+}
+
+/** Calls `listener` when measure or terrain mode changes; returns the unsubscribe function. */
+function onModeChange(
+  { measure, terrain }: Pick<SceneProps, "measure" | "terrain">,
+  listener: () => void,
+): () => void {
+  const removers = [measure.subscribe(listener), terrain.subscribe(listener)];
+  return () => {
+    for (const remove of removers) {
+      remove();
+    }
   };
 }
 
@@ -135,6 +159,7 @@ function useInputEdges({
   camera: cameraStore,
   selection,
   measure,
+  terrain,
   drag,
   hover,
   selectionBoxRef,
@@ -155,9 +180,10 @@ function useInputEdges({
       invalidate,
     });
     let dragBusy = () => false;
-    const removeKeys = attachKeys({ store, selection, measure, keys, busy: () => dragBusy() });
-    // req: measure.exclusive
-    const enabled = () => measure.getMeasure().tool === null;
+    const busy = () => dragBusy();
+    const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });
+    // req: measure.exclusive, terrain-mode.exclusive
+    const enabled = standToolsOn({ measure, terrain });
     const dragEdge = attachDragInput({
       canvas,
       camera,
@@ -171,7 +197,7 @@ function useInputEdges({
       selectionBox: () => selectionBoxRef.current,
     });
     dragBusy = dragEdge.busy;
-    const unsubscribeMeasure = measure.subscribe(dragEdge.refresh);
+    const unsubscribeModes = onModeChange({ measure, terrain }, dragEdge.refresh);
     const measureEdge = attachMeasureInput({
       canvas,
       camera,
@@ -183,7 +209,7 @@ function useInputEdges({
     setEdges([cameraEdge, dragEdge, measureEdge]);
     return () => {
       measureEdge.dispose();
-      unsubscribeMeasure();
+      unsubscribeModes();
       dragEdge.dispose();
       removeKeys();
       cameraEdge.dispose();
@@ -198,6 +224,7 @@ function useInputEdges({
     cameraStore,
     selection,
     measure,
+    terrain,
     drag,
     hover,
     selectionBoxRef,
@@ -206,11 +233,12 @@ function useInputEdges({
   return edges;
 }
 
-// req: measure.ruler, unit.label, drag.distance
+// req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive
 /** The DOM labels over the canvas: they run after the input edges, at this frame's pose. */
 function useLabelEdges({
   store,
   measure,
+  terrain,
   drag,
   hover,
   labelRef,
@@ -222,10 +250,17 @@ function useLabelEdges({
   return useMemo(
     () => [
       attachMeasureLabel({ canvas, camera, measure, store, label: () => labelRef.current }),
-      attachUnitLabel({ canvas, camera, hover, store, label: () => unitLabelRef.current }),
+      attachUnitLabel({
+        canvas,
+        camera,
+        hover,
+        store,
+        hidden: () => terrain.getTerrain().mode,
+        label: () => unitLabelRef.current,
+      }),
       attachMoveLabel({ canvas, camera, drag, store, label: () => moveLabelRef.current }),
     ],
-    [canvas, camera, store, measure, drag, hover, labelRef, unitLabelRef, moveLabelRef],
+    [canvas, camera, store, measure, terrain, drag, hover, labelRef, unitLabelRef, moveLabelRef],
   );
 }
 

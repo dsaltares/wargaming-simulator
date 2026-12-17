@@ -26,20 +26,22 @@ export type UnitLabelEdgeOptions = {
   camera: Camera;
   hover: HoverStore;
   store: GameStore;
+  /** True while terrain mode is on: no stand shows its label then. */
+  hidden: () => boolean;
   label: () => HTMLElement | null;
 };
 
-// req: unit.label
+// req: unit.label, terrain-mode.exclusive
 /** Each frame, puts the label over the hovered stand's unit centre, or hides it. */
 export function attachUnitLabel(options: UnitLabelEdgeOptions): FrameEdge {
-  const { canvas, camera, hover, store, label } = options;
+  const { canvas, camera, hover, store, hidden, label } = options;
   return {
     update() {
       const element = label();
       if (element === null) {
         return;
       }
-      const shown = hoverLabel(store.getState(), hover.getHovered());
+      const shown = hidden() ? null : hoverLabel(store.getState(), hover.getHovered());
       element.hidden = shown === null;
       if (shown === null) {
         return;

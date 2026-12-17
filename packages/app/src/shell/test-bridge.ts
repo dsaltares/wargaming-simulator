@@ -1,6 +1,7 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { LineLoop, type Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
 import type { DiceControls } from "#/logic/dice-controls.ts";
@@ -19,6 +20,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { getDrawnSelectionBox, type SelectionBoxCorners } from "#/renderer/selection-box.tsx";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import { TOP_FACE } from "#/renderer/table-mesh.tsx";
+import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import { quaternionFromThree, vec3FromThree } from "#/renderer/three-mapping.ts";
 import type { AppStore } from "./app-store.ts";
 
@@ -56,6 +58,10 @@ export type TestBridge = {
   getDiceControls(): DiceControls;
   /** The drawn `table` top face's texture: its name and repeat; null while it shows no texture. */
   getTableTop(): BridgeTableTop | null;
+  /** Whether terrain mode is on. */
+  getTerrainMode(): boolean;
+  /** The selected terrain pieces' IDs, in the order they were selected. */
+  getTerrainSelection(): EntityId[];
 };
 
 export type BridgeTableTop = { map: string; repeat: { x: number; y: number } };
@@ -70,6 +76,7 @@ export type BridgeStores = {
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
+  terrain: TerrainStore;
   drag: DragStore;
   dice: DiceStore;
 };
@@ -94,6 +101,7 @@ export function installTestBridge({
   camera,
   selection,
   measure,
+  terrain,
   drag,
   dice,
 }: BridgeStores): () => void {
@@ -123,6 +131,9 @@ export function installTestBridge({
     // req: dice.controls
     getDiceControls: () => dice.getDice().controls,
     getTableTop: drawnTableTop,
+    // req: terrain-mode.toggle, terrain-mode.switch
+    getTerrainMode: () => terrain.getTerrain().mode,
+    getTerrainSelection: () => [...terrain.getTerrain().selection],
   };
   window.__wargaming = bridge;
   return () => {
