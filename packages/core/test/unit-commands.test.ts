@@ -4,6 +4,7 @@ import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
+import { withToken, withWounds } from "#/model/tokens.ts";
 import {
   NEW_GAME_STAND_ID,
   NEW_GAME_UNIT_ID,
@@ -113,6 +114,28 @@ describe("unit.ungroup", () => {
     ]);
     expect(s1.stands).toBe(s0.stands);
     expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+
+  it("[token.ungroup#copy] both new units have pinned 2 and B keeps its 1 wound", () => {
+    const plain = spearmen();
+    const s0 = {
+      ...plain,
+      stands: plain.stands.map((s) => (s.id === B ? withWounds(s, 1) : s)),
+      units: plain.units.map((unit) => withToken(unit, "pinned", 2)),
+    };
+
+    const s1 = okState(
+      applyCommand(
+        s0,
+        ungroup(SPEARMEN, { id: ONE, name: "Spearmen 1" }, { id: TWO, name: "Spearmen 2" }),
+      ),
+    );
+
+    expect(s1.units.map(({ tokens }) => tokens)).toEqual([
+      [{ kind: "pinned", count: 2 }],
+      [{ kind: "pinned", count: 2 }],
+    ]);
+    expect(s1.stands.find(({ id }) => id === B)?.wounds).toBe(1);
   });
 
   it("[state.ungroup#count] fails with invalid-unit-list given one entry for two stands", () => {

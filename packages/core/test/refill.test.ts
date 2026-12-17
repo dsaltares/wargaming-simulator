@@ -4,6 +4,7 @@ import type { Command } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
 import { laidOutInCloseOrder, refill } from "#/model/formation.ts";
 import { GameStateSchema } from "#/model/game-state.ts";
+import { withToken, withWounds } from "#/model/tokens.ts";
 import {
   LONE_SKIRMISH,
   MIXED_IDS,
@@ -70,6 +71,27 @@ describe("close-order refill", () => {
       { x: 25, y: 0 },
       { x: 0, y: -25 },
     ]);
+  });
+
+  it("[token.follow#refill] E keeps its 2 wounds through the refill and the move", () => {
+    const plain = fiveInTwoFiles();
+    const s0 = {
+      ...plain,
+      stands: plain.stands.map((s) => (s.id === E ? withWounds(s, 2) : s)),
+      units: plain.units.map((unit) => withToken(unit, "pinned", 1)),
+    };
+
+    const s1 = okState(applyCommand(s0, remove(A, C)));
+    const s2 = okState(
+      applyCommand(s1, { type: "units.move", args: { unitIds: [UNIT], by: { x: 100, y: 0 } } }),
+    );
+
+    const byId = (id: string) => s2.stands.find((s) => s.id === id);
+    expect(byId(E)?.position).toEqual({ x: 100, y: 0 });
+    expect(byId(E)?.wounds).toBe(2);
+    expect(byId(B)).not.toHaveProperty("wounds");
+    expect(byId(D)).not.toHaveProperty("wounds");
+    expect(s2.units[0]?.tokens).toEqual([{ kind: "pinned", count: 1 }]);
   });
 
   it("leaves the stand IDs as they are when nothing leaves", () => {
