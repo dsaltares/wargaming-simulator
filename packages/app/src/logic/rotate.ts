@@ -62,8 +62,8 @@ export function facingDirection(facing: number): PlanePoint {
 
 // req: rotate.handle
 /**
- * On the line from the target's centre along its drawn facing, 15 mm beyond the farthest point of
- * its footprints in that direction.
+ * On the line from the target's centre against its drawn facing, 15 mm beyond the farthest point
+ * of its footprints in that direction.
  */
 export function handlePose(
   state: RotateState,
@@ -77,11 +77,11 @@ export function handlePose(
   }
   const facing = stands[0].facing;
   const centre = turnCentre(game, target, stands);
-  const along = facingDirection(facing);
-  const front = Math.max(
-    ...stands.map((stand) => dot(sub(support(footprint(stand), 0)(along), centre), along)),
+  const behind = scale(facingDirection(facing), -1);
+  const rear = Math.max(
+    ...stands.map((stand) => dot(sub(support(footprint(stand), 0)(behind), centre), behind)),
   );
-  return { centre: add(centre, scale(along, front + HANDLE_REACH)), facing };
+  return { centre: add(centre, scale(behind, rear + HANDLE_REACH)), facing };
 }
 
 /** Decides the next turn state and, on a release that turned the target, the command to dispatch. */
@@ -141,7 +141,8 @@ function moveTurn(
   if (stands === undefined) {
     return IDLE_ROTATE;
   }
-  const facing = bearing(turnCentre(game, state.target, stands), event.point, event.shift);
+  // The target faces away from the pointer, so the handle behind it stays under the pointer.
+  const facing = bearing(event.point, turnCentre(game, state.target, stands), event.shift);
   // The same walk as the command, so the preview is what it will leave.
   const turned = nonEmpty(turnedStands(game, state.target, facing));
   return turned === undefined ? IDLE_ROTATE : { ...state, stands: turned };

@@ -144,15 +144,17 @@ describe("turn target", () => {
 });
 
 describe("rotate handle", () => {
-  it("[rotate.handle#north] sits at (0, 27.5) for the new game's unit", () => {
-    expect(offFrom(handleAt(newGame(), units(NEW_GAME_UNIT_ID)), 0, 27.5)).toBeLessThanOrEqual(0.5);
+  it("[rotate.handle#north] sits at (0, -27.5) for the new game's unit", () => {
+    expect(offFrom(handleAt(newGame(), units(NEW_GAME_UNIT_ID)), 0, -27.5)).toBeLessThanOrEqual(
+      0.5,
+    );
   });
 
-  it("[rotate.handle#turned] sits at (145, 0) for a turned oval, as a unit or a stand", () => {
+  it("[rotate.handle#turned] sits at (55, 0) for a turned oval, as a unit or a stand", () => {
     const game = tableWith(standAt(A, { shape: "oval", width: 35, depth: 60 }, 100, 0, 900));
 
-    expect(offFrom(handleAt(game, units(unitId(0))), 145, 0)).toBeLessThanOrEqual(0.5);
-    expect(offFrom(handleAt(game, stands(A)), 145, 0)).toBeLessThanOrEqual(0.5);
+    expect(offFrom(handleAt(game, units(unitId(0))), 55, 0)).toBeLessThanOrEqual(0.5);
+    expect(offFrom(handleAt(game, stands(A)), 55, 0)).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.handle#hidden] shows only for a target and no drag", () => {
@@ -161,56 +163,56 @@ describe("rotate handle", () => {
     expect(showsHandle(NEW_UNIT, false)).toBe(true);
   });
 
-  it("[rotate.handle#regiment] sits at (25, 27.5) for the 7-stand regiment", () => {
+  it("[rotate.handle#regiment] sits at (25, -77.5) for the 7-stand regiment", () => {
     expect(
-      offFrom(handleAt(regimentOfSeven(), units(REGIMENT_UNIT_ID)), 25, 27.5),
+      offFrom(handleAt(regimentOfSeven(), units(REGIMENT_UNIT_ID)), 25, -77.5),
     ).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#skirmish] sits at (50, 27.5) for a skirmish pair", () => {
-    expect(offFrom(handleAt(skirmishPair(100), units(SKIRMISH_ID)), 50, 27.5)).toBeLessThanOrEqual(
+  it("[rotate.handle#skirmish] sits at (50, -27.5) for a skirmish pair", () => {
+    expect(offFrom(handleAt(skirmishPair(100), units(SKIRMISH_ID)), 50, -27.5)).toBeLessThanOrEqual(
       0.5,
     );
   });
 
   it("[rotate.handle#regiment] follows the drawn facing of a turn", () => {
     const game = rank();
-    const { state } = run(game, target(units(RANK_ID), game), move(125, 0));
+    const { state } = run(game, target(units(RANK_ID), game), move(-75, 0));
 
     const pose = handlePose(state, target(units(RANK_ID), game), game);
 
     expect(pose?.facing).toBe(900);
-    expect(offFrom(pose?.centre ?? { x: Number.NaN, y: 0 }, 25 + 12.5 + 15, 0)).toBeLessThanOrEqual(
+    expect(offFrom(pose?.centre ?? { x: Number.NaN, y: 0 }, 25 - 12.5 - 15, 0)).toBeLessThanOrEqual(
       0.5,
     );
   });
 });
 
 describe("rotate drag", () => {
-  it("[rotate.drag#east] turning to face (100, 0) applies one unit.rotate to 900, no change none", () => {
+  it("[rotate.drag#east] turning from (-100, 0) to face east applies one unit.rotate to 900, no change none", () => {
     const game = newGame();
-    const { state, commands } = run(game, NEW_UNIT, move(100, 0), RELEASE);
+    const { state, commands } = run(game, NEW_UNIT, move(-100, 0), RELEASE);
 
     expect(state).toEqual(IDLE_ROTATE);
     expect(commands).toEqual([
       { type: "unit.rotate", args: { unitId: NEW_GAME_UNIT_ID, facing: 900 } },
     ]);
     expect(standOf(applied(game, commands), NEW_GAME_STAND_ID).facing).toBe(900);
-    expect(run(game, NEW_UNIT, move(0, 100), RELEASE).commands).toEqual([]);
+    expect(run(game, NEW_UNIT, move(0, -100), RELEASE).commands).toEqual([]);
   });
 
   it("[rotate.drag#east] faces west and south-west across the 0/3600 wrap", () => {
     const game = newGame();
 
-    expect(run(game, NEW_UNIT, move(-100, 0)).drawn).toBe(2700);
-    expect(run(game, NEW_UNIT, move(-100, -100)).drawn).toBe(2250);
-    expect(run(game, NEW_UNIT, move(-0.01, 100)).drawn).toBe(0);
+    expect(run(game, NEW_UNIT, move(100, 0)).drawn).toBe(2700);
+    expect(run(game, NEW_UNIT, move(100, 100)).drawn).toBe(2250);
+    expect(run(game, NEW_UNIT, move(0.01, -100)).drawn).toBe(0);
   });
 
   it("[rotate.drag#precision] tenths without Shift, 15° with Shift, and no command", () => {
     const game = newGame();
-    const plain = run(game, NEW_UNIT, move(100, 30));
-    const shifted = run(game, NEW_UNIT, move(100, 30), move(100, 30, true));
+    const plain = run(game, NEW_UNIT, move(-100, -30));
+    const shifted = run(game, NEW_UNIT, move(-100, -30), move(-100, -30, true));
 
     expect(plain.drawn).toBe(733);
     expect(shifted.drawn).toBe(750);
@@ -220,8 +222,8 @@ describe("rotate drag", () => {
 
   it("[rotate.drag#escape] a cancel ends the turn and applies no command", () => {
     const game = newGame();
-    const turned = run(game, NEW_UNIT, move(100, 0));
-    const cancelled = run(game, NEW_UNIT, move(100, 0), { type: "cancel" }, RELEASE);
+    const turned = run(game, NEW_UNIT, move(-100, 0));
+    const cancelled = run(game, NEW_UNIT, move(-100, 0), { type: "cancel" }, RELEASE);
 
     expect(turned.drawn).toBe(900);
     expect(cancelled.state).toEqual(IDLE_ROTATE);
@@ -231,8 +233,8 @@ describe("rotate drag", () => {
   it("[rotate.drag#edge] a turn stops at the table edge, as the command does", () => {
     const game = tableWith(standAt(A, SQUARE_25, 902));
     const turned = target(units(unitId(0)), game);
-    const { drawn } = run(game, turned, move(912, 10));
-    const { commands } = run(game, turned, move(912, 10), RELEASE);
+    const { drawn } = run(game, turned, move(892, -10));
+    const { commands } = run(game, turned, move(892, -10), RELEASE);
 
     expect(drawn).toBe(23);
     expect(standOf(applied(game, commands), A).facing).toBe(23);
@@ -241,8 +243,8 @@ describe("rotate drag", () => {
   it("[rotate.drag#regiment] the rank turns about its centre, drawn as the command leaves it", () => {
     const game = rank();
     const turned = target(units(RANK_ID), game);
-    const { state } = run(game, turned, move(125, 0));
-    const { commands } = run(game, turned, move(125, 0), RELEASE);
+    const { state } = run(game, turned, move(-75, 0));
+    const { commands } = run(game, turned, move(-75, 0), RELEASE);
     const after = applied(game, commands);
 
     expect(commands).toEqual([{ type: "unit.rotate", args: { unitId: RANK_ID, facing: 900 } }]);
@@ -258,7 +260,7 @@ describe("rotate drag", () => {
 
   it("[rotate.drag#stand] one skirmish stand turns alone with stand.rotate", () => {
     const game = skirmishPair(50);
-    const { commands } = run(game, target(stands(A), game), move(0, -100), RELEASE);
+    const { commands } = run(game, target(stands(A), game), move(0, 100), RELEASE);
     const after = applied(game, commands);
 
     expect(commands).toEqual([{ type: "stand.rotate", args: { standId: A, facing: 1800 } }]);

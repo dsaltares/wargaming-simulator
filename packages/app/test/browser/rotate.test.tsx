@@ -80,10 +80,10 @@ function drawnFacing(id: string): number {
   return (Math.round((-rotationY * 1800) / Math.PI) + 3600) % 3600;
 }
 
-/** Where the new game's stand puts its handle at `facing`: 27.5 mm out along it. */
+/** Where the new game's stand puts its handle at `facing`: 27.5 mm behind it. */
 function handleCentreAt(facing: number): TablePoint {
   const angle = (facing / 1800) * Math.PI;
-  return { x: 27.5 * Math.sin(angle), y: 27.5 * Math.cos(angle) };
+  return { x: -27.5 * Math.sin(angle), y: -27.5 * Math.cos(angle) };
 }
 
 function cursor(): string {
@@ -174,20 +174,20 @@ describe("the rotate handle", () => {
       : Math.hypot(centre.x - expected.x, centre.y - expected.y);
   }
 
-  it("[rotate.handle#north] a selected stand facing north has its handle at (0, 27.5)", async () => {
+  it("[rotate.handle#north] a selected stand facing north has its handle at (0, -27.5)", async () => {
     const id = await showNewGame();
 
     await select(id);
 
-    expect(handleOffFrom({ x: 0, y: 27.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom({ x: 0, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#turned] a turned oval has its handle at (145, 0)", async () => {
+  it("[rotate.handle#turned] a turned oval has its handle at (55, 0)", async () => {
     await show(tableWith(standAt(A, { shape: "oval", width: 35, depth: 60 }, 100, 0, 900)));
 
     await select(A);
 
-    expect(handleOffFrom({ x: 145, y: 0 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom({ x: 55, y: 0 })).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.handle#hidden] no handle with nothing or two stands selected", async () => {
@@ -217,23 +217,23 @@ describe("the rotate handle", () => {
 
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     await expect.poll(handleShown).toBe(true);
-    expect(handleOffFrom({ x: stand(id).position.x, y: 27.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom({ x: stand(id).position.x, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#regiment] the 7-stand regiment has its handle at (25, 27.5)", async () => {
+  it("[rotate.handle#regiment] the 7-stand regiment has its handle at (25, -77.5)", async () => {
     await show(regimentOfSeven());
 
     await select(S5);
 
-    expect(handleOffFrom({ x: 25, y: 27.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom({ x: 25, y: -77.5 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#skirmish] a skirmish pair has its handle at (50, 27.5)", async () => {
+  it("[rotate.handle#skirmish] a skirmish pair has its handle at (50, -27.5)", async () => {
     await show(skirmishPair(100));
 
     await select(A);
 
-    expect(handleOffFrom({ x: 50, y: 27.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom({ x: 50, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.handle#regiment-stand] no handle for one Alt-selected stand of a regiment", async () => {
@@ -246,11 +246,11 @@ describe("the rotate handle", () => {
     expect(handleShown()).toBe(false);
   });
 
-  it("[rotate.drag#east] dragging the handle to (100, 0) applies one unit.rotate to 900", async () => {
+  it("[rotate.drag#east] dragging the handle to (-100, 0) applies one unit.rotate to 900", async () => {
     const id = await showNewGame();
     await select(id);
 
-    await turnTowards({ x: 100, y: 0 });
+    await turnTowards({ x: -100, y: 0 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(commandCount()).toBe(1);
@@ -264,7 +264,7 @@ describe("the rotate handle", () => {
     const id = await showNewGame();
     await select(id);
 
-    await turnTowards({ x: 100, y: 30 });
+    await turnTowards({ x: -100, y: -30 });
     await expect.poll(() => drawnFacing(id)).toBe(733);
     await userEvent.keyboard("{Shift>}");
     await expect.poll(() => drawnFacing(id)).toBe(750);
@@ -276,7 +276,7 @@ describe("the rotate handle", () => {
   it("[rotate.drag#escape] Escape restores the facing and keeps the selection", async () => {
     const id = await showNewGame();
     await select(id);
-    await turnTowards({ x: 100, y: 0 });
+    await turnTowards({ x: -100, y: 0 });
     await expect.poll(() => drawnFacing(id)).toBe(900);
 
     await userEvent.keyboard("{Escape}");
@@ -298,7 +298,7 @@ describe("the rotate handle", () => {
     seen.push(cursor());
     await userEvent.pointer([
       { target, coords: overHandle(), keys: "[MouseLeft>]" },
-      { target, coords: over({ x: 100, y: 0 }) },
+      { target, coords: over({ x: -100, y: 0 }) },
     ]);
     seen.push(cursor());
     await userEvent.pointer({ target, coords: over(EMPTY_TABLE) });
@@ -321,7 +321,7 @@ describe("the rotate handle", () => {
   it("E does nothing while the handle is dragged", async () => {
     const id = await showNewGame();
     await select(id);
-    await turnTowards({ x: 100, y: 0 });
+    await turnTowards({ x: -100, y: 0 });
     await expect.poll(() => drawnFacing(id)).toBe(900);
 
     await userEvent.keyboard("e");
@@ -330,11 +330,11 @@ describe("the rotate handle", () => {
     expect(drawnFacing(id)).toBe(900);
   });
 
-  it("[rotate.drag#edge] a turn toward (912, 10) stops at 23 by the table edge", async () => {
+  it("[rotate.drag#edge] a turn toward (892, -10) stops at 23 by the table edge", async () => {
     await show(tableWith(rectStand(A, 902)));
     await select(A);
 
-    await turnTowards({ x: 912, y: 10 });
+    await turnTowards({ x: 892, y: -10 });
     await expect.poll(() => drawnFacing(A)).toBe(23);
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
@@ -346,7 +346,7 @@ describe("the rotate handle", () => {
     await show(rank());
     await select(A);
 
-    await turnTowards({ x: 125, y: 0 });
+    await turnTowards({ x: -75, y: 0 });
     await expect.poll(() => drawnAt(A)).toEqual({ x: 25, y: 25 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
@@ -370,7 +370,7 @@ describe("the rotate handle", () => {
     await show(skirmishPair(50));
     await select(A, "Alt");
 
-    await turnTowards({ x: 0, y: -100 });
+    await turnTowards({ x: 0, y: 100 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(commandCount()).toBe(1);
