@@ -48,3 +48,10 @@ export const TERRAIN_STRUCTURE_COLOURS = {
   "stone-wall": "#8a8178",
   "pipeline-pipes": "#9aa3ab",
 } as const;
+// req: terrain.looks
+export const TERRAIN_BLOCK_COLOURS = {
+  stone: "#b8ad98",
+  steel: "#8d969e",
+  "container-red": "#9e3b2b",
+  "container-blue": "#2f5a85",
+} as const;

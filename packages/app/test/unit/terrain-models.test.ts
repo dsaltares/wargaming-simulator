@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { TERRAIN_KIND_IDS, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { describe, expect, it } from "vitest";
+import { MODEL_BUILDERS } from "#/logic/terrain-builders.ts";
 import {
   bridge,
   MODEL_RECIPES,
@@ -24,7 +25,11 @@ function committedFiles(): string[] {
 }
 
 function partFiles(recipe: ModelRecipe | undefined): string[] {
-  return recipe !== undefined && "parts" in recipe ? recipe.parts.map((part) => part.file) : [];
+  if (recipe === undefined) {
+    return [];
+  }
+  const { parts } = "parts" in recipe ? recipe : MODEL_BUILDERS[recipe.builder]();
+  return parts.map((part) => part.file);
 }
 
 describe("the terrain model files", () => {

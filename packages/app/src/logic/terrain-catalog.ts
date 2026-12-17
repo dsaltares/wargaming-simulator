@@ -110,11 +110,13 @@ export const OUTLINE_NAMES: Record<Outline, string> = {
 
 /**
  * One file of a model, placed at facing 0 in the file's own units: `offset` across (x) and
- * along (y) the facing, `turn` in tenths of a degree like a facing, `scale` evenly.
+ * along (y) the facing, `lift` up (0 when absent), `turn` in tenths of a degree like a facing,
+ * `scale` evenly.
  */
 export type ModelPart = {
   file: string;
   offset: { x: number; y: number };
+  lift?: number;
   turn: number;
   scale: number;
 };
@@ -128,10 +130,10 @@ export const MODELS_FOLDER = "terrain/models/";
 
 const MEDIEVAL = "kaykit-medieval-hexagon";
 const SPACE_BASE = "kaykit-space-base-bits";
-const NATURE = "kenney-nature-kit";
-const SPACE = "kenney-space-kit";
+export const NATURE = "kenney-nature-kit";
+export const SPACE = "kenney-space-kit";
 
-function part(file: string, x = 0, y = 0, turn = 0, scale = 1): ModelPart {
+export function part(file: string, x = 0, y = 0, turn = 0, scale = 1): ModelPart {
   return { file, offset: { x, y }, turn, scale };
 }
 
