@@ -1,6 +1,7 @@
 import { CylinderGeometry, SphereGeometry } from "three";
 import { HANDLE_REACH } from "#/logic/rotate.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
+import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 
 // req: rotate.handle
 export const ROTATE_HANDLE_NAME = "rotate-handle";
@@ -14,16 +15,16 @@ const STEM = new CylinderGeometry(0.5, 0.5, HANDLE_REACH, 12);
 /** Hits are tested against the hit radius, never against the meshes. */
 const NO_RAYCAST = () => undefined;
 
-// req: rotate.handle
+// req: rotate.handle, terrain.render
 /**
  * The rotate handle, in its own frame: the sphere at the origin and the stem toward the stand
  * (+z, since the front is -z). The drag input edge places, turns and shows it every frame.
  */
 export function RotateHandle() {
   return (
-    <group name={ROTATE_HANDLE_NAME} visible={false}>
+    <group name={ROTATE_HANDLE_NAME} visible={false} renderOrder={OVERLAY_RENDER_ORDER}>
       <mesh geometry={SPHERE} raycast={NO_RAYCAST}>
-        <meshBasicMaterial color={SELECTION_COLOUR} />
+        <meshBasicMaterial color={SELECTION_COLOUR} depthTest={false} />
       </mesh>
       <mesh
         geometry={STEM}
@@ -31,7 +32,7 @@ export function RotateHandle() {
         rotation={[Math.PI / 2, 0, 0]}
         raycast={NO_RAYCAST}
       >
-        <meshBasicMaterial color={SELECTION_COLOUR} />
+        <meshBasicMaterial color={SELECTION_COLOUR} depthTest={false} />
       </mesh>
     </group>
   );

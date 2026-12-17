@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
 import {
@@ -12,9 +13,10 @@ import {
   targetStands,
 } from "#/logic/rotate.ts";
 import { NO_TURN, turnTarget } from "#/logic/selection.ts";
+import { groundPose, placeAt } from "./ground-pose.ts";
 import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
-import { DRAWN_PREFIXES } from "./stand-mesh.tsx";
+import { DRAWN_PARTS } from "./stand-mesh.tsx";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 export type RotateController = {
@@ -48,24 +50,15 @@ export type RotateControllerOptions = {
   hover: (point: ScreenPoint | null) => void;
 };
 
-// req: rotate.drag
+// req: rotate.drag, ground.stands
 // The outlines are the stand group's siblings, so they are moved and turned along with it.
-function drawStands(scene: Scene, stands: readonly Stand[]): boolean {
+function drawStands(scene: Scene, terrain: readonly TerrainPiece[], stands: readonly Stand[]) {
   let changed = false;
   for (const stand of stands) {
-    const [x, , z] = toThree(stand.position);
-    const rotationY = facingToRotationY(stand.facing);
-    for (const prefix of DRAWN_PREFIXES) {
+    for (const { prefix, lift } of DRAWN_PARTS) {
       const object = scene.getObjectByName(`${prefix}${stand.id}`);
-      const { position, rotation } = object ?? {};
-      if (position === undefined || rotation === undefined) {
-        continue;
-      }
-      if (position.x !== x || position.z !== z || rotation.y !== rotationY) {
-        position.set(x, position.y, z);
-        rotation.set(0, rotationY, 0);
-        changed = true;
-      }
+      const pose = groundPose(terrain, stand.position, stand.facing, lift);
+      changed = (object !== undefined && placeAt(object, pose)) || changed;
     }
   }
   return changed;
@@ -104,7 +97,7 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "turning" && point !== null) {
       state = reduceRotate(state, { type: "move", point, shift }, store.getState()).state;
-      if (state.kind === "turning" && drawStands(scene, state.stands)) {
+      if (state.kind === "turning" && drawStands(scene, store.getState().terrain, state.stands)) {
         invalidate();
       }
     }
@@ -125,7 +118,7 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     const { state: next, command } = reduceRotate(state, event, store.getState());
     state = next;
     if (command === undefined || !store.dispatch(command).ok) {
-      drawStands(scene, targetStands(store.getState(), target));
+      drawStands(scene, store.getState().terrain, targetStands(store.getState(), target));
     }
     invalidate();
     options.hover(pointer);

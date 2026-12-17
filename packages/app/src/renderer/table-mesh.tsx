@@ -27,9 +27,12 @@ function tile(texture: Texture, table: Table, anisotropy: number): void {
   }
 }
 
-// req: mat.render, mat.fallback
-/** The matte top: the mat's texture once loaded, its base colour until then or if it failed. */
-function useTopMaterial(table: Table): MeshStandardMaterial {
+// req: mat.render, mat.fallback, terrain.render
+/**
+ * The mat's matte material: its texture once loaded, its base colour until then or if it failed.
+ * The texture repeats every 300 mm across UVs that run 0 to 1 over the table, from its south-west.
+ */
+export function useMatMaterial(table: Table): MeshStandardMaterial {
   const { texture } = useMatTexture(table.mat);
   const anisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy());
   const colour = MATS[table.mat].colour;
@@ -57,7 +60,7 @@ function useEdgeMaterial(): MeshStandardMaterial {
 // req: table.render, mat.render
 /** The table: a board whose top face is the state's width × depth at height 0, showing its mat. */
 export function TableMesh({ table }: TableMeshProps) {
-  const top = useTopMaterial(table);
+  const top = useMatMaterial(table);
   const edge = useEdgeMaterial();
   const materials = useMemo(
     () => Array.from({ length: 6 }, (_, face) => (face === TOP_FACE ? top : edge)),

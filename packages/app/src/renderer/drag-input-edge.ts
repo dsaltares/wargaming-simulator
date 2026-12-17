@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
@@ -15,13 +16,13 @@ import { type StandHit, unitHolding } from "#/logic/selection.ts";
 import { type BoxController, createBoxController } from "./box-controller.ts";
 import type { DragStore } from "./drag-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
+import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
-import { DRAWN_PREFIXES } from "./stand-mesh.tsx";
-import { toThree } from "./three-mapping.ts";
+import { DRAWN_PARTS } from "./stand-mesh.tsx";
 
 export type DragInputEdge = FrameEdge & {
   /** Whether a stand is being dragged or turned, or a selection box has moved. */
@@ -126,15 +127,14 @@ type GroupDrawer = {
   draw(standIds: readonly EntityId[], state: DragState): void;
 };
 
-// req: select.highlight
+// req: select.highlight, ground.stands
 // The outlines are the stand group's siblings, so they are moved along with it.
 function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => void): GroupDrawer {
-  const place = (standId: EntityId, at: Point) => {
-    const [x, , z] = toThree(at);
-    for (const prefix of DRAWN_PREFIXES) {
-      const position = scene.getObjectByName(`${prefix}${standId}`)?.position;
-      if (position !== undefined && (position.x !== x || position.z !== z)) {
-        position.set(x, position.y, z);
+  const place = (stand: Stand, at: Point) => {
+    const { terrain } = store.getState();
+    for (const { prefix, lift } of DRAWN_PARTS) {
+      const object = scene.getObjectByName(`${prefix}${stand.id}`);
+      if (object !== undefined && placeAt(object, groundPose(terrain, at, stand.facing, lift))) {
         invalidate();
       }
     }
@@ -144,7 +144,7 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
       const listed = new Set(standIds);
       for (const stand of store.getState().stands) {
         if (listed.has(stand.id)) {
-          place(stand.id, drawnPosition(state, stand));
+          place(stand, drawnPosition(state, stand));
         }
       }
     },

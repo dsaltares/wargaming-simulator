@@ -24,6 +24,8 @@ export type BaseLook = {
   /** The front marker's object name; empty leaves it unnamed. */
   frontName: string;
   raycast?: Mesh["raycast"];
+  /** The draw order of the base's inner group, which would otherwise reset its parent's. */
+  renderOrder?: number;
 };
 
 type PlanSizeProps = { width: number; depth: number; look: BaseLook };
@@ -58,7 +60,7 @@ function EllipseBase({ width, depth, look }: PlanSizeProps) {
   const { material, frontName } = look;
   const innerRadius = Math.max(0, 0.5 - FRONT_MARKER_DEPTH / depth);
   return (
-    <group scale={[width, 1, depth]}>
+    <group scale={[width, 1, depth]} renderOrder={look.renderOrder ?? 0}>
       <mesh geometry={UNIT_CYLINDER} position={[0, STAND_HEIGHT / 2, 0]} {...hits(look)}>
         {material({ front: false, onTop: false })}
       </mesh>

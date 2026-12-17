@@ -1,6 +1,7 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { LineLoop, type Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
@@ -62,6 +63,8 @@ export type TestBridge = {
   getTerrainMode(): boolean;
   /** The selected terrain pieces' IDs, in the order they were selected. */
   getTerrainSelection(): EntityId[];
+  /** The ground height at a table point, in mm. */
+  getGroundHeight(x: number, y: number): number;
 };
 
 export type BridgeTableTop = { map: string; repeat: { x: number; y: number } };
@@ -134,6 +137,8 @@ export function installTestBridge({
     // req: terrain-mode.toggle, terrain-mode.switch
     getTerrainMode: () => terrain.getTerrain().mode,
     getTerrainSelection: () => [...terrain.getTerrain().selection],
+    // req: ground.height
+    getGroundHeight: (x, y) => groundHeight(store.getState().terrain, { x, y }),
   };
   window.__wargaming = bridge;
   return () => {
