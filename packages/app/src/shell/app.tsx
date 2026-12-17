@@ -189,9 +189,12 @@ function useSelectMenu(
     hasUnits: useHasUnits(store),
     hasSelection,
     mac: isMac(platform),
-    onSelectAll: () =>
-      terrain.getTerrain().mode ||
-      selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
+    onSelectAll: () => {
+      if (terrain.getTerrain().mode) {
+        return;
+      }
+      selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) });
+    },
     onDeselectAll: () => selection.dispatch({ type: "cleared" }),
   };
 }

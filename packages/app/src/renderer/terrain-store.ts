@@ -1,18 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
-
-/** A path being drawn: its centre line's points so far, in mm. */
-export type PathDraw = { points: readonly PlanePoint[] };
-
-/** Terrain mode, the selected pieces in the order they were selected, and a path being drawn. */
-export type TerrainView = {
-  mode: boolean;
-  selection: readonly EntityId[];
-  drawing: PathDraw | null;
-};
-
-export const TERRAIN_OFF: TerrainView = { mode: false, selection: [], drawing: null };
+import { TERRAIN_OFF, type TerrainView } from "#/logic/terrain-mode.ts";
 
 /** Terrain mode and its selection: view state, kept next to the selection store (design §4). */
 export type TerrainStore = {

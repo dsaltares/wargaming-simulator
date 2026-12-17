@@ -1,6 +1,19 @@
-import type { TerrainView } from "#/renderer/terrain-store.ts";
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { MeasureEvent } from "./measure.ts";
 import type { SelectionEvent } from "./selection.ts";
+
+/** A path being drawn: its centre line's points so far, in mm. */
+export type PathDraw = { points: readonly PlanePoint[] };
+
+/** Terrain mode, the selected pieces in the order they were selected, and a path being drawn. */
+export type TerrainView = {
+  mode: boolean;
+  selection: readonly EntityId[];
+  drawing: PathDraw | null;
+};
+
+export const TERRAIN_OFF: TerrainView = { mode: false, selection: [], drawing: null };
 
 /** The stores switching terrain mode touches. */
 export type TerrainModeStores = {
@@ -25,6 +38,6 @@ export function switchTerrainMode(stores: TerrainModeStores, on: boolean): void 
     selection.dispatch({ type: "cleared" });
     measure.dispatch({ type: "off" });
   } else {
-    terrain.setTerrain({ mode: false, selection: [], drawing: null });
+    terrain.setTerrain(TERRAIN_OFF);
   }
 }
