@@ -17,8 +17,8 @@ const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
 const RANK = "rank-00000000000000000";
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
-const REAR_LEFT: TablePoint = { x: -27.5, y: -27.5 };
-const REAR_RIGHT: TablePoint = { x: 77.5, y: -27.5 };
+const REAR_LEFT: TablePoint = { x: -23.1, y: -23.1 };
+const REAR_RIGHT: TablePoint = { x: 73.1, y: -23.1 };
 const GHOST_PREFIX = "stand-ghost:";
 /** How far the wheel label is raised above its anchor, in px. */
 const LABEL_RAISE = 24;
@@ -162,7 +162,7 @@ describe("wheel feedback", () => {
     await show(rank(), "in");
     await select(A);
 
-    await wheelTowards(REAR_LEFT, { x: 22.5, y: 102.5 });
+    await wheelTowards(REAR_LEFT, { x: 26.9, y: 98.1 });
 
     const ghosts = [A, B, C].map((id) => getScene()?.getObjectByName(`${GHOST_PREFIX}${id}`));
     expect(named(GHOST_PREFIX)).toHaveLength(3);
@@ -189,7 +189,7 @@ describe("wheel feedback", () => {
     expect(offBy(labelAnchor(), { x: 62.5, y: 87.5 })).toBeLessThanOrEqual(1);
 
     expect(handle("left")?.visible).toBe(true);
-    expect(offBy(drawn(handle("left")), { x: 22.5, y: 102.5 })).toBeLessThanOrEqual(1);
+    expect(offBy(drawn(handle("left")), { x: 26.9, y: 98.1 })).toBeLessThanOrEqual(1);
     expect(handle("right")?.visible).toBe(false);
     expect(getScene()?.getObjectByName("rotate-handle")?.visible).toBe(false);
   });
@@ -198,7 +198,7 @@ describe("wheel feedback", () => {
     await show(rank(), "cm");
     await select(A);
 
-    await wheelTowards(REAR_RIGHT, { x: 27.5, y: 102.5 });
+    await wheelTowards(REAR_RIGHT, { x: 23.1, y: 98.1 });
 
     await expect.element(wheelLabel()).toHaveTextContent("11.8 cm");
     expect(offBy(labelAnchor(), { x: -12.5, y: 87.5 })).toBeLessThanOrEqual(1);
@@ -210,7 +210,7 @@ describe("wheel feedback", () => {
     const [u1, u2] = game.units;
     await select(u1?.standIds[0] ?? "", u2?.standIds[0] ?? "");
 
-    await wheelTowards(REAR_LEFT, { x: 122.5, y: 202.5 });
+    await wheelTowards(REAR_LEFT, { x: 126.9, y: 198.1 });
 
     expect(named(GHOST_PREFIX)).toHaveLength(6);
     await expect.element(wheelLabel()).toHaveTextContent('10.8"');
@@ -221,7 +221,7 @@ describe("wheel feedback", () => {
     await show(tableWith(standAt(A, SQUARE_25, 902)), "in");
     await select(A);
 
-    await wheelTowards({ x: 874.5, y: -27.5 }, { x: 914.5, y: 112.5 });
+    await wheelTowards({ x: 878.9, y: -23.1 }, { x: 914.5, y: 62.9 });
 
     expect(drawnFacing(A)).toBeGreaterThanOrEqual(900);
     expect(drawnFacing(A)).toBeLessThanOrEqual(925);
@@ -231,7 +231,7 @@ describe("wheel feedback", () => {
   it("[wheel.feedback#ends] release removes the ghosts, arc and label, and both handles return", async () => {
     await show(rank(), "in");
     await select(A);
-    await wheelTowards(REAR_LEFT, { x: 22.5, y: 102.5 });
+    await wheelTowards(REAR_LEFT, { x: 26.9, y: 98.1 });
     expect(feedbackShown()).toBe(true);
 
     await userEvent.pointer({ keys: "[/MouseLeft]" });
@@ -242,14 +242,14 @@ describe("wheel feedback", () => {
     expect(handle("left")?.visible).toBe(true);
     expect(handle("right")?.visible).toBe(true);
     // The rank now faces 900 with its rear at x = 37.5, from y = 12.5 to 87.5.
-    expect(offBy(drawn(handle("left")), { x: 22.5, y: 102.5 })).toBeLessThanOrEqual(0.5);
-    expect(offBy(drawn(handle("right")), { x: 22.5, y: -2.5 })).toBeLessThanOrEqual(0.5);
+    expect(offBy(drawn(handle("left")), { x: 26.9, y: 98.1 })).toBeLessThanOrEqual(0.5);
+    expect(offBy(drawn(handle("right")), { x: 26.9, y: 1.9 })).toBeLessThanOrEqual(0.5);
   });
 
   it("[wheel.feedback#ends] Escape removes the ghosts, arc and label, and both handles return", async () => {
     await show(rank(), "in");
     await select(A);
-    await wheelTowards(REAR_LEFT, { x: 22.5, y: 102.5 });
+    await wheelTowards(REAR_LEFT, { x: 26.9, y: 98.1 });
     expect(feedbackShown()).toBe(true);
 
     await userEvent.keyboard("{Escape}");

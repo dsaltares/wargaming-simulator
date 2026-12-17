@@ -82,7 +82,7 @@ export type StandTurnsOptions = {
   enabled: () => boolean;
 };
 
-// req: rotate.drag, wheel.drag, ground.stands, token.discs-draw
+// req: rotate.drag, wheel.swing, ground.stands, token.discs-draw
 // The outlines are the stand group's siblings, so they are moved and turned along with it.
 export function drawStands(scene: Scene, game: GameState, stands: readonly Stand[]) {
   let changed = false;

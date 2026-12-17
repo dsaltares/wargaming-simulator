@@ -19,7 +19,7 @@ const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
 const RANK = "rank-00000000000000000";
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
-const REAR_LEFT: TablePoint = { x: -27.5, y: -27.5 };
+const REAR_LEFT: TablePoint = { x: -23.1, y: -23.1 };
 const EMPTY_TABLE: TablePoint = { x: -500, y: 300 };
 
 /** The rank of `state.wheel-units#right`: 3 files of 25 × 25 mm stands `A`, `B` and `C`. */
@@ -122,11 +122,11 @@ describe("dragging a wheel handle", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[wheel.drag#right] dragging the rear-left handle applies one units.wheel about the right pivot", async () => {
+  it("[wheel.swing#right] dragging the rear-left handle applies one units.wheel about the right pivot", async () => {
     await show(rank());
     await select(A);
 
-    await wheelTowards(REAR_LEFT, { x: 22.5, y: 102.5 });
+    await wheelTowards(REAR_LEFT, { x: 26.9, y: 98.1 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(commandCount()).toBe(1);
@@ -141,11 +141,11 @@ describe("dragging a wheel handle", () => {
     ]);
   });
 
-  it("[wheel.drag#left] dragging the rear-right handle applies one units.wheel about the left pivot", async () => {
+  it("[wheel.swing#left] dragging the rear-right handle applies one units.wheel about the left pivot", async () => {
     await show(rank());
     await select(A);
 
-    await wheelTowards({ x: 77.5, y: -27.5 }, { x: 27.5, y: 102.5 });
+    await wheelTowards({ x: 73.1, y: -23.1 }, { x: 23.1, y: 98.1 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(commandCount()).toBe(1);
@@ -160,26 +160,24 @@ describe("dragging a wheel handle", () => {
     ]);
   });
 
-  it("[wheel.drag#precision] the rank is drawn facing 720, then 750 with Shift", async () => {
+  it("[wheel.swing#tenths] the rank is drawn facing 717 and nothing is applied", async () => {
     await show(rank());
     await select(A);
 
-    await wheelTowards(REAR_LEFT, { x: -27.5, y: 112.5 });
-    await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([720, 720, 720]);
-    await userEvent.keyboard("{Shift>}");
-    await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([750, 750, 750]);
+    await wheelTowards(REAR_LEFT, { x: 1.8, y: 82.6 });
+    await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([717, 717, 717]);
 
     expect(placed(A, B, C).map((stand) => stand?.facing)).toEqual([0, 0, 0]);
     expect(commandCount()).toBe(0);
   });
 
-  it("[wheel.drag#group] a line of two units wheels with one units.wheel", async () => {
+  it("[wheel.swing#group] a line of two units wheels with one units.wheel", async () => {
     const game = line();
     await show(game);
     const [u1, u2] = game.units;
     await select(u1?.standIds[0] ?? "", u2?.standIds[0] ?? "");
 
-    await wheelTowards(REAR_LEFT, { x: 122.5, y: 202.5 });
+    await wheelTowards(REAR_LEFT, { x: 126.9, y: 198.1 });
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(commandCount()).toBe(1);
@@ -195,7 +193,7 @@ describe("dragging a wheel handle", () => {
   it("[wheel.release#escape] Escape restores the rank and keeps the selection", async () => {
     await show(rank());
     await select(A);
-    await wheelTowards(REAR_LEFT, { x: 22.5, y: 102.5 });
+    await wheelTowards(REAR_LEFT, { x: 26.9, y: 98.1 });
     await expect.poll(() => drawnFacing(A)).toBe(900);
 
     await userEvent.keyboard("{Escape}");
@@ -229,7 +227,7 @@ describe("dragging a wheel handle", () => {
     await show(createNewGame());
     await select(store.getState().stands[0]?.id ?? "");
     const target = canvasElement();
-    const rearRight = pixelOf(view, { x: 27.5, y: -27.5 });
+    const rearRight = pixelOf(view, { x: 23.1, y: -23.1 });
     const seen: string[] = [];
 
     await userEvent.pointer({ target, coords: rearRight });

@@ -116,23 +116,23 @@ describe("the wheel handles", () => {
     await userEvent.keyboard("{/Shift}{/Alt}");
   });
 
-  it("[wheel.handles#stand] a one-stand unit has wheel handles at (±27.5, -27.5) and the rotate handle at (0, -27.5)", async () => {
+  it("[wheel.handles#stand] a one-stand unit has wheel handles at (±23.1, -23.1) and the rotate handle at (0, -27.5)", async () => {
     await show(createNewGame());
 
     await clickOn(store.getState().stands[0]?.id ?? "");
 
     await expect.poll(() => wheelHandles().length).toBe(2);
-    expectHandlesAt({ x: -27.5, y: -27.5 }, { x: 27.5, y: -27.5 });
+    expectHandlesAt({ x: -23.1, y: -23.1 }, { x: 23.1, y: -23.1 });
     expect(offFrom(rotateHandleCentre(), { x: 0, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[wheel.handles#regiment] the 7-stand regiment has wheel handles at (-27.5, -77.5) and (77.5, -77.5)", async () => {
+  it("[wheel.handles#regiment] the 7-stand regiment has wheel handles at (-23.1, -73.1) and (73.1, -73.1)", async () => {
     await show(regimentOfSeven());
 
     await clickOn(S5);
 
     await expect.poll(() => wheelHandles().length).toBe(2);
-    expectHandlesAt({ x: -27.5, y: -77.5 }, { x: 77.5, y: -77.5 });
+    expectHandlesAt({ x: -23.1, y: -73.1 }, { x: 73.1, y: -73.1 });
   });
 
   it("[wheel.handles#group] a line of two units has two wheel handles and no rotate handle", async () => {
@@ -146,7 +146,7 @@ describe("the wheel handles", () => {
 
     expect(selectedStands()).toHaveLength(6);
     await expect.poll(() => wheelHandles().length).toBe(2);
-    expectHandlesAt({ x: -27.5, y: -27.5 }, { x: 177.5, y: -27.5 });
+    expectHandlesAt({ x: -23.1, y: -23.1 }, { x: 173.1, y: -23.1 });
     expect(rotateHandleCentre()).toBeNull();
   });
 
@@ -191,6 +191,6 @@ describe("the wheel handles", () => {
     await userEvent.keyboard("{KeyM}");
 
     await expect.poll(() => wheelHandles().length).toBe(2);
-    expectHandlesAt({ x: -27.5, y: -27.5 }, { x: 27.5, y: -27.5 });
+    expectHandlesAt({ x: -23.1, y: -23.1 }, { x: 23.1, y: -23.1 });
   });
 });

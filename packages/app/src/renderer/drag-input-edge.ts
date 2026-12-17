@@ -305,7 +305,7 @@ type Gestures = {
 };
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
-// req: rotate.drag, wheel.drag, select.box
+// req: rotate.drag, wheel.swing, select.box
 /** The gesture a left press starts: a turn, a wheel, a stand drag or a selection box; whether it did. */
 function startGesture(
   gestures: Gestures,
@@ -321,7 +321,7 @@ function startGesture(
 }
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
-// req: rotate.drag, wheel.drag, select.box
+// req: rotate.drag, wheel.swing, select.box
 // req: measure.exclusive
 /** A left press goes to the handles first, then to the stands, then to the selection. */
 function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, event: PointerEvent) {
@@ -355,7 +355,7 @@ function release(gestures: Gestures) {
   }
 }
 
-// req: drag.cancel, drag.straight, rotate.drag, wheel.drag, wheel.release, select.box
+// req: drag.cancel, drag.straight, rotate.drag, wheel.swing, wheel.release, select.box
 function listenToKeys({ drag, rotate, wheel, box }: Gestures): Remove[] {
   const shift = (held: boolean) => {
     rotate.shift(held);
@@ -401,7 +401,7 @@ function listenToAltRelease(canvas: HTMLCanvasElement): Remove[] {
 }
 
 // req: drag.move, drag.cancel, drag.empty-table, camera.orbit, select.click, select.toggle
-// req: select.box, wheel.drag
+// req: select.box, wheel.swing
 function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker): Remove[] {
   const { drag, rotate, wheel, click, box } = gestures;
   const move = (point: ScreenPoint | null, shift: boolean) => {
@@ -451,7 +451,7 @@ function listenToHover(
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
 // req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
-// req: wheel.drag, wheel.release
+// req: wheel.swing, wheel.release
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const { canvas, scene, selection, hover, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);
@@ -477,7 +477,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     handleNames: [ROTATE_HANDLE_NAME],
     subject: standTurns({ ...options, dragging: (): boolean => dragging() || wheel.busy() }),
   });
-  // req: wheel.handles, wheel.drag
+  // req: wheel.handles, wheel.swing
   const wheel: RotateController = createRotateController({
     ...turning,
     handleNames: WHEEL_HANDLE_NAMES,
