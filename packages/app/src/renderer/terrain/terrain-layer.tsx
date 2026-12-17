@@ -1,13 +1,18 @@
 import { useThree } from "@react-three/fiber";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
+import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { memo, useEffect, useMemo } from "react";
 import { type Material, Plane, Vector3 } from "three";
-import { useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
+import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
+import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
 import { useMatMaterial } from "#/renderer/table-mesh.tsx";
+import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
 import { hillGeometry } from "./hill-geometry.ts";
+import { useTerrainModel } from "./model-cache-context.tsx";
 
 // req: terrain.render
 export const TERRAIN_PREFIX = "terrain:";
@@ -43,7 +48,15 @@ function useLocalClipping(): void {
 }
 
 type TableSize = Pick<Table, "width" | "depth">;
-type TerrainLook = { tableSize: TableSize; hillMaterial: Material };
+type TerrainLook = {
+  tableSize: TableSize;
+  hillMaterial: Material;
+  edgePlanes: Plane[];
+};
+
+// req: terrain.models
+export const PLACEHOLDER_HEIGHT = 30;
+export const PLACEHOLDER_NAME = "placeholder";
 
 // req: terrain.render
 /** A hill: its heightfield in the table's mat. */
@@ -53,12 +66,53 @@ function HillMesh({ piece, look }: { piece: TerrainPiece; look: TerrainLook }) {
   return <mesh geometry={geometry} material={look.hillMaterial} />;
 }
 
+// req: terrain.models
+/** A box over the model's footprint, standing on the ground. */
+function Placeholder({ piece, look }: { piece: TerrainPiece; look: TerrainLook }) {
+  const kind = TERRAIN_KINDS[piece.kind];
+  if (kind.type !== "model") {
+    return null;
+  }
+  const { category, size } = kind;
+  return (
+    <mesh name={PLACEHOLDER_NAME} position={[0, PLACEHOLDER_HEIGHT / 2, 0]}>
+      <boxGeometry args={[size.width, PLACEHOLDER_HEIGHT, size.depth]} />
+      <meshStandardMaterial
+        color={CATEGORIES_INFO[category].colour}
+        clippingPlanes={look.edgePlanes}
+      />
+    </mesh>
+  );
+}
+
+// req: terrain.models
+/** A model piece: its model once loaded, the placeholder box until then or if it fails. */
+function ModelMesh({ store, piece, look }: TerrainPieceProps) {
+  const state = useTerrainModel(piece.kind);
+  const hills = useHills(store);
+  const model = useMemo(() => state.model?.clone(), [state.model]);
+  return (
+    <group
+      position={toThree(piece.position, groundHeight(hills, piece.position))}
+      rotation={[0, facingToRotationY(piece.facing), 0]}
+    >
+      {model === undefined ? (
+        <Placeholder piece={piece} look={look} />
+      ) : (
+        <primitive object={model} />
+      )}
+    </group>
+  );
+}
+
+type TerrainPieceProps = { store: GameStore; piece: TerrainPiece; look: TerrainLook };
+
 type TerrainPieceMeshProps = { store: GameStore; id: EntityId; look: TerrainLook };
 
 // req: terrain.render
 /**
  * One piece: the `terrain:<id>` group, holding its look in table coordinates. It subscribes to
- * its own piece, so changing it re-renders only this. Kinds other than hills are drawn later.
+ * its own piece, so changing it re-renders only this. Flat areas and paths are drawn later.
  */
 const TerrainPieceMesh = memo(function TerrainPieceView({
   store,
@@ -72,11 +126,12 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
   return (
     <group name={`${TERRAIN_PREFIX}${piece.id}`}>
       {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
+      {piece.size.type === "model" && <ModelMesh store={store} piece={piece} look={look} />}
     </group>
   );
 });
 
-// req: terrain.render, terrain.clip
+// req: terrain.render, terrain.clip, terrain.models
 /** The game's terrain, in `terrain` order, cut at the table's edges. */
 export function TerrainLayer({ store }: { store: GameStore }) {
   const table = useTable(store);
@@ -89,8 +144,8 @@ export function TerrainLayer({ store }: { store: GameStore }) {
   }, [hillMaterial, planes]);
   const { width, depth } = table;
   const look = useMemo(
-    () => ({ tableSize: { width, depth }, hillMaterial }),
-    [width, depth, hillMaterial],
+    () => ({ tableSize: { width, depth }, hillMaterial, edgePlanes: planes }),
+    [width, depth, hillMaterial, planes],
   );
   return (
     <>
