@@ -26,7 +26,7 @@ export type WheelTurnsOptions = {
   enabled: () => boolean;
 };
 
-// req: wheel.handles, wheel.drag, wheel.release, wheel.feedback
+// req: wheel.handles, wheel.swing, wheel.release, wheel.feedback
 /** The selected units, wheeled about a front corner by dragging a wheel handle. */
 export function wheelTurns({
   scene,

@@ -76,7 +76,7 @@ describe("wheelFeedback", () => {
     const game = wheelRank();
     const feedback = feedbackOf(
       game,
-      wheeled(game, [RANK], "left", { x: -27.5, y: -27.5 }, { x: 22.5, y: 102.5 }),
+      wheeled(game, [RANK], "left", { x: -23.1, y: -23.1 }, { x: 26.9, y: 98.1 }),
     );
 
     expect(feedback.ghosts.map(({ position }) => position)).toEqual([
@@ -96,7 +96,7 @@ describe("wheelFeedback", () => {
     const game = wheelRank();
     const feedback = feedbackOf(
       game,
-      wheeled(game, [RANK], "right", { x: 77.5, y: -27.5 }, { x: 27.5, y: 102.5 }),
+      wheeled(game, [RANK], "right", { x: 73.1, y: -23.1 }, { x: 23.1, y: 98.1 }),
     );
 
     expect(feedback.turn).toBe(-900);
@@ -109,7 +109,7 @@ describe("wheelFeedback", () => {
     const game = line();
     const feedback = feedbackOf(
       game,
-      wheeled(game, [U1, U2], "left", { x: -27.5, y: -27.5 }, { x: 122.5, y: 202.5 }),
+      wheeled(game, [U1, U2], "left", { x: -23.1, y: -23.1 }, { x: 126.9, y: 198.1 }),
     );
 
     expect(feedback.ghosts).toHaveLength(6);
@@ -122,7 +122,7 @@ describe("wheelFeedback", () => {
     const game = tableWith(standAt("A", SQUARE_25, 902));
     const feedback = feedbackOf(
       game,
-      wheeled(game, [unitId(0)], "left", { x: 874.5, y: -27.5 }, { x: 914.5, y: 112.5 }),
+      wheeled(game, [unitId(0)], "left", { x: 878.9, y: -23.1 }, { x: 914.5, y: 62.9 }),
     );
 
     expect(feedback.turn).toBeGreaterThanOrEqual(900);
@@ -132,7 +132,7 @@ describe("wheelFeedback", () => {
 
   it("[wheel.feedback#ends] shows nothing while idle or for units that are gone", () => {
     const game = wheelRank();
-    const state = wheeled(game, [RANK], "left", { x: -27.5, y: -27.5 }, { x: 22.5, y: 102.5 });
+    const state = wheeled(game, [RANK], "left", { x: -23.1, y: -23.1 }, { x: 26.9, y: 98.1 });
 
     expect(wheelFeedback(IDLE_WHEEL, game)).toBeNull();
     expect(wheelFeedback(state, tableWith())).toBeNull();
@@ -159,7 +159,7 @@ describe("wheel geometry", () => {
     const game = wheelRank();
     const feedback = feedbackOf(
       game,
-      wheeled(game, [RANK], "left", { x: -27.5, y: -27.5 }, { x: 22.5, y: 102.5 }),
+      wheeled(game, [RANK], "left", { x: -23.1, y: -23.1 }, { x: 26.9, y: 98.1 }),
     );
     const arc = wheelArc(feedback);
 

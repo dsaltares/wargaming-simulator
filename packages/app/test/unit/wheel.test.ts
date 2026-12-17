@@ -96,32 +96,32 @@ describe("wheelTarget", () => {
 });
 
 describe("wheelHandlePoses", () => {
-  it("[wheel.handles#stand] puts the handles of a one-stand unit at (±27.5, -27.5)", () => {
+  it("[wheel.handles#stand] puts the handles of a one-stand unit at (±23.1, -23.1)", () => {
     expect(
       farthestOff(
         handleCentres(newGame(), units(NEW_GAME_UNIT_ID)),
-        { x: -27.5, y: -27.5 },
-        { x: 27.5, y: -27.5 },
+        { x: -23.1, y: -23.1 },
+        { x: 23.1, y: -23.1 },
       ),
     ).toBeLessThanOrEqual(0.5);
   });
 
-  it("[wheel.handles#regiment] puts the regiment's handles at (-27.5, -77.5) and (77.5, -77.5)", () => {
+  it("[wheel.handles#regiment] puts the regiment's handles at (-23.1, -73.1) and (73.1, -73.1)", () => {
     expect(
       farthestOff(
         handleCentres(regimentOfSeven(), units(REGIMENT_UNIT_ID)),
-        { x: -27.5, y: -77.5 },
-        { x: 77.5, y: -77.5 },
+        { x: -23.1, y: -73.1 },
+        { x: 73.1, y: -73.1 },
       ),
     ).toBeLessThanOrEqual(0.5);
   });
 
-  it("[wheel.handles#group] puts a line's handles at (-27.5, -27.5) and (177.5, -27.5)", () => {
+  it("[wheel.handles#group] puts a line's handles at (-23.1, -23.1) and (173.1, -23.1)", () => {
     expect(
       farthestOff(
         handleCentres(line(), units(U1, U2)),
-        { x: -27.5, y: -27.5 },
-        { x: 177.5, y: -27.5 },
+        { x: -23.1, y: -23.1 },
+        { x: 173.1, y: -23.1 },
       ),
     ).toBeLessThanOrEqual(0.5);
   });
@@ -132,8 +132,8 @@ describe("wheelHandlePoses", () => {
     expect(
       farthestOff(
         handleCentres(game, units(unitId(0))),
-        { x: -27.5, y: 27.5 },
-        { x: -27.5, y: -27.5 },
+        { x: -23.1, y: 23.1 },
+        { x: -23.1, y: -23.1 },
       ),
     ).toBeLessThanOrEqual(0.5);
   });
@@ -167,10 +167,10 @@ function placed(state: WheelState) {
 }
 
 describe("reduceWheel", () => {
-  it("[wheel.drag#right] the rear-left handle wheels the rank 900 about its right pivot", () => {
+  it("[wheel.swing#right] the rear-left handle wheels the rank 900 about its right pivot", () => {
     const game = wheelRank();
-    const start = pressed(game, [RANK], "left", { x: -27.5, y: -27.5 });
-    const state = wheelTo(game, start, { x: 22.5, y: 102.5 });
+    const start = pressed(game, [RANK], "left", { x: -23.1, y: -23.1 });
+    const state = wheelTo(game, start, { x: 26.9, y: 98.1 });
 
     expect(state).toMatchObject({ kind: "wheeling", pivot: "right", turn: 900 });
     expect(placed(state)).toEqual([
@@ -184,10 +184,10 @@ describe("reduceWheel", () => {
     });
   });
 
-  it("[wheel.drag#left] the rear-right handle wheels the rank -900 about its left pivot", () => {
+  it("[wheel.swing#left] the rear-right handle wheels the rank -900 about its left pivot", () => {
     const game = wheelRank();
-    const start = pressed(game, [RANK], "right", { x: 77.5, y: -27.5 });
-    const state = wheelTo(game, start, { x: 27.5, y: 102.5 });
+    const start = pressed(game, [RANK], "right", { x: 73.1, y: -23.1 });
+    const state = wheelTo(game, start, { x: 23.1, y: 98.1 });
 
     expect(state).toMatchObject({ kind: "wheeling", pivot: "left", turn: -900 });
     expect(placed(state)).toEqual([
@@ -197,18 +197,17 @@ describe("reduceWheel", () => {
     ]);
   });
 
-  it("[wheel.drag#precision] rounds to tenths, or snaps to 150 with Shift", () => {
+  it("[wheel.swing#tenths] rounds the turn to tenths of a degree", () => {
     const game = wheelRank();
-    const start = pressed(game, [RANK], "left", { x: -27.5, y: -27.5 });
+    const start = pressed(game, [RANK], "left", { x: -23.1, y: -23.1 });
 
-    expect(wheelTo(game, start, { x: -27.5, y: 112.5 })).toMatchObject({ turn: 720 });
-    expect(wheelTo(game, start, { x: -27.5, y: 112.5 }, true)).toMatchObject({ turn: 750 });
+    expect(wheelTo(game, start, { x: 1.8, y: 82.6 })).toMatchObject({ turn: 717 });
   });
 
-  it("[wheel.drag#group] wheels a line of units as one", () => {
+  it("[wheel.swing#group] wheels a line of units as one", () => {
     const game = line();
-    const start = pressed(game, [U1, U2], "left", { x: -27.5, y: -27.5 });
-    const state = wheelTo(game, start, { x: 122.5, y: 202.5 });
+    const start = pressed(game, [U1, U2], "left", { x: -23.1, y: -23.1 });
+    const state = wheelTo(game, start, { x: 126.9, y: 198.1 });
 
     expect(state).toMatchObject({ pivot: "right", turn: 900 });
     expect(placed(state).map(({ x, y }) => ({ x, y }))).toEqual([
@@ -223,9 +222,9 @@ describe("reduceWheel", () => {
 
   it("[wheel.release#escape] a cancel ends the wheel with no command", () => {
     const game = wheelRank();
-    const state = wheelTo(game, pressed(game, [RANK], "left", { x: -27.5, y: -27.5 }), {
-      x: 22.5,
-      y: 102.5,
+    const state = wheelTo(game, pressed(game, [RANK], "left", { x: -23.1, y: -23.1 }), {
+      x: 26.9,
+      y: 98.1,
     });
 
     expect(reduceWheel(state, { type: "cancel" }, game)).toEqual({ state: IDLE_WHEEL });
@@ -233,21 +232,21 @@ describe("reduceWheel", () => {
 
   it("[wheel.release#still] a release without a turn applies nothing", () => {
     const game = newGame();
-    const start = pressed(game, [NEW_GAME_UNIT_ID], "left", { x: -27.5, y: -27.5 });
+    const start = pressed(game, [NEW_GAME_UNIT_ID], "left", { x: -23.1, y: -23.1 });
 
     expect(reduceWheel(start, { type: "release" }, game)).toEqual({ state: IDLE_WHEEL });
   });
 
-  it("[wheel.drag] reads back the turn a wheel stopped by the table edge makes", () => {
+  it("[wheel.swing] reads back the turn a wheel stopped by the table edge makes", () => {
     const game = tableWith(standAt("A", SQUARE_25, 902));
-    const start = pressed(game, [unitId(0)], "left", { x: 874.5, y: -27.5 });
-    const state = wheelTo(game, start, { x: 914.5, y: 112.5 });
+    const start = pressed(game, [unitId(0)], "left", { x: 878.9, y: -23.1 });
+    const state = wheelTo(game, start, { x: 914.5, y: 62.9 });
 
     expect(state.kind === "wheeling" ? state.turn : Number.NaN).toBeGreaterThanOrEqual(900);
     expect(state.kind === "wheeling" ? state.turn : Number.NaN).toBeLessThanOrEqual(925);
   });
 
-  it("[wheel.drag#right] ignores presses on no units, and events while idle", () => {
+  it("[wheel.swing#right] ignores presses on no units, and events while idle", () => {
     expect(pressed(newGame(), ["gone"], "left", { x: 0, y: 0 })).toEqual(IDLE_WHEEL);
     expect(wheelTo(newGame(), IDLE_WHEEL, { x: 0, y: 0 })).toEqual(IDLE_WHEEL);
     expect(reduceWheel(IDLE_WHEEL, { type: "release" }, newGame())).toEqual({ state: IDLE_WHEEL });
@@ -255,7 +254,7 @@ describe("reduceWheel", () => {
 });
 
 describe("signedAngle", () => {
-  it("[wheel.drag#right] is positive clockwise and negative anticlockwise", () => {
+  it("[wheel.swing#right] is positive clockwise and negative anticlockwise", () => {
     const pivot = { x: 0, y: 0 };
 
     expect(signedAngle(pivot, { x: 0, y: 1 }, { x: 1, y: 0 })).toBeCloseTo(90);

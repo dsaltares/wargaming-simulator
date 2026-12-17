@@ -59,8 +59,8 @@ export function wheelTarget(selection: Selection, game: GameState): readonly Ent
 
 // req: wheel.handles
 /**
- * The left and right wheel handles: each rear corner of the units' wheel frame, 15 mm behind it
- * along their facing and 15 mm out to its side.
+ * The left and right wheel handles: each 15 mm from a rear corner of the units' wheel frame, back
+ * along their facing and out to its side at 45°.
  */
 export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]): HandlePose[] {
   const units = game.units.filter((unit) => unitIds.includes(unit.id));
@@ -71,8 +71,9 @@ export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]):
   const unitsFacing = unitFacing(first, game.stands);
   const { forward, right } = axesAt(unitsFacing);
   const frame = wheelFrame(units, game.stands);
+  const reach = HANDLE_REACH / Math.SQRT2;
   const behind = (corner: PlanePoint, out: number): HandlePose => ({
-    centre: add(add(corner, scale(forward, -HANDLE_REACH)), scale(right, out * HANDLE_REACH)),
+    centre: add(add(corner, scale(forward, -reach)), scale(right, out * reach)),
     facing: unitsFacing,
   });
   return [behind(frame.rearLeft, -1), behind(frame.rearRight, 1)];
@@ -82,7 +83,7 @@ const HALF_TURN = 1800;
 /** A Shift wheel snaps to multiples of 15°, in tenths. */
 const SHIFT_STEP = 150;
 
-// req: wheel.drag, wheel.release
+// req: wheel.swing, wheel.release
 /** Decides the next wheel state and, on a release that wheeled the units, the command to dispatch. */
 export function reduceWheel(state: WheelState, event: WheelEvent, game: GameState): WheelResult {
   switch (event.type) {
@@ -97,7 +98,7 @@ export function reduceWheel(state: WheelState, event: WheelEvent, game: GameStat
   }
 }
 
-// req: wheel.drag
+// req: wheel.swing
 /** The angle at `centre` from `from` to `to`, in degrees from -180 to 180, positive clockwise. */
 export function signedAngle(centre: PlanePoint, from: PlanePoint, to: PlanePoint): number {
   const a = sub(from, centre);
@@ -105,7 +106,7 @@ export function signedAngle(centre: PlanePoint, from: PlanePoint, to: PlanePoint
   return (Math.atan2(cross(b, a), dot(a, b)) * 180) / Math.PI;
 }
 
-// req: wheel.drag
+// req: wheel.swing
 // The rear-left handle swings the left flank, so the unit turns about its front-right corner.
 function startWheel(event: Extract<WheelEvent, { type: "press" }>, game: GameState): WheelState {
   const units = game.units.filter((unit) => event.unitIds.includes(unit.id));
@@ -125,7 +126,7 @@ function startWheel(event: Extract<WheelEvent, { type: "press" }>, game: GameSta
   };
 }
 
-// req: wheel.drag
+// req: wheel.swing
 function moveWheel(
   state: WheelState,
   event: Extract<WheelEvent, { type: "move" }>,
