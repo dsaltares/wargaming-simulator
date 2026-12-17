@@ -48,8 +48,8 @@ export type TurnSubject<S extends TurnKind> = {
   move(state: S, point: PlanePoint, shift: boolean, game: GameState): S;
   /** Ends the turn; a release that turned the target gives the command to dispatch. */
   end(state: S, how: "release" | "cancel", game: GameState): { state: S; command?: Command };
-  /** Where each handle is drawn for the current target, in `handleNames` order; none while hidden. */
-  handle(state: S, game: GameState): readonly HandlePose[];
+  /** Where each handle is drawn for the current target, in `handleNames` order; undefined hides one. */
+  handle(state: S, game: GameState): readonly (HandlePose | undefined)[];
   /** Draws the target as `state` turns it, or as the game has it when idle; whether it changed. */
   draw(state: S, game: GameState): boolean;
   /** Draws the target of `turning` back as the game has it: after a cancel or a failed command. */

@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { type RefObject, useMemo, useSyncExternalStore } from "react";
 import type { Camera } from "three";
 import { moveFeedback } from "#/logic/move-feedback.ts";
@@ -29,10 +30,32 @@ export function MoveLabel({ drag, store, units, labelRef }: MoveLabelProps) {
     const feedback = moveFeedback(state, game);
     return feedback === null ? "" : formatDistance(feedback.length, chosen);
   }, [state, game, chosen]);
+  return <DistanceLabel labelRef={labelRef} testId="move-label" text={text} />;
+}
+
+export type WheelLabelProps = Omit<MoveLabelProps, "store">;
+
+// req: wheel.feedback
+/** The arc length the wheel would cover, in the chosen units, beside its travelling corner. */
+export function WheelLabel({ drag, units, labelRef }: WheelLabelProps) {
+  const feedback = useSyncExternalStore(drag.subscribe, drag.getWheel);
+  const chosen = useUnits(units);
+  const text = feedback === null ? "" : formatDistance(feedback.distanceMm, chosen);
+  return <DistanceLabel labelRef={labelRef} testId="wheel-label" text={text} />;
+}
+
+type DistanceLabelProps = {
+  labelRef: RefObject<HTMLDivElement | null>;
+  testId: string;
+  text: string;
+};
+
+// req: drag.distance, wheel.feedback
+function DistanceLabel({ labelRef, testId, text }: DistanceLabelProps) {
   return (
     <div
       ref={labelRef}
-      data-testid="move-label"
+      data-testid={testId}
       hidden
       className="pointer-events-none absolute top-0 left-0 -mt-6 rounded bg-background/85 px-1.5 py-0.5 font-medium text-foreground text-sm shadow-sm"
     >
@@ -52,19 +75,33 @@ export type MoveLabelEdgeOptions = {
 // req: drag.distance, drag.ghost
 /** Each frame, puts the label over the grabbed stand's drawn centre, or hides it with no move. */
 export function attachMoveLabel(options: MoveLabelEdgeOptions): FrameEdge {
-  const { canvas, camera, drag, store, label } = options;
+  const { drag, store } = options;
+  return attachDistanceLabel(options, () => moveFeedback(drag.getDrag(), store.getState())?.to);
+}
+
+export type WheelLabelEdgeOptions = Omit<MoveLabelEdgeOptions, "store">;
+
+// req: wheel.feedback
+/** Each frame, puts the label over the travelling front corner's drawn place, or hides it. */
+export function attachWheelLabel(options: WheelLabelEdgeOptions): FrameEdge {
+  return attachDistanceLabel(options, () => options.drag.getWheel()?.to);
+}
+
+function attachDistanceLabel(
+  { canvas, camera, label }: WheelLabelEdgeOptions,
+  anchor: () => PlanePoint | undefined,
+): FrameEdge {
   return {
     update() {
       const element = label();
       if (element === null) {
         return;
       }
-      const feedback = moveFeedback(drag.getDrag(), store.getState());
-      element.hidden = feedback === null;
-      if (feedback === null) {
-        return;
+      const at = anchor();
+      element.hidden = at === undefined;
+      if (at !== undefined) {
+        placeOver(element, at, canvas, camera);
       }
-      placeOver(element, feedback.to, canvas, camera);
     },
   };
 }
