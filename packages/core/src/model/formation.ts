@@ -9,7 +9,7 @@ import { add, scale, type Vector } from "./vector.ts";
 
 export type Slot = { w: number; d: number };
 export type Span = { files: number; ranks: number };
-type Axes = { forward: Vector; right: Vector };
+export type Axes = { forward: Vector; right: Vector };
 /** A block's front-left slot and its centre's offset from slot 0's centre, in slots. */
 type Block = { slot: number; span: Span; across: number; back: number };
 
@@ -114,7 +114,7 @@ function packedBlocks(members: readonly Stand[], files: number): { slot: Slot; b
 }
 
 // req: state.slot-centre
-function axesAt(facing: number): Axes {
+export function axesAt(facing: number): Axes {
   const sin = sinF(facing);
   const cos = cosF(facing);
   return { forward: { x: sin, y: cos }, right: { x: cos, y: -sin } };
