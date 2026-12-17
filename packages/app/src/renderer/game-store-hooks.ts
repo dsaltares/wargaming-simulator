@@ -152,3 +152,9 @@ export function useUnitStands(store: GameStore, unit: Unit | undefined): readonl
   }, [store, unit]);
   return useSyncExternalStore(store.subscribe, select);
 }
+
+// req: token.panel-clear
+/** The game's units, in state order; stable while no unit changes. */
+export function useGameUnits(store: GameStore): readonly Unit[] {
+  return useSyncExternalStore(store.subscribe, () => store.getState().units);
+}

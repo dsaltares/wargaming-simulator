@@ -76,6 +76,7 @@ describe("app shell", () => {
       "Add terrain",
       "Edit terrain",
       "Dice",
+      "Tokens",
       "Undo",
       "Redo",
       "Reset view",

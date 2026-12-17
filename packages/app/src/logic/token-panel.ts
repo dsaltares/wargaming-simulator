@@ -1,0 +1,53 @@
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import {
+  MAX_TOKEN_COUNT,
+  TOKEN_KINDS,
+  type TokenKind,
+  tokenCount,
+} from "@wargaming/core/model/tokens.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
+import { type Selection, unitHolding } from "./selection.ts";
+
+// req: token.panel-unit
+/**
+ * The unit the Tokens panel edits: the selected unit when exactly one is selected, or the unit of
+ * the selected stands when they all belong to one; otherwise null.
+ */
+export function panelUnit(selection: Selection, game: GameState): Unit | null {
+  if (selection.kind === "units") {
+    const [id] = selection.ids;
+    return selection.ids.length === 1 ? (game.units.find((unit) => unit.id === id) ?? null) : null;
+  }
+  const holders = new Set(selection.ids.map((standId) => unitHolding(game, standId)));
+  const [only] = holders;
+  return holders.size === 1 && only !== undefined ? only : null;
+}
+
+export type TokenRow = {
+  kind: TokenKind;
+  /** The panel unit's count of the kind; 0 without a panel unit. */
+  count: number;
+  addCount: number;
+  removeCount: number;
+  canAdd: boolean;
+  canRemove: boolean;
+  /** Whether any unit of the game has the kind, whatever is selected. */
+  canClear: boolean;
+};
+
+// req: token.panel-rows, token.panel-clear
+/** One row per token kind, in catalogue order. */
+export function tokenRows(unit: Unit | null, units: readonly Unit[]): TokenRow[] {
+  return TOKEN_KINDS.map((kind) => {
+    const count = unit === null ? 0 : tokenCount(unit, kind);
+    return {
+      kind,
+      count,
+      addCount: count + 1,
+      removeCount: count - 1,
+      canAdd: unit !== null && count < MAX_TOKEN_COUNT,
+      canRemove: count > 0,
+      canClear: units.some((other) => tokenCount(other, kind) > 0),
+    };
+  });
+}
