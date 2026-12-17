@@ -36,7 +36,7 @@ export const TOKEN_CATALOG: Record<TokenKind, TokenKindInfo> = {
   engaged: {
     name: "Engaged",
     colour: "#455a64",
-    glyph: "M4 2l18 18-2 2L2 4zM20 2l2 2L4 22l-2-2z",
+    glyph: "M2 5l8 7-8 7zM11 3h2v18h-2zM22 5l-8 7 8 7z",
   },
   overwatch: {
     name: "Overwatch",
