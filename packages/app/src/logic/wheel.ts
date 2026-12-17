@@ -2,7 +2,6 @@ import { axesAt, unitFacing, unitStands } from "@wargaming/core/model/formation.
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { Unit } from "@wargaming/core/model/unit.ts";
 import { add, scale } from "@wargaming/core/model/vector.ts";
 import { wheelFrame } from "@wargaming/core/model/wheel.ts";
 import { HANDLE_REACH, type HandlePose } from "./rotate.ts";
@@ -22,7 +21,7 @@ export function wheelTarget(selection: Selection, game: GameState): readonly Ent
   const units = selection.ids.map((id) => game.units.find((unit) => unit.id === id));
   const facings = new Set(
     units.map((unit) =>
-      unit === undefined || isEmpty(unit, game) ? undefined : facing(unit, game),
+      unit === undefined ? undefined : unitStands(unit, game.stands)[0]?.facing,
     ),
   );
   return facings.size === 1 && !facings.has(undefined) ? selection.ids : [];
@@ -39,7 +38,7 @@ export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]):
   if (first === undefined) {
     return [];
   }
-  const unitsFacing = facing(first, game);
+  const unitsFacing = unitFacing(first, game.stands);
   const { forward, right } = axesAt(unitsFacing);
   const frame = wheelFrame(units, game.stands);
   const behind = (corner: PlanePoint, out: number): HandlePose => ({
@@ -47,12 +46,4 @@ export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]):
     facing: unitsFacing,
   });
   return [behind(frame.rearLeft, -1), behind(frame.rearRight, 1)];
-}
-
-function isEmpty(unit: Unit, game: GameState): boolean {
-  return unitStands(unit, game.stands).length === 0;
-}
-
-function facing(unit: Unit, game: GameState): number {
-  return unitFacing(unit, game.stands);
 }

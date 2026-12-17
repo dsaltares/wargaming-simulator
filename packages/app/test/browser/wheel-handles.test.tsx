@@ -45,7 +45,7 @@ function line(): GameState {
   return tableWithUnits({ unit: unit("U1", u1), stands: u1 }, { unit: unit("U2", u2), stands: u2 });
 }
 
-/** The centre of each wheel handle drawn, left first, rounded to 0.1 mm. */
+/** The centre of each wheel handle drawn, left first. */
 function wheelHandles(): TablePoint[] {
   return ["wheel-handle:left", "wheel-handle:right"].flatMap((name) => {
     const object = getScene()?.getObjectByName(name);
