@@ -48,6 +48,7 @@ import { useHasPieceSelection, useTerrainMode } from "#/renderer/terrain-store-h
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
+import { addTerrainAtFocus } from "./add-terrain.ts";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
@@ -68,7 +69,7 @@ import { groupSelected, selectedStands } from "./group-selected.ts";
 import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
-import type { TerrainModeButton } from "./toolbar.tsx";
+import type { TerrainControls } from "./toolbar.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 type AppProps = {
@@ -235,15 +236,17 @@ function useDelete(
   };
 }
 
-// req: terrain-mode.toggle, terrain-mode.switch
-/** Whether terrain mode is on, and what turns it on or off. */
+// req: terrain-mode.toggle, terrain-mode.switch, gallery.place
+/** Whether terrain mode is on, what turns it on or off, and what adds a piece from the gallery. */
 function useTerrainSwitch(
-  modes: Pick<WorkspaceProps, "terrain" | "selection" | "measure">,
-): TerrainModeButton & { leave: () => void } {
+  modes: Pick<WorkspaceProps, "store" | "camera" | "terrain" | "selection" | "measure">,
+): TerrainControls & { leave: () => void } {
   return {
     on: useTerrainMode(modes.terrain),
     onToggle: () => switchTerrainMode(modes, !modes.terrain.getTerrain().mode),
+    enter: () => switchTerrainMode(modes, true),
     leave: () => switchTerrainMode(modes, false),
+    onAdd: (piece) => addTerrainAtFocus(modes, piece),
   };
 }
 
@@ -258,7 +261,7 @@ function Workspace(props: WorkspaceProps) {
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files);
-  const terrainMode = useTerrainSwitch({ terrain, selection, measure });
+  const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const selectionStores = { store, selection, terrain, platform };
   const selectMenu = useSelectMenu(selectionStores, terrainMode.on);
   const { canDelete, onDelete } = useDelete(selectionStores, terrainMode.on, tool !== null);

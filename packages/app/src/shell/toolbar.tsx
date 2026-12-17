@@ -6,12 +6,14 @@ import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
+import type { NewTerrain } from "./add-terrain.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { GameMenu, type GameMenuProps } from "./game-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
 import { SelectMenu, type SelectMenuProps } from "./select-menu.tsx";
 import { TableMenu } from "./table-menu.tsx";
+import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
 
@@ -44,8 +46,8 @@ type ToolbarProps = {
   tool: Tool | null;
   /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
   onToggleTool: (tool: Tool) => void;
-  /** The "Terrain" button: whether terrain mode is on, and what turns it on or off. */
-  terrainMode: TerrainModeButton;
+  /** The "Terrain" and "Add terrain" buttons: terrain mode and what adds a piece. */
+  terrainMode: TerrainControls;
   /** Whether the dice panel is open. */
   diceOpen: boolean;
   /** Opens or closes the dice panel. */
@@ -58,7 +60,15 @@ type ToolbarProps = {
   onRedo: () => void;
 };
 
-export type TerrainModeButton = { on: boolean; onToggle: () => void };
+export type TerrainControls = {
+  /** Whether terrain mode is on. */
+  on: boolean;
+  onToggle: () => void;
+  /** Turns terrain mode on; "Add terrain" calls it as the gallery opens. */
+  enter: () => void;
+  /** Adds the piece the "Add terrain" gallery describes. */
+  onAdd: (piece: NewTerrain) => void;
+};
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "ruler", label: "Ruler" },
@@ -67,7 +77,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 // req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
-// req: terrain-mode.toggle
+// req: terrain-mode.toggle, gallery.open
 /** The fixed 48 px bar across the top: the game, table and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
@@ -134,6 +144,11 @@ export function Toolbar(props: ToolbarProps) {
       >
         Terrain
       </Button>
+      <TerrainGalleryDialog
+        onOpen={terrainMode.enter}
+        units={currentUnits}
+        onAdd={terrainMode.onAdd}
+      />
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice
       </Button>

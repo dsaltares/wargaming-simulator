@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { createCameraStore } from "#/renderer/camera-store.ts";
+import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { dragOver, showMeasuring } from "./measure-helpers.tsx";
@@ -43,6 +44,8 @@ describe("browser engines", () => {
     const view = await mountedCamera();
     await expect.element(page.getByRole("main", { name: "3D view" })).toBeVisible();
     expect(canvasElement().getContext("webgl2")).not.toBeNull();
+    const standId = store.getState().stands[0]?.id;
+    await expect.poll(() => getScene()?.getObjectByName(`stand:${standId}`)).toBeTruthy();
 
     const target = canvasElement();
     await userEvent.pointer([
