@@ -19,19 +19,19 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 - **THEN** they are (-914.5, -609.5), (914.5, -609.5), (914.5, 609.5) and (-914.5, 609.5)
 
 ### Requirement: [state.model] The game state has a fixed shape
-The game state SHALL be an object with exactly three fields, in this order: `table`,
-`{ width, depth }`, both greater than 0; `stands`, a list of `{ id, base, position: { x, y },
-facing }`, with `base` as `state.bases` describes and `facing` in tenths of a degree, 0–3599
-(0 north, 900 east); and `units`, a list of units (`state.unit-shape`). Every number is an
-integer (`state.integers`). Decoding text that breaks a rule fails with `invalid-shape` at the
-path of the offending field.
+The game state SHALL have exactly four fields, in this order: `table`, `{ width, depth }`,
+both above 0; `stands`, a list of `{ id, base, position: { x, y }, facing }`, with `base` as
+`state.bases` says and `facing` in tenths of a degree, 0–3599 (0 north, 900 east); `units`
+(`state.unit-shape`); and `rolls`, the roll log (`dice.state`). Every number is an integer
+(`state.integers`). Decoding text that breaks a rule fails with `invalid-shape` at the path of
+the offending field.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
   `U1nitXq8_Pw3rTz-k7Ld5`
 - **WHEN** it is encoded as JSON
 - **THEN** the text is exactly
-  `{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}]}`
+  `{"table":{"width":1829,"depth":1219},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}`
 
 #### Scenario: [state.model#extra-field] Unknown fields are rejected
 - **WHEN** the default-game JSON with an added top-level field `"turn": 1` is decoded as a game
@@ -87,7 +87,8 @@ A command SHALL be an object with exactly two fields: `type`, a string `<entity>
 the command, and `args`, an object whose exact shape is fixed by `type`. The stand commands and
 their `args` are exactly: `stand.move` `{ standId, to: { x, y } }`; `stand.rotate`
 `{ standId, facing }`; `stands.move` `{ standIds, by: { x, y } }`; and `stands.remove`
-`{ standIds }`. The unit commands are those of `state.unit-commands`; there are no others.
+`{ standIds }`. The unit commands are those of `state.unit-commands` and the dice commands those of
+`dice.commands`; there are no others.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
@@ -555,7 +556,7 @@ list or a repeated ID. A failure removes nothing.
 - **GIVEN** a new game
 - **WHEN** its stand is removed
 - **THEN** the game has no stands and no units, and encoding it as JSON gives
-  `{"table":{"width":1829,"depth":1219},"stands":[],"units":[]}`
+  `{"table":{"width":1829,"depth":1219},"stands":[],"units":[],"rolls":[]}`
 
 #### Scenario: [state.remove-stands#unknown] One unknown stand
 - **GIVEN** a 6 × 4 ft table holding only stands `A` (25 × 25 mm rect base) at (0, 0) and `B`

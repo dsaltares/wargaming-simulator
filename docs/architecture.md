@@ -10,7 +10,7 @@ what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
-[undo and redo] (UR), [box select] (BOX). The factory
+[undo and redo] (UR), [box select] (BOX), [dice] (DICE). The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
@@ -22,6 +22,7 @@ itself is in [add-software-factory] and
 [movement feedback]: ../openspec/changes/archive/2026-12-16-movement-feedback/design.md
 [undo and redo]: ../openspec/changes/archive/2026-12-16-undo-redo/design.md
 [box select]: ../openspec/changes/archive/2026-12-16-box-select/design.md
+[dice]: ../openspec/changes/archive/2026-12-17-dice/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -64,13 +65,25 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Core (`packages/core`)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table`, `stands`,
-  `units`), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
+  `units`, `rolls`; `rolls` defaults to `[]` when missing, so older files and autosaves still
+  load), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
-  `unit-formation` and `unit-swap` (shared checks in `unit-checks.ts`). `apply-command.ts` dispatches with an
+  `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll` and
+  `dice-reroll`. `apply-command.ts` dispatches with an
   exhaustive switch. Commands carry intent only; new IDs, names and random results travel in
-  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3)
+  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3; DICE §2, §3)
+- **Dice.** `model/dice.ts`: `DieKindSchema` (`d6`, `d3`, `artillery`, `scatter`) and a
+  `DICE` table per kind (name, six face labels, `value(face)`), so a die is data. `DieSchema`
+  is one integer `face` per die (and a `heading` for Scatter); `RollSchema` is 1–50 dice, an
+  optional target (2+ to 6+) and, for a reroll, its `which` and `indices`. `rerollIndices`
+  picks the failed or successful D6s, and the reroll command, the app's draw and the panel
+  all use it. `dice.roll` carries the drawn faces and a `seed` (for the tumble only, not
+  stored); `dice.reroll` carries `which` and the new faces, and `apply` checks them against
+  the latest roll (`no-roll`, `no-target`, `nothing-to-reroll`, `reroll-mismatch`). Rolls
+  are ordinary history steps: undo, redo, save and load need nothing extra. A seeded PRNG in
+  the game and reading results from physics were rejected. (DICE §1–§3)
 - **Units.** (UAF §1, §2, §4; REG §1–§4)
   - `model/unit.ts` holds `UnitSchema`, `UnitNameSchema` and `FormationSchema`, a union on
     `type`: `close-order` (with `files`) or `skirmish` (with coherency distances). Every stand
@@ -157,8 +170,25 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
-  (`wargame-YYYY-MM-DD-HHmm.json` from local fields). (WS §7; SOT §5; MEA §2, §5; UAF §7;
-  UR §4, §6; BOX §1)
+  (`wargame-YYYY-MM-DD-HHmm.json` from local fields), and the dice modules below. (WS §7;
+  SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7)
+- **Dice in the app.** (DICE §4–§7)
+  - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
+    32-bit integers into command args, with rejection sampling so there is no modulo bias.
+    The real source is `shell/random.ts` (`cryptoRandom`, `crypto.getRandomValues`); `App`
+    takes an optional `random` prop, so browser tests pin results. Drawing will move to the
+    server with online play; the commands stay the same.
+  - `logic/dice-summary.ts` (`rollSummary`, `logLine`, `faceCounts`) and
+    `logic/dice-controls.ts` (`reduceControls`: 0–50 per kind, 50 in all, the target) feed the
+    panel.
+  - `logic/dice-tray.ts`: `trayRect` (300 × 200 mm, 130 mm off the near edge), `cellCentre`
+    and `restPose`, which turns the drawn face up (by the face layout in `dice-faces.ts`, ported
+    from tow-dice) and yaws Scatter dice to their heading. `logic/dice-tumble.ts`:
+    `tumblePose(seed, i, rest, ms)`, a pure scripted tumble (splitmix32 from the seed) that
+    lands exactly on `rest` at 1200 ms. No physics, so every viewer sees the same throw.
+  - `logic/camera.ts`: `frameRect` frames any rectangle (`initialCamera` uses it for the
+    table), `lookAtTray` frames the tray, and `clampFocus`'s south limit reaches the tray's
+    far edge.
 - **The camera pose carries its up.** `CameraPose` is `{ eye, target, up }`; `up` is the yaw's
   direction tilted to stay perpendicular to the view, and `applyPose` sets `camera.up` from it
   before `lookAt`, so a top-down view (pitch 0°) keeps the yaw. (BOX §8)
@@ -214,6 +244,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and redo are off in measure mode and while `busy()`; save, load and select all are not
     affected by measure mode. `onSave`, `onLoad` and `onSelectAll` come from the shell
     through `TableView`. (UR §4; BOX §7)
+  - `dice-animation-edge.ts` (`attachDiceAnimation`) starts a tumble clock per die on
+    `onApplied` of `dice.roll` (only the rerolled dice for `dice.reroll`), and drops every
+    clock on any other notification (undo, redo, load), so those show dice at rest. Reduced
+    motion is injected. `dice-poses.ts` (`attachDicePoses`) puts each `die:<i>` mesh at its
+    pose every frame. (DICE §6)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
     M/R by `event.code` and Escape in measure mode. (MEA §3)
@@ -228,7 +263,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   preview (`preview`, `getShown`: highlights read the shown selection, everything else the
   real one, which changes only on release), `hover-store.ts`
   (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
-  frame), `measure-store.ts` and `units-store.ts`. A measurement keeps its anchors (a point or a stand), not its ends, and is
+  frame), `measure-store.ts`, `units-store.ts` and `dice-store.ts` (the panel's `open` and
+  its counts and target, kept for the page's life, not saved). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -249,11 +285,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `measure` colour. `move-label.tsx` (`data-testid="move-label"`) is projected at the line's
   end, raised 24 px, and reads `formatDistance`. Nothing of it enters `GameState`; a straight
   move is an ordinary move command. (MOV §3, §4)
+- **Dice on screen.** `dice-tray-mesh.tsx` (`dice-tray`: felt floor and rim) and
+  `die-mesh.tsx` (`die:<i>`: a rounded 16 mm cube). `die-face-art.ts` draws each kind's faces
+  once into canvas textures in the theme's colours (pips, numerals, "Misfire", arrows, "Hit!")
+  and gives a failed D6 opacity 0.4. Dice are never picked. (DICE §6)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
   `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`,
   `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `move-line`,
-  `measure-ruler`, `measure-ring`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4)
+  `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`. (WS §3; SOT §6; MEA §4; UAF §7;
+  MOV §4; DICE §6)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
@@ -278,8 +319,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     dialogs share `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is
     asked in skirmish too in "Add unit" and when the Formation dialog takes a regiment to
     skirmish (REG §6). "Ruler" and
-    "Range" are `aria-pressed` buttons after "Delete"; "Units" sits before "Theme". (MEA §6;
-    UAF §7)
+    "Range" are `aria-pressed` buttons after "Delete", then the "Dice" toggle; "Units" sits
+    before "Theme". (MEA §6; UAF §7; DICE §5)
+  - `dice-panel.tsx`: an `<aside aria-label="Dice">` to the right of the view, with the
+    counts, target, "Roll", the latest roll, "Reroll failed", "Reroll successes", "Roll
+    again", "Look at dice" and the roll log, newest first. It reads `rolls` from the game
+    state, so it follows undo, redo and load. A floating window was rejected. (DICE §5, §7)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
@@ -294,8 +339,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `getState`, `setGame` (a fresh history at step 0, never unsaved), `getCamera`, `setCamera`,
   `getSelection` (the tagged units-or-stands selection), `getShownSelection` (with a box's
   preview), `getSelectionBox` (`{ corner, pointer }` in CSS px, or null), `getMeasurement`, `getMoveFeedback`,
-  `getHistory` (`{ commands, step, saved }`), `commandCount` and `lastCommandType`. (WS §4;
-  SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6)
+  `getHistory` (`{ commands, step, saved }`), `commandCount`, `lastCommandType`,
+  `getDicePoses` (each die's pose and opacity) and `getDiceControls`. The random source is
+  deliberately not settable through it. (WS §4; SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6;
+  DICE §8)
 
 ## Server (`packages/server`)
 
