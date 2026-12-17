@@ -10,9 +10,9 @@ move stands with the pointer, turning finished gestures into commands.
 ### Requirement: [table.render] The table and its stands are drawn from the game state
 The 3D view SHALL fill the browser window below the toolbar and draw the table as a flat surface
 of the state's width and depth with its top at height 0, and each stand as its footprint
-(`state.footprint`), 3 mm tall, standing on the table at its state position and facing. A
-front marker in a different colour shows each stand's front: on a rect base, its front edge; on
-a round or oval base, the quarter of its rim centred on the front.
+(`state.footprint`), 3 mm tall, standing on the ground at its state position and facing
+(`ground.stands`). A front marker in a different colour shows each stand's front: on a rect
+base, its front edge; on a round or oval base, the quarter of its rim centred on the front.
 
 #### Scenario: [table.render#table] Table size and placement
 - **GIVEN** a new game
@@ -62,11 +62,12 @@ no toolbar and no 3D view.
 - **AND** no toolbar is shown: there is no "Add unit", "Delete", "Reset view" or "Theme" button
 
 ### Requirement: [drag.move] Left-dragging a stand moves it
-Outside measure mode, pressing the left mouse button on a stand without Alt and moving the
-pointer SHALL drag the selected units (with Alt, see `drag.alt`). If the stand's unit was not
-selected, it first becomes the only selected unit or, with Shift held, is added to them. The
-units slide as one group so the table point grabbed stays under the pointer. Releasing applies
-exactly one `units.move` naming every selected unit, with the offset rounded to whole mm.
+Outside measure and terrain modes, pressing the left mouse button on a stand without Alt and
+moving the pointer SHALL drag the selected units (with Alt, see `drag.alt`). If the stand's unit
+was not selected, it first becomes the only selected unit or, with Shift held, is added to them.
+The units slide as one group so the table point grabbed stays under the pointer. Releasing
+applies exactly one `units.move` naming every selected unit, with the offset rounded to whole
+mm.
 
 #### Scenario: [drag.move#centre] Drag from the centre
 - **GIVEN** a new game and the default view
@@ -159,9 +160,9 @@ A press and release with no pointer movement SHALL apply no command.
 - **THEN** no command is applied
 
 ### Requirement: [drag.cursor] The cursor shows that stands can be grabbed
-Outside measure mode, the pointer cursor SHALL be `grab` while over a stand and no drag is in
-progress, `grabbing` during a drag of stands, and the default cursor elsewhere and throughout a
-box drag (`select.box`).
+Outside measure and terrain modes, the pointer cursor SHALL be `grab` while over a stand and no
+drag is in progress, `grabbing` during a drag of stands, and the default cursor elsewhere and
+throughout a box drag (`select.box`).
 
 #### Scenario: [drag.cursor#states] Cursor through a drag
 - **GIVEN** a new game and the default view
@@ -213,12 +214,12 @@ otherwise at the free point on that line closest to the target, short of the sta
   overlapping `C`
 
 ### Requirement: [select.click] Clicking selects one stand
-The selection SHALL be either a set of units or a set of stands, never both. Outside measure
-mode, a left click (press and release without moving, Ctrl not held) on a stand SHALL make its
-unit the only selected unit, or, with Alt held, make the stand the only selected stand. A click
-on empty table, or Escape with no drag, turn, menu or dialog in progress, SHALL clear the
-selection. A left-drag starting on empty table selects as `select.box` says. Selecting applies
-no command.
+The selection SHALL be either a set of units or a set of stands, never both. Outside measure and
+terrain modes, a left click (press and release without moving, Ctrl not held) on a stand SHALL
+make its unit the only selected unit, or, with Alt held, make the stand the only selected stand.
+A click on empty table, or Escape with no drag, turn, menu or dialog in progress, SHALL clear
+the selection. A left-drag starting on empty table selects as `select.box` says. Selecting
+applies no command.
 
 #### Scenario: [select.click#select] Click a stand
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
@@ -259,11 +260,11 @@ no command.
 - **THEN** the selection is the stand `S5` alone
 
 ### Requirement: [select.toggle] Shift+click adds and removes
-Outside measure mode, a left click on a stand with Shift held SHALL add its unit to the
-selected units if it is not selected, and remove it if it is. With Alt and Shift held, it SHALL
-do the same with the stand in the selected stands. Adding a unit replaces a stand selection,
-and adding a stand replaces a unit selection. A Shift+click on empty table SHALL leave the
-selection unchanged.
+Outside measure and terrain modes, a left click on a stand with Shift held SHALL add its unit to
+the selected units if it is not selected, and remove it if it is. With Alt and Shift held, it
+SHALL do the same with the stand in the selected stands. Adding a unit replaces a stand
+selection, and adding a stand replaces a unit selection. A Shift+click on empty table SHALL
+leave the selection unchanged.
 
 #### Scenario: [select.toggle#add-remove] Build and trim a selection
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at
@@ -314,11 +315,11 @@ outlining its base, and no other stand has one, except while a box is dragged
 - **THEN** the selection is the stand `S1`
 
 ### Requirement: [rotate.handle] A selected stand shows a rotate handle
-With no drag in progress and measure mode off, a rotate handle SHALL be drawn on the table
-when exactly one unit is selected, or exactly one stand not held in close order. For a unit, it
-is on the line from the unit's centre along its facing (`state.unit-centre`), 15 mm beyond the
-farthest point of its footprints in that direction. For a stand, it is on the line from its
-centre along its facing, 15 mm beyond its front. Otherwise no handle is drawn.
+With no drag in progress and measure and terrain modes off, a rotate handle SHALL be drawn on
+the table when exactly one unit is selected, or exactly one stand not held in close order. For a
+unit, it is on the line from the unit's centre along its facing (`state.unit-centre`), 15 mm
+beyond the farthest point of its footprints in that direction. For a stand, it is on the line
+from its centre along its facing, 15 mm beyond its front. Otherwise no handle is drawn.
 
 #### Scenario: [rotate.handle#north] Handle of a stand facing north
 - **GIVEN** a new game in the default view
@@ -414,7 +415,7 @@ With no drag or turn in progress, the keys in the physical Q and E positions SHA
 counter-clockwise (Q) or clockwise (E), or 1° with Shift held, per press or key repeat: one
 `unit.rotate` when exactly one unit is selected, or one `stand.rotate` when exactly one stand
 that is in a skirmish unit or alone in its unit is selected. They do nothing otherwise, while a
-menu or dialog is open, or while measure mode is on.
+menu or dialog is open, or while measure or terrain mode is on.
 
 #### Scenario: [rotate.keys#steps] Q, E and Shift
 - **GIVEN** a new game in the default view with its unit selected

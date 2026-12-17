@@ -10,9 +10,10 @@ light and dark themes every panel and control follows.
 ### Requirement: [shell.toolbar] A toolbar sits above the 3D view
 The page SHALL show a toolbar across the top of the window, above the 3D view. At its left end
 are the "Game" menu, the "Table" menu, the "Select" menu, the "Add unit" button, the "Group"
-button, the "Edit unit" menu, the "Delete" button, the "Ruler" and "Range" buttons and the
-"Dice" button. At its right end are the "Undo" and "Redo" buttons, the "Reset view" button, a
-"Units" menu and a "Theme" menu. The page title SHALL be "Wargaming Simulator".
+button, the "Edit unit" menu, and the "Delete", "Ruler", "Range", "Terrain", "Add terrain",
+"Edit terrain" and "Dice" buttons. At its right end are the "Undo" and "Redo" buttons, the
+"Reset view" button, a "Units" menu and a "Theme" menu. The page title SHALL be "Wargaming
+Simulator".
 
 #### Scenario: [shell.toolbar#layout] Toolbar contents
 - **WHEN** the app loads in a window 1280 × 800 px
@@ -29,9 +30,9 @@ button, the "Edit unit" menu, the "Delete" button, the "Ruler" and "Range" butto
 
 #### Scenario: [shell.toolbar#measure-controls] Measure controls
 - **WHEN** the app loads in a window 1280 × 800 px
-- **THEN** the toolbar's buttons read, from left to right, "Game", "Table", "Select", "Add unit",
-  "Group", "Edit unit", "Delete", "Ruler", "Range", "Dice", "Undo", "Redo", "Reset view",
-  "Units" and "Theme"
+- **THEN** the toolbar's buttons read, from left to right, "Game", "Table", "Select", "Add
+  unit", "Group", "Edit unit", "Delete", "Ruler", "Range", "Terrain", "Add terrain", "Edit
+  terrain", "Dice", "Undo", "Redo", "Reset view", "Units" and "Theme"
 
 ### Requirement: [shell.browsers] The app runs in the major desktop browsers
 The app SHALL work, with the same behaviour as every other requirement specifies, in the latest
@@ -116,11 +117,11 @@ theme changes without reloading the page or resetting the camera.
 - **AND** the camera's focus, distance, yaw and pitch are unchanged
 
 ### Requirement: [delete.selected] Deleting the selected stands
-The "Delete" button, and the Delete and Backspace keys, SHALL apply one `units.remove` naming
-every selected unit, or one `stands.remove` naming every selected stand, which clears the
-selection. With nothing selected, or while measure mode is on, the button is disabled and the
-keys do nothing; the keys also do nothing while a menu or dialog is open or a drag or turn is in
-progress.
+The "Delete" button, and the Delete and Backspace keys, SHALL, outside terrain mode, apply one
+`units.remove` naming every selected unit, or one `stands.remove` naming every selected stand,
+which clears the selection. With nothing selected, or while measure mode is on, the button is
+disabled and the keys do nothing; the keys also do nothing while a menu or dialog is open or a
+drag or turn is in progress. In terrain mode they delete terrain (`terrain-delete.selected`).
 
 #### Scenario: [delete.selected#button] Delete two of three
 - **GIVEN** a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at (-200, 0) and `C` at

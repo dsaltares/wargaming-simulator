@@ -10,7 +10,8 @@ what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
-[undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT). The factory
+[undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER).
+The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
 
@@ -24,6 +25,7 @@ itself is in [add-software-factory] and
 [box select]: ../openspec/changes/archive/2026-12-16-box-select/design.md
 [dice]: ../openspec/changes/archive/2026-12-17-dice/design.md
 [table mat]: ../openspec/changes/archive/2026-12-17-table-mat/design.md
+[terrain]: ../openspec/changes/archive/2026-12-17-terrain/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -66,16 +68,39 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Core (`packages/core`)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
-  mat }`, `stands`, `units`, `rolls`; `rolls` defaults to `[]` and `table.mat` to `grass` when
-  missing, so older files and autosaves still load, and encoding always writes both),
+  mat }`, `terrain`, `stands`, `units`, `rolls`; `terrain` and `rolls` default to `[]` and
+  `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
+  always writes them; an ID is unique across stands, units and terrain pieces),
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
-  `dice-reroll` and `table-set-mat`. `apply-command.ts` dispatches with an
-  exhaustive switch. Commands carry intent only; new IDs, names and random results travel in
-  `args`, never generated inside `apply`. (WS §2, §2b; SOT §1; UAF §3; REG §3; DICE §2, §3; MAT §1)
+  `dice-reroll`, `table-set-mat` and `terrain-add`, `terrain-move`, `terrain-rotate`,
+  `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`).
+  `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
+  names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3)
+- **Terrain.** (TER §1–§3)
+  - `model/terrain-kinds.ts`: `TERRAIN_KINDS`, a `const` record of the 33 kinds keyed by ID,
+    each `{ theme, type, category, size }` (four `THEMES`, nine `CATEGORIES`; `size` is the
+    default area or path size or the model footprint). Names live in the app, as mat names do.
+  - `model/terrain.ts`: `TerrainPieceSchema` (ID, kind, position, facing, `size`), with `size`
+    a union on `type`: `area` (outline, width, depth, a height for hills), `path` (points as
+    offsets at facing 0, and a width) or `model` (fixed footprint). A `superRefine` checks the
+    size type and height against the kind and rejects repeated points. Storing the category on
+    the piece and absolute path points were rejected.
+  - `model/terrain-outline.ts`: `outlinePolygon(size)` (ovals of 360 vertices, rounded
+    rectangles, three Chaikin-rounded blobs) and `chaikin`, shared with path centre lines.
+    `model/terrain-footprint.ts`: `terrainFootprint(piece)`, a turned and placed polygon or a
+    path line with a half-width, with `containsPoint` and `distanceToEdge`. Only the trig table
+    and `+ − × ÷ √`, so no determinism exception.
+  - `model/ground.ts`: `groundHeight(terrain, point)` (hills have a straight slope and a flat
+    top; overlapping hills take the higher ground) and `groundNormal` by central differences,
+    with a per-piece cache of each hill's polygon and box. Drawing only: positions, distances
+    and moves stay flat.
+  - Only a piece's centre must be on the table. `terrain.move` clamps each axis to the range
+    that keeps every listed piece's centre on it, so the app's drag preview equals the command.
 - **Dice.** `model/dice.ts`: `DieKindSchema` (`d6`, `d3`, `artillery`, `scatter`) and a
   `DICE` table per kind (name, six face labels, `value(face)`), so a die is data. `DieSchema`
   is one integer `face` per die (and a `heading` for Scatter); `RollSchema` is 1–50 dice, an
@@ -164,7 +189,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 - **Stack.** Vite 8, React 19, React Three Fiber 9 on Three r187 (no drei), Tailwind 4, and
   shadcn/ui vendored in `src/components/ui/` (`button`, `dropdown-menu`, `dialog`,
-  `radio-group`, `input`, `label`, `sonner`). (WS §3, §4; SOT §7)
+  `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`). (WS §3, §4; SOT §7; TER §5)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `box-select.ts`,
   `turn-keys.ts`,
@@ -173,8 +198,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
   (`wargame-YYYY-MM-DD-HHmm.json` from local fields), `mats.ts` (`MATS`: each mat's name,
-  base colour and texture URL, a `Record<Mat, …>`, and `MAT_ORDER`), and the dice modules
-  below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7; MAT §1)
+  base colour and texture URL, a `Record<Mat, …>`, and `MAT_ORDER`), and the dice and
+  terrain modules below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7;
+  MAT §1; TER §4–§7)
 - **Dice in the app.** (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
@@ -192,6 +218,23 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/camera.ts`: `frameRect` frames any rectangle (`initialCamera` uses it for the
     table), `lookAtTray` frames the tray, and `clampFocus`'s south limit reaches the tray's
     far edge.
+- **Terrain in the app.** (TER §4–§7)
+  - `logic/terrain-catalog.ts`: per kind its name, theme order, thumbnail URL and model recipe
+    (CC0 parts `{ file, offset, turn, scale }`, or a builder from `terrain-builders.ts`: ruined
+    temple, standing stones, comms tower, containers, bridge lengths); per category its name
+    and placeholder colour. A `Record` keyed by the core kind, so a missing kind is a type error.
+  - `logic/terrain-form.ts`: the form model shared by the gallery and "Edit terrain" (parsing
+    in the chosen units, `Math.round` to mm, range messages, defaults from the kind, `changed`).
+  - `logic/terrain-scatter.ts`: `scatter(piece)`, the trees, crops, rocks and fence posts of an
+    area or path, from a mulberry32 PRNG seeded by the FNV-1a hash of the piece ID, so every
+    player sees the same scatter.
+  - Pure reducers for terrain mode: `terrain-selection.ts` (click, Shift+click, clear, select
+    all), `terrain-drag.ts` (clamped with the core's `terrain.move` range), `terrain-turn.ts`,
+    `path-draw.ts` (points 5 mm apart, at most 100, finished to `{ position, points }`),
+    `terrain-label.ts`, `terrain-highlight.ts` and `terrain-thumbnail.ts`.
+  - `logic/terrain-mode.ts`: `switchTerrainMode(stores, on)` clears the stand selection and
+    turns measure mode off. Measure mode, "Add unit", `replaceGame` and "New game" turn terrain
+    mode off.
 - **The camera pose carries its up.** `CameraPose` is `{ eye, target, up }`; `up` is the yaw's
   direction tilted to stay perpendicular to the view, and `applyPose` sets `camera.up` from it
   before `lookAt`, so a top-down view (pitch 0°) keeps the yaw. (BOX §8)
@@ -259,6 +302,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     callback that reads the measure store, so they are switched off rather than rewritten. The
     camera edge is untouched. The rotate handle and the "Delete" button also read the store.
     (MEA §3)
+  - **Terrain mode pauses the stand tools too.** The drag, stand-keys, box and select-all
+    handlers are enabled only when neither measure mode nor terrain mode is on. In terrain mode
+    `terrain-input-edge.ts` owns the left button (picking, drag, the rotate handle, path
+    drawing clicks and double-click, the cursor) and `terrain-keys-edge.ts` handles T, Q/E,
+    Delete/Backspace, Escape, Enter and Backspace while drawing, and Ctrl+A. The rotate handle
+    reuses `rotate-controller.ts` with a stand or a piece as its target. Each piece has an
+    invisible `terrain-pick:<id>` proxy (its footprint extruded to its drawn height); the
+    nearest hit whose point is on the table wins, and stand meshes are skipped. Picking by
+    ground point was rejected: a click on a roof would pick what lies behind it. (TER §4)
   - Key handlers skip events that belong to menus, dialogs or form controls
     (`key-owners.ts`). (WS §3; SOT §5)
 - **Stores.** Each store sits next to the game store: `camera-store.ts`,
@@ -267,7 +319,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   real one, which changes only on release), `hover-store.ts`
   (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
   frame), `measure-store.ts`, `units-store.ts` and `dice-store.ts` (the panel's `open` and
-  its counts and target, kept for the page's life, not saved). A measurement keeps its anchors (a point or a stand), not its ends, and is
+  its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
+  (`{ mode, selection, drawing }`, pruning pieces that leave the game; read through
+  `terrain-store-hooks.ts`). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -298,6 +352,30 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `useMatTexture`; `App` takes an optional `matTextures` prop, so browser tests pass a fake
   loader and never wait on the network. R3F's `useLoader` with Suspense was rejected: it hides
   the table and throws on a failed load. (MAT §4)
+- **Terrain on screen.** (TER §6, §7)
+  - `renderer/terrain/terrain-layer.tsx` draws one `terrain:<id>` group per piece in `terrain`
+    order, each subscribing to its own piece.
+  - Hills (`hill-geometry.ts`) are a heightfield on a 5 mm grid (10 mm past 300 mm wide) over
+    the hill's box, using the table top's mat material and world-space UVs, so they blend into
+    the mat; overlapping hills draw the higher surface by depth testing.
+  - Flat areas and paths (`drape-geometry.ts`, `flat-piece.tsx`) are triangulated footprints
+    lifted to `groundHeight + 0.5 + 0.05 × index` mm, so they drape over hills and keep their
+    order without z-fighting. Scatter (`scatter-geometry.ts`) is one `InstancedMesh` per item
+    model per piece.
+  - Whatever hangs over an edge is cut off: `localClippingEnabled`, with four shared `Plane`s
+    at the table's edges on every terrain material.
+  - Models: `model-cache.ts` (`createModelCache(load)`, like `mat-textures.ts`, keyed by kind;
+    failed loads stay failed) loads each recipe's parts with `GLTFLoader` (`model-loader.ts`),
+    and `model-fit.ts` scales the assembly evenly to fit the footprint. Until a model loads, or
+    if it fails, a 30 mm box in the category colour stands in. `App` takes an optional
+    `terrainModels` loader, so browser tests pass a fake.
+  - Stands sit on the ground: `ground-pose.ts` lifts a stand to `groundHeight` at its centre and
+    tilts it to `groundNormal`, subscribing to the hills only. Overlays (selection and terrain
+    outlines, the rotate handle, rulers, rings, ghosts and the move line) draw with `depthTest:
+    false` and a high `renderOrder`, so hills never hide them.
+  - `terrain-highlight.tsx`, `pick-proxy.tsx`, `path-draw-mesh.tsx` (the path being drawn),
+    `terrain-label.tsx` (`data-testid="terrain-label"`, the hovered piece's name) and
+    `draw-hint.tsx` (`data-testid="draw-hint"`), projected like the unit label.
 - **Dice on screen.** `dice-tray-mesh.tsx` (`dice-tray`: felt floor and rim) and
   `die-mesh.tsx` (`die:<i>`: a rounded 16 mm cube). `die-face-art.ts` draws each kind's faces
   once into canvas textures in the theme's colours (pips, numerals, "Misfire", arrows, "Hit!")
@@ -306,8 +384,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
   `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`,
   `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `move-line`,
-  `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`. (WS §3; SOT §6; MEA §4; UAF §7;
-  MOV §4; DICE §6)
+  `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
+  `terrain-pick:<id>`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
@@ -336,8 +414,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     dialogs share `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is
     asked in skirmish too in "Add unit" and when the Formation dialog takes a regiment to
     skirmish (REG §6). "Ruler" and
-    "Range" are `aria-pressed` buttons after "Delete", then the "Dice" toggle; "Units" sits
-    before "Theme". (MEA §6; UAF §7; DICE §5)
+    "Range" are `aria-pressed` buttons after "Delete", then "Terrain" (`aria-pressed`), "Add
+    terrain" and "Edit terrain", then the "Dice" toggle; "Units" sits before "Theme". "Delete"
+    deletes the selected pieces in terrain mode. (MEA §6; UAF §7; DICE §5; TER §5)
+  - `terrain-gallery-dialog.tsx` ("Add terrain"): a `Dialog` with one `Tabs` tab per theme and
+    a thumbnail tile per kind. A model goes straight onto the table at the view's centre; an
+    area asks for an outline, a width, a depth and, for hills, a height
+    (`terrain-form-fields.tsx`); a path asks for a width, then the player clicks its points.
+    `edit-terrain-dialog.tsx` ("Edit terrain") reuses the panels and dispatches
+    `terrain.resize`. (TER §5)
   - `dice-panel.tsx`: an `<aside aria-label="Dice">` to the right of the view, with the
     counts, target, "Roll", the latest roll, "Reroll failed", "Reroll successes", "Roll
     again", "Look at dice" and the roll log, newest first. It reads `rolls` from the game
@@ -357,16 +442,22 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `getSelection` (the tagged units-or-stands selection), `getShownSelection` (with a box's
   preview), `getSelectionBox` (`{ corner, pointer }` in CSS px, or null), `getMeasurement`, `getMoveFeedback`,
   `getHistory` (`{ commands, step, saved }`), `commandCount`, `lastCommandType`,
-  `getDicePoses` (each die's pose and opacity) and `getDiceControls`. The random source is
+  `getDicePoses` (each die's pose and opacity), `getDiceControls`, `getTerrainMode`,
+  `getTerrainSelection`, `getPathDraw` and `getGroundHeight(x, y)`. The random source is
   deliberately not settable through it. (WS §4; SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6;
-  DICE §8)
+  DICE §8; TER §8)
 
 ## Server (`packages/server`)
 
 Hono on Node. `createApp({ staticDir })` serves the SPA with a fallback and `/api/health`.
-Static assets live in `packages/app/public/`, which Vite copies into `dist/`: today the seven
-mat textures in `mats/` (1024 × 1024 CC0 JPEGs from ambientCG, each under 1 MB, sources in
-`mats/LICENSE.md`; a unit test checks every mat has its file and licence line). (MAT §2)
+Static assets live in `packages/app/public/`, which Vite copies into `dist/`: the seven mat
+textures in `mats/` (1024 × 1024 CC0 JPEGs from ambientCG, each under 1 MB, sources in
+`mats/LICENSE.md`; a unit test checks every mat has its file and licence line) (MAT §2), and
+in `terrain/` the CC0 GLB models by pack under `models/` (KayKit, Kenney, Quaternius; 8 MB
+budget) and one 128 × 128 thumbnail per kind under `thumbs/`, made by
+`yarn workspace @wargaming/app thumbnails` (Playwright over `?thumbnail=<kind>`), with
+`terrain/LICENSE.md`; unit tests check the budget, a licence line per file and a thumbnail
+per kind. (TER §7)
 `config.ts` is the only reader of `process.env`. JSON goes through `jsonResponse` and the
 codec. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed
 to the homelab. (WS §5, §6)
