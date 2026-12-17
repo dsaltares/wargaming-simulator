@@ -73,6 +73,7 @@ describe("app shell", () => {
       "Ruler",
       "Range",
       "Terrain",
+      "Add terrain",
       "Dice",
       "Undo",
       "Redo",
