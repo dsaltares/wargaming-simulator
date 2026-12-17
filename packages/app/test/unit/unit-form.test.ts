@@ -221,10 +221,10 @@ describe("new unit layout", () => {
       { x: -37, y: 32 },
       { x: 0, y: 32 },
       { x: 37, y: 32 },
-      { x: -55, y: 0 },
-      { x: -18, y: 0 },
-      { x: 19, y: 0 },
-      { x: 56, y: 0 },
+      { x: -55.5, y: 0 },
+      { x: -18.5, y: 0 },
+      { x: 18.5, y: 0 },
+      { x: 55.5, y: 0 },
       { x: -37, y: -32 },
       { x: 0, y: -32 },
       { x: 37, y: -32 },
@@ -242,23 +242,23 @@ describe("new unit layout", () => {
       throw new Error("the form should be valid");
     }
     expect(newUnitLayout(unit, { x: 0, y: 0 })).toEqual([
-      { x: -18, y: 19 },
-      { x: 19, y: 19 },
-      { x: -37, y: -13 },
-      { x: 0, y: -13 },
-      { x: 37, y: -13 },
+      { x: -18.5, y: 19.2 },
+      { x: 18.5, y: 19.2 },
+      { x: -37, y: -12.8 },
+      { x: 0, y: -12.8 },
+      { x: 37, y: -12.8 },
     ]);
   });
 
   it("[unit.add-place#focus] lays 6 stands in 3 files with the block centred on the point", () => {
     const unit = spec({ count: 6, formation: { type: "close-order", files: 3 } });
     expect(newUnitLayout(unit, { x: 300, y: 200 })).toEqual([
-      { x: 275, y: 213 },
-      { x: 300, y: 213 },
-      { x: 325, y: 213 },
-      { x: 275, y: 188 },
-      { x: 300, y: 188 },
-      { x: 325, y: 188 },
+      { x: 275, y: 212.5 },
+      { x: 300, y: 212.5 },
+      { x: 325, y: 212.5 },
+      { x: 275, y: 187.5 },
+      { x: 300, y: 187.5 },
+      { x: 325, y: 187.5 },
     ]);
   });
 

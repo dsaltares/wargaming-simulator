@@ -1,5 +1,5 @@
 import type { Base } from "./base.ts";
-import { roundMm } from "./clamp.ts";
+import { roundPosition } from "./clamp.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { PlanePoint, Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
@@ -134,7 +134,7 @@ function slotZero(firstCentre: PlanePoint, axes: Axes, slot: Slot, first: Block)
 // req: state.close-order
 // req: state.packing
 // req: state.slot-centre
-/** Every stand's centre, rounded to whole mm, with the first stand's centre at `firstCentre`. */
+/** Every stand's centre, rounded to 0.1 mm, with the first stand's centre at `firstCentre`. */
 export function closeOrderLayout(
   firstCentre: Point,
   facing: number,
@@ -149,7 +149,7 @@ export function closeOrderLayout(
   const origin = slotZero(firstCentre, axes, slot, blocks[0] as Block);
   return blocks.map(({ across, back }) => {
     const centre = offsetFrom(origin, axes, across * slot.w, back * slot.d);
-    return { x: roundMm(centre.x), y: roundMm(centre.y) };
+    return { x: roundPosition(centre.x), y: roundPosition(centre.y) };
   });
 }
 
@@ -240,7 +240,7 @@ export function relayFromSlot0(
   const after = packedBlocks(newOrder, files);
   const first = after.blocks[0] as Block;
   const centre = offsetFrom(origin, axes, first.across * after.slot.w, first.back * after.slot.d);
-  const firstCentre = { x: roundMm(centre.x), y: roundMm(centre.y) };
+  const firstCentre = { x: roundPosition(centre.x), y: roundPosition(centre.y) };
   const slots = closeOrderLayout(firstCentre, facing, newOrder, files);
   return newOrder.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
 }

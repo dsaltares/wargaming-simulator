@@ -10,6 +10,13 @@ export function roundMm(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
+// req: state.integers
+/** Rounds a computed position to 0.1 mm as Math.round(v × 10) / 10 (halves toward +∞), never -0. */
+export function roundPosition(value: number): number {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? 0 : rounded;
+}
+
 export type OnTableLimits = { minX: number; maxX: number; minY: number; maxY: number };
 
 // req: state.on-table
@@ -40,8 +47,8 @@ export function isOnTable(table: Table, stand: Stand): boolean {
 export function clampStandPosition(table: Table, stand: Stand, point: Point): Point {
   const limits = onTableLimits(table, stand.base, stand.facing);
   return {
-    x: roundMm(Math.min(Math.max(point.x, limits.minX), limits.maxX)),
-    y: roundMm(Math.min(Math.max(point.y, limits.minY), limits.maxY)),
+    x: roundPosition(Math.min(Math.max(point.x, limits.minX), limits.maxX)),
+    y: roundPosition(Math.min(Math.max(point.y, limits.minY), limits.maxY)),
   };
 }
 

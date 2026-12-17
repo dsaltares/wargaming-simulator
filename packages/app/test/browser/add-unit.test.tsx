@@ -195,11 +195,11 @@ describe("the Add unit dialog", () => {
       spread: 229,
     });
     expect(store.getState().stands.map(({ position }) => position)).toEqual([
-      { x: -18, y: 19 },
-      { x: 19, y: 19 },
-      { x: -37, y: -13 },
-      { x: 0, y: -13 },
-      { x: 37, y: -13 },
+      { x: -18.5, y: 19.2 },
+      { x: 18.5, y: 19.2 },
+      { x: -37, y: -12.8 },
+      { x: 0, y: -12.8 },
+      { x: 37, y: -12.8 },
     ]);
   });
 
@@ -259,12 +259,12 @@ describe("the Add unit dialog", () => {
     expect(unit?.id).toMatch(NEW_ID);
     const stands = store.getState().stands;
     expect(stands.map(({ position }) => position)).toEqual([
-      { x: 275, y: 213 },
-      { x: 300, y: 213 },
-      { x: 325, y: 213 },
-      { x: 275, y: 188 },
-      { x: 300, y: 188 },
-      { x: 325, y: 188 },
+      { x: 275, y: 212.5 },
+      { x: 300, y: 212.5 },
+      { x: 325, y: 212.5 },
+      { x: 275, y: 187.5 },
+      { x: 300, y: 187.5 },
+      { x: 325, y: 187.5 },
     ]);
     for (const stand of stands) {
       expect(stand.facing).toBe(0);

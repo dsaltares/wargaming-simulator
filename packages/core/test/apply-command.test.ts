@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
-import { clampStandPosition, roundMm } from "#/model/clamp.ts";
+import { clampStandPosition, roundMm, roundPosition } from "#/model/clamp.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import { newGame, okState, NEW_GAME_STAND_ID as STAND_ID, unitId, unitOf } from "./fixtures.ts";
 
@@ -48,10 +48,10 @@ describe("stand.move", () => {
 });
 
 describe("integers", () => {
-  it("[state.integers#non-integer-command] rejects (300.4, 0) with invalid-position", () => {
+  it("[state.integers#non-integer-command] rejects (300.45, 0) with invalid-position", () => {
     const s0 = newGame();
 
-    const result = applyCommand(s0, move(300.4, 0));
+    const result = applyCommand(s0, move(300.45, 0));
 
     expect(result).toEqual({
       ok: false,
@@ -61,7 +61,7 @@ describe("integers", () => {
   });
 
   it("[state.integers#decode] fails to decode a fractional position at stands.0.position.x", () => {
-    const text = encodeJson(GameStateSchema, newGame()).replace('"x":0', '"x":12.5');
+    const text = encodeJson(GameStateSchema, newGame()).replace('"x":0', '"x":12.55');
 
     expect(decodeJson(GameStateSchema, text)).toEqual({
       ok: false,
@@ -92,6 +92,25 @@ describe("integers", () => {
 
     expect(Object.is(position?.x, 0)).toBe(true);
     expect(position?.y).toBe(5);
+  });
+
+  it("[state.integers#tenths] keeps (300.4, -0.1) and encodes it as written", () => {
+    const s1 = okState(applyCommand(newGame(), move(300.4, -0.1)));
+
+    expect(s1.stands[0]?.position).toEqual({ x: 300.4, y: -0.1 });
+    expect(encodeJson(GameStateSchema, s1)).toContain('"position":{"x":300.4,"y":-0.1}');
+    expect(decodeJson(GameStateSchema, encodeJson(GameStateSchema, s1))).toEqual({
+      ok: true,
+      value: s1,
+    });
+  });
+
+  it("roundPosition rounds to 0.1 mm, halves toward +∞, and never returns -0", () => {
+    expect(roundPosition(17.677669)).toBe(17.7);
+    expect(roundPosition(12.25)).toBe(12.3);
+    expect(roundPosition(-12.25)).toBe(-12.2);
+    expect(roundPosition(0.1 + 0.2)).toBe(0.3);
+    expect(Object.is(roundPosition(-0.04), 0)).toBe(true);
   });
 
   it("roundMm rounds halves toward +∞ and never returns -0", () => {

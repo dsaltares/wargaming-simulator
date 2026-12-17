@@ -2,7 +2,7 @@ import type { UnitAdd } from "@wargaming/core/commands/unit-add.ts";
 import type { UnitFormation } from "@wargaming/core/commands/unit-formation.ts";
 import type { UnitGroup } from "@wargaming/core/commands/unit-group.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
-import { roundMm } from "@wargaming/core/model/clamp.ts";
+import { roundMm, roundPosition } from "@wargaming/core/model/clamp.ts";
 import {
   closeOrderLayout,
   closeOrderMisfit,
@@ -439,8 +439,9 @@ function withoutUndefined(errors: UnitFormErrors): UnitFormErrors {
 
 // req: unit.add-place
 // req: unit.skirmish-layout
-/** The stand centres of a new unit facing 0, with the layout's centre on `centre`. */
-export function newUnitLayout(unit: UnitSpec, centre: PlanePoint): Point[] {
+/** The stand centres of a new unit facing 0, with the layout's centre on `focus` in whole mm. */
+export function newUnitLayout(unit: UnitSpec, focus: PlanePoint): Point[] {
+  const centre = { x: roundMm(focus.x), y: roundMm(focus.y) };
   return unit.formation.type === "close-order"
     ? newCloseOrderLayout(unit, unit.files, centre)
     : staggeredLayout(
@@ -472,7 +473,12 @@ function newCloseOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint):
     members,
   );
   const anchor = sub(centre, offset);
-  return closeOrderLayout({ x: roundMm(anchor.x), y: roundMm(anchor.y) }, 0, members, files);
+  return closeOrderLayout(
+    { x: roundPosition(anchor.x), y: roundPosition(anchor.y) },
+    0,
+    members,
+    files,
+  );
 }
 
 // req: unit.add-place

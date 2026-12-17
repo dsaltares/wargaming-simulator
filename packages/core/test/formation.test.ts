@@ -267,8 +267,18 @@ describe("slot centres", () => {
     ]);
   });
 
-  it("[state.slot-centre#rounded] puts B at (18, -18) facing 450", () => {
-    expect(layout({ x: 0, y: 0 }, 450, [SQUARE, SQUARE], 2)[1]).toEqual({ x: 18, y: -18 });
+  it("[state.slot-centre#rounded] puts B at (17.7, -17.7) facing 450", () => {
+    expect(layout({ x: 0, y: 0 }, 450, [SQUARE, SQUARE], 2)[1]).toEqual({ x: 17.7, y: -17.7 });
+  });
+
+  it("[state.slot-centre#flush] puts a 50 × 25 mm B at (12.5, -25), behind A and C", () => {
+    const Long: Base = { shape: "rect", width: 50, depth: 25 };
+
+    expect(layout({ x: 0, y: 0 }, 0, [SQUARE, Long, SQUARE], 2)).toEqual([
+      { x: 0, y: 0 },
+      { x: 12.5, y: -25 },
+      { x: 25, y: 0 },
+    ]);
   });
 
   it("[state.slot-centre#block-first] lays A and B out from P₀ (0, 0) behind M at (10, -10)", () => {

@@ -3,7 +3,7 @@ import { BaseSchema, FacingSchema } from "#/model/base.ts";
 import { isOnTable } from "#/model/clamp.ts";
 import { checkCloseOrder } from "#/model/formation.ts";
 import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
-import { PointSchema } from "#/model/geometry.ts";
+import { PositionSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -73,11 +73,11 @@ function invalidStand(stand: Stand): CommandResult | undefined {
       `Base sizes must be whole millimetres above 0: ${z.prettifyError(base.error)}`,
     );
   }
-  const position = PointSchema.safeParse(stand.position);
+  const position = PositionSchema.safeParse(stand.position);
   if (!position.success) {
     return commandError(
       "invalid-position",
-      `Position must be whole millimetres: ${z.prettifyError(position.error)}`,
+      `Position must be a multiple of 0.1 mm: ${z.prettifyError(position.error)}`,
     );
   }
   if (!FacingSchema.safeParse(stand.facing).success) {
