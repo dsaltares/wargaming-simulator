@@ -28,7 +28,7 @@ describe("switchTerrainMode", () => {
   });
 
   it("[terrain-mode.switch#measure] turning it off clears the terrain selection and cancels a drawing", () => {
-    const drawing = { points: [{ x: 0, y: 0 }] };
+    const drawing = { kind: "river" as const, width: 102, points: [{ x: 0, y: 0 }] };
     const modes = stores({ mode: true, selection: ["wood-W-00000000000000"], drawing });
 
     switchTerrainMode(modes, false);

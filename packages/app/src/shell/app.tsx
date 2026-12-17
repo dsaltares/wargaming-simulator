@@ -42,6 +42,7 @@ import {
   followGame as followTerrain,
   selectAllPieces,
   selectPieces,
+  startDrawing,
   type TerrainStore,
 } from "#/renderer/terrain-store.ts";
 import { useHasPieceSelection, useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
@@ -236,7 +237,7 @@ function useDelete(
   };
 }
 
-// req: terrain-mode.toggle, terrain-mode.switch, gallery.place
+// req: terrain-mode.toggle, terrain-mode.switch, gallery.place, gallery.path
 /** Whether terrain mode is on, what turns it on or off, and what adds a piece from the gallery. */
 function useTerrainSwitch(
   modes: Pick<WorkspaceProps, "store" | "camera" | "terrain" | "selection" | "measure">,
@@ -247,6 +248,7 @@ function useTerrainSwitch(
     enter: () => switchTerrainMode(modes, true),
     leave: () => switchTerrainMode(modes, false),
     onAdd: (piece) => addTerrainAtFocus(modes, piece),
+    onDraw: (kind, width) => startDrawing(modes.terrain, kind, width),
   };
 }
 

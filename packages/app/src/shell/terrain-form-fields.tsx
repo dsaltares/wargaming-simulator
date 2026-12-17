@@ -10,7 +10,12 @@ import {
   SelectValue,
 } from "#/components/ui/select.tsx";
 import { OUTLINE_NAMES } from "#/logic/terrain-catalog.ts";
-import type { AreaFormFields, TerrainFormErrors, TerrainFormField } from "#/logic/terrain-form.ts";
+import type {
+  AreaFormFields,
+  PathFormFields,
+  TerrainFormErrors,
+  TerrainFormField,
+} from "#/logic/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
 
 /** An area's fields as typed, their messages, and a way to change them. */
@@ -21,6 +26,21 @@ export type AreaFieldsProps = {
   onChange: (changes: Partial<AreaFormFields>) => void;
 };
 
+/** A path's Width as typed, its message, and a way to change it. */
+export type PathFieldsProps = {
+  fields: PathFormFields;
+  errors: TerrainFormErrors;
+  units: Units;
+  onChange: (changes: Partial<PathFormFields>) => void;
+};
+
+type SizeFieldProps = {
+  fields: Partial<Record<TerrainFormField, string>>;
+  errors: TerrainFormErrors;
+  units: Units;
+  onChange: (changes: Partial<Record<TerrainFormField, string>>) => void;
+};
+
 function SizeField({
   field,
   label,
@@ -28,7 +48,7 @@ function SizeField({
 }: {
   field: TerrainFormField;
   label: string;
-  props: AreaFieldsProps;
+  props: SizeFieldProps;
 }) {
   const id = useId();
   const error = errors[field];
@@ -96,5 +116,17 @@ export function AreaFields({ props }: { props: AreaFieldsProps }) {
         <SizeField field="height" label="Height" props={props} />
       )}
     </>
+  );
+}
+
+// req: gallery.path
+/** A path's Width in the chosen units: the gallery's and "Edit terrain"'s. */
+export function PathFields({ props }: { props: PathFieldsProps }) {
+  return (
+    <SizeField
+      field="width"
+      label="Width"
+      props={{ ...props, onChange: ({ width }) => props.onChange({ width }) }}
+    />
   );
 }
