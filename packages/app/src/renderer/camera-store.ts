@@ -1,5 +1,8 @@
 import type { CameraParams } from "#/logic/camera.ts";
 
+/** A view the camera jumps to, which needs the 3D view's size: the overview or the dice tray. */
+export type CameraJump = "overview" | "tray";
+
 /**
  * The camera's parameters: view state, kept apart from the game state (design §2a). The camera
  * input edge reads and writes it every frame; the toolbar and the test bridge go through it too.
@@ -8,10 +11,12 @@ export type CameraStore = {
   getParams(): CameraParams;
   /** Replaces the parameters; listeners hear about it only when they changed. */
   setParams(params: CameraParams): void;
-  /** Asks for the initial overview, which needs the view's size: the input edge applies it. */
+  /** Asks for the initial overview: the input edge applies it. */
   requestReset(): void;
-  /** Whether a reset was asked for since the last call; clears the request. */
-  takeReset(): boolean;
+  /** Asks for the view framing the dice tray: the input edge applies it. */
+  requestLookAtTray(): void;
+  /** The jump asked for since the last call, if any; clears the request. */
+  takeJump(): CameraJump | null;
   /** Called on every change and reset request; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 };
@@ -22,7 +27,7 @@ const UNMOUNTED: CameraParams = { focus: { x: 0, y: 0 }, distance: 1000, yaw: 0,
 // req: camera.model
 export function createCameraStore(initial: CameraParams = UNMOUNTED): CameraStore {
   let params = initial;
-  let resetRequested = false;
+  let jump: CameraJump | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) {
@@ -38,12 +43,16 @@ export function createCameraStore(initial: CameraParams = UNMOUNTED): CameraStor
       }
     },
     requestReset() {
-      resetRequested = true;
+      jump = "overview";
       notify();
     },
-    takeReset() {
-      const requested = resetRequested;
-      resetRequested = false;
+    requestLookAtTray() {
+      jump = "tray";
+      notify();
+    },
+    takeJump() {
+      const requested = jump;
+      jump = null;
       return requested;
     },
     subscribe(listener) {

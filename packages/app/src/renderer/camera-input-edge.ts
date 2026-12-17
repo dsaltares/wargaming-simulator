@@ -1,6 +1,6 @@
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { initialCamera, poseFromParams, stepCamera } from "#/logic/camera.ts";
+import { initialCamera, lookAtTray, poseFromParams, stepCamera } from "#/logic/camera.ts";
 import {
   type CameraEvent,
   initialCameraInput,
@@ -149,7 +149,7 @@ function observeSize(canvas: HTMLCanvasElement, dispatch: Dispatch): Remove {
   return () => observer.disconnect();
 }
 
-// req: camera.initial, camera.key-pan, camera.edge-pan, camera.orbit, camera.zoom, camera.reset
+// req: camera.initial, camera.key-pan, camera.edge-pan, camera.orbit, camera.zoom, camera.reset, dice.look
 /**
  * Connects the pure camera logic to the DOM and the Three camera (design §3). DOM events become
  * `CameraInput`; each frame `update(dt)` steps the parameters in the store and writes the pose.
@@ -179,8 +179,11 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
   applyPose(camera, poseFromParams(store.getParams()));
   return {
     update(dt) {
-      if (store.takeReset()) {
+      const jump = store.takeJump();
+      if (jump === "overview") {
         input = reduceCameraInput(input, { type: "reset" });
+      } else if (jump === "tray") {
+        store.setParams(lookAtTray(getTable(), input.viewport));
       }
       const next = stepCamera(store.getParams(), input, dt, getTable());
       input = reduceCameraInput(input, { type: "frame" });

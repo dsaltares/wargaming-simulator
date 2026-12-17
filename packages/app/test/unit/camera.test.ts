@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type CameraParams,
   FIELD_OF_VIEW,
-  frameTable,
+  frameRect,
   initialCamera,
   orbit,
   poseFromParams,
@@ -20,6 +20,9 @@ import {
 const TABLE = { width: 1829, depth: 1219 };
 const VIEW = { width: 1280, height: 720 };
 const STEP = 1 / 60;
+const TABLE_RECT = { centre: { x: 0, y: 0 }, ...TABLE };
+const frameTable = (view: { width: number; height: number }) =>
+  frameRect(TABLE_RECT, view, FIELD_OF_VIEW).distance;
 
 function camera(focus: { x: number; y: number }, distance: number, yaw = 0): CameraParams {
   return { focus, distance, yaw, pitch: 20 };
@@ -194,6 +197,13 @@ describe("pan bounds", () => {
     expect(params.focus.x).toBeCloseTo(914.5, 6);
     expect(params.focus.y).toBeCloseTo(0, 6);
   });
+
+  it("[camera.pan-bounds#tray] panning south stops at the dice tray's far edge", () => {
+    const params = hold(camera({ x: 0, y: -700 }, 1000), inputAfter(keyDown("KeyS", "s")), 1);
+
+    expect(params.focus.x).toBeCloseTo(0, 6);
+    expect(params.focus.y).toBeCloseTo(-839.5, 6);
+  });
 });
 
 describe("key layout", () => {
@@ -241,26 +251,26 @@ describe("reset", () => {
     const initial = initialCamera(TABLE, VIEW);
 
     expect(initial).toMatchObject({ focus: { x: 0, y: 0 }, yaw: 0, pitch: 20 });
-    expect(initial.distance).toBe(frameTable(TABLE, VIEW, FIELD_OF_VIEW));
+    expect(initial.distance).toBe(frameTable(VIEW));
   });
 
   it("frames the table from further away in a tall, narrow view", () => {
-    const wide = frameTable(TABLE, VIEW, FIELD_OF_VIEW);
-    const narrow = frameTable(TABLE, { width: 100, height: 1000 }, FIELD_OF_VIEW);
+    const wide = frameTable(VIEW);
+    const narrow = frameTable({ width: 100, height: 1000 });
 
     expect(narrow).toBeGreaterThan(2 * Math.max(TABLE.width, TABLE.depth));
     expect(narrow).toBeGreaterThan(wide);
   });
 
   it("frames a collapsed 0 × 0 view at a finite distance instead of hanging", () => {
-    const collapsed = frameTable(TABLE, { width: 0, height: 0 }, FIELD_OF_VIEW);
+    const collapsed = frameTable({ width: 0, height: 0 });
 
     expect(Number.isFinite(collapsed)).toBe(true);
-    expect(collapsed).toBe(frameTable(TABLE, { width: 1, height: 1 }, FIELD_OF_VIEW));
+    expect(collapsed).toBe(frameTable({ width: 1, height: 1 }));
   });
 
   it("gives up doubling when nothing can fit, such as a NaN view size", () => {
-    const distance = frameTable(TABLE, { width: Number.NaN, height: 720 }, FIELD_OF_VIEW);
+    const distance = frameTable({ width: Number.NaN, height: 720 });
 
     expect(distance).toBeGreaterThan(0);
   });

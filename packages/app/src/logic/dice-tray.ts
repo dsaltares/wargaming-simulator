@@ -1,10 +1,10 @@
 import type { Die } from "@wargaming/core/model/dice.ts";
 import type { Size } from "@wargaming/core/model/geometry.ts";
-import type { Vec2, Vec3 } from "./camera.ts";
+import type { Rect, Vec2, Vec3 } from "./camera.ts";
 import { faceSlot } from "./dice-faces.ts";
 import { axisAngle, cross, IDENTITY, multiply, type Quaternion, rotate } from "./quaternion.ts";
 
-export type TrayRect = { centre: Vec2; width: number; depth: number };
+export type TrayRect = Rect;
 export type DiePose = { position: Vec3; rotation: Quaternion };
 
 // req: dice.tray

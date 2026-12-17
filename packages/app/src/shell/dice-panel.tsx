@@ -14,11 +14,13 @@ import {
   type Target,
 } from "#/logic/dice-controls.ts";
 import { drawRoll, type RandomSource } from "#/logic/dice-draw.ts";
+import type { CameraStore } from "#/renderer/camera-store.ts";
 import { type DiceStore, useDiceControls } from "#/renderer/dice-store.ts";
 
 type DicePanelProps = {
   store: GameStore;
   dice: DiceStore;
+  camera: CameraStore;
   /** Where results are drawn from: unsigned 32-bit integers. */
   random: RandomSource;
 };
@@ -102,9 +104,9 @@ function TargetChoice({ controls, dice }: { controls: DiceControls; dice: DiceSt
   );
 }
 
-// req: dice.panel, dice.controls
+// req: dice.panel, dice.controls, dice.look
 /** The right-hand panel: the roll controls, with room below for the latest roll and the log. */
-export function DicePanel({ store, dice, random }: DicePanelProps) {
+export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
   const controls = useDiceControls(dice);
   const roll = () =>
     store.dispatch({
@@ -124,6 +126,9 @@ export function DicePanel({ store, dice, random }: DicePanelProps) {
       <TargetChoice controls={controls} dice={dice} />
       <Button disabled={!canRoll(controls)} onClick={roll}>
         Roll
+      </Button>
+      <Button variant="outline" onClick={camera.requestLookAtTray}>
+        Look at dice
       </Button>
     </aside>
   );

@@ -240,7 +240,7 @@ function Workspace(props: WorkspaceProps) {
             onSelectAll={selectMenu.onSelectAll}
           />
         </main>
-        {diceOpen ? <DicePanel store={store} dice={dice} random={random} /> : null}
+        {diceOpen ? <DicePanel store={store} dice={dice} camera={camera} random={random} /> : null}
       </div>
       <DiscardDialog
         open={gameMenu.pending !== null}

@@ -5,6 +5,7 @@ import {
   panDirection,
   type Viewport,
 } from "./camera-input.ts";
+import { trayRect } from "./dice-tray.ts";
 
 /** A point on the table plane, in mm (core coordinates: x east, y north). */
 export type Vec2 = { x: number; y: number };
@@ -127,13 +128,15 @@ export function zoomAt(
 }
 
 // req: camera.pan-bounds
-/** Keeps the focus over a table centred on the origin. */
+/** Keeps the focus over a table centred on the origin, or the strip south of it to the tray. */
 export function clampFocus(params: CameraParams, table: Size): CameraParams {
   const east = table.width / 2;
   const north = table.depth / 2;
+  const tray = trayRect(table);
+  const south = tray.centre.y - tray.depth / 2;
   return {
     ...params,
-    focus: { x: clamp(params.focus.x, -east, east), y: clamp(params.focus.y, -north, north) },
+    focus: { x: clamp(params.focus.x, -east, east), y: clamp(params.focus.y, south, north) },
   };
 }
 
@@ -172,12 +175,19 @@ function projectsInside(params: CameraParams, point: Vec3, viewport: Viewport, f
   );
 }
 
-function tableFits(params: CameraParams, table: Size, viewport: Viewport, fov: number) {
-  const east = table.width / 2;
-  const north = table.depth / 2;
+/** A rectangle on the table plane, axis-aligned, in mm. */
+export type Rect = { centre: Vec2; width: number; depth: number };
+
+function rectFits(params: CameraParams, rect: Rect, viewport: Viewport, fov: number) {
+  const { centre, width, depth } = rect;
   return [-1, 1].every((sx) =>
     [-1, 1].every((sy) =>
-      projectsInside(params, { x: sx * east, y: sy * north, z: 0 }, viewport, fov),
+      projectsInside(
+        params,
+        { x: centre.x + (sx * width) / 2, y: centre.y + (sy * depth) / 2, z: 0 },
+        viewport,
+        fov,
+      ),
     ),
   );
 }
@@ -186,22 +196,23 @@ const FRAME_ITERATIONS = 60;
 /** Enough to frame any table in a 1 px wide view, and a bound when nothing fits (NaN sizes). */
 const MAX_DOUBLINGS = 64;
 
-// req: camera.initial
+// req: camera.initial, dice.look
 /**
- * The smallest distance at which the whole table fits the view from the initial yaw and pitch.
- * Total: a collapsed (0 × 0) view counts as 1 px on each side, so a reset never hangs.
+ * The camera at the initial yaw and pitch, focused on the rectangle's centre, at the smallest
+ * distance at which the whole rectangle fits the view. Total: a collapsed (0 × 0) view counts
+ * as 1 px on each side, so a reset never hangs.
  */
-export function frameTable(table: Size, viewport: Viewport, fov: number): number {
+export function frameRect(rect: Rect, viewport: Viewport, fov: number): CameraParams {
   const at = (distance: number): CameraParams => ({
-    focus: { x: 0, y: 0 },
+    focus: rect.centre,
     distance,
     yaw: INITIAL_YAW,
     pitch: INITIAL_PITCH,
   });
   const view = { width: Math.max(1, viewport.width), height: Math.max(1, viewport.height) };
-  const fits = (distance: number) => tableFits(at(distance), table, view, fov);
+  const fits = (distance: number) => rectFits(at(distance), rect, view, fov);
   let low = 0;
-  let high = Math.max(table.width, table.depth);
+  let high = Math.max(rect.width, rect.depth);
   for (let i = 0; i < MAX_DOUBLINGS && !fits(high); i++) {
     high *= 2;
   }
@@ -213,17 +224,18 @@ export function frameTable(table: Size, viewport: Viewport, fov: number): number
       low = middle;
     }
   }
-  return high;
+  return at(high);
 }
 
 // req: camera.initial, camera.reset
 export function initialCamera(table: Size, viewport: Viewport): CameraParams {
-  return {
-    focus: { x: 0, y: 0 },
-    distance: frameTable(table, viewport, FIELD_OF_VIEW),
-    yaw: INITIAL_YAW,
-    pitch: INITIAL_PITCH,
-  };
+  const rect = { centre: { x: 0, y: 0 }, width: table.width, depth: table.depth };
+  return frameRect(rect, viewport, FIELD_OF_VIEW);
+}
+
+// req: dice.look
+export function lookAtTray(table: Size, viewport: Viewport): CameraParams {
+  return frameRect(trayRect(table), viewport, FIELD_OF_VIEW);
 }
 
 // req: camera.orbit, camera.zoom, camera.pan-bounds
