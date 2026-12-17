@@ -1,6 +1,6 @@
 import { useThree } from "@react-three/fiber";
 import type { Table } from "@wargaming/core/model/game-state.ts";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { MeshStandardMaterial, type Texture } from "three";
 import { MATS } from "#/logic/mats.ts";
 import { TABLE_EDGE_COLOUR } from "./colours.ts";
@@ -43,7 +43,11 @@ function useTopMaterial(table: Table): MeshStandardMaterial {
       }),
     [texture, colour],
   );
-  useMemo(() => texture && tile(texture, table, anisotropy), [texture, table, anisotropy]);
+  useLayoutEffect(() => {
+    if (texture !== undefined) {
+      tile(texture, table, anisotropy);
+    }
+  }, [texture, table, anisotropy]);
   useEffect(() => () => material.dispose(), [material]);
   return material;
 }
