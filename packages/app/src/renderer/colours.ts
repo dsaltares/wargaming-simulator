@@ -30,3 +30,21 @@ export const TERRAIN_CATEGORY_COLOURS: Record<Category, string> = {
   building: "#a0522d",
   road: "#9c8a6c",
 };
+// req: terrain.looks
+export const TERRAIN_BASE_COLOURS = {
+  forestFloor: "#3f4a2a",
+  soil: "#6b4a2e",
+  darkEarth: "#4e3d2c",
+  moss: "#56703a",
+  bank: "#6a5235",
+  water: "#3b6e9e",
+  packedEarth: "#a08a64",
+} as const;
+// req: terrain.looks
+export const TERRAIN_STRUCTURE_COLOURS = {
+  "fence-post": "#7a5a3a",
+  "fence-rails": "#8b6b45",
+  hedge: "#3d6b2f",
+  "stone-wall": "#8a8178",
+  "pipeline-pipes": "#9aa3ab",
+} as const;

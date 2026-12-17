@@ -13,6 +13,7 @@ import { useMatMaterial } from "#/renderer/table-mesh.tsx";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import { useIsPieceSelected } from "#/renderer/terrain-store-hooks.ts";
 import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
+import { DRAWING_ORDER_STEP, FlatPiece } from "./flat-piece.tsx";
 import { hillGeometry } from "./hill-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
 import { type Footprint, fitToFootprint } from "./model-fit.ts";
@@ -65,7 +66,6 @@ export const PLACEHOLDER_NAME = "placeholder";
 // req: terrain-select.click
 /** How tall a flat piece's pick proxy is, and the lift per place in `terrain`, as drawn. */
 const FLAT_PICK_HEIGHT = 5;
-const DRAWING_ORDER_STEP = 0.05;
 
 // req: terrain.render
 /** A hill: its heightfield in the table's mat. */
@@ -174,6 +174,20 @@ export function pickHeight(piece: TerrainPiece, index: number): number {
   return FLAT_PICK_HEIGHT + DRAWING_ORDER_STEP * index;
 }
 
+type FlatPieceMeshProps = {
+  store: GameStore;
+  piece: TerrainPiece;
+  index: number;
+  look: TerrainLook;
+};
+
+// req: terrain.drape
+/** A flat area or a path, following the hills under it. */
+function FlatPieceMesh({ store, piece, index, look }: FlatPieceMeshProps) {
+  const hills = useHills(store);
+  return <FlatPiece piece={piece} index={index} hills={hills} planes={look.edgePlanes} />;
+}
+
 type PiecePickProps = { store: GameStore; piece: TerrainPiece; index: number };
 
 // req: terrain-select.click
@@ -192,11 +206,11 @@ type TerrainPieceMeshProps = {
   look: TerrainLook;
 };
 
-// req: terrain.render, terrain-select.click, terrain-select.highlight
+// req: terrain.render, terrain.drape, terrain-select.click, terrain-select.highlight
 /**
  * One piece: the `terrain:<id>` group, holding its look and pick proxy in table coordinates, and
  * its outline while selected as a sibling, so the group's bounds stay the piece's. It subscribes
- * to its own piece, so changing it re-renders only this. Flat areas and paths are drawn later.
+ * to its own piece, so changing it re-renders only this.
  */
 const TerrainPieceMesh = memo(function TerrainPieceView({
   store,
@@ -216,6 +230,9 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
       <group name={`${TERRAIN_PREFIX}${piece.id}`}>
         {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
         {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
+        {kind.type !== "model" && piece.kind !== "hill" && (
+          <FlatPieceMesh store={store} piece={piece} index={index} look={look} />
+        )}
         <PiecePick store={store} piece={piece} index={index} />
       </group>
       {selected && <TerrainHighlight store={store} piece={piece} planes={look.edgePlanes} />}
