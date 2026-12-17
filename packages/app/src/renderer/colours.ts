@@ -18,6 +18,7 @@ export const DIE_COLOURS: Record<Theme, { face: string; ink: string }> = {
   light: { face: "#f5f1e6", ink: "#1f2937" },
   dark: { face: "#27272a", ink: "#f4f4f5" },
 };
+
 // req: terrain.models
 export const TERRAIN_CATEGORY_COLOURS: Record<Category, string> = {
   hill: "#7a8b4a",

@@ -15,7 +15,6 @@ export type AreaFormFields = {
   height?: string;
 };
 
-/** A path's Width field as typed. */
 export type PathFormFields = { type: "path"; width: string };
 
 export type TerrainFormFields = AreaFormFields | PathFormFields;

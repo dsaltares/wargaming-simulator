@@ -4,14 +4,12 @@ import {
   TERRAIN_KIND_IDS,
   TERRAIN_KINDS,
   type TerrainKind,
-  THEMES,
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
 
 export type TerrainKindInfo = {
   name: string;
-  /** The gallery thumbnail's URL. */
   thumbnail: string;
 };
 
@@ -70,10 +68,7 @@ export const THEME_NAMES: Record<Theme, string> = {
   futuristic: "Futuristic",
 };
 
-export const THEME_ORDER: readonly Theme[] = THEMES;
-
 // req: terrain.catalog
-/** Each theme's kinds in catalogue order. */
 export const THEME_KINDS: Record<Theme, readonly TerrainKind[]> = {
   nature: kindsOf("nature"),
   medieval: kindsOf("medieval"),

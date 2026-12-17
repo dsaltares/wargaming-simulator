@@ -2,6 +2,7 @@ import {
   CATEGORIES,
   TERRAIN_KINDS,
   type TerrainKindDefinition,
+  THEMES,
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,6 @@ import {
   TERRAIN_CATALOG,
   THEME_KINDS,
   THEME_NAMES,
-  THEME_ORDER,
 } from "#/logic/terrain-catalog.ts";
 
 function sizeText({ type, size }: TerrainKindDefinition): string {
@@ -91,13 +91,13 @@ describe("the terrain catalogue", () => {
   });
 
   it("[terrain.catalog] orders the themes Nature, Medieval, Fantasy, Futuristic, covering all 33 kinds", () => {
-    expect(THEME_ORDER.map((theme) => THEME_NAMES[theme])).toEqual([
+    expect(THEMES.map((theme) => THEME_NAMES[theme])).toEqual([
       "Nature",
       "Medieval",
       "Fantasy",
       "Futuristic",
     ]);
-    expect(THEME_ORDER.flatMap((theme) => THEME_KINDS[theme])).toEqual(Object.keys(TERRAIN_KINDS));
+    expect(THEMES.flatMap((theme) => THEME_KINDS[theme])).toEqual(Object.keys(TERRAIN_KINDS));
   });
 
   it("[terrain.catalog] gives each kind a thumbnail named after it", () => {
