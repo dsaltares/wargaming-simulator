@@ -293,11 +293,27 @@ function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens
   };
 }
 
+// req: dice.panel, token.panel
+/** The Tokens panel, then the dice panel, each when open. */
+function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
+  const { store, selection, tokens, dice, camera, random, panels } = props;
+  return (
+    <>
+      {panels.tokensOpen ? (
+        <TokensPanel store={store} selection={selection} tokens={tokens} />
+      ) : null}
+      {panels.diceOpen ? (
+        <DicePanel store={store} dice={dice} camera={camera} random={random} />
+      ) : null}
+    </>
+  );
+}
+
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, terrain, drag, dice } = props;
-  const { platform, files, random } = props;
+  const { store, camera, selection, units, measure, terrain, drag, tokens } = props;
+  const { platform, files } = props;
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
@@ -352,6 +368,7 @@ function Workspace(props: WorkspaceProps) {
             measure={measure}
             terrain={terrain}
             drag={drag}
+            tokens={tokens}
             units={units}
             platform={platform}
             prefersReducedMotion={props.prefersReducedMotion}
@@ -361,10 +378,7 @@ function Workspace(props: WorkspaceProps) {
             onSelectAll={selectMenu.onSelectAll}
           />
         </main>
-        {panels.tokensOpen ? <TokensPanel store={store} selection={selection} /> : null}
-        {panels.diceOpen ? (
-          <DicePanel store={store} dice={dice} camera={camera} random={random} />
-        ) : null}
+        <SidePanels {...props} panels={panels} />
       </div>
       <DiscardDialog
         open={gameMenu.pending !== null}

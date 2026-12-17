@@ -2,7 +2,13 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
+import {
+  REGIMENT_STAND_IDS,
+  REGIMENT_UNIT_ID,
+  regimentOfSeven,
+  standAt,
+  tableWith,
+} from "@wargaming/core/test/fixtures.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -16,6 +22,7 @@ import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const NO_UNIT_TEXT = "Select one unit to edit its tokens.";
+const [, S2 = "", , , S5 = ""] = REGIMENT_STAND_IDS;
 
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
@@ -202,6 +209,99 @@ describe("the Tokens panel", () => {
     expect(applied).toEqual([{ type: "tokens.clear", args: { kind: "activated" } }]);
     await expect.element(panelButton("Clear Activated from all units")).toBeDisabled();
     await expect.element(panelButton("Clear Shaken from all units")).toBeEnabled();
+  });
+});
+
+describe("the Tokens panel's wound rows", () => {
+  let store: AppStore;
+  let applied: Command[];
+
+  /** The 7-stand regiment, selected, with the Tokens panel open. */
+  async function showRegiment(): Promise<void> {
+    await resetTheme();
+    store = createAppStore(regimentOfSeven());
+    applied = [];
+    store.onApplied((command) => applied.push(command));
+    const selection = createSelectionStore({ kind: "units", ids: [REGIMENT_UNIT_ID] });
+    await render(<App store={store} selection={selection} />);
+    await expect.poll(() => getScene()?.getObjectByName(`stand:${S5}`)).toBeTruthy();
+    await userEvent.click(toolbarButton("Tokens"));
+    await expect.element(tokensPanel()).toBeVisible();
+  }
+
+  const woundRow = (label: string) =>
+    tokensPanel().getByRole("group", { name: label, exact: true });
+  const woundsOf = (label: string) =>
+    tokensPanel().getByRole("status", { name: label, exact: true }).element().textContent;
+  const focusOutlines = () => {
+    const names: string[] = [];
+    getScene()?.traverse(({ name }) => {
+      if (name.startsWith("stand-focus:")) {
+        names.push(name);
+      }
+    });
+    return names;
+  };
+
+  afterEach(async () => {
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+  });
+
+  it("[token.panel-wounds#add] Add wound to Stand 2 twice applies wounds 1 then 2", async () => {
+    await showRegiment();
+    await expect.element(tokensPanel().getByRole("heading", { name: "Wounds" })).toBeVisible();
+
+    await userEvent.click(panelButton("Add wound to Stand 2"));
+    await userEvent.click(panelButton("Add wound to Stand 2"));
+
+    expect(applied).toEqual(
+      [1, 2].map((wounds) => ({ type: "stand.set-wounds", args: { standId: S2, wounds } })),
+    );
+    const labels = REGIMENT_STAND_IDS.map((_, i) => `Stand ${i + 1}`);
+    await expect.poll(() => labels.map(woundsOf)).toEqual(["0", "2", "0", "0", "0", "0", "0"]);
+    await expect.element(panelButton("Remove wound from Stand 1")).toBeDisabled();
+    await expect.element(panelButton("Remove wound from Stand 2")).toBeEnabled();
+  });
+
+  it("[token.panel-wounds#add] has no wound rows without a panel unit", async () => {
+    await resetTheme();
+    await render(<App store={createAppStore(createNewGame())} />);
+    await userEvent.click(toolbarButton("Tokens"));
+
+    await expect.element(placeholder()).toBeVisible();
+    expect(tokensPanel().getByRole("heading", { name: "Wounds" }).query()).toBeNull();
+    expect(tokensPanel().getByRole("group").query()).toBeNull();
+  });
+
+  it("[token.panel-focus#hover] hovering Stand 5's row outlines S5 only, until the pointer leaves", async () => {
+    await showRegiment();
+
+    await userEvent.hover(woundRow("Stand 5"));
+    await expect.poll(focusOutlines).toEqual([`stand-focus:${S5}`]);
+
+    await userEvent.unhover(woundRow("Stand 5"));
+    await expect.poll(focusOutlines).toEqual([]);
+  });
+
+  it("[token.panel-focus#hover] the outline goes when Escape clears the selection under the pointer", async () => {
+    await showRegiment();
+    await userEvent.hover(woundRow("Stand 5"));
+    await expect.poll(focusOutlines).toEqual([`stand-focus:${S5}`]);
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(woundRow("Stand 5")).not.toBeInTheDocument();
+    await expect.poll(focusOutlines).toEqual([]);
+  });
+
+  it("[token.panel-focus#hover] closing the panel removes the outline", async () => {
+    await showRegiment();
+    await userEvent.hover(woundRow("Stand 5"));
+    await expect.poll(focusOutlines).toEqual([`stand-focus:${S5}`]);
+
+    await userEvent.click(toolbarButton("Tokens"));
+
+    await expect.poll(focusOutlines).toEqual([]);
   });
 });
 

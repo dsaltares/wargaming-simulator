@@ -1,4 +1,5 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import {
   MAX_TOKEN_COUNT,
   TOKEN_KINDS,
@@ -48,6 +49,34 @@ export function tokenRows(unit: Unit | null, units: readonly Unit[]): TokenRow[]
       canAdd: unit !== null && count < MAX_TOKEN_COUNT,
       canRemove: count > 0,
       canClear: units.some((other) => tokenCount(other, kind) > 0),
+    };
+  });
+}
+
+export type WoundRow = {
+  standId: EntityId;
+  /** "Stand <n>", n counting from 1 in the unit's `standIds` order. */
+  label: string;
+  wounds: number;
+  addWounds: number;
+  removeWounds: number;
+  canAdd: boolean;
+  canRemove: boolean;
+};
+
+// req: token.panel-wounds
+/** One row per stand of the panel unit, given its stands in `standIds` order. */
+export function woundRows(stands: readonly Stand[]): WoundRow[] {
+  return stands.map((stand, i) => {
+    const wounds = stand.wounds ?? 0;
+    return {
+      standId: stand.id,
+      label: `Stand ${i + 1}`,
+      wounds,
+      addWounds: wounds + 1,
+      removeWounds: wounds - 1,
+      canAdd: wounds < MAX_TOKEN_COUNT,
+      canRemove: wounds > 0,
     };
   });
 }

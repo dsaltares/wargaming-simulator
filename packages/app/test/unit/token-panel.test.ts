@@ -11,7 +11,7 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import type { Selection } from "#/logic/selection.ts";
-import { panelUnit, type TokenRow, tokenRows } from "#/logic/token-panel.ts";
+import { panelUnit, type TokenRow, tokenRows, woundRows } from "#/logic/token-panel.ts";
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const [S1 = "", S2 = ""] = REGIMENT_STAND_IDS;
@@ -136,5 +136,32 @@ describe("the Tokens panel's rows", () => {
 
     expect(canClear(null)).toEqual(["activated", "pinned", "shaken"]);
     expect(canClear(game.units[1] ?? null)).toEqual(["activated", "pinned", "shaken"]);
+  });
+});
+
+describe("the Tokens panel's wound rows", () => {
+  it("[token.panel-wounds#add] gives a row per stand in standIds order, with wounds and next values", () => {
+    const game = regimentOfSeven();
+    const wounded = game.stands.map((stand) => (stand.id === S2 ? { ...stand, wounds: 2 } : stand));
+    const rows = woundRows(REGIMENT_STAND_IDS.flatMap((id) => wounded.filter((s) => s.id === id)));
+
+    expect(rows.map(({ standId, label }) => [standId, label])).toEqual(
+      REGIMENT_STAND_IDS.map((id, i) => [id, `Stand ${i + 1}`]),
+    );
+    expect(rows.map(({ wounds }) => wounds)).toEqual([0, 2, 0, 0, 0, 0, 0]);
+    expect(rows[1]).toMatchObject({ addWounds: 3, removeWounds: 1, canAdd: true, canRemove: true });
+    expect(rows[0]).toMatchObject({ addWounds: 1, canAdd: true, canRemove: false });
+  });
+
+  it("[token.panel-wounds#add] disables Add at 99 wounds", () => {
+    const [stand] = regimentOfSeven().stands;
+
+    expect(woundRows(stand ? [{ ...stand, wounds: 99 }] : [])).toMatchObject([
+      { wounds: 99, canAdd: false, canRemove: true, removeWounds: 98 },
+    ]);
+  });
+
+  it("[token.panel-wounds#add] has no rows without stands", () => {
+    expect(woundRows([])).toEqual([]);
   });
 });
