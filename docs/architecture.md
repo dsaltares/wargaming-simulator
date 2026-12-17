@@ -10,7 +10,8 @@ what that change adds. Read this file first, then the design.
 
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
-[undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER).
+[undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
+[wheeling] (WHL).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -26,6 +27,7 @@ itself is in [add-software-factory] and
 [dice]: ../openspec/changes/archive/2026-12-17-dice/design.md
 [table mat]: ../openspec/changes/archive/2026-12-17-table-mat/design.md
 [terrain]: ../openspec/changes/archive/2026-12-17-terrain/design.md
+[wheeling]: ../openspec/changes/archive/2026-12-17-wheeling/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -74,7 +76,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
-  `unit-rotate`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
+  `unit-rotate`, `units-wheel`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
   `dice-reroll`, `table-set-mat` and `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`).
@@ -184,6 +186,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     direction and clamps the signed length to the group's on-table range, so a straight move
     stops on its line at the edge instead of sliding along it. The result then goes through
     `moveGroup` as usual. (MOV §1)
+    `wheelUnits(state, unitIds, pivot, turn)` is `rotateUnit` generalised: the centre is the
+    pivot front corner, the members are every listed unit's stands (which never block each
+    other), and `closestFreeTurn` walks from 0 to the relative `turn`. `rotateUnit` is a
+    one-unit call of the same walk about its centre. `units.wheel { unitIds, pivot, turn }`
+    names the pivot by side (`left`/`right`), so the corner is recomputed from the state, and
+    it rejects units whose facings differ. Rejected: `unit.rotate` plus `units.move` (two
+    history steps, a preview unequal to the result). (WHL §1, §3)
+  - `model/wheel.ts`: `wheelFrame(units, stands)` gives the front and rear corners and the
+    width from the extremes of every footprint along the common facing, unrounded, so skirmish
+    units, mixed bases and a short rear rank need no special case. (WHL §2)
 
 ## App (`packages/app`)
 
@@ -191,7 +203,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   shadcn/ui vendored in `src/components/ui/` (`button`, `dropdown-menu`, `dialog`,
   `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`). (WS §3, §4; SOT §7; TER §5)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
-  `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `selection.ts`, `box-select.ts`,
+  `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
+  `selection.ts`, `box-select.ts`,
   `turn-keys.ts`,
   `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
@@ -267,8 +280,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     swap: `reduceDrag` tracks the stand under the pointer in the same unit (`swap.targetId`,
     published as the hover store's swap target) and releases `unit.swap`. (REG §5) It hit-tests the rotate handle via
     `rotate-controller.ts`, feeds the hover store on `pointermove`, and prevents Alt `keyup`
-    over the canvas (Windows Firefox opens its menu bar otherwise). The handle sits past the
-    unit's footprints along its facing. (UAF §5, §6)
+    over the canvas (Windows Firefox opens its menu bar otherwise). The rotate handle sits
+    behind the unit's footprints (−facing), and dragging it faces the unit away from the
+    pointer, so the handle stays under it; terrain's subject keeps its handle in front.
+    (UAF §5, §6; WHL §6)
+    Wheel handles are a second `TurnSubject` of `rotate-controller.ts`, whose `handle()`
+    returns a list of poses: `logic/wheel.ts`'s `wheelTarget` offers them only for selected
+    units that share a facing, `wheelHandlePoses` puts one behind and outside each rear
+    corner, and `reduceWheel` turns the drag into a signed turn about the opposite front
+    corner (Shift snaps to 15°). The drawn stands come from core's `wheelUnits`, so the
+    preview equals the `units.wheel` it releases. A wheel in progress counts as `busy()`.
+    Rejected: a separate wheel controller duplicating Shift, Escape and busy. (WHL §4)
     A drag stores its `axis` at the press (the grabbed unit's facing, or the grabbed stand's
     for a stands drag). Shift is read live from `pointermove`, `keydown` and `keyup`; while it
     is held, `nextDelta` passes the target through `straightOffset`, and a Shift change marks
@@ -342,6 +364,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `measure` colour. `move-label.tsx` (`data-testid="move-label"`) is projected at the line's
   end, raised 24 px, and reads `formatDistance`. Nothing of it enters `GameState`; a straight
   move is an ordinary move command. (MOV §3, §4)
+  A wheel adds a `drag-store.ts` entry `{ ghosts, pivot, from, to, radius, distanceMm }`
+  (`logic/wheel-feedback.ts`): the same mesh draws its ghosts and a `wheel-arc` line in
+  segments of at most 1°, and `move-label.tsx` shows `data-testid="wheel-label"` at `to`, the
+  distance being `width × |turn| × π / 1800`. (WHL §5)
 - **The table and its mat.** `table-mesh.tsx` draws one box with six materials: the top face
   (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
@@ -383,9 +409,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
   `stand-front:<id>`, `stand-selected:<id>`, `stand-warning:<id>`,
-  `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `move-line`,
+  `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `wheel-handle:left`,
+  `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
-  `terrain-pick:<id>`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6)
+  `terrain-pick:<id>`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
