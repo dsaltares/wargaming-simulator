@@ -16,6 +16,7 @@ import {
   useHasPieces,
   useHasUnits,
   useHistory,
+  useTerrainPiece,
 } from "#/renderer/game-store-hooks.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
 import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
@@ -45,7 +46,11 @@ import {
   startDrawing,
   type TerrainStore,
 } from "#/renderer/terrain-store.ts";
-import { useHasPieceSelection, useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
+import {
+  useHasPieceSelection,
+  useOnlySelectedPiece,
+  useTerrainMode,
+} from "#/renderer/terrain-store-hooks.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
@@ -55,6 +60,7 @@ import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
+import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
@@ -70,8 +76,7 @@ import { groupSelected, selectedStands } from "./group-selected.ts";
 import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
-import type { TerrainControls } from "./toolbar.tsx";
-import { Toolbar } from "./toolbar.tsx";
+import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
@@ -237,8 +242,8 @@ function useDelete(
   };
 }
 
-// req: terrain-mode.toggle, terrain-mode.switch, gallery.place, gallery.path
-/** Whether terrain mode is on, what turns it on or off, and what adds a piece from the gallery. */
+// req: terrain-mode.toggle, terrain-mode.switch, gallery.place, gallery.path, terrain-edit.dialog
+/** Whether terrain mode is on, what turns it on or off, what adds a piece from the gallery, and what resizes one. */
 function useTerrainSwitch(
   modes: Pick<WorkspaceProps, "store" | "camera" | "terrain" | "selection" | "measure">,
 ): TerrainControls & { leave: () => void } {
@@ -249,6 +254,21 @@ function useTerrainSwitch(
     leave: () => switchTerrainMode(modes, false),
     onAdd: (piece) => addTerrainAtFocus(modes, piece),
     onDraw: (kind, width) => startDrawing(modes.terrain, kind, width),
+    edit: useEditTerrain(modes),
+  };
+}
+
+// req: terrain-edit.dialog
+/** The one selected area or path in terrain mode, and what resizes it. */
+function useEditTerrain({
+  store,
+  terrain,
+}: Pick<WorkspaceProps, "store" | "terrain">): EditTerrainControls {
+  const piece = useTerrainPiece(store, useOnlySelectedPiece(terrain) ?? "");
+  return {
+    piece: isEditable(piece) ? piece : null,
+    onResize: (resized: EditablePiece, size) =>
+      store.dispatch({ type: "terrain.resize", args: { terrainId: resized.id, size } }),
   };
 }
 

@@ -163,3 +163,31 @@ function withoutUndefined(errors: TerrainFormErrors): TerrainFormErrors {
     Object.entries(errors).filter(([, message]) => message !== undefined),
   ) as TerrainFormErrors;
 }
+
+// req: terrain-edit.dialog
+/** The size the fields describe, keeping the piece's exact mm for each field still as it was shown. */
+export function editedSize(
+  before: TerrainFormSize,
+  shown: TerrainFormFields,
+  fields: TerrainFormFields,
+  after: TerrainFormSize,
+): TerrainFormSize {
+  const kept = (field: TerrainFormField) => fieldText(shown, field) === fieldText(fields, field);
+  if (before.type === "path" || after.type === "path") {
+    return before.type === after.type && kept("width") ? before : after;
+  }
+  const height = kept("height") ? before.height : after.height;
+  return {
+    ...after,
+    width: kept("width") ? before.width : after.width,
+    depth: kept("depth") ? before.depth : after.depth,
+    ...(height === undefined ? {} : { height }),
+  };
+}
+
+function fieldText(fields: TerrainFormFields, field: TerrainFormField): string | undefined {
+  if (fields.type === "area") {
+    return fields[field];
+  }
+  return field === "width" ? fields.width : undefined;
+}
