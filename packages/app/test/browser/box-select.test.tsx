@@ -23,6 +23,7 @@ import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
+import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -232,7 +233,8 @@ describe("the selection box", () => {
     const measure = createMeasureStore(store.getState);
     const drag = createDragStore();
     const dice = createDiceStore();
-    removeBridge = installTestBridge({ store, camera, selection, measure, drag, dice });
+    const terrain = createTerrainStore();
+    removeBridge = installTestBridge({ store, camera, selection, measure, terrain, drag, dice });
     await render(
       <div style={{ width: 1280, height: 720 }}>
         <MatTexturesProvider matTextures={createMatTextures(loadFakeTexture)}>
@@ -241,6 +243,7 @@ describe("the selection box", () => {
             camera={camera}
             selection={selection}
             measure={measure}
+            terrain={terrain}
             drag={drag}
             units={createUnitsStore()}
           />

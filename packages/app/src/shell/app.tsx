@@ -5,6 +5,7 @@ import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { isMac } from "#/logic/platform.ts";
+import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
@@ -27,6 +28,12 @@ import {
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
 import { TableView } from "#/renderer/table-view.tsx";
+import {
+  createTerrainStore,
+  followGame as followTerrain,
+  type TerrainStore,
+} from "#/renderer/terrain-store.ts";
+import { useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
@@ -50,6 +57,7 @@ import { groupSelected, selectedStands } from "./group-selected.ts";
 import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
+import type { TerrainModeButton } from "./toolbar.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 type AppProps = {
@@ -85,6 +93,7 @@ type WorkspaceProps = {
   selection: SelectionStore;
   units: UnitsStore;
   measure: MeasureStore;
+  terrain: TerrainStore;
   drag: DragStore;
   dice: DiceStore;
   platform: string;
@@ -165,10 +174,15 @@ function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuAction
   };
 }
 
-// req: select.menu
-/** What the "Select" menu does: it reads neither the measure store nor the drag. */
+// req: select.menu, terrain-mode.exclusive
+/** What the "Select" menu does: it reads neither the measure store nor the drag; it selects no unit in terrain mode. */
 function useSelectMenu(
-  { store, selection, platform }: Pick<WorkspaceProps, "store" | "selection" | "platform">,
+  {
+    store,
+    selection,
+    terrain,
+    platform,
+  }: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "platform">,
   hasSelection: boolean,
 ): SelectMenuProps {
   return {
@@ -176,15 +190,29 @@ function useSelectMenu(
     hasSelection,
     mac: isMac(platform),
     onSelectAll: () =>
+      terrain.getTerrain().mode ||
       selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
     onDeselectAll: () => selection.dispatch({ type: "cleared" }),
   };
 }
 
-// req: shell.toolbar, dice.panel
+// req: terrain-mode.toggle, terrain-mode.switch
+/** Whether terrain mode is on, and what turns it on or off. */
+function useTerrainSwitch(
+  modes: Pick<WorkspaceProps, "terrain" | "selection" | "measure">,
+): TerrainModeButton & { leave: () => void } {
+  return {
+    on: useTerrainMode(modes.terrain),
+    onToggle: () => switchTerrainMode(modes, !modes.terrain.getTerrain().mode),
+    leave: () => switchTerrainMode(modes, false),
+  };
+}
+
+// req: shell.toolbar, dice.panel, terrain-mode.switch
 /** The toolbar on top; below it the 3D view, with the dice panel at its right when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, drag, dice, platform, files, random } = props;
+  const { store, camera, selection, units, measure, terrain, drag, dice } = props;
+  const { platform, files, random } = props;
   const diceOpen = useDiceOpen(dice);
   const hasSelection = useHasSelection(selection);
   const tool = useMeasureTool(measure);
@@ -192,8 +220,9 @@ function Workspace(props: WorkspaceProps) {
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
-  const gameMenu = useGameMenu({ store, camera, selection, measure }, files);
-  const selectMenu = useSelectMenu({ store, selection, platform }, hasSelection);
+  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files);
+  const selectMenu = useSelectMenu({ store, selection, terrain, platform }, hasSelection);
+  const terrainMode = useTerrainSwitch({ terrain, selection, measure });
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
@@ -203,6 +232,7 @@ function Workspace(props: WorkspaceProps) {
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
+          terrainMode.leave();
           if (!addUnitAtFocus({ store, camera, selection }, unit)) {
             toast(NO_ROOM_MESSAGE);
           }
@@ -220,6 +250,7 @@ function Workspace(props: WorkspaceProps) {
         onDelete={() => deleteSelected(selection, store)}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
+        terrainMode={terrainMode}
         diceOpen={diceOpen}
         onToggleDice={dice.toggle}
         units={units}
@@ -235,6 +266,7 @@ function Workspace(props: WorkspaceProps) {
             camera={camera}
             selection={selection}
             measure={measure}
+            terrain={terrain}
             drag={drag}
             units={units}
             platform={platform}
@@ -281,6 +313,7 @@ export function App(props: AppProps) {
   const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [units] = useState(() => props.units ?? createUnitsStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
+  const [terrain] = useState(() => createTerrainStore());
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [random] = useState(() => props.random ?? cryptoRandom());
@@ -290,10 +323,21 @@ export function App(props: AppProps) {
   useEffect(() => followGame(selection, store), [selection, store]);
   // req: measure.lifetime
   useEffect(() => store.subscribe(() => measure.dispatch({ type: "prune" })), [store, measure]);
+  useEffect(() => followTerrain(terrain, store), [terrain, store]);
+  // req: terrain-mode.switch
+  useEffect(
+    () =>
+      measure.subscribe(() => {
+        if (measure.getMeasure().tool !== null) {
+          switchTerrainMode({ terrain, selection, measure }, false);
+        }
+      }),
+    [measure, terrain, selection],
+  );
   useAutosave(store, props);
   useEffect(
-    () => installTestBridge({ store, camera, selection, measure, drag, dice }),
-    [store, camera, selection, measure, drag, dice],
+    () => installTestBridge({ store, camera, selection, measure, terrain, drag, dice }),
+    [store, camera, selection, measure, terrain, drag, dice],
   );
   return (
     <ThemeProvider>
@@ -306,6 +350,7 @@ export function App(props: AppProps) {
             selection={selection}
             units={units}
             measure={measure}
+            terrain={terrain}
             drag={drag}
             dice={dice}
             platform={platform}

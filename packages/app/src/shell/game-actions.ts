@@ -3,9 +3,11 @@ import type { GameStore, Replayed } from "@wargaming/core/game-store.ts";
 import { isUnsaved, startHistory } from "@wargaming/core/history.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { gameFileName } from "#/logic/game-file-name.ts";
+import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
+import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import type { GameFiles } from "./file-io.ts";
 
 /** The stores replacing the game resets, alongside the game itself. */
@@ -14,16 +16,18 @@ export type GameActionStores = {
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
+  terrain: TerrainStore;
 };
 
-// req: file.new-game
-/** Swaps in the replayed game, then resets the camera, the selection and measure mode. */
+// req: file.new-game, terrain-mode.switch
+/** Swaps in the replayed game, then resets the camera, the selection, measure and terrain modes. */
 export function replaceGame(stores: GameActionStores, replayed: Replayed): void {
   const { store, camera, selection, measure } = stores;
   store.load(replayed);
   camera.requestReset();
   selection.dispatch({ type: "cleared" });
   measure.dispatch({ type: "off" });
+  switchTerrainMode(stores, false);
 }
 
 // req: file.new-game
