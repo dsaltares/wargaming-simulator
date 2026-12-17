@@ -4,6 +4,7 @@ import * as diceReroll from "./commands/dice-reroll.ts";
 import * as diceRoll from "./commands/dice-roll.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
+import * as standSetWounds from "./commands/stand-set-wounds.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
 import * as tableSetMat from "./commands/table-set-mat.ts";
@@ -12,11 +13,13 @@ import * as terrainMove from "./commands/terrain-move.ts";
 import * as terrainRemove from "./commands/terrain-remove.ts";
 import * as terrainResize from "./commands/terrain-resize.ts";
 import * as terrainRotate from "./commands/terrain-rotate.ts";
+import * as tokensClear from "./commands/tokens-clear.ts";
 import * as unitAdd from "./commands/unit-add.ts";
 import * as unitFormation from "./commands/unit-formation.ts";
 import * as unitGroup from "./commands/unit-group.ts";
 import * as unitRename from "./commands/unit-rename.ts";
 import * as unitRotate from "./commands/unit-rotate.ts";
+import * as unitSetToken from "./commands/unit-set-token.ts";
 import * as unitSwap from "./commands/unit-swap.ts";
 import * as unitUngroup from "./commands/unit-ungroup.ts";
 import * as unitsMove from "./commands/units-move.ts";
@@ -75,5 +78,11 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return terrainResize.apply(state, command.args);
     case "terrain.remove":
       return terrainRemove.apply(state, command.args);
+    case "unit.set-token":
+      return unitSetToken.apply(state, command.args);
+    case "stand.set-wounds":
+      return standSetWounds.apply(state, command.args);
+    case "tokens.clear":
+      return tokensClear.apply(state, command.args);
   }
 }
