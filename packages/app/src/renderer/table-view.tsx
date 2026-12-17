@@ -21,8 +21,8 @@ import { attachMeasureKeys } from "./measure-keys-edge.ts";
 import { attachMeasureLabel, MeasureLabel } from "./measure-label.tsx";
 import { MeasureMesh } from "./measure-mesh.tsx";
 import type { MeasureStore } from "./measure-store.ts";
-import { MoveFeedbackMesh } from "./move-feedback-mesh.tsx";
-import { attachMoveLabel, MoveLabel } from "./move-label.tsx";
+import { MoveFeedbackMesh, WheelFeedbackMesh } from "./move-feedback-mesh.tsx";
+import { attachMoveLabel, attachWheelLabel, MoveLabel, WheelLabel } from "./move-label.tsx";
 import { PathDrawMesh } from "./path-draw-mesh.tsx";
 import {
   ROTATE_HANDLE_NAME,
@@ -84,6 +84,7 @@ type SceneProps = {
   unitLabelRef: RefObject<HTMLDivElement | null>;
   terrainLabelRef: RefObject<HTMLDivElement | null>;
   moveLabelRef: RefObject<HTMLDivElement | null>;
+  wheelLabelRef: RefObject<HTMLDivElement | null>;
   selectionBoxRef: RefObject<HTMLDivElement | null>;
   keys: GameKeysContext;
   /** Whether the player prefers reduced motion: dice then land at once. */
@@ -104,6 +105,7 @@ type TableViewProps = Omit<
   | "unitLabelRef"
   | "terrainLabelRef"
   | "moveLabelRef"
+  | "wheelLabelRef"
   | "selectionBoxRef"
   | "keys"
   | "prefersReducedMotion"
@@ -246,6 +248,7 @@ function useInputEdges({
 }
 
 // req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive, terrain-label.hover
+// req: wheel.feedback
 /** The DOM labels over the canvas: they run after the input edges, at this frame's pose. */
 function useLabelEdges({
   store,
@@ -257,6 +260,7 @@ function useLabelEdges({
   unitLabelRef,
   terrainLabelRef,
   moveLabelRef,
+  wheelLabelRef,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
   const camera = useThree((state) => state.camera);
@@ -280,6 +284,7 @@ function useLabelEdges({
         label: () => terrainLabelRef.current,
       }),
       attachMoveLabel({ canvas, camera, drag, store, label: () => moveLabelRef.current }),
+      attachWheelLabel({ canvas, camera, drag, label: () => wheelLabelRef.current }),
     ],
     [
       canvas,
@@ -293,6 +298,7 @@ function useLabelEdges({
       unitLabelRef,
       terrainLabelRef,
       moveLabelRef,
+      wheelLabelRef,
     ],
   );
 }
@@ -350,6 +356,7 @@ function GameScene(props: SceneProps) {
       <RotateHandle name={TERRAIN_ROTATE_HANDLE_NAME} />
       <MeasureMesh measure={measure} store={store} />
       <MoveFeedbackMesh drag={drag} store={store} />
+      <WheelFeedbackMesh drag={drag} store={store} />
       <PathDrawMesh terrain={terrain} />
       <SceneAccess />
       <SceneBackground />
@@ -376,6 +383,7 @@ export function TableView({
   const unitLabelRef = useRef<HTMLDivElement>(null);
   const terrainLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
+  const wheelLabelRef = useRef<HTMLDivElement>(null);
   const selectionBoxRef = useRef<HTMLDivElement>(null);
   const [hover] = useState(createHoverStore);
   const [reducedMotion] = useState(() => prefersReducedMotion ?? browserPrefersReducedMotion);
@@ -398,6 +406,7 @@ export function TableView({
           unitLabelRef={unitLabelRef}
           terrainLabelRef={terrainLabelRef}
           moveLabelRef={moveLabelRef}
+          wheelLabelRef={wheelLabelRef}
           selectionBoxRef={selectionBoxRef}
         />
       </Canvas>
@@ -407,6 +416,7 @@ export function TableView({
       <DrawHint terrain={props.terrain} />
       <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
       <MoveLabel drag={props.drag} store={props.store} units={units} labelRef={moveLabelRef} />
+      <WheelLabel drag={props.drag} units={units} labelRef={wheelLabelRef} />
     </>
   );
 }

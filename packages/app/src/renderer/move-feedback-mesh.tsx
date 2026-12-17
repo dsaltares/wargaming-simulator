@@ -2,6 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { memo, useMemo, useSyncExternalStore } from "react";
 import { type Ghost, moveFeedback } from "#/logic/move-feedback.ts";
+import { wheelArc } from "#/logic/wheel-feedback.ts";
 import { MEASURE_COLOUR, STAND_COLOUR } from "./colours.ts";
 import type { DragStore } from "./drag-store.ts";
 import { groundPose } from "./ground-pose.ts";
@@ -14,6 +15,8 @@ import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 export const GHOST_PREFIX = "stand-ghost:";
 // req: drag.distance
 export const MOVE_LINE_NAME = "move-line";
+// req: wheel.feedback
+export const WHEEL_ARC_NAME = "wheel-arc";
 const GHOST_OPACITY = 0.35;
 
 function ghostMaterial() {
@@ -81,6 +84,30 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
       ))}
       <group name={MOVE_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         <TableStrip from={feedback.from} to={feedback.to} colour={colour} />
+      </group>
+    </>
+  );
+}
+
+// req: wheel.feedback, drag.ghost
+/** While wheeling: a ghost of each wheeled stand at its start, and the arc in measure colour. */
+export function WheelFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
+  const feedback = useSyncExternalStore(drag.subscribe, drag.getWheel);
+  const game = useSyncExternalStore(store.subscribe, store.getState);
+  const arc = useMemo(() => (feedback === null ? [] : wheelArc(feedback)), [feedback]);
+  const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
+  if (feedback === null) {
+    return null;
+  }
+  return (
+    <>
+      {feedback.ghosts.map((ghost) => (
+        <GhostMesh key={ghost.standId} {...ghost} terrain={game.terrain} />
+      ))}
+      <group name={WHEEL_ARC_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
+        {arc.slice(1).map((to, index) => (
+          <TableStrip key={`${to.x},${to.y}`} from={arc[index] ?? to} to={to} colour={colour} />
+        ))}
       </group>
     </>
   );

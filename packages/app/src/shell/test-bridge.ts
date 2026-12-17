@@ -11,6 +11,7 @@ import type { DiePose } from "#/logic/dice-tray.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
 import { type MoveFeedback, moveFeedback } from "#/logic/move-feedback.ts";
 import type { Selection } from "#/logic/selection.ts";
+import type { WheelFeedback } from "#/logic/wheel-feedback.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { dieIndex } from "#/renderer/dice-poses.ts";
 import type { DiceStore } from "#/renderer/dice-store.ts";
@@ -53,6 +54,8 @@ export type TestBridge = {
   getHistory(): BridgeHistory;
   /** What the drag in progress shows: its ghosts and move line; null when it shows none. */
   getMoveFeedback(): MoveFeedback | null;
+  /** What the wheel in progress shows: its ghosts, arc and distance; null when none is. */
+  getWheelFeedback(): WheelFeedback | null;
   /** The selection box shown: its pressed corner and the pointer, in CSS px from the canvas. */
   getSelectionBox(): SelectionBoxCorners | null;
   /** Each drawn `die:<i>`, in index order: its pose in core coordinates and its opacity. */
@@ -142,6 +145,8 @@ export function installTestBridge({
     getHistory: () => bridgeHistory(store),
     // req: drag.ghost, drag.distance
     getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
+    // req: wheel.feedback
+    getWheelFeedback: drag.getWheel,
     // req: select.box
     getSelectionBox: getDrawnSelectionBox,
     getDicePoses: drawnDicePoses,

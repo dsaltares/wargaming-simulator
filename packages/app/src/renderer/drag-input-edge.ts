@@ -507,6 +507,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
         remove();
       }
       options.dragStore.set(IDLE_DRAG);
+      options.dragStore.setWheel(null);
       box.dispose();
     },
   };

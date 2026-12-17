@@ -1,6 +1,7 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { withStandsReplaced } from "@wargaming/core/model/placement.ts";
 import type { Scene } from "three";
+import type { HandlePose } from "#/logic/rotate.ts";
 import {
   IDLE_WHEEL,
   reduceWheel,
@@ -9,23 +10,28 @@ import {
   wheelHandlePoses,
   wheelTarget,
 } from "#/logic/wheel.ts";
+import { wheelFeedback } from "#/logic/wheel-feedback.ts";
+import type { DragStore } from "./drag-store.ts";
 import { drawStands, type TurnSubject } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
 
 export type WheelTurnsOptions = {
   scene: Scene;
   selection: SelectionStore;
+  /** Where the wheel's ghosts, arc and label are published. */
+  dragStore: DragStore;
   /** Whether a stand drag or a turn is in progress: the handles are hidden meanwhile. */
   busy: () => boolean;
   /** False while measure or terrain mode is on: the handles are hidden meanwhile. */
   enabled: () => boolean;
 };
 
-// req: wheel.handles, wheel.drag, wheel.release
+// req: wheel.handles, wheel.drag, wheel.release, wheel.feedback
 /** The selected units, wheeled about a front corner by dragging a wheel handle. */
 export function wheelTurns({
   scene,
   selection,
+  dragStore,
   busy,
   enabled,
 }: WheelTurnsOptions): TurnSubject<WheelState> {
@@ -45,12 +51,14 @@ export function wheelTurns({
     end: (state, how, game) => reduceWheel(state, { type: how }, game),
     handle(state, game) {
       if (state.kind === "wheeling") {
-        return wheelHandlePoses(withStandsReplaced(game, state.stands), state.unitIds);
+        return draggedHandle(state, game);
       }
       return wheelHandlePoses(game, shown(game));
     },
-    draw: (state, game) =>
-      state.kind === "wheeling" && drawStands(scene, game.terrain, state.stands),
+    draw(state, game) {
+      dragStore.setWheel(wheelFeedback(state, game));
+      return state.kind === "wheeling" && drawStands(scene, game.terrain, state.stands);
+    },
     restore(wheeling, game) {
       if (wheeling.kind === "wheeling") {
         const listed = new Set(wheeling.stands.map(({ id }) => id));
@@ -62,4 +70,15 @@ export function wheelTurns({
       }
     },
   };
+}
+
+// req: wheel.feedback
+/** Only the dragged handle, where the wheel leaves it: the rear-left one turns about the right. */
+function draggedHandle(
+  state: Extract<WheelState, { kind: "wheeling" }>,
+  game: GameState,
+): readonly (HandlePose | undefined)[] {
+  const poses = wheelHandlePoses(withStandsReplaced(game, state.stands), state.unitIds);
+  const dragged = state.pivot === "right" ? 0 : 1;
+  return poses.map((pose, index) => (index === dragged ? pose : undefined));
 }
