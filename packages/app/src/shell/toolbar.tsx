@@ -1,3 +1,4 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
@@ -10,12 +11,15 @@ import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { GameMenu, type GameMenuProps } from "./game-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
 import { SelectMenu, type SelectMenuProps } from "./select-menu.tsx";
+import { TableMenu } from "./table-menu.tsx";
 import { ThemeMenu } from "./theme-menu.tsx";
 import { UnitsMenu } from "./units-menu.tsx";
 
 type ToolbarProps = {
   /** What the "Game" menu's items do. */
   game: GameMenuProps;
+  /** The game whose table the "Table" menu sets up. */
+  store: GameStore;
   /** What the "Select" menu's items do, and when they are enabled. */
   select: SelectMenuProps;
   /** Returns the camera to the initial overview. */
@@ -58,11 +62,12 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 ];
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
-// req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel
-/** The fixed 48 px bar across the top: the game and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
+// req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
+/** The fixed 48 px bar across the top: the game, table and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
     game,
+    store,
     select,
     onResetView,
     defaultUnitName,
@@ -90,6 +95,7 @@ export function Toolbar(props: ToolbarProps) {
       className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
       <GameMenu {...game} />
+      <TableMenu store={store} />
       <SelectMenu {...select} />
       <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
       <GroupDialog

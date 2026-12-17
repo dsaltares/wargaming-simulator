@@ -194,6 +194,7 @@ function Workspace(props: WorkspaceProps) {
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
         game={gameMenu.game}
+        store={store}
         select={selectMenu}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}

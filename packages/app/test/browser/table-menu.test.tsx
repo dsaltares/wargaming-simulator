@@ -1,0 +1,132 @@
+import { createNewGame } from "@wargaming/core/new-game.ts";
+import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+import { App } from "#/shell/app.tsx";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { resetTheme } from "./theme-helpers.tsx";
+import { mountedCamera } from "./view-helpers.ts";
+
+function bridge() {
+  const found = window.__wargaming;
+  if (found === undefined) {
+    throw new Error("No test bridge");
+  }
+  return found;
+}
+
+const toolbarButton = (name: string) =>
+  page.getByRole("toolbar").getByRole("button", { name, exact: true });
+const matItem = (name: string) => page.getByRole("menuitemradio", { name, exact: true });
+
+/** Each mat item's name and whether it is marked. */
+function matItems() {
+  return page
+    .getByRole("menuitemradio")
+    .elements()
+    .map((item) => ({
+      name: item.textContent?.trim(),
+      marked: item.getAttribute("aria-checked") === "true",
+    }));
+}
+
+const markedMats = () => matItems().flatMap(({ name, marked }) => (marked ? [name] : []));
+
+describe("the Table menu", () => {
+  let store: AppStore;
+
+  async function show() {
+    await resetTheme();
+    store = createAppStore(createNewGame());
+    await render(<App store={store} />);
+    await mountedCamera();
+  }
+
+  async function openTable() {
+    await userEvent.click(toolbarButton("Table"));
+    await expect.element(page.getByRole("menu")).toBeVisible();
+  }
+
+  async function choose(name: string) {
+    await openTable();
+    await userEvent.click(matItem(name));
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+  }
+
+  it("[mat.catalog#list] the mat items read Grass to Volcanic under Mat", async () => {
+    await show();
+
+    await openTable();
+
+    await expect.element(page.getByRole("menu").getByText("Mat", { exact: true })).toBeVisible();
+    expect(matItems().map(({ name }) => name)).toEqual([
+      "Grass",
+      "Grass and dirt",
+      "Forest floor",
+      "Wasteland",
+      "Desert",
+      "Snow",
+      "Volcanic",
+    ]);
+  });
+
+  it("[mat.menu#marked] a new game marks only Grass", async () => {
+    await show();
+
+    await openTable();
+
+    expect(markedMats()).toEqual(["Grass"]);
+  });
+
+  it("[mat.menu#follows-state] after choosing Desert and undoing, only Grass is marked", async () => {
+    await show();
+    await choose("Desert");
+    await openTable();
+    expect(markedMats()).toEqual(["Desert"]);
+    await userEvent.keyboard("{Escape}");
+
+    store.undo();
+    await openTable();
+
+    expect(markedMats()).toEqual(["Grass"]);
+  });
+
+  it("[mat.choose#desert] choosing Desert applies one table.set-mat, undone and redone", async () => {
+    await show();
+
+    await choose("Desert");
+
+    const { commands, step } = bridge().getHistory();
+    expect({ commands, step }).toEqual({
+      commands: [{ type: "table.set-mat", args: { mat: "desert" } }],
+      step: 1,
+    });
+    expect(bridge().getState().table.mat).toBe("desert");
+    await userEvent.click(toolbarButton("Undo"));
+    expect(bridge().getState().table.mat).toBe("grass");
+    await userEvent.click(toolbarButton("Redo"));
+    expect(bridge().getState().table.mat).toBe("desert");
+  });
+
+  it("[mat.choose#same] choosing Grass in a new game applies nothing", async () => {
+    await show();
+    const before = bridge().getHistory();
+
+    await choose("Grass");
+
+    expect(bridge().commandCount()).toBe(0);
+    expect(bridge().getHistory()).toEqual(before);
+  });
+
+  it("[mat.menu] the menu works in measure mode", async () => {
+    await show();
+    await userEvent.click(toolbarButton("Ruler"));
+    await expect.element(toolbarButton("Ruler")).toHaveAttribute("aria-pressed", "true");
+
+    await expect.element(toolbarButton("Table")).toBeEnabled();
+    await choose("Snow");
+
+    expect(bridge().getState().table.mat).toBe("snow");
+    expect(bridge().getMeasurement()?.tool).toBe("ruler");
+  });
+});
