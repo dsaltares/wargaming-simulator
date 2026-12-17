@@ -16,15 +16,20 @@ const TURN_DIRECTIONS: ReadonlyMap<string, number> = new Map([
 
 export type TurnKey = { code: string; shift: boolean };
 
+// req: rotate.keys, terrain-turn.keys
+/** The facing a Q or E press turns `from` to, or null for any other key. */
+export function keyedFacing(key: TurnKey, from: number): number | null {
+  const direction = TURN_DIRECTIONS.get(key.code);
+  if (direction === undefined) {
+    return null;
+  }
+  return (from + direction * (key.shift ? FINE_STEP : STEP) + FULL_TURN) % FULL_TURN;
+}
+
 // req: rotate.keys
 /** The `unit.rotate` or `stand.rotate` a Q or E press applies to the turn target, or null. */
 export function turnForKey(key: TurnKey, target: TurnTarget, state: GameState): Command | null {
-  const direction = TURN_DIRECTIONS.get(key.code);
   const from = target.kind === "none" ? undefined : targetFacing(state, target);
-  if (direction === undefined || target.kind === "none" || from === undefined) {
-    return null;
-  }
-  const step = direction * (key.shift ? FINE_STEP : STEP);
-  const facing = (from + step + FULL_TURN) % FULL_TURN;
-  return rotateCommand(target, facing);
+  const facing = from === undefined ? null : keyedFacing(key, from);
+  return facing === null || target.kind === "none" ? null : rotateCommand(target, facing);
 }

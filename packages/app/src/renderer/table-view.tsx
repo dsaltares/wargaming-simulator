@@ -22,7 +22,7 @@ import { MeasureMesh } from "./measure-mesh.tsx";
 import type { MeasureStore } from "./measure-store.ts";
 import { MoveFeedbackMesh } from "./move-feedback-mesh.tsx";
 import { attachMoveLabel, MoveLabel } from "./move-label.tsx";
-import { RotateHandle } from "./rotate-handle.tsx";
+import { ROTATE_HANDLE_NAME, RotateHandle, TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import { SelectionBox } from "./selection-box.tsx";
@@ -311,7 +311,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
-// req: terrain.render
+// req: terrain.render, terrain-turn.handle
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover } = props;
   const table = useTable(store);
@@ -334,7 +334,8 @@ function GameScene(props: SceneProps) {
       {standIds.map((id) => (
         <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
       ))}
-      <RotateHandle />
+      <RotateHandle name={ROTATE_HANDLE_NAME} />
+      <RotateHandle name={TERRAIN_ROTATE_HANDLE_NAME} />
       <MeasureMesh measure={measure} store={store} />
       <MoveFeedbackMesh drag={drag} store={store} />
       <SceneAccess />

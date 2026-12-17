@@ -20,7 +20,8 @@ import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
-import { createRotateController, type RotateController } from "./rotate-controller.ts";
+import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
+import { ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
 
@@ -156,7 +157,9 @@ function hoverCursor(picker: Picker, pointer: ScreenPoint | null, boxing: boolea
   if (pointer === null || boxing) {
     return "default";
   }
-  return picker.handleAt(pointer) || picker.standAt(pointer) !== null ? "grab" : "default";
+  return picker.handleAt(pointer, ROTATE_HANDLE_NAME) || picker.standAt(pointer) !== null
+    ? "grab"
+    : "default";
 }
 
 // req: drag.swap
@@ -440,7 +443,8 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const rotate = createRotateController({
     ...options,
     picker,
-    dragging: () => drag.busy() || box.busy(),
+    handleName: ROTATE_HANDLE_NAME,
+    subject: standTurns({ ...options, dragging: () => drag.busy() || box.busy() }),
     grabbing: () => {
       canvas.style.cursor = "grabbing";
     },

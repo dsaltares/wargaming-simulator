@@ -53,6 +53,13 @@ export function showsHandle(target: TurnTarget, dragging: boolean): target is Tu
 
 export type HandlePose = { centre: PlanePoint; facing: number };
 
+// req: rotate.handle, terrain-turn.handle
+/** The unit vector along a facing, in tenths of a degree. */
+export function facingDirection(facing: number): PlanePoint {
+  const angle = (facing / 10) * (Math.PI / 180);
+  return { x: Math.sin(angle), y: Math.cos(angle) };
+}
+
 // req: rotate.handle
 /**
  * On the line from the target's centre along its drawn facing, 15 mm beyond the farthest point of
@@ -70,8 +77,7 @@ export function handlePose(
   }
   const facing = stands[0].facing;
   const centre = turnCentre(game, target, stands);
-  const angle = (facing / 10) * (Math.PI / 180);
-  const along = { x: Math.sin(angle), y: Math.cos(angle) };
+  const along = facingDirection(facing);
   const front = Math.max(
     ...stands.map((stand) => dot(sub(support(footprint(stand), 0)(along), centre), along)),
   );
@@ -106,9 +112,9 @@ export function targetStands(game: GameState, target: Turnable): Stand[] {
   return unit === undefined ? [] : unitStands(unit, game.stands);
 }
 
-// req: rotate.drag
+// req: rotate.drag, terrain-turn.handle
 /** The facing toward `point` from `centre`, to the tenth, or to 15° with Shift. */
-function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
+export function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
   const degrees = (Math.atan2(point.x - centre.x, point.y - centre.y) * 180) / Math.PI;
   const tenths = shift ? Math.round(degrees / 15) * SHIFT_STEP : Math.round(degrees * 10);
   return (((tenths % FULL_TURN) + FULL_TURN) % FULL_TURN) + 0;

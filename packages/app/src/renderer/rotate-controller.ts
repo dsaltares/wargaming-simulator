@@ -1,12 +1,14 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
 import {
+  type HandlePose,
   handlePose,
   IDLE_ROTATE,
-  type RotateEvent,
   type RotateState,
   reduceRotate,
   showsHandle,
@@ -14,7 +16,7 @@ import {
 } from "#/logic/rotate.ts";
 import { NO_TURN, turnTarget } from "#/logic/selection.ts";
 import { groundPose, placeAt } from "./ground-pose.ts";
-import { HANDLE_HEIGHT, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
+import { HANDLE_HEIGHT } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
@@ -32,22 +34,49 @@ export type RotateController = {
   busy(): boolean;
 };
 
-export type RotateControllerOptions = {
+type TurnKind = { kind: "idle" } | { kind: "turning" };
+
+// req: rotate.drag, terrain-turn.handle
+/** What a rotate controller turns: the selected unit or stand, or the selected terrain piece. */
+export type TurnSubject<S extends TurnKind> = {
+  idle: S;
+  /** Starts a turn of the current target; stays idle when there is none. */
+  start(game: GameState): S;
+  move(state: S, point: PlanePoint, shift: boolean, game: GameState): S;
+  /** Ends the turn; a release that turned the target gives the command to dispatch. */
+  end(state: S, how: "release" | "cancel", game: GameState): { state: S; command?: Command };
+  /** Where the handle is drawn for the current target, or null while it is hidden. */
+  handle(state: S, game: GameState): HandlePose | null;
+  /** Draws the target as `state` turns it, or as the game has it when idle; whether it changed. */
+  draw(state: S, game: GameState): boolean;
+  /** Draws the target of `turning` back as the game has it: after a cancel or a failed command. */
+  restore(turning: S, game: GameState): void;
+};
+
+export type RotateControllerOptions<S extends TurnKind> = {
   scene: Scene;
   store: GameStore;
-  selection: SelectionStore;
   invalidate: () => void;
+  subject: TurnSubject<S>;
+  /** The handle's object name in the scene. */
+  handleName: string;
   picker: {
-    handleAt(point: ScreenPoint): boolean;
+    handleAt(point: ScreenPoint, name: string): boolean;
     tableAt(point: ScreenPoint): TablePoint | null;
   };
-  /** Whether a stand drag is in progress: the handle is hidden meanwhile. */
-  dragging: () => boolean;
-  /** False while measure mode is on: the handle is hidden meanwhile. */
-  enabled: () => boolean;
   /** Sets the cursor when a turn starts, and the hover cursor when it ends. */
   grabbing: () => void;
   hover: (point: ScreenPoint | null) => void;
+};
+
+export type StandTurnsOptions = {
+  scene: Scene;
+  store: GameStore;
+  selection: SelectionStore;
+  /** Whether a stand drag is in progress: the handle is hidden meanwhile. */
+  dragging: () => boolean;
+  /** False while measure or terrain mode is on: the handle is hidden meanwhile. */
+  enabled: () => boolean;
 };
 
 // req: rotate.drag, ground.stands
@@ -64,17 +93,45 @@ function drawStands(scene: Scene, terrain: readonly TerrainPiece[], stands: read
   return changed;
 }
 
-// req: rotate.handle, measure.exclusive
+// req: rotate.handle, rotate.drag, measure.exclusive
+/** The selected unit or stand, turned as `rotate.drag` says. */
+export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState> {
+  const { scene, selection, dragging, enabled } = options;
+  const target = (game: GameState) =>
+    enabled() ? turnTarget(selection.getSelection(), game) : NO_TURN;
+  return {
+    idle: IDLE_ROTATE,
+    start(game) {
+      const turned = target(game);
+      return turned.kind === "none"
+        ? IDLE_ROTATE
+        : reduceRotate(IDLE_ROTATE, { type: "press", target: turned }, game).state;
+    },
+    move: (state, point, shift, game) =>
+      reduceRotate(state, { type: "move", point, shift }, game).state,
+    end: (state, how, game) => reduceRotate(state, { type: how }, game),
+    handle(state, game) {
+      const turned = target(game);
+      return showsHandle(turned, dragging()) ? handlePose(state, turned, game) : null;
+    },
+    draw: (state, game) =>
+      state.kind === "turning" && drawStands(scene, game.terrain, state.stands),
+    restore(turning, game) {
+      if (turning.kind === "turning") {
+        drawStands(scene, game.terrain, targetStands(game, turning.target));
+      }
+    },
+  };
+}
+
+// req: rotate.handle, terrain-turn.handle
 /** Shows the handle for the turn target, ahead of its drawn facing. */
-function placeHandle(options: RotateControllerOptions, state: RotateState): void {
-  const { scene, store, selection, dragging, enabled } = options;
-  const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
+function placeHandle<S extends TurnKind>(options: RotateControllerOptions<S>, state: S): void {
+  const handle = options.scene.getObjectByName(options.handleName);
   if (handle === undefined) {
     return;
   }
-  const game = store.getState();
-  const target = enabled() ? turnTarget(selection.getSelection(), game) : NO_TURN;
-  const pose = showsHandle(target, dragging()) ? handlePose(state, target, game) : null;
+  const pose = options.subject.handle(state, options.store.getState());
   handle.visible = pose !== null;
   if (pose !== null) {
     handle.position.set(...toThree(pose.centre, HANDLE_HEIGHT));
@@ -82,10 +139,12 @@ function placeHandle(options: RotateControllerOptions, state: RotateState): void
   }
 }
 
-// req: rotate.drag, rotate.handle
-export function createRotateController(options: RotateControllerOptions): RotateController {
-  const { scene, store, invalidate, picker } = options;
-  let state: RotateState = IDLE_ROTATE;
+// req: rotate.drag, rotate.handle, terrain-turn.handle
+export function createRotateController<S extends TurnKind>(
+  options: RotateControllerOptions<S>,
+): RotateController {
+  const { store, invalidate, picker, subject } = options;
+  let state: S = subject.idle;
   let pointer: ScreenPoint | null = null;
   let shift = false;
   // The walk back from a taken facing can be costly: moves only mark the preview stale, and it
@@ -96,8 +155,8 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     stale = false;
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "turning" && point !== null) {
-      state = reduceRotate(state, { type: "move", point, shift }, store.getState()).state;
-      if (state.kind === "turning" && drawStands(scene, store.getState().terrain, state.stands)) {
+      state = subject.move(state, point, shift, store.getState());
+      if (subject.draw(state, store.getState())) {
         invalidate();
       }
     }
@@ -106,31 +165,31 @@ export function createRotateController(options: RotateControllerOptions): Rotate
     stale = true;
     invalidate();
   };
-  // A cancel, or a command that fails, leaves the stands drawn at the preview: draw them back.
-  const end = (event: RotateEvent) => {
+  // A cancel, or a command that fails, leaves the target drawn at the preview: draw it back.
+  const end = (how: "release" | "cancel") => {
     if (state.kind !== "turning") {
       return;
     }
     if (stale) {
       turnTo();
     }
-    const { target } = state;
-    const { state: next, command } = reduceRotate(state, event, store.getState());
+    const turning = state;
+    const { state: next, command } = subject.end(turning, how, store.getState());
     state = next;
     if (command === undefined || !store.dispatch(command).ok) {
-      drawStands(scene, store.getState().terrain, targetStands(store.getState(), target));
+      subject.restore(turning, store.getState());
     }
+    subject.draw(state, store.getState());
     invalidate();
     options.hover(pointer);
   };
   return {
     press(point) {
-      const target = turnTarget(options.selection.getSelection(), store.getState());
-      if (target.kind === "none" || !picker.handleAt(point)) {
+      if (!picker.handleAt(point, options.handleName)) {
         return false;
       }
       pointer = point;
-      state = reduceRotate(state, { type: "press", target }, store.getState()).state;
+      state = state.kind === "idle" ? subject.start(store.getState()) : state;
       if (state.kind !== "turning") {
         return false;
       }
@@ -148,8 +207,8 @@ export function createRotateController(options: RotateControllerOptions): Rotate
         markStale();
       }
     },
-    release: () => end({ type: "release" }),
-    cancel: () => end({ type: "cancel" }),
+    release: () => end("release"),
+    cancel: () => end("cancel"),
     frame() {
       if (stale) {
         turnTo();

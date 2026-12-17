@@ -5,6 +5,8 @@ import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 
 // req: rotate.handle
 export const ROTATE_HANDLE_NAME = "rotate-handle";
+// req: terrain-turn.handle
+export const TERRAIN_ROTATE_HANDLE_NAME = "terrain-rotate-handle";
 /** How high above the table the handle's centre is, in mm. */
 export const HANDLE_HEIGHT = 3;
 /** How far from the handle's centre a pointer ray still grabs it, in mm. */
@@ -15,14 +17,14 @@ const STEM = new CylinderGeometry(0.5, 0.5, HANDLE_REACH, 12);
 /** Hits are tested against the hit radius, never against the meshes. */
 const NO_RAYCAST = () => undefined;
 
-// req: rotate.handle, terrain.render
+// req: rotate.handle, terrain.render, terrain-turn.handle
 /**
- * The rotate handle, in its own frame: the sphere at the origin and the stem toward the stand
- * (+z, since the front is -z). The drag input edge places, turns and shows it every frame.
+ * A rotate handle, in its own frame: the sphere at the origin and the stem toward what it turns
+ * (+z, since the front is -z). Its rotate controller places, turns and shows it every frame.
  */
-export function RotateHandle() {
+export function RotateHandle({ name }: { name: string }) {
   return (
-    <group name={ROTATE_HANDLE_NAME} visible={false} renderOrder={OVERLAY_RENDER_ORDER}>
+    <group name={name} visible={false} renderOrder={OVERLAY_RENDER_ORDER}>
       <mesh geometry={SPHERE} raycast={NO_RAYCAST}>
         <meshBasicMaterial color={SELECTION_COLOUR} depthTest={false} />
       </mesh>
