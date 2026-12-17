@@ -43,6 +43,7 @@ import { attachTerrainKeys } from "./terrain-keys-edge.ts";
 import { attachTerrainLabel, TerrainLabel } from "./terrain-label.tsx";
 import type { TerrainStore } from "./terrain-store.ts";
 import { TokenLayer } from "./token-layer.tsx";
+import type { TokensStore } from "./tokens-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
 import type { UnitsStore } from "./units-store.ts";
 
@@ -79,6 +80,7 @@ type SceneProps = {
   measure: MeasureStore;
   terrain: TerrainStore;
   drag: DragStore;
+  tokens: TokensStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -321,7 +323,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
 // req: terrain.render, terrain-turn.handle, path-draw.points, token.discs
 function GameScene(props: SceneProps) {
-  const { store, selection, measure, terrain, drag, hover } = props;
+  const { store, selection, measure, terrain, drag, hover, tokens } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
@@ -341,7 +343,14 @@ function GameScene(props: SceneProps) {
       <DiceMeshes store={store} />
       <TokenLayer store={store} />
       {standIds.map((id) => (
-        <StandMesh key={id} store={store} selection={selection} hover={hover} id={id} />
+        <StandMesh
+          key={id}
+          store={store}
+          selection={selection}
+          hover={hover}
+          tokens={tokens}
+          id={id}
+        />
       ))}
       <RotateHandle name={ROTATE_HANDLE_NAME} />
       {WHEEL_HANDLE_NAMES.map((name) => (

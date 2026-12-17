@@ -4,14 +4,16 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
-import { type TokenRow, tokenRows } from "#/logic/token-panel.ts";
-import { useGameUnits } from "#/renderer/game-store-hooks.ts";
+import { type TokenRow, tokenRows, type WoundRow, woundRows } from "#/logic/token-panel.ts";
+import { useGameUnits, useUnitStands } from "#/renderer/game-store-hooks.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import { usePanelUnit } from "#/renderer/selection-store-hooks.ts";
+import type { TokensStore } from "#/renderer/tokens-store.ts";
 
 type TokensPanelProps = {
   store: GameStore;
   selection: SelectionStore;
+  tokens: TokensStore;
 };
 
 const NO_UNIT_TEXT = "Select one unit to edit its tokens.";
@@ -75,11 +77,61 @@ function TokenRowControls({
   );
 }
 
-// req: token.panel, token.panel-unit, token.panel-rows, token.panel-clear
+// req: token.panel-wounds, token.panel-focus
+/** A stand's wounds; the pointer over the row outlines the stand on the table. */
+function WoundRowControls({
+  row,
+  store,
+  tokens,
+}: {
+  row: WoundRow;
+  store: GameStore;
+  tokens: TokensStore;
+}) {
+  const id = useId();
+  const setWounds = (wounds: number) =>
+    store.dispatch({ type: "stand.set-wounds", args: { standId: row.standId, wounds } });
+  return (
+    <fieldset
+      aria-labelledby={id}
+      className="m-0 flex min-w-0 items-center gap-2 border-0 p-0"
+      onPointerEnter={() => tokens.setFocus(row.standId)}
+      onPointerLeave={() => tokens.setFocus(null)}
+    >
+      <span id={id} className="flex-1">
+        {row.label}
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Remove wound from ${row.label}`}
+        disabled={!row.canRemove}
+        onClick={() => setWounds(row.removeWounds)}
+      >
+        <MinusIcon />
+      </Button>
+      <output aria-labelledby={id} className="w-8 text-center tabular-nums">
+        {row.wounds}
+      </output>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Add wound to ${row.label}`}
+        disabled={!row.canAdd}
+        onClick={() => setWounds(row.addWounds)}
+      >
+        <PlusIcon />
+      </Button>
+    </fieldset>
+  );
+}
+
+// req: token.panel, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds
 /** The right-hand panel editing the panel unit's tokens, left of the dice panel when both are open. */
-export function TokensPanel({ store, selection }: TokensPanelProps) {
+export function TokensPanel({ store, selection, tokens }: TokensPanelProps) {
   const unit = usePanelUnit(selection, store);
   const rows = tokenRows(unit, useGameUnits(store));
+  const wounds = woundRows(useUnitStands(store, unit ?? undefined));
   return (
     <aside
       aria-label="Tokens"
@@ -91,6 +143,14 @@ export function TokensPanel({ store, selection }: TokensPanelProps) {
           <TokenRowControls key={row.kind} row={row} unit={unit} store={store} />
         ))}
       </div>
+      {wounds.length === 0 ? null : (
+        <section className="grid gap-3">
+          <h3 className="font-medium">Wounds</h3>
+          {wounds.map((row) => (
+            <WoundRowControls key={row.standId} row={row} store={store} tokens={tokens} />
+          ))}
+        </section>
+      )}
     </aside>
   );
 }

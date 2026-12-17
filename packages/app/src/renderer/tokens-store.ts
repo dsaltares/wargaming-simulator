@@ -39,6 +39,12 @@ export function createTokensStore(): TokensStore {
   };
 }
 
+// req: token.panel-focus
+export function useIsFocused(tokens: TokensStore, id: EntityId): boolean {
+  const select = useCallback(() => tokens.getTokens().focus === id, [tokens, id]);
+  return useSyncExternalStore(tokens.subscribe, select);
+}
+
 // req: token.panel
 export function useTokensOpen(tokens: TokensStore): boolean {
   const select = useCallback(() => tokens.getTokens().open, [tokens]);

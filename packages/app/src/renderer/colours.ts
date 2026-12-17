@@ -7,6 +7,9 @@ export const STAND_COLOUR = "#8a8f98";
 export const STAND_FRONT_COLOUR = "#c0392b";
 // req: select.highlight
 export const SELECTION_COLOUR = "#f5b301";
+// req: token.panel-focus
+/** Distinct from the selection, warning and swap-target colours. */
+export const FOCUS_COLOUR = "#7c3aed";
 // req: measure.ruler
 export const MEASURE_COLOUR: Record<Theme, string> = { light: "#0891b2", dark: "#22d3ee" };
 // req: unit.coherency-warning
