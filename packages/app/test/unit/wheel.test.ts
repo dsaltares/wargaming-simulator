@@ -238,7 +238,7 @@ describe("reduceWheel", () => {
     expect(reduceWheel(start, { type: "release" }, game)).toEqual({ state: IDLE_WHEEL });
   });
 
-  it("[wheel.drag#right] reads back the turn a blocked wheel can make", () => {
+  it("[wheel.drag] reads back the turn a wheel stopped by the table edge makes", () => {
     const game = tableWith(standAt("A", SQUARE_25, 902));
     const start = pressed(game, [unitId(0)], "left", { x: 874.5, y: -27.5 });
     const state = wheelTo(game, start, { x: 914.5, y: 112.5 });
