@@ -13,6 +13,9 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+import { pieceTurns } from "./piece-turns.ts";
+import { createRotateController, type RotateController } from "./rotate-controller.ts";
+import { TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
 import { selectPieces, type TerrainStore } from "./terrain-store.ts";
@@ -29,7 +32,7 @@ export type TerrainInputOptions = {
 };
 
 export type TerrainInputEdge = FrameEdge & {
-  /** Whether pieces are being dragged: keys then belong to the drag. */
+  /** Whether pieces are being dragged or turned: keys then belong to the drag or turn. */
   busy(): boolean;
   dispose(): void;
 };
@@ -61,7 +64,11 @@ function isPieceButton(event: PointerEvent): boolean {
 
 // req: terrain-select.click
 /** A left press and release without moving, Ctrl not held, is a click: it goes to the selection. */
-function listenToClicks(options: TerrainInputOptions, picker: Picker): Remove[] {
+function listenToClicks(
+  options: TerrainInputOptions,
+  picker: Picker,
+  turning: () => boolean,
+): Remove[] {
   const { canvas, terrain, store } = options;
   let pressed: Press | null = null;
   const forget = () => {
@@ -69,7 +76,8 @@ function listenToClicks(options: TerrainInputOptions, picker: Picker): Remove[] 
   };
   return [
     listen(canvas, "pointerdown", (event) => {
-      if (!isPieceButton(event) || !terrain.getTerrain().mode) {
+      // A press on the rotate handle starts a turn, never a click.
+      if (!isPieceButton(event) || !terrain.getTerrain().mode || turning()) {
         return;
       }
       const at = pointIn(canvas, event);
@@ -189,7 +197,11 @@ function pressEvent(
 }
 
 // req: terrain-drag.move, terrain-drag.cursor
-function createDragController(options: TerrainInputOptions, picker: Picker): DragController {
+function createDragController(
+  options: TerrainInputOptions,
+  picker: Picker,
+  turning: () => boolean,
+): DragController {
   const { canvas, scene, store, terrain, invalidate } = options;
   const preview = createPreview(scene, invalidate);
   let state: TerrainDragState = IDLE_TERRAIN_DRAG;
@@ -206,7 +218,7 @@ function createDragController(options: TerrainInputOptions, picker: Picker): Dra
   };
   // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.
   const hover = () => {
-    if (piecesLive(terrain) && state.kind === "idle") {
+    if (piecesLive(terrain) && state.kind === "idle" && !turning()) {
       canvas.style.cursor = hoverCursor(picker, store, pointer) satisfies Cursor;
     }
   };
@@ -252,11 +264,15 @@ function createDragController(options: TerrainInputOptions, picker: Picker): Dra
 
 // req: terrain-drag.move, terrain-drag.cursor
 /** Presses on pieces start a drag, moves follow it, and the release or Escape ends it. */
-function listenToDrag(options: TerrainInputOptions, drag: DragController): Remove[] {
+function listenToDrag(
+  options: TerrainInputOptions,
+  drag: DragController,
+  turning: () => boolean,
+): Remove[] {
   const { canvas, terrain } = options;
   return [
     listen(canvas, "pointerdown", (event) => {
-      if (isPieceButton(event) && piecesLive(terrain)) {
+      if (isPieceButton(event) && piecesLive(terrain) && !turning()) {
         drag.press(event);
       }
     }),
@@ -282,21 +298,88 @@ function listenToDrag(options: TerrainInputOptions, drag: DragController): Remov
   ];
 }
 
+// req: terrain-turn.handle
+/** A press on the rotate handle starts a turn, moves follow it, and the release or Escape ends it. */
+function listenToTurn(options: TerrainInputOptions, rotate: RotateController): Remove[] {
+  const { canvas, terrain, invalidate } = options;
+  const shift = (event: KeyboardEvent) => rotate.shift(event.shiftKey);
+  return [
+    listen(canvas, "pointerdown", (event) => {
+      const pressed = isPieceButton(event) && piecesLive(terrain);
+      if (pressed && rotate.press(pointIn(canvas, event)) && event.isTrusted) {
+        // The release still arrives when it happens outside the view or the window.
+        canvas.setPointerCapture(event.pointerId);
+      }
+    }),
+    listen(canvas, "pointermove", (event) => {
+      if (rotate.busy()) {
+        rotate.move(viewPoint(canvas, event), event.shiftKey);
+      }
+    }),
+    listen(canvas, "pointerup", (event) => {
+      if (event.button === 0) {
+        rotate.release();
+      }
+    }),
+    listen(canvas, "lostpointercapture", rotate.release),
+    listenOnWindow("keydown", (event) => {
+      if (event.key === "Escape") {
+        rotate.cancel();
+      }
+      shift(event);
+    }),
+    listenOnWindow("keyup", shift),
+    terrain.subscribe(() => {
+      if (!terrain.getTerrain().mode) {
+        rotate.cancel();
+      }
+      // Selecting, or switching the mode, shows or hides the handle: draw a frame to place it.
+      invalidate();
+    }),
+  ];
+}
+
+// req: terrain-turn.handle
+function createPieceRotate(
+  options: TerrainInputOptions,
+  picker: Picker,
+  drag: () => DragController,
+): RotateController {
+  const { canvas, scene, terrain } = options;
+  return createRotateController({
+    ...options,
+    picker,
+    handleName: TERRAIN_ROTATE_HANDLE_NAME,
+    subject: pieceTurns({ scene, terrain, dragging: () => drag().busy() }),
+    grabbing: () => {
+      canvas.style.cursor = "grabbing" satisfies Cursor;
+    },
+    hover: () => drag().hover(),
+  });
+}
+
 // req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive, terrain-drag.move
-// req: terrain-drag.cursor
-/** The left button picks and drags pieces while terrain mode is on (design §4). */
+// req: terrain-drag.cursor, terrain-turn.handle
+/** The left button picks, drags and turns pieces while terrain mode is on (design §4). */
 export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEdge {
   const picker = createPicker(options.canvas, options.camera, options.scene);
-  const drag = createDragController(options, picker);
+  const rotate = createPieceRotate(options, picker, () => drag);
+  const drag = createDragController(options, picker, rotate.busy);
+  const busy = () => drag.busy() || rotate.busy();
   const removers = [
-    ...listenToClicks(options, picker),
-    // Registered after the drag starts, so a press that starts one hides the label.
-    ...listenToDrag(options, drag),
-    ...listenToHover(options, picker, drag.busy),
+    // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
+    ...listenToTurn(options, rotate),
+    ...listenToClicks(options, picker, rotate.busy),
+    // Registered after the drag and turn start, so a press that starts one hides the label.
+    ...listenToDrag(options, drag, rotate.busy),
+    ...listenToHover(options, picker, busy),
   ];
   return {
-    update: drag.frame,
-    busy: drag.busy,
+    update() {
+      drag.frame();
+      rotate.frame();
+    },
+    busy,
     dispose() {
       for (const remove of removers) {
         remove();

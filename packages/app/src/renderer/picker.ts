@@ -11,7 +11,7 @@ import {
   Vector4,
 } from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "#/logic/camera-input.ts";
-import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
+import { HANDLE_HIT_RADIUS } from "./rotate-handle.tsx";
 import { STAND_PREFIX } from "./stand-mesh.tsx";
 import { TERRAIN_PICK_PREFIX } from "./terrain/pick-proxy.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
@@ -53,6 +53,7 @@ function onTable({ x, z }: Vector3, { width, depth }: TableSize): boolean {
 }
 
 // req: drag.move, drag.cursor, rotate.drag, measure.ruler, select.box, terrain-select.click
+// req: terrain-turn.handle
 export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -79,8 +80,9 @@ export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: S
       const nearest = hits.find((candidate) => onTable(candidate.point, table));
       return nearest === undefined ? null : nearest.object.name.slice(TERRAIN_PICK_PREFIX.length);
     },
-    handleAt(point: ScreenPoint): boolean {
-      const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);
+    /** Whether the point is over the shown rotate handle named `name`. */
+    handleAt(point: ScreenPoint, name: string): boolean {
+      const handle = scene.getObjectByName(name);
       if (handle?.visible !== true) {
         return false;
       }
