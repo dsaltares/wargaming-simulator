@@ -66,14 +66,31 @@ describe("the terrain model loader", () => {
     expect(files.requests).toEqual(["kenney-nature-kit/tree_oak.glb"]);
   });
 
-  it("[terrain.models] fails a kind built from shapes, an unknown key and a failed file", async () => {
+  it("[terrain.looks] builds a procedural kind from its files and boxes", async () => {
+    const files = recordingFiles();
+    const load = createTerrainModelLoader(files.load);
+
+    const temple = await load("ruined-temple");
+    const built = await load("containers");
+
+    expect(files.requests.toSorted()).toEqual([
+      "kenney-nature-kit/statue_column.glb",
+      "kenney-nature-kit/statue_columnDamaged.glb",
+    ]);
+    expect(temple.children).toHaveLength(10);
+    expect(bounds(temple).max.y).toBeCloseTo(0.16 + 0.25, 5);
+    expect(built.children.length).toBeGreaterThan(2);
+    expect(bounds(built).max.y).toBeCloseTo(2 * 2.59, 5);
+  });
+
+  it("[terrain.models] fails an unknown key and a failed file", async () => {
     const files = recordingFiles();
     const load = createTerrainModelLoader(files.load);
     const failing = createTerrainModelLoader(() => Promise.reject(new Error("404")));
 
-    await expect(load("ruined-temple")).rejects.toThrow();
     await expect(load("hill")).rejects.toThrow();
     await expect(failing("house")).rejects.toThrow("404");
+    await expect(failing("standing-stones")).rejects.toThrow("404");
     expect(files.requests).toEqual([]);
   });
 });
