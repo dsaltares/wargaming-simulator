@@ -51,14 +51,13 @@ function walked(line: readonly PlanePoint[]): number[] {
 }
 
 function pointAt(line: readonly PlanePoint[], lengths: readonly number[], at: number): PlanePoint {
-  const i = Math.max(
-    1,
-    lengths.findIndex((length) => length >= at),
-  );
+  // Rounding can put the last station a hair past the end: it then lies on the last segment.
+  const found = lengths.findIndex((length) => length >= at);
+  const i = found === -1 ? line.length - 1 : Math.max(1, found);
   const p = line[i - 1] as PlanePoint;
   const q = line[i] as PlanePoint;
   const span = (lengths[i] ?? 0) - (lengths[i - 1] ?? 0);
-  const t = span === 0 ? 0 : (at - (lengths[i - 1] ?? 0)) / span;
+  const t = span === 0 ? 0 : Math.min(1, (at - (lengths[i - 1] ?? 0)) / span);
   return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
 }
 

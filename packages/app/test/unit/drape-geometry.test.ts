@@ -1,4 +1,5 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { distanceToLine } from "@wargaming/core/model/terrain-footprint.ts";
 import { outlinePolygon } from "@wargaming/core/model/terrain-outline.ts";
 import { describe, expect, it } from "vitest";
 import { polygonArea } from "#/logic/terrain-scatter.ts";
@@ -55,5 +56,23 @@ describe("draped surfaces", () => {
     const disc = 12 * 20 * 20 * Math.sin(Math.PI / 12);
     expect(area).toBeCloseTo(100 * 40 + disc, 3);
     expect(signedAreas(mesh).every((value) => value >= 0)).toBe(true);
+  });
+
+  it("ends a bent path's ribbon at the line's end, even when the stations' lengths round past it", () => {
+    for (let k = 0; k < 2000; k++) {
+      const length = 50 + 0.137 * k;
+      const end = { x: 80.3, y: length };
+      const mesh = pathMesh([{ x: 0, y: 0 }, { x: 0, y: length }, end], 10);
+      const farthest = Math.max(
+        ...mesh.points.map((point) =>
+          distanceToLine([{ x: 0, y: 0 }, { x: 0, y: length }, end], point),
+        ),
+      );
+
+      expect(mesh.points.some((point) => Math.hypot(point.x - end.x, point.y - end.y) < 1e-9)).toBe(
+        true,
+      );
+      expect(farthest).toBeLessThanOrEqual(10 + 1e-9);
+    }
   });
 });
