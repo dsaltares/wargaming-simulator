@@ -14,6 +14,7 @@ import type { TurnTarget } from "./selection.ts";
 export const HANDLE_REACH = 15;
 
 const FULL_TURN = 3600;
+const HALF_TURN = 1800;
 /** A Shift turn snaps to multiples of 15°, in tenths. */
 const SHIFT_STEP = 150;
 
@@ -51,6 +52,8 @@ export function showsHandle(target: TurnTarget, dragging: boolean): target is Tu
   return target.kind !== "none" && !dragging;
 }
 
+// req: rotate.stick
+/** Where a handle's ball is, and the bearing to it from what the handle turns. */
 export type HandlePose = { centre: PlanePoint; facing: number };
 
 // req: rotate.handle, terrain-turn.handle
@@ -60,10 +63,10 @@ export function facingDirection(facing: number): PlanePoint {
   return { x: Math.sin(angle), y: Math.cos(angle) };
 }
 
-// req: rotate.handle
+// req: rotate.handle, rotate.stick
 /**
  * On the line from the target's centre against its drawn facing, 15 mm beyond the farthest point
- * of its footprints in that direction.
+ * of its footprints in that direction, facing away from the target.
  */
 export function handlePose(
   state: RotateState,
@@ -81,7 +84,10 @@ export function handlePose(
   const rear = Math.max(
     ...stands.map((stand) => dot(sub(support(footprint(stand), 0)(behind), centre), behind)),
   );
-  return { centre: add(centre, scale(behind, rear + HANDLE_REACH)), facing };
+  return {
+    centre: add(centre, scale(behind, rear + HANDLE_REACH)),
+    facing: (facing + HALF_TURN) % FULL_TURN,
+  };
 }
 
 /** Decides the next turn state and, on a release that turned the target, the command to dispatch. */
