@@ -11,7 +11,7 @@ what that change adds. Read this file first, then the design.
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
-[wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP).
+[wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -30,6 +30,7 @@ itself is in [add-software-factory] and
 [wheeling]: ../openspec/changes/archive/2026-12-17-wheeling/design.md
 [tokens]: ../openspec/changes/archive/2026-12-17-tokens/design.md
 [tenth-mm positions]: ../openspec/changes/archive/2026-12-17-tenth-mm-positions/design.md
+[wheeling feedback]: ../openspec/changes/archive/2026-12-17-wheeling-feedback/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -217,6 +218,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     names the pivot by side (`left`/`right`), so the corner is recomputed from the state, and
     it rejects units whose facings differ. Rejected: `unit.rotate` plus `units.move` (two
     history steps, a preview unequal to the result). (WHL §1, §3)
+    Turned regiments stay in line without extra code: the first stand is rounded to 0.1 mm
+    and every other slot is laid out from it and rounded on its own, so neighbours are within
+    0.1 mm per axis and repeated turns don't drift (`state.turn-aligned`). (WHF §3)
   - `model/wheel.ts`: `wheelFrame(units, stands)` gives the front and rear corners and the
     width from the extremes of every footprint along the common facing, unrounded, so skirmish
     units, mixed bases and a short rear rank need no special case. (WHL §2)
@@ -318,12 +322,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     over the canvas (Windows Firefox opens its menu bar otherwise). The rotate handle sits
     behind the unit's footprints (−facing), and dragging it faces the unit away from the
     pointer, so the handle stays under it; terrain's subject keeps its handle in front.
-    (UAF §5, §6; WHL §6)
+    (UAF §5, §6; WHL §6) A `HandlePose`'s `facing` is the bearing from what the handle turns
+    to its ball, and `RotateHandle` draws its 15 mm stick along local +z from the ball, so
+    every stick reaches from the footprint or corner out to the ball. (WHF §1)
     Wheel handles are a second `TurnSubject` of `rotate-controller.ts`, whose `handle()`
     returns a list of poses: `logic/wheel.ts`'s `wheelTarget` offers them only for selected
-    units that share a facing, `wheelHandlePoses` puts one behind and outside each rear
-    corner, and `reduceWheel` turns the drag into a signed turn about the opposite front
-    corner (Shift snaps to 15°). The drawn stands come from core's `wheelUnits`, so the
+    units that share a facing, `wheelHandlePoses` puts each ball 15 mm from its rear corner,
+    back and out at 45°, and `reduceWheel` turns the drag into a signed turn about the
+    opposite front corner. With Shift, the move event carries the chosen units and the
+    travelling corner's arc is rounded to a whole inch or centimetre, the turn following to
+    0.1° and capped at 180°; the rotate handle keeps its 15° snap. (WHF §2, §4) The drawn stands come from core's `wheelUnits`, so the
     preview equals the `units.wheel` it releases. A wheel in progress counts as `busy()`.
     Rejected: a separate wheel controller duplicating Shift, Escape and busy. (WHL §4)
     A drag stores its `axis` at the press (the grabbed unit's facing, or the grabbed stand's
