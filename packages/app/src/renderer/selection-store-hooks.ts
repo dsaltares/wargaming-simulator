@@ -3,6 +3,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useSyncExternalStore } from "react";
 import { isStandSelected, selectedStandIds } from "#/logic/selection.ts";
+import { panelUnit } from "#/logic/token-panel.ts";
 import type { SelectionStore } from "./selection-store.ts";
 
 // req: select.highlight, select.box-preview
@@ -63,4 +64,15 @@ function useSelectionAndGame(selection: SelectionStore, game: GameStore) {
     },
     [selection, game],
   );
+}
+
+// req: token.panel-unit
+/** The unit the Tokens panel edits, following the selection and the game. */
+export function usePanelUnit(selection: SelectionStore, game: GameStore): Unit | null {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(
+    () => panelUnit(selection.getSelection(), game.getState()),
+    [selection, game],
+  );
+  return useSyncExternalStore(subscribe, select);
 }

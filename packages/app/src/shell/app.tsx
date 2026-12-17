@@ -51,6 +51,7 @@ import {
   useOnlySelectedPiece,
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
+import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
@@ -76,6 +77,7 @@ import { groupSelected, selectedStands } from "./group-selected.ts";
 import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
+import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
 
 type AppProps = {
@@ -116,6 +118,7 @@ type WorkspaceProps = {
   terrain: TerrainStore;
   drag: DragStore;
   dice: DiceStore;
+  tokens: TokensStore;
   platform: string;
   files: GameFiles;
   prefersReducedMotion?: () => boolean;
@@ -272,12 +275,30 @@ function useEditTerrain({
   };
 }
 
-// req: shell.toolbar, dice.panel, terrain-mode.switch
-/** The toolbar on top; below it the 3D view, with the dice panel at its right when open; and its messages. */
+type PanelToggles = {
+  diceOpen: boolean;
+  onToggleDice: () => void;
+  tokensOpen: boolean;
+  onToggleTokens: () => void;
+};
+
+// req: dice.panel, token.panel
+/** Whether the dice and Tokens panels are open, and what opens or closes each. */
+function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens">): PanelToggles {
+  return {
+    diceOpen: useDiceOpen(dice),
+    onToggleDice: dice.toggle,
+    tokensOpen: useTokensOpen(tokens),
+    onToggleTokens: tokens.toggle,
+  };
+}
+
+// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
+/** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, measure, terrain, drag, dice } = props;
   const { platform, files, random } = props;
-  const diceOpen = useDiceOpen(dice);
+  const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
@@ -315,8 +336,7 @@ function Workspace(props: WorkspaceProps) {
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}
-        diceOpen={diceOpen}
-        onToggleDice={dice.toggle}
+        {...panels}
         units={units}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
@@ -341,7 +361,10 @@ function Workspace(props: WorkspaceProps) {
             onSelectAll={selectMenu.onSelectAll}
           />
         </main>
-        {diceOpen ? <DicePanel store={store} dice={dice} camera={camera} random={random} /> : null}
+        {panels.tokensOpen ? <TokensPanel store={store} selection={selection} /> : null}
+        {panels.diceOpen ? (
+          <DicePanel store={store} dice={dice} camera={camera} random={random} />
+        ) : null}
       </div>
       <DiscardDialog
         open={gameMenu.pending !== null}
@@ -380,6 +403,7 @@ export function App(props: AppProps) {
   const [terrain] = useState(() => createTerrainStore());
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
+  const [tokens] = useState(createTokensStore);
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [terrainModels] = useState(() =>
@@ -421,6 +445,7 @@ export function App(props: AppProps) {
               terrain={terrain}
               drag={drag}
               dice={dice}
+              tokens={tokens}
               platform={platform}
               files={props.files ?? BROWSER_FILES}
               prefersReducedMotion={props.prefersReducedMotion}

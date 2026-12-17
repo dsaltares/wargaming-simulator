@@ -54,6 +54,10 @@ type ToolbarProps = {
   diceOpen: boolean;
   /** Opens or closes the dice panel. */
   onToggleDice: () => void;
+  /** Whether the Tokens panel is open. */
+  tokensOpen: boolean;
+  /** Opens or closes the Tokens panel. */
+  onToggleTokens: () => void;
   /** The units distances are shown in. */
   units: UnitsStore;
   /** Whether "Undo" and "Redo" are enabled. */
@@ -85,8 +89,8 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 // req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
-// req: terrain-mode.toggle, gallery.open, terrain-edit.dialog
-/** The fixed 48 px bar across the top: the game, table and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
+// req: terrain-mode.toggle, gallery.open, terrain-edit.dialog, token.panel
+/** The fixed 48 px bar across the top: the game, table and select menus, stand, measure, dice and token tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
     game,
@@ -106,6 +110,8 @@ export function Toolbar(props: ToolbarProps) {
     terrainMode,
     diceOpen,
     onToggleDice,
+    tokensOpen,
+    onToggleTokens,
     units,
     history,
     onUndo,
@@ -161,6 +167,9 @@ export function Toolbar(props: ToolbarProps) {
       <EditTerrainDialog {...terrainMode.edit} units={currentUnits} />
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice
+      </Button>
+      <Button variant="ghost" size="sm" aria-pressed={tokensOpen} onClick={onToggleTokens}>
+        Tokens
       </Button>
       <div className="flex-1" />
       <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
