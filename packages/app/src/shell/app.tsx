@@ -11,6 +11,8 @@ import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-st
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { type HistoryControls, useHasUnits, useHistory } from "#/renderer/game-store-hooks.ts";
+import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
+import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
 import {
@@ -73,6 +75,8 @@ type AppProps = {
   prefersReducedMotion?: () => boolean;
   /** Where dice results are drawn from; the browser's cryptographic source when omitted. Tests pass fakes. */
   random?: RandomSource;
+  /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
+  matTextures?: MatTextures;
 };
 
 type WorkspaceProps = {
@@ -269,7 +273,7 @@ function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): v
   }, [restoreMessage]);
 }
 
-// req: table.webgl-missing
+// req: table.webgl-missing, mat.render
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
   const [store] = useState(() => props.store ?? createAppStore(createNewGame()));
@@ -280,6 +284,7 @@ export function App(props: AppProps) {
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [random] = useState(() => props.random ?? cryptoRandom());
+  const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [platform] = useState(() => props.platform ?? browserPlatform());
   const [webgl] = useState(supportsWebgl2);
   useEffect(() => followGame(selection, store), [selection, store]);
@@ -292,24 +297,26 @@ export function App(props: AppProps) {
   );
   return (
     <ThemeProvider>
-      <title>Wargaming Simulator</title>
-      {webgl ? (
-        <Workspace
-          store={store}
-          camera={camera}
-          selection={selection}
-          units={units}
-          measure={measure}
-          drag={drag}
-          dice={dice}
-          platform={platform}
-          files={props.files ?? BROWSER_FILES}
-          prefersReducedMotion={props.prefersReducedMotion}
-          random={random}
-        />
-      ) : (
-        <WebglMissing />
-      )}
+      <MatTexturesProvider matTextures={matTextures}>
+        <title>Wargaming Simulator</title>
+        {webgl ? (
+          <Workspace
+            store={store}
+            camera={camera}
+            selection={selection}
+            units={units}
+            measure={measure}
+            drag={drag}
+            dice={dice}
+            platform={platform}
+            files={props.files ?? BROWSER_FILES}
+            prefersReducedMotion={props.prefersReducedMotion}
+            random={random}
+          />
+        ) : (
+          <WebglMissing />
+        )}
+      </MatTexturesProvider>
     </ThemeProvider>
   );
 }

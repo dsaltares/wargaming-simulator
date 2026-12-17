@@ -17,6 +17,8 @@ import type { Selection } from "#/logic/selection.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore } from "#/renderer/dice-store.ts";
 import { createDragStore } from "#/renderer/drag-store.ts";
+import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
+import { createMatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -25,6 +27,7 @@ import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { installTestBridge, type TestBridge } from "#/shell/test-bridge.ts";
+import { loadFakeTexture } from "./mat-texture-helpers.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, frames, mountedCamera, pixelOf, type ScreenPoint } from "./view-helpers.ts";
 
@@ -232,14 +235,16 @@ describe("the selection box", () => {
     removeBridge = installTestBridge({ store, camera, selection, measure, drag, dice });
     await render(
       <div style={{ width: 1280, height: 720 }}>
-        <TableView
-          store={store}
-          camera={camera}
-          selection={selection}
-          measure={measure}
-          drag={drag}
-          units={createUnitsStore()}
-        />
+        <MatTexturesProvider matTextures={createMatTextures(loadFakeTexture)}>
+          <TableView
+            store={store}
+            camera={camera}
+            selection={selection}
+            measure={measure}
+            drag={drag}
+            units={createUnitsStore()}
+          />
+        </MatTexturesProvider>
       </div>,
     );
     await mounted(game);
