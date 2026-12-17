@@ -41,14 +41,15 @@ const NO_EDGES: readonly FrameEdge[] = [];
 /** R3F's own pointer events stay off: input comes from DOM events on the canvas (design §3). */
 const noEvents = () => ({ enabled: false, priority: 0, compute: () => undefined });
 
-/** Publishes the scene and camera through `getScene()` while they are mounted. */
+/** Publishes the scene, camera and renderer through `getScene()` while they are mounted. */
 function SceneAccess() {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
+  const renderer = useThree((state) => state.gl);
   useEffect(() => {
-    setScene({ scene, camera });
+    setScene({ scene, camera, renderer });
     return () => setScene(null);
-  }, [scene, camera]);
+  }, [scene, camera, renderer]);
   return null;
 }
 

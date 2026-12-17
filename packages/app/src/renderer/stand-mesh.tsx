@@ -108,15 +108,7 @@ function Outline({ id, base, pose, visible, style }: OutlineProps) {
         raycast={NO_RAYCAST}
         renderOrder={style.renderOrder}
       >
-        {/* Just above the table: the offset keeps it drawn over the table at any distance. */}
-        <meshBasicMaterial
-          color={style.colour}
-          depthTest={false}
-          depthWrite={false}
-          polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
-        />
+        <meshBasicMaterial color={style.colour} depthTest={false} depthWrite={false} />
       </mesh>
     </group>
   );

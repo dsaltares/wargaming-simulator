@@ -1,6 +1,8 @@
-import type { Camera, Scene } from "three";
+import type { Camera, Scene, WebGLRenderer } from "three";
 
-let current: { scene: Scene; camera: Camera } | null = null;
+type View = { scene: Scene; camera: Camera; renderer: WebGLRenderer };
+
+let current: View | null = null;
 
 /**
  * The mounted 3D scene, or null when no view is mounted. The one way tests and the test bridge
@@ -15,7 +17,12 @@ export function getViewCamera(): Camera | null {
   return current?.camera ?? null;
 }
 
-/** Called by the view when its scene mounts (scene and camera) and unmounts (null). */
-export function setScene(view: { scene: Scene; camera: Camera } | null): void {
+/** The mounted view's renderer, or null when no view is mounted. */
+export function getViewRenderer(): WebGLRenderer | null {
+  return current?.renderer ?? null;
+}
+
+/** Called by the view when its scene mounts (scene, camera, renderer) and unmounts (null). */
+export function setScene(view: View | null): void {
   current = view;
 }

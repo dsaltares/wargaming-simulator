@@ -6,7 +6,7 @@ import { Box3, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "t
 import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
-import { getScene } from "#/renderer/scene-access.ts";
+import { getScene, getViewRenderer } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { recordingLoader } from "./mat-texture-helpers.ts";
@@ -122,6 +122,7 @@ describe("terrain on the table", () => {
     const drawn = drawnExtent(hillMesh(await sceneObject(`terrain:${HILL_ID}`)));
 
     expect(deviation(drawn.x, [761.5, 914.5])).toBeLessThanOrEqual(0.5);
+    expect(getViewRenderer()?.localClippingEnabled).toBe(true);
   });
 
   it("[ground.stands#slope] a stand on the slope sits at 20 and leans 33.7° north; one on top is upright at 40", async () => {
