@@ -161,7 +161,9 @@ type InstancesProps = {
 function Instances({ item, geometry, templates, matrices, planes }: InstancesProps) {
   const materials = useClipped(templates, planes);
   const mesh = useMemo(() => {
-    const instanced = new InstancedMesh(geometry, materials, matrices.length);
+    // With an array, three.js draws only the geometry's groups, and built shapes have none.
+    const material = materials.length === 1 ? materials[0] : materials;
+    const instanced = new InstancedMesh(geometry, material, matrices.length);
     instanced.name = `${SCATTER_PREFIX}${item}`;
     matrices.forEach((matrix, i) => {
       instanced.setMatrixAt(i, matrix);

@@ -8,6 +8,7 @@ import {
   BoxGeometry,
   Group,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -123,6 +124,11 @@ function liftError(mesh: Mesh, hills: readonly TerrainPiece[], lift: number): nu
   return worst;
 }
 
+/** How many clipping planes each of the mesh's materials has. */
+function clippingPlaneCounts(mesh: { material: Material | Material[] }): number[] {
+  return [mesh.material].flat().map((material) => material.clippingPlanes?.length ?? 0);
+}
+
 describe("terrain draped over the ground", () => {
   beforeEach(async () => {
     await resetTheme();
@@ -185,7 +191,7 @@ describe("terrain draped over the ground", () => {
         expect(liftError(water, [HILL], 0.525 + 0.05 * index), flat.kind).toBeLessThan(0.01);
       }
       for (const structure of structures) {
-        expect((structure.material as MeshStandardMaterial[])[0]?.clippingPlanes).toHaveLength(4);
+        expect(clippingPlaneCounts(structure), flat.kind).toEqual([4]);
       }
     }
   });

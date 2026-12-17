@@ -3,6 +3,7 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { THUMBNAIL_SIZE } from "#/logic/terrain-thumbnail.ts";
 import type { Units } from "#/logic/units.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
@@ -11,6 +12,7 @@ import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { mountedCamera } from "./view-helpers.ts";
 
+const FANTASY = ["wizard-tower", "standing-stones", "ruined-temple", "mushroom-grove", "crystals"];
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 
 function unitsStore(units: Units) {
@@ -115,7 +117,7 @@ describe("the Add terrain gallery", () => {
     expect(bridge().getTerrainSelection()).toEqual([hill?.id]);
   });
 
-  it("[gallery.open] Add terrain turns terrain mode on and shows the themes and their tiles in catalogue order", async () => {
+  it("[gallery.open#tabs] Add terrain turns terrain mode on, and the Fantasy tab shows its tiles with names, categories and thumbnails", async () => {
     await show();
     expect(bridge().getTerrainMode()).toBe(false);
 
@@ -139,6 +141,12 @@ describe("the Add terrain gallery", () => {
       "Giant mushroomsWood",
       "Crystal outcropImpassable",
     ]);
+    const thumbnails = tiles.map((element) => element.querySelector("img"));
+    for (const [i, image] of thumbnails.entries()) {
+      expect(image?.getAttribute("src")).toBe(`/terrain/thumbs/${FANTASY[i]}.png`);
+      await expect.poll(() => image?.complete && image.naturalWidth).toBe(THUMBNAIL_SIZE);
+      expect(image?.naturalHeight).toBe(THUMBNAIL_SIZE);
+    }
   });
 
   it("[gallery.open] Cancel and Escape close the gallery and add nothing", async () => {
