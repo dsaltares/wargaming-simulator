@@ -3,6 +3,7 @@ import {
   type AreaFormFields,
   canConfirm,
   changed,
+  editedSize,
   readTerrainForm,
   terrainFormDefaults,
   terrainFormFields,
@@ -134,5 +135,28 @@ describe("terrain form changes", () => {
     expect(changed(HILL, { ...HILL, outline: "blob-1" })).toBe(true);
     expect(changed({ type: "path", width: 102 }, { type: "path", width: 102 })).toBe(false);
     expect(changed({ type: "path", width: 102 }, { type: "path", width: 152 })).toBe(true);
+  });
+
+  it("[terrain-edit.dialog] a field left as shown keeps the piece's exact mm", () => {
+    const before = { ...HILL, width: 100 };
+    const shown = terrainFormFields(before, "in");
+    const fields = { ...shown, height: "3" } as AreaFormFields;
+    const after = readTerrainForm(fields, "in").size ?? before;
+    expect(after.type === "area" && after.width).toBe(99);
+    expect(editedSize(before, shown, shown, readTerrainForm(shown, "in").size ?? before)).toEqual(
+      before,
+    );
+    expect(editedSize(before, shown, fields, after)).toEqual({ ...before, height: 76 });
+  });
+
+  it("[terrain-edit.dialog] a path's Width left as shown keeps its width, a new one replaces it", () => {
+    const before = { type: "path", width: 100 } as const;
+    const shown = terrainFormFields(before, "in");
+    const typed = { type: "path", width: "4" } as const;
+    expect(editedSize(before, shown, shown, { type: "path", width: 99 })).toEqual(before);
+    expect(editedSize(before, shown, typed, { type: "path", width: 102 })).toEqual({
+      type: "path",
+      width: 102,
+    });
   });
 });

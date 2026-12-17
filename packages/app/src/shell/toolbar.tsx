@@ -9,6 +9,7 @@ import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import type { NewTerrain } from "./add-terrain.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
+import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
 import { GameMenu, type GameMenuProps } from "./game-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
@@ -47,7 +48,7 @@ type ToolbarProps = {
   tool: Tool | null;
   /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
   onToggleTool: (tool: Tool) => void;
-  /** The "Terrain" and "Add terrain" buttons: terrain mode and what adds a piece. */
+  /** The "Terrain", "Add terrain" and "Edit terrain" buttons: terrain mode, what adds a piece and what resizes one. */
   terrainMode: TerrainControls;
   /** Whether the dice panel is open. */
   diceOpen: boolean;
@@ -71,7 +72,11 @@ export type TerrainControls = {
   onAdd: (piece: NewTerrain) => void;
   /** Starts drawing a path of the kind and width, in mm, the gallery describes. */
   onDraw: (kind: TerrainKind, width: number) => void;
+  /** The one selected area or path, and what resizes it. */
+  edit: EditTerrainControls;
 };
+
+export type EditTerrainControls = Omit<EditTerrainDialogProps, "units">;
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "ruler", label: "Ruler" },
@@ -80,7 +85,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 // req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
-// req: terrain-mode.toggle, gallery.open
+// req: terrain-mode.toggle, gallery.open, terrain-edit.dialog
 /** The fixed 48 px bar across the top: the game, table and select menus, stand, measure and dice tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
@@ -153,6 +158,7 @@ export function Toolbar(props: ToolbarProps) {
         onAdd={terrainMode.onAdd}
         onDraw={terrainMode.onDraw}
       />
+      <EditTerrainDialog {...terrainMode.edit} units={currentUnits} />
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice
       </Button>

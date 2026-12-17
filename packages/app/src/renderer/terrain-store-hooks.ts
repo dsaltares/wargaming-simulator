@@ -28,3 +28,13 @@ export function useHasPieceSelection(terrain: TerrainStore): boolean {
   }, [terrain]);
   return useSyncExternalStore(terrain.subscribe, select);
 }
+
+// req: terrain-edit.dialog
+/** The one selected piece's ID in terrain mode, or null with none or several selected. */
+export function useOnlySelectedPiece(terrain: TerrainStore): EntityId | null {
+  const select = useCallback(() => {
+    const { mode, selection } = terrain.getTerrain();
+    return mode && selection.length === 1 ? (selection[0] ?? null) : null;
+  }, [terrain]);
+  return useSyncExternalStore(terrain.subscribe, select);
+}
