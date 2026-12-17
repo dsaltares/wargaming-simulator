@@ -7,6 +7,11 @@ import * as standRotate from "./commands/stand-rotate.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
 import * as tableSetMat from "./commands/table-set-mat.ts";
+import * as terrainAdd from "./commands/terrain-add.ts";
+import * as terrainMove from "./commands/terrain-move.ts";
+import * as terrainRemove from "./commands/terrain-remove.ts";
+import * as terrainResize from "./commands/terrain-resize.ts";
+import * as terrainRotate from "./commands/terrain-rotate.ts";
 import * as unitAdd from "./commands/unit-add.ts";
 import * as unitFormation from "./commands/unit-formation.ts";
 import * as unitGroup from "./commands/unit-group.ts";
@@ -57,5 +62,15 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return diceReroll.apply(state, command.args);
     case "table.set-mat":
       return tableSetMat.apply(state, command.args);
+    case "terrain.add":
+      return terrainAdd.apply(state, command.args);
+    case "terrain.move":
+      return terrainMove.apply(state, command.args);
+    case "terrain.rotate":
+      return terrainRotate.apply(state, command.args);
+    case "terrain.resize":
+      return terrainResize.apply(state, command.args);
+    case "terrain.remove":
+      return terrainRemove.apply(state, command.args);
   }
 }

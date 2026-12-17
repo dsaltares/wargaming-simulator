@@ -23,7 +23,11 @@ export type CommandErrorCode =
   | "no-roll"
   | "no-target"
   | "nothing-to-reroll"
-  | "reroll-mismatch";
+  | "reroll-mismatch"
+  | "terrain-not-found"
+  | "invalid-terrain-list"
+  | "not-resizable"
+  | "invalid-size";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands
