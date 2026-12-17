@@ -260,7 +260,7 @@ characters (L the length of " k") and trimmed. The new units are all selected.
 
 ### Requirement: [unit.label] Hovering a stand shows its unit's name
 While the pointer is over a stand and no drag or turn is in progress, a label SHALL show the
-name of the stand's unit, centred over the unit's centre (`state.unit-centre`) on screen. A
+name of the stand's unit, with its tokens and wounds (`token.label`), centred over the unit's centre (`state.unit-centre`) on screen. A
 skirmish unit out of coherency (`state.coherency`) reads "<name> — out of coherency". The label
 is hidden otherwise.
 

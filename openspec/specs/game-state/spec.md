@@ -21,7 +21,7 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 ### Requirement: [state.model] The game state has a fixed shape
 The game state SHALL have exactly five fields, in this order: `table`, `{ width, depth, mat }`,
 sizes above 0 and `mat` a mat ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, a list
-of `{ id, base, position: { x, y }, facing }`, with `base` as `state.bases` says and `facing` in
+of `{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), with `base` as `state.bases` says and `facing` in
 tenths of a degree, 0–3599; `units` (`state.unit-shape`); and `rolls` (`dice.state`). Decoding
 text that breaks a rule fails with `invalid-shape` at the path of the offending field.
 
@@ -87,8 +87,8 @@ A command SHALL be an object with exactly two fields: `type`, a string `<entity>
 `args`, an object whose exact shape is fixed by `type`. The stand commands are exactly
 `stand.move` `{ standId, to: { x, y } }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{
 standIds, by: { x, y } }` and `stands.remove` `{ standIds }`. The rest are the unit
-(`state.unit-commands`), dice (`dice.commands`), mat (`state.set-mat`) and terrain (`terrain`
-spec) commands.
+(`state.unit-commands`), dice (`dice.commands`), mat (`state.set-mat`), terrain (`terrain` spec) and
+token (`token.commands`) commands.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
@@ -632,7 +632,7 @@ point on or inside a footprint, are 0 apart. Distances and points are exact with
 - **THEN** it is 0, and the closest point on `A` is (5, 5)
 
 ### Requirement: [state.unit-shape] A unit has a name, a formation and stands
-A unit SHALL be exactly `{ id, name, formation, standIds }`: `id` is an entity ID; `name` is 1
+A unit SHALL be exactly `{ id, name, formation, standIds, tokens? }` (`token.unit-tokens`): `id` is an entity ID; `name` is 1
 to 40 characters that neither start nor end with whitespace; `formation` is
 `{ type: "close-order", files }`, with `files` from 1 to 100, or
 `{ type: "skirmish", chain, spread }`, each from 1 to 3048 mm, with `spread` at least `chain`;

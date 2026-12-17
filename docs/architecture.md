@@ -11,7 +11,7 @@ what that change adds. Read this file first, then the design.
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
-[wheeling] (WHL).
+[wheeling] (WHL), [tokens] (TOK).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -28,6 +28,7 @@ itself is in [add-software-factory] and
 [table mat]: ../openspec/changes/archive/2026-12-17-table-mat/design.md
 [terrain]: ../openspec/changes/archive/2026-12-17-terrain/design.md
 [wheeling]: ../openspec/changes/archive/2026-12-17-wheeling/design.md
+[tokens]: ../openspec/changes/archive/2026-12-17-tokens/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -78,11 +79,29 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-wheel`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
-  `dice-reroll`, `table-set-mat` and `terrain-add`, `terrain-move`, `terrain-rotate`,
-  `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`).
+  `dice-reroll`, `table-set-mat`, `terrain-add`, `terrain-move`, `terrain-rotate`,
+  `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
+  `unit-set-token`, `stand-set-wounds`, `tokens-clear`.
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2)
+- **Tokens.** (TOK §1–§3)
+  - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
+    `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
+    in catalogue order, checked by a `superRefine`) and `WoundsSchema` (1–99). `UnitSchema`
+    has an optional `tokens` after `standIds` and `StandSchema` an optional `wounds` after
+    `facing`. Both are **absent, never `undefined`**, when empty: the helpers `withToken` and
+    `withWounds` delete the key, so old files and every existing exact JSON are unchanged and
+    in-memory states equal decoded ones. `tokenCount` and `sumTokens` (capped at 99) complete
+    it. Rejected: top-level lists keyed by ID (every removal, refill and regroup would have to
+    prune them), a `{ kind: count }` record (key order breaks canonical encoding) and stored
+    zero counts.
+  - Setting the current value, or clearing a kind no unit has, succeeds with an equal state,
+    like `table.set-mat`. `stand.set-wounds` works on stands of close-order units too.
+  - Every other command copies stands and units with spreads, so the fields ride along through
+    moves, refills, swaps and formation changes. `unit.group` refuses `tokens` in its args and
+    gives the new unit `sumTokens` of the units it absorbs whole; `unit.ungroup` copies the old
+    unit's tokens to every new unit.
 - **Terrain.** (TER §1–§3)
   - `model/terrain-kinds.ts`: `TERRAIN_KINDS`, a `const` record of the 33 kinds keyed by ID,
     each `{ theme, type, category, size }` (four `THEMES`, nine `CATEGORIES`; `size` is the
@@ -205,7 +224,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
-  `turn-keys.ts`,
+  `turn-keys.ts`, `token-catalog.ts`, `token-row.ts`, `token-panel.ts`,
   `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
@@ -213,8 +232,19 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (`wargame-YYYY-MM-DD-HHmm.json` from local fields), `mats.ts` (`MATS`: each mat's name,
   base colour and texture URL, a `Record<Mat, …>`, and `MAT_ORDER`), and the dice and
   terrain modules below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7;
-  MAT §1; TER §4–§7)
-- **Dice in the app.** (DICE §4–§7)
+  MAT §1; TER §4–§7; TOK §4–§8)
+- **Tokens in the app.** (TOK §4–§8)
+  - `logic/token-catalog.ts`: `TOKEN_CATALOG`, a `Record<TokenKind, { name, colour, glyph }>`,
+    where `glyph` is SVG path data in a 24 × 24 view box drawn for this repo. The panel draws it
+    as an inline `<svg>`; discs draw it into a canvas through `Path2D` (`token-disc-art.ts`,
+    cached per kind and count), so there are no loading states. SVG files loaded at runtime
+    were rejected until packs need them.
+  - `logic/token-row.ts`: `tokenRow(unit, stands)`, the 25 mm discs in a row just behind the
+    unit, centred on `unitCentre` and turned to `unitFacing`, unrounded (drawing only).
+  - `logic/token-panel.ts`: `panelUnit` (the one selected unit, or null), `tokenRows` and
+    `woundRows` (counts, enabled states and each button's next count).
+  - `logic/unit-label.ts` adds the tokens and the hovered stand's wounds to the label.
+ (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
     The real source is `shell/random.ts` (`cryptoRandom`, `crypto.getRandomValues`); `App`
@@ -343,7 +373,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   frame), `measure-store.ts`, `units-store.ts` and `dice-store.ts` (the panel's `open` and
   its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
   (`{ mode, selection, drawing }`, pruning pieces that leave the game; read through
-  `terrain-store-hooks.ts`). A measurement keeps its anchors (a point or a stand), not its ends, and is
+  `terrain-store-hooks.ts`), and `tokens-store.ts` (the Tokens panel's `open` and `focus`,
+  the stand whose wound row is hovered, cleared when the panel closes; not saved). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -368,6 +399,18 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (`logic/wheel-feedback.ts`): the same mesh draws its ghosts and a `wheel-arc` line in
   segments of at most 1°, and `move-label.tsx` shows `data-testid="wheel-label"` at `to`, the
   distance being `width × |turn| × π / 1800`. (WHL §5)
+- **Tokens on screen.** (TOK §5–§7)
+  - `token-layer.tsx` draws one group per unit with tokens, subscribing to that unit and its
+    stands, with a `token:<unit ID>:<kind>` disc per token, placed with `groundPose` like a
+    stand. Discs have `raycast` disabled, so they are never picked, and may hang past the
+    table's edge.
+  - Previews: `token-preview.ts`'s `drawTokenRows(scene, game, previewed)` recomputes the rows
+    of the units whose stands are previewed. `createGroupDrawer` (drag) and `drawStands`
+    (turn and wheel) call it after placing the stands; when the preview ends, the layer's
+    subscription puts the discs back.
+  - `stand-mesh.tsx` draws `stand-wounds:<id>`, a 12 mm red pip on the base with its number
+    (`wound-pip-art.ts`), joined to `DRAWN_PARTS` so previews move it, and a
+    `stand-focus:<id>` outline in `FOCUS_COLOUR` while the panel's `focus` names the stand.
 - **The table and its mat.** `table-mesh.tsx` draws one box with six materials: the top face
   (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
@@ -412,7 +455,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `wheel-handle:left`,
   `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
-  `terrain-pick:<id>`. (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7)
+  `terrain-pick:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`.
+  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
@@ -442,7 +486,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     asked in skirmish too in "Add unit" and when the Formation dialog takes a regiment to
     skirmish (REG §6). "Ruler" and
     "Range" are `aria-pressed` buttons after "Delete", then "Terrain" (`aria-pressed`), "Add
-    terrain" and "Edit terrain", then the "Dice" toggle; "Units" sits before "Theme". "Delete"
+    terrain" and "Edit terrain", then the "Dice" and "Tokens" toggles; "Units" sits before "Theme". "Delete"
     deletes the selected pieces in terrain mode. (MEA §6; UAF §7; DICE §5; TER §5)
   - `terrain-gallery-dialog.tsx` ("Add terrain"): a `Dialog` with one `Tabs` tab per theme and
     a thumbnail tile per kind. A model goes straight onto the table at the view's centre; an
@@ -454,6 +498,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     counts, target, "Roll", the latest roll, "Reroll failed", "Reroll successes", "Roll
     again", "Look at dice" and the roll log, newest first. It reads `rolls` from the game
     state, so it follows undo, redo and load. A floating window was rejected. (DICE §5, §7)
+  - `tokens-panel.tsx`: an `<aside aria-label="Tokens">`, 320 px, left of the Dice panel when
+    both are open. With one unit selected it shows a − / + row per token kind and a "Wounds"
+    row per stand (hovering one sets the store's `focus`); each kind also has "Clear from all
+    units" (`tokens.clear`). A popover was rejected: it covers the table and closes on every
+    table click. (TOK §7)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
@@ -470,9 +519,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   preview), `getSelectionBox` (`{ corner, pointer }` in CSS px, or null), `getMeasurement`, `getMoveFeedback`,
   `getHistory` (`{ commands, step, saved }`), `commandCount`, `lastCommandType`,
   `getDicePoses` (each die's pose and opacity), `getDiceControls`, `getTerrainMode`,
-  `getTerrainSelection`, `getPathDraw` and `getGroundHeight(x, y)`. The random source is
+  `getTerrainSelection`, `getPathDraw`, `getGroundHeight(x, y)` and `getTokenDiscs` (each
+  disc's unit, kind, table position and shown count). The random source is
   deliberately not settable through it. (WS §4; SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6;
-  DICE §8; TER §8)
+  DICE §8; TER §8; TOK §9)
 
 ## Server (`packages/server`)
 
