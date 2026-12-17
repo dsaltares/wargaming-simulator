@@ -60,6 +60,20 @@ describe("unit.group", () => {
     expect(GameStateSchema.safeParse(s1).success).toBe(true);
   });
 
+  it("lays a 25 × 50 mm stand flush behind a 25 × 25 mm one, on the half millimetre", () => {
+    const deep: Base = { shape: "rect", width: 25, depth: 50 };
+    const s0 = tableWith(stand(A, SQUARE, 0, 0), stand(B, SQUARE, 100), stand(C, deep, 200));
+
+    const s1 = okState(applyCommand(s0, group([A, B, C], closeOrder(2))));
+
+    expect([at(s1, A), at(s1, B), at(s1, C)]).toEqual([
+      [0, 0, 0],
+      [25, 0, 0],
+      [0, -37.5, 0],
+    ]);
+    expect(GameStateSchema.safeParse(s1).success).toBe(true);
+  });
+
   it("[state.group#skirmish] keeps A and B where they were, in one unit", () => {
     const s0 = tableWith(stand(A, ROUND_25, 0), stand(B, ROUND_25, 60, 10));
 

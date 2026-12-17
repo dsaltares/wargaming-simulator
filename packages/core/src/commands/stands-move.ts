@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { closeOrderUnitHolding } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
-import { PointSchema } from "#/model/geometry.ts";
+import { PositionSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { moveGroup, withGroupMoved } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -10,7 +10,7 @@ import { type CommandResult, commandError } from "./command-result.ts";
 /** Move stands as one group: the IDs of every stand and the requested offset in mm (unclamped). */
 export const StandsMoveSchema = z.strictObject({
   type: z.literal("stands.move"),
-  args: z.strictObject({ standIds: z.array(EntityIdSchema), by: PointSchema }),
+  args: z.strictObject({ standIds: z.array(EntityIdSchema), by: PositionSchema }),
 });
 export type StandsMove = z.infer<typeof StandsMoveSchema>;
 
@@ -31,11 +31,11 @@ export function apply(state: GameState, args: StandsMove["args"]): CommandResult
   }
   // req: state.command-errors
   // A command built in code may carry NaN, Infinity or fractions (state.integers).
-  const by = PointSchema.safeParse(args.by);
+  const by = PositionSchema.safeParse(args.by);
   if (!by.success) {
     return commandError(
       "invalid-position",
-      `Offset must be whole millimetres: ${z.prettifyError(by.error)}`,
+      `Offset must be a multiple of 0.1 mm: ${z.prettifyError(by.error)}`,
     );
   }
   const delta = moveGroup(state, args.standIds, by.data);

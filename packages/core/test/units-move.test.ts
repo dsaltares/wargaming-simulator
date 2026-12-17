@@ -83,8 +83,8 @@ describe("units.move", () => {
     expect(s0).toEqual(copy);
   });
 
-  it("rejects an offset that is not two integers", () => {
-    const result = applyCommand(newGame(), moveUnits([NEW_GAME_UNIT_ID], 10.5));
+  it("rejects an offset that is not two multiples of 0.1 mm", () => {
+    const result = applyCommand(newGame(), moveUnits([NEW_GAME_UNIT_ID], 10.55));
 
     expect(errorCode(result)).toBe("invalid-position");
   });

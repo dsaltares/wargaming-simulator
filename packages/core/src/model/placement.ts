@@ -1,4 +1,4 @@
-import { isOnTable, onTableLimits, roundMm } from "./clamp.ts";
+import { isOnTable, onTableLimits, roundPosition } from "./clamp.ts";
 import {
   closeOrderLayout,
   laidOutInCloseOrder,
@@ -31,7 +31,7 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
   }
   const n = Math.ceil(Math.sqrt(delta.x * delta.x + delta.y * delta.y));
   for (let k = n - 1; k > 0; k--) {
-    const step = { x: roundMm((delta.x * k) / n), y: roundMm((delta.y * k) / n) };
+    const step = { x: roundPosition((delta.x * k) / n), y: roundPosition((delta.y * k) / n) };
     if (isFree(step)) {
       return step;
     }
@@ -42,7 +42,7 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
 // req: drag.straight
 /**
  * `by` projected onto the line of `facing`, shortened along that line so every listed stand
- * stays on the table, rounded to whole mm.
+ * stays on the table, rounded to 0.1 mm.
  */
 export function straightOffset(
   state: GameState,
@@ -58,7 +58,7 @@ export function straightOffset(
   const direction = { x: sinF(facing), y: cosF(facing) };
   const along = intersect(alongLine(range.x, direction.x), alongLine(range.y, direction.y));
   const length = Math.min(Math.max(by.x * direction.x + by.y * direction.y, along.min), along.max);
-  return { x: roundMm(length * direction.x), y: roundMm(length * direction.y) };
+  return { x: roundPosition(length * direction.x), y: roundPosition(length * direction.y) };
 }
 
 /** The lengths along a line whose `component` on an axis keeps that axis within `range`. */
@@ -81,7 +81,7 @@ function intersect(a: Range, b: Range): Range {
 }
 
 function clampTo(value: number, { min, max }: Range): number {
-  return roundMm(Math.min(Math.max(value, min), max));
+  return roundPosition(Math.min(Math.max(value, min), max));
 }
 
 function movedBy(stand: Stand, by: Point): Stand {
@@ -149,15 +149,15 @@ function turnedFacing(facing: number, delta: number): number {
 }
 
 // req: state.turn-point
-/** `point` turned about `centre` by Δ tenths of a degree, clockwise, rounded to whole mm. */
+/** `point` turned about `centre` by Δ tenths of a degree, clockwise, rounded to 0.1 mm. */
 export function turnPoint(point: Point, centre: PlanePoint, delta: number): Point {
   const sin = sinF(turnedFacing(0, delta));
   const cos = cosF(turnedFacing(0, delta));
   const x = point.x - centre.x;
   const y = point.y - centre.y;
   return {
-    x: roundMm(centre.x + x * cos + y * sin),
-    y: roundMm(centre.y - x * sin + y * cos),
+    x: roundPosition(centre.x + x * cos + y * sin),
+    y: roundPosition(centre.y - x * sin + y * cos),
   };
 }
 

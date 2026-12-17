@@ -40,7 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `game-state`: the number rule (`state.integers`, renamed), the state shape, position errors,
+- `game-state`: the number rule (`state.integers`, renamed), position errors,
   contact steps, group and unit moves, and the rounding of slot centres, turned points,
   staggered layouts and re-laid regiments. New scenarios `state.integers#tenths` and
   `state.slot-centre#flush`.

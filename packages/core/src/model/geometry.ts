@@ -4,6 +4,12 @@ import { z } from "zod";
 // Millimetres, origin at the table centre, x east, y north.
 export const Mm = z.number().int(); // whole millimetres (state.integers)
 export const PointSchema = z.strictObject({ x: Mm, y: Mm });
+// req: state.integers
+/** Millimetres on the 0.1 mm grid: numbers v equal to Math.round(v × 10) / 10. */
+export const PositionMm = z
+  .number()
+  .refine((value) => Math.round(value * 10) / 10 === value, "Not a multiple of 0.1 mm");
+export const PositionSchema = z.strictObject({ x: PositionMm, y: PositionMm });
 export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.positive() });
 export type Point = z.infer<typeof PointSchema>;
 export type Size = z.infer<typeof SizeSchema>;

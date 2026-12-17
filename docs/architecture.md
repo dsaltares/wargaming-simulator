@@ -11,7 +11,7 @@ what that change adds. Read this file first, then the design.
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
-[wheeling] (WHL), [tokens] (TOK).
+[wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -29,6 +29,7 @@ itself is in [add-software-factory] and
 [terrain]: ../openspec/changes/archive/2026-12-17-terrain/design.md
 [wheeling]: ../openspec/changes/archive/2026-12-17-wheeling/design.md
 [tokens]: ../openspec/changes/archive/2026-12-17-tokens/design.md
+[tenth-mm positions]: ../openspec/changes/archive/2026-12-17-tenth-mm-positions/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -137,13 +138,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `type`: `close-order` (with `files`) or `skirmish` (with coherency distances). Every stand
     belongs to exactly one unit; cross-field rules (unique IDs, membership, close-order layout)
     are in the `GameStateSchema` `superRefine`.
-  - Stands keep their own integer `position` and `facing`, even in close order, so footprints,
+  - Stands keep their own `position` (on the 0.1 mm grid) and `facing`, even in close order, so footprints,
     overlap, distance, measuring and rendering work on stands unchanged.
   - `model/formation.ts` holds the one close-order layout used by the decoder, every command
     and the app's previews. `slotSize` picks the most common base; `slotSpan` gives a base's
     block of slots (or `undefined`: it doesn't fit, error `base-misfit`); `packBlocks` places
     blocks first fit in unit order, front rank first; `closeOrderLayout` turns them into
-    centres from the first stand, rounded with `roundMm`. Positions stay derived from
+    centres from the first stand, rounded with `roundPosition`. Positions stay derived from
     `standIds`, `files` and the first stand: no slots are stored. `relayFromSlot0` re-lays a
     reordered unit from the old slot 0 and is shared by `refill` (casualties refilled from the
     rear by one-slot stands), `unit.swap` and `unit.group`. Also `unitCentre` (bounding box
@@ -176,7 +177,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   error `not-a-game | unsupported-version | damaged` (with `step`). The file name, which needs
   a date, comes from the app. (UR §3)
 - **Determinism, so peers in any browser compute identical states.** Integers only (mm, tenths
-  of a degree). `roundMm` is `Math.round` with `-0` turned into 0. Canonical encoding comes from
+  of a degree), except stand positions and the stand move commands' `to` and `by`, which are
+  multiples of 0.1 mm (`PositionSchema`, `geometry.ts`). Terrain positions stay whole mm
+  (`PointSchema`). `roundMm` is `Math.round` with `-0` turned into 0, for lengths and pointer
+  input; `roundPosition` is `Math.round(v × 10) / 10` with `-0` turned into 0, for every
+  computed stand position. Both give the same double in every engine. (TMP §1) Canonical encoding comes from
   Zod key order. `core/src/**` bans `Date`, `crypto`, `Math.random` and non-IEEE-exact `Math`
   functions (`core-determinism.grit`). (WS §2b)
 - **Trigonometry.** `model/trig.ts` (`sinF`, `cosF`) is a 3,600-entry table of `Math.sin` and
@@ -191,7 +196,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `model/overlap.ts`: GJK boolean test on footprints shrunk by 0.05 mm, with a
     bounding-circle broad phase. `blocks(a, b, state)` says whether two stands' overlap counts:
     pairs in the same close-order unit never do, because slot rounding lets them cross by
-    under 1 mm. (UAF §2)
+    under 0.1 mm. (UAF §2; TMP §1)
   - `model/distance.ts`: GJK distance with closest points (`{ distance, onA, onB }`):
     `footprintDistance`, `pointDistance`, and the stand wrappers `standDistance` and
     `standToPoint`. Distance 0 when touching or overlapping. Only `+ − × ÷` and `Math.sqrt`,

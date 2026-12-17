@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
-import { PointSchema } from "#/model/geometry.ts";
+import { PositionSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { moveGroup, withGroupMoved } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -9,7 +9,7 @@ import { type CommandResult, commandError } from "./command-result.ts";
 /** Move units as one group: the IDs of every unit and the requested offset in mm (unclamped). */
 export const UnitsMoveSchema = z.strictObject({
   type: z.literal("units.move"),
-  args: z.strictObject({ unitIds: z.array(EntityIdSchema), by: PointSchema }),
+  args: z.strictObject({ unitIds: z.array(EntityIdSchema), by: PositionSchema }),
 });
 export type UnitsMove = z.infer<typeof UnitsMoveSchema>;
 
@@ -26,11 +26,11 @@ export function apply(state: GameState, args: UnitsMove["args"]): CommandResult 
     return commandError("unit-not-found", `No unit with ID ${missing}`);
   }
   // A command built in code may carry NaN, Infinity or fractions (state.integers).
-  const by = PointSchema.safeParse(args.by);
+  const by = PositionSchema.safeParse(args.by);
   if (!by.success) {
     return commandError(
       "invalid-position",
-      `Offset must be whole millimetres: ${z.prettifyError(by.error)}`,
+      `Offset must be a multiple of 0.1 mm: ${z.prettifyError(by.error)}`,
     );
   }
   const members = units.flatMap(({ standIds }) => standIds);

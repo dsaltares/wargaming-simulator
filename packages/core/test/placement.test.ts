@@ -177,7 +177,7 @@ describe("stands.move", () => {
       moveAll([A, C], 10),
       moveAll([], 10),
       moveAll([A, A], 10),
-      moveAll([A], 10.5),
+      moveAll([A], 10.55),
     ];
 
     const results = commands.map((command) => applyCommand(s0, command));
@@ -217,7 +217,7 @@ describe("moveGroup", () => {
   it("steps a diagonal move back along its line", () => {
     const s0 = table(stand(A, SQUARE, 0), stand(B, ROUND, 100, 100));
 
-    expect(moveGroup(s0, [A], { x: 100, y: 100 })).toEqual({ x: 78, y: 78 });
+    expect(moveGroup(s0, [A], { x: 100, y: 100 })).toEqual({ x: 78.2, y: 78.2 });
   });
 });
 

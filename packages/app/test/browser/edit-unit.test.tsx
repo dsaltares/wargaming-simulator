@@ -156,13 +156,13 @@ describe("the Edit unit menu", () => {
     expect(units[0]?.formation).toEqual({ type: "skirmish", chain: 25, spread: 229 });
     expect(stands.map(({ position, facing }) => ({ ...position, facing }))).toEqual(
       [
-        [-12, -7],
-        [25, -7],
-        [62, -7],
-        [-30, -39],
-        [7, -39],
-        [44, -39],
-        [81, -39],
+        [-12, -6.7],
+        [25, -6.7],
+        [62, -6.7],
+        [-30.5, -38.7],
+        [6.5, -38.7],
+        [43.5, -38.7],
+        [80.5, -38.7],
       ].map(([x, y]) => ({ x, y, facing: 0 })),
     );
   });

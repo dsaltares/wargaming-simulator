@@ -2,7 +2,7 @@ import { z } from "zod";
 import { clampStandPosition } from "#/model/clamp.ts";
 import { closeOrderUnitHolding } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
-import { PointSchema } from "#/model/geometry.ts";
+import { PositionSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { moveGroup, withGroupMoved } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -11,7 +11,7 @@ import { type CommandResult, commandError } from "./command-result.ts";
 /** Move a stand: its ID and the requested centre position in mm (the player's intent, unclamped). */
 export const StandMoveSchema = z.strictObject({
   type: z.literal("stand.move"),
-  args: z.strictObject({ standId: EntityIdSchema, to: PointSchema }),
+  args: z.strictObject({ standId: EntityIdSchema, to: PositionSchema }),
 });
 export type StandMove = z.infer<typeof StandMoveSchema>;
 
@@ -20,11 +20,11 @@ export type StandMove = z.infer<typeof StandMoveSchema>;
 export function apply(state: GameState, args: StandMove["args"]): CommandResult {
   // req: state.command-errors
   // A command built in code may carry NaN, Infinity or fractions (state.integers).
-  const to = PointSchema.safeParse(args.to);
+  const to = PositionSchema.safeParse(args.to);
   if (!to.success) {
     return commandError(
       "invalid-position",
-      `Position must be whole millimetres: ${z.prettifyError(to.error)}`,
+      `Position must be a multiple of 0.1 mm: ${z.prettifyError(to.error)}`,
     );
   }
   const stand = state.stands.find(({ id }) => id === args.standId);

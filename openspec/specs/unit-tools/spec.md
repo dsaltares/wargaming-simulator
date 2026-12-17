@@ -103,17 +103,16 @@ back.
 ### Requirement: [unit.add-place] A new unit goes at the centre of the view
 Adding a unit SHALL apply one `unit.add` with new IDs for the unit and each stand, all
 facing 0, laid out in close order with the chosen files, or as `unit.skirmish-layout` says. The
-layout's centre (`state.unit-centre`) goes on the camera's focus: slot 0 is at the focus minus
-the offset from slot 0 to that centre, rounded per axis with `Math.round`. A layout that would
-be off the table or on a stand moves as `state.placement` says. The new unit becomes the only
-selected unit.
+layout's centre (`state.unit-centre`) goes on the camera's focus rounded to whole mm, and each
+stand's centre is rounded to 0.1 mm (`state.integers`). A layout that would be off the table or
+on a stand moves as `state.placement` says. The new unit becomes the only selected unit.
 
 #### Scenario: [unit.add-place#focus] A regiment at the focus
 - **GIVEN** a game with no stands and the camera's focus at (300, 200)
 - **WHEN** a unit of 6 "Square 25 mm" stands in close order with 3 files is added
 - **THEN** exactly one `unit.add` command is applied, adding a close-order unit with 3 files
-  whose stands are at (275, 213), (300, 213), (325, 213), (275, 188), (300, 188) and
-  (325, 188), all facing 0, each with a new 21-character ID
+  whose stands are at (275, 212.5), (300, 212.5), (325, 212.5), (275, 187.5), (300, 187.5) and
+  (325, 187.5), all facing 0, each with a new 21-character ID
 - **AND** the new unit is the only selected unit
 
 #### Scenario: [unit.add-place#single] A single stand at a rounded focus
@@ -137,13 +136,14 @@ focus as `state.stagger-place` says, then placed as `unit.add-place` says.
   Files 3 is added
 - **THEN** the unit's formation is `{ type: "skirmish", chain: 25, spread: 229 }`
 - **AND** its stands are in rows 32 mm apart, 37 mm apart in a row (25 mm plus a 12 mm gap):
-  three at y = 32, at x = -37, 0 and 37; four at y = 0, at x = -55, -18, 19 and 56 (the
-  halves rounded up); and three at y = -32, at x = -37, 0 and 37
+  three at y = 32, at x = -37, 0 and 37; four at y = 0, at x = -55.5, -18.5, 18.5 and 55.5;
+  and three at y = -32, at x = -37, 0 and 37
 
 #### Scenario: [unit.skirmish-layout#files] Two files
 - **GIVEN** a game with no stands and the camera's focus at (0, 0)
 - **WHEN** a unit of 5 "Round 25 mm" stands in skirmish with Chain 1 in and Files 2 is added
-- **THEN** its stands are at (-18, 19), (19, 19), (-37, -13), (0, -13) and (37, -13)
+- **THEN** its stands are at (-18.5, 19.2), (18.5, 19.2), (-37, -12.8), (0, -12.8) and
+  (37, -12.8)
 
 ### Requirement: [unit.no-room] No room for a unit
 When a unit cannot be placed (`state.placement` finds no free offset), adding, grouping or

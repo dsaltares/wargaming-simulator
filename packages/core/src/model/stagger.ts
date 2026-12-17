@@ -1,5 +1,5 @@
 import type { Base } from "./base.ts";
-import { roundMm } from "./clamp.ts";
+import { roundPosition } from "./clamp.ts";
 import { footprintOf } from "./formation.ts";
 import type { PlanePoint, Point } from "./geometry.ts";
 import { cosF, sinF } from "./trig.ts";
@@ -9,7 +9,7 @@ import { add, scale, sub } from "./vector.ts";
 // req: state.stagger-place
 /**
  * The members' centres, in order, staggered in rows of `files` and `files + 1` in turn, front to
- * back, centred on `centre` and turned to `facing`; rounded to whole mm.
+ * back, centred on `centre` and turned to `facing`; rounded to 0.1 mm.
  */
 export function staggeredLayout(
   members: readonly { base: Base }[],
@@ -37,8 +37,8 @@ export function staggeredLayout(
   return centres.map((point) => {
     const { x, y } = sub(point, mean);
     return {
-      x: roundMm(centre.x + x * cos + y * sin),
-      y: roundMm(centre.y - x * sin + y * cos),
+      x: roundPosition(centre.x + x * cos + y * sin),
+      y: roundPosition(centre.y - x * sin + y * cos),
     };
   });
 }

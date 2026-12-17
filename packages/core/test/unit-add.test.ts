@@ -104,7 +104,7 @@ describe("unit.add", () => {
 
   it.each<[string, Partial<Stand>, string]>([
     ["a zero width", { base: { shape: "rect", width: 0, depth: 25 } }, "invalid-base"],
-    ["a fractional x", { position: { x: 300.5, y: 0 } }, "invalid-position"],
+    ["an x finer than 0.1 mm", { position: { x: 300.55, y: 0 } }, "invalid-position"],
     ["a NaN y", { position: { x: 300, y: Number.NaN } }, "invalid-position"],
     ["facing 3600", { facing: 3600 }, "invalid-facing"],
     ["a centre past the east edge", { position: { x: 905, y: 0 } }, "off-table"],
@@ -120,12 +120,11 @@ describe("unit.add", () => {
     expect(rejectedCode(newGame(), command)).toBe("stand-overlap");
   });
 
-  it("does not judge stands of a new close-order unit against each other", () => {
-    // Slot 1 of a block turned 45°, rounded to (314, -14), crosses slot 0 by about 0.2 mm.
-    const stands = [stand(S1, SMALL, 300, 0, 450), stand(S2, SMALL, 314, -14, 450)];
+  it("adds a block turned 45° with its slots on the 0.1 mm grid", () => {
+    const stands = [stand(S1, SMALL, 300, 0, 450), stand(S2, SMALL, 314.1, -14.1, 450)];
     const command = add(unitOf(SPEARMEN, [S1, S2], TWO_FILES), stands);
 
-    expect(standsOverlap(stands[0] as Stand, stands[1] as Stand)).toBe(true);
+    expect(standsOverlap(stands[0] as Stand, stands[1] as Stand)).toBe(false);
     expect(okState(applyCommand(newGame(), command)).stands).toHaveLength(3);
   });
 

@@ -90,13 +90,13 @@ describe("unit.formation", () => {
 
     expect(s1.stands.map(({ id }) => id)).toEqual(REGIMENT_STAND_IDS);
     expect(positions(s1)).toEqual([
-      [-12, -7],
-      [25, -7],
-      [62, -7],
-      [-30, -39],
-      [7, -39],
-      [44, -39],
-      [81, -39],
+      [-12, -6.7],
+      [25, -6.7],
+      [62, -6.7],
+      [-30.5, -38.7],
+      [6.5, -38.7],
+      [43.5, -38.7],
+      [80.5, -38.7],
     ]);
     expect(s1.stands.every(({ facing }) => facing === 0)).toBe(true);
     expect(s1.units[0]?.formation).toEqual(SKIRMISH);
@@ -119,8 +119,8 @@ describe("unit.formation", () => {
     const s1 = okState(applyCommand(s0, setFormation(SKINKS, SKIRMISH, 2)));
 
     expect(s1.stands.map(({ position, facing }) => [position.x, position.y, facing])).toEqual([
-      [0, 39, 900],
-      [0, 2, 900],
+      [0, 38.5, 900],
+      [0, 1.5, 900],
     ]);
   });
 

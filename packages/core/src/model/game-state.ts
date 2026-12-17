@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
-import { PointSchema, SizeSchema } from "./geometry.ts";
+import { PositionSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
@@ -13,7 +13,7 @@ import { type Unit, UnitSchema } from "./unit.ts";
 export const StandSchema = z.strictObject({
   id: EntityIdSchema,
   base: BaseSchema,
-  position: PointSchema, // centre of the base
+  position: PositionSchema, // centre of the base
   facing: FacingSchema,
   wounds: WoundsSchema.optional(), // req: token.wounds
 });
