@@ -6,6 +6,7 @@ import type { RangeRing, RulerEnds } from "#/logic/measure.ts";
 import { MEASURE_COLOUR } from "./colours.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import { useRange, useRuler } from "./measure-store-hooks.ts";
+import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { toThree } from "./three-mapping.ts";
 
@@ -25,21 +26,21 @@ const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0];
 /** Measurements never take pointer hits: they belong to the stands and the table. */
 const NO_RAYCAST = () => undefined;
 
+// req: terrain.render
+/** Drawn over the table and any hill: overlays skip the depth test. */
 function MeasureMaterial({ colour }: { colour: string }) {
-  // Just above the table: the offset keeps it drawn over the table at any distance.
-  return (
-    <meshBasicMaterial
-      color={colour}
-      polygonOffset
-      polygonOffsetFactor={-2}
-      polygonOffsetUnits={-2}
-    />
-  );
+  return <meshBasicMaterial color={colour} depthTest={false} depthWrite={false} />;
 }
 
 function Dot({ at, colour }: { at: PlanePoint; colour: string }) {
   return (
-    <mesh geometry={DOT} position={toThree(at, RULER_HEIGHT)} rotation={FLAT} raycast={NO_RAYCAST}>
+    <mesh
+      geometry={DOT}
+      position={toThree(at, RULER_HEIGHT)}
+      rotation={FLAT}
+      raycast={NO_RAYCAST}
+      renderOrder={OVERLAY_RENDER_ORDER}
+    >
       <MeasureMaterial colour={colour} />
     </mesh>
   );
@@ -56,7 +57,11 @@ export function TableStrip({ from, to, colour }: TableStripProps) {
   // Turning about Three's up axis by the table angle takes Three's +x to that table direction.
   const angle = Math.atan2(dy, dx);
   return (
-    <group position={toThree(middle, RULER_HEIGHT)} rotation={[0, angle, 0]}>
+    <group
+      position={toThree(middle, RULER_HEIGHT)}
+      rotation={[0, angle, 0]}
+      renderOrder={OVERLAY_RENDER_ORDER}
+    >
       <mesh
         geometry={UNIT_SQUARE}
         rotation={FLAT}
@@ -73,7 +78,7 @@ export function TableStrip({ from, to, colour }: TableStripProps) {
 /** A flat strip from end to end with a dot on each end. */
 function Ruler({ ends: { from, to }, colour }: { ends: RulerEnds; colour: string }) {
   return (
-    <group name={MEASURE_RULER_NAME}>
+    <group name={MEASURE_RULER_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
       <TableStrip from={from} to={to} colour={colour} />
       <Dot at={from} colour={colour} />
       <Dot at={to} colour={colour} />
@@ -90,8 +95,13 @@ function Ring({ ring: { points }, colour }: { ring: RangeRing; colour: string })
   }, [points]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <lineLoop name={MEASURE_RING_NAME} geometry={geometry} raycast={NO_RAYCAST}>
-      <lineBasicMaterial color={colour} />
+    <lineLoop
+      name={MEASURE_RING_NAME}
+      geometry={geometry}
+      raycast={NO_RAYCAST}
+      renderOrder={OVERLAY_RENDER_ORDER}
+    >
+      <lineBasicMaterial color={colour} depthTest={false} />
     </lineLoop>
   );
 }

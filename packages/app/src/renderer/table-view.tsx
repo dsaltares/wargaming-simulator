@@ -30,6 +30,7 @@ import type { SelectionStore } from "./selection-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
+import { TerrainLayer } from "./terrain/terrain-layer.tsx";
 import { attachTerrainKeys } from "./terrain-keys-edge.ts";
 import type { TerrainStore } from "./terrain-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
@@ -40,14 +41,15 @@ const NO_EDGES: readonly FrameEdge[] = [];
 /** R3F's own pointer events stay off: input comes from DOM events on the canvas (design §3). */
 const noEvents = () => ({ enabled: false, priority: 0, compute: () => undefined });
 
-/** Publishes the scene and camera through `getScene()` while they are mounted. */
+/** Publishes the scene, camera and renderer through `getScene()` while they are mounted. */
 function SceneAccess() {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
+  const renderer = useThree((state) => state.gl);
   useEffect(() => {
-    setScene({ scene, camera });
+    setScene({ scene, camera, renderer });
     return () => setScene(null);
-  }, [scene, camera]);
+  }, [scene, camera, renderer]);
   return null;
 }
 
@@ -286,6 +288,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
+// req: terrain.render
 function GameScene(props: SceneProps) {
   const { store, selection, measure, drag, hover } = props;
   const table = useTable(store);
@@ -302,6 +305,7 @@ function GameScene(props: SceneProps) {
       <ambientLight intensity={1.5} />
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
+      <TerrainLayer store={store} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       {standIds.map((id) => (

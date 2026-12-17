@@ -1,12 +1,14 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { memo, useMemo, useSyncExternalStore } from "react";
 import { type Ghost, moveFeedback } from "#/logic/move-feedback.ts";
 import { MEASURE_COLOUR, STAND_COLOUR } from "./colours.ts";
 import type { DragStore } from "./drag-store.ts";
+import { groundPose } from "./ground-pose.ts";
 import { TableStrip } from "./measure-mesh.tsx";
+import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 import { type BaseLook, BaseShape } from "./stand-base.tsx";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
-import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 // req: drag.ghost
 export const GHOST_PREFIX = "stand-ghost:";
@@ -20,6 +22,7 @@ function ghostMaterial() {
       color={STAND_COLOUR}
       transparent
       opacity={GHOST_OPACITY}
+      depthTest={false}
       depthWrite={false}
     />
   );
@@ -27,17 +30,32 @@ function ghostMaterial() {
 
 // req: drag.ghost
 // The picker only looks at `stand:` objects; no hits keeps the ghost out of any other raycast.
-const GHOST_LOOK: BaseLook = { material: ghostMaterial, frontName: "", raycast: () => undefined };
+const GHOST_LOOK: BaseLook = {
+  material: ghostMaterial,
+  frontName: "",
+  raycast: () => undefined,
+  renderOrder: OVERLAY_RENDER_ORDER,
+};
 
-// req: drag.ghost
-/** A dragged stand's footprint, faint, where it started. */
+type GhostProps = Ghost & { terrain: readonly TerrainPiece[] };
+
+// req: drag.ghost, terrain.render, ground.stands
+/** A dragged stand's footprint, faint, where it started, drawn over any hill. */
 // Its props come from the game state, so a frame of the drag doesn't re-render it.
-const GhostMesh = memo(function GhostView({ standId, position, facing, base }: Ghost) {
+const GhostMesh = memo(function GhostView({
+  standId,
+  position,
+  facing,
+  base,
+  terrain,
+}: GhostProps) {
+  const pose = groundPose(terrain, position, facing);
   return (
     <group
       name={`${GHOST_PREFIX}${standId}`}
-      position={toThree(position)}
-      rotation={[0, facingToRotationY(facing), 0]}
+      position={pose.position}
+      quaternion={pose.quaternion}
+      renderOrder={OVERLAY_RENDER_ORDER}
     >
       <BaseShape base={base} look={GHOST_LOOK} />
     </group>
@@ -59,9 +77,9 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   return (
     <>
       {feedback.ghosts.map((ghost) => (
-        <GhostMesh key={ghost.standId} {...ghost} />
+        <GhostMesh key={ghost.standId} {...ghost} terrain={game.terrain} />
       ))}
-      <group name={MOVE_LINE_NAME}>
+      <group name={MOVE_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         <TableStrip from={feedback.from} to={feedback.to} colour={colour} />
       </group>
     </>

@@ -3,7 +3,8 @@ import { canRedo as historyCanRedo, canUndo as historyCanUndo } from "@wargaming
 import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { useCallback, useSyncExternalStore } from "react";
+import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import { isStandWarned } from "#/logic/unit-coherency.ts";
 
 // Each selector returns a value that keeps its identity until the part it reads changes
@@ -24,6 +25,48 @@ export function useStandIds(store: GameStore): readonly EntityId[] {
       .join(ID_SEPARATOR),
   );
   return key === "" ? [] : key.split(ID_SEPARATOR);
+}
+
+// req: terrain.render
+/** The terrain pieces' IDs in state order; stable while no piece is added or removed. */
+export function useTerrainIds(store: GameStore): readonly EntityId[] {
+  const key = useSyncExternalStore(store.subscribe, () =>
+    store
+      .getState()
+      .terrain.map(({ id }) => id)
+      .join(ID_SEPARATOR),
+  );
+  return key === "" ? [] : key.split(ID_SEPARATOR);
+}
+
+// req: terrain.render
+/** One terrain piece by ID, or undefined once it is gone. */
+export function useTerrainPiece(store: GameStore, id: EntityId): TerrainPiece | undefined {
+  const select = useCallback(
+    () => store.getState().terrain.find((piece) => piece.id === id),
+    [store, id],
+  );
+  return useSyncExternalStore(store.subscribe, select);
+}
+
+const NO_HILLS: readonly TerrainPiece[] = [];
+
+function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+// req: ground.stands
+/** The hills in state order; stable while no hill changes, so other pieces don't re-render. */
+export function useHills(store: GameStore): readonly TerrainPiece[] {
+  const last = useRef(NO_HILLS);
+  const select = useCallback(() => {
+    const hills = store.getState().terrain.filter(({ kind }) => kind === "hill");
+    if (!sameItems(hills, last.current)) {
+      last.current = hills;
+    }
+    return last.current;
+  }, [store]);
+  return useSyncExternalStore(store.subscribe, select);
 }
 
 /** One stand by ID, or undefined once it is gone. */
