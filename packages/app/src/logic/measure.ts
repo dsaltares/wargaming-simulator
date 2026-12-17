@@ -1,7 +1,7 @@
 import { type Distance, standDistance, standToPoint } from "@wargaming/core/model/distance.ts";
 import { footprint } from "@wargaming/core/model/footprint.ts";
 import type { GameState, Stand, Table } from "@wargaming/core/model/game-state.ts";
-import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import type { PlanePoint, Size } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { support } from "@wargaming/core/model/support.ts";
 
@@ -126,7 +126,7 @@ function clearOrLeave(state: MeasureState): MeasureState {
 
 // req: measure.clamp
 /** The point clamped per axis to the table's edges. */
-export function clampToTable(table: Table, { x, y }: PlanePoint): PlanePoint {
+export function clampToTable(table: Size, { x, y }: PlanePoint): PlanePoint {
   const east = table.width / 2;
   const north = table.depth / 2;
   return { x: Math.min(Math.max(x, -east), east), y: Math.min(Math.max(y, -north), north) };

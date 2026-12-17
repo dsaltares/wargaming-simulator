@@ -11,7 +11,7 @@ describe("createNewGame", () => {
   it("[state.initial#default] has a 1829 × 1219 mm table and one 25 mm stand at the centre facing north", () => {
     const game = createNewGame({ newId: idsFrom(FIXED_ID, UNIT_ID) });
 
-    expect(game.table).toEqual({ width: 1829, depth: 1219 });
+    expect(game.table).toEqual({ width: 1829, depth: 1219, mat: "grass" });
     expect(game.stands).toEqual([
       {
         id: FIXED_ID,
