@@ -12,6 +12,7 @@ import type { EntityId } from "./ids.ts";
 import { overlapsAnother } from "./overlap.ts";
 import { cosF, sinF } from "./trig.ts";
 import type { Unit } from "./unit.ts";
+import { type WheelPivot, wheelFrame } from "./wheel.ts";
 
 type Range = { min: number; max: number };
 
@@ -109,7 +110,7 @@ export function rotateStand(state: GameState, id: EntityId, facing: number): num
   if (stand === undefined) {
     return facing;
   }
-  const delta = closestFreeTurn(stand.facing, facing, (step) =>
+  const delta = closestFreeTurn(shorterTurn(stand.facing, facing), (step) =>
     isFreeFacing(state, stand, turnedFacing(stand.facing, step)),
   );
   return turnedFacing(stand.facing, delta);
@@ -120,18 +121,22 @@ function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
   return isOnTable(state.table, turned) && !overlapsAnother(turned, state.stands, state);
 }
 
+/** The turn Δ from `from` to `to` the shorter way, from -1799 to 1800. */
+function shorterTurn(from: number, to: number): number {
+  const diff = (to - from + 3600) % 3600;
+  return diff <= 1800 ? diff : diff - 3600;
+}
+
 // req: state.rotate-stand
 // req: state.rotate-unit
+// req: state.wheel-units
 /**
- * The turn Δ, in 0.1° steps the shorter way from `from` toward `to`, closest to the target for
- * which `isFree` holds; 0 if none does.
+ * The turn Δ, in 0.1° steps from 0 toward `target`, closest to the target for which `isFree`
+ * holds; 0 if none does.
  */
-function closestFreeTurn(from: number, to: number, isFree: (delta: number) => boolean): number {
-  const diff = (to - from + 3600) % 3600;
-  const clockwise = diff <= 1800;
-  const steps = clockwise ? diff : 3600 - diff;
-  const direction = clockwise ? 1 : -1;
-  for (let k = steps; k > 0; k--) {
+function closestFreeTurn(target: number, isFree: (delta: number) => boolean): number {
+  const direction = Math.sign(target);
+  for (let k = Math.abs(target); k > 0; k--) {
     if (isFree(direction * k)) {
       return direction * k;
     }
@@ -167,18 +172,52 @@ export function rotateUnit(state: GameState, unitId: EntityId, facing: number): 
   if (unit === undefined) {
     throw new Error(`No unit with ID ${unitId}`);
   }
-  const members = unitStands(unit, state.stands);
-  const listed = new Set(unit.standIds);
+  const turn = shorterTurn(unitFacing(unit, state.stands), facing);
+  return turnUnits(state, [unit], unitCentre(unit, state.stands), turn);
+}
+
+// req: state.wheel-units
+// req: state.contact
+/**
+ * The listed units' stands, unit by unit in `standIds` order, turned by `turn` about the
+ * `pivot` corner of their wheel frame: at the free step closest to it, or unturned if none is.
+ */
+export function wheelUnits(
+  state: GameState,
+  unitIds: readonly EntityId[],
+  pivot: WheelPivot,
+  turn: number,
+): Stand[] {
+  const units = unitIds.map((unitId) => {
+    const unit = state.units.find(({ id }) => id === unitId);
+    if (unit === undefined) {
+      throw new Error(`No unit with ID ${unitId}`);
+    }
+    return unit;
+  });
+  const frame = wheelFrame(units, state.stands);
+  return turnUnits(state, units, pivot === "left" ? frame.frontLeft : frame.frontRight, turn);
+}
+
+/** The units' stands turned about `centre` toward Δ `turn`; listed stands never block each other. */
+function turnUnits(
+  state: GameState,
+  units: readonly Unit[],
+  centre: PlanePoint,
+  turn: number,
+): Stand[] {
+  const listed = new Set(units.flatMap(({ standIds }) => standIds));
   const others = state.stands.filter(({ id }) => !listed.has(id));
-  const centre = unitCentre(unit, state.stands);
+  const members = units.map((unit) => ({ unit, stands: unitStands(unit, state.stands) }));
+  const turned = (delta: number) =>
+    members.flatMap(({ unit, stands }) =>
+      delta === 0 ? stands : turnedStands(unit, stands, centre, delta),
+    );
   const isFree = (stands: readonly Stand[]) =>
     stands.every(
       (stand) => isOnTable(state.table, stand) && !overlapsAnother(stand, others, state),
     );
-  const delta = closestFreeTurn(unitFacing(unit, state.stands), facing, (step) =>
-    isFree(turnedStands(unit, members, centre, step)),
-  );
-  return delta === 0 ? members : turnedStands(unit, members, centre, delta);
+  return turned(closestFreeTurn(turn, (step) => isFree(turned(step))));
 }
 
 // req: state.rotate-unit

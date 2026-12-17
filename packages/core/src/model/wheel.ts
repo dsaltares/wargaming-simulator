@@ -6,6 +6,8 @@ import { support } from "./support.ts";
 import type { Unit } from "./unit.ts";
 import { add, dot, neg, scale, type Vector } from "./vector.ts";
 
+export type WheelPivot = "left" | "right";
+
 export type WheelFrame = {
   frontLeft: PlanePoint;
   frontRight: PlanePoint;

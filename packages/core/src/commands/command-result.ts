@@ -17,6 +17,8 @@ export type CommandErrorCode =
   | "stand-in-close-order"
   | "unit-not-found"
   | "invalid-unit-list"
+  | "invalid-turn"
+  | "facings-differ"
   | "no-room"
   | "stand-not-in-unit"
   | "not-close-order"
