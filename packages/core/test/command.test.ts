@@ -101,6 +101,9 @@ describe("command model", () => {
       | "terrain.rotate"
       | "terrain.resize"
       | "terrain.remove"
+      | "unit.set-token"
+      | "stand.set-wounds"
+      | "tokens.clear"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;
