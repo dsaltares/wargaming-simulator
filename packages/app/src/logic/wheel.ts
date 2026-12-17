@@ -60,10 +60,15 @@ export function wheelTarget(selection: Selection, game: GameState): readonly Ent
   return facings.size === 1 && !facings.has(undefined) ? selection.ids : [];
 }
 
-// req: wheel.handles
+// req: rotate.stick
+/** Bearings from the rear-left and rear-right corners to their balls, relative to the facing. */
+const BACK_LEFT = 2250;
+const BACK_RIGHT = 1350;
+
+// req: wheel.handles, rotate.stick
 /**
  * The left and right wheel handles: each 15 mm from a rear corner of the units' wheel frame, back
- * along their facing and out to its side at 45°.
+ * along their facing and out to its side at 45°, facing away from that corner.
  */
 export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]): HandlePose[] {
   const units = game.units.filter((unit) => unitIds.includes(unit.id));
@@ -75,11 +80,11 @@ export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]):
   const { forward, right } = axesAt(unitsFacing);
   const frame = wheelFrame(units, game.stands);
   const reach = HANDLE_REACH / Math.SQRT2;
-  const behind = (corner: PlanePoint, out: number): HandlePose => ({
+  const behind = (corner: PlanePoint, out: number, turn: number): HandlePose => ({
     centre: add(add(corner, scale(forward, -reach)), scale(right, out * reach)),
-    facing: unitsFacing,
+    facing: (unitsFacing + turn) % 3600,
   });
-  return [behind(frame.rearLeft, -1), behind(frame.rearRight, 1)];
+  return [behind(frame.rearLeft, -1, BACK_LEFT), behind(frame.rearRight, 1, BACK_RIGHT)];
 }
 
 const HALF_TURN = 1800;

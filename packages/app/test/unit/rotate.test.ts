@@ -181,7 +181,7 @@ describe("rotate handle", () => {
 
     const pose = handlePose(state, target(units(RANK_ID), game), game);
 
-    expect(pose?.facing).toBe(900);
+    expect(pose?.facing).toBe(2700);
     expect(offFrom(pose?.centre ?? { x: Number.NaN, y: 0 }, 25 - 12.5 - 15, 0)).toBeLessThanOrEqual(
       0.5,
     );
