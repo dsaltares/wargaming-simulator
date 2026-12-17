@@ -134,7 +134,7 @@ describe("terrain models", () => {
     await expect.poll(() => house.getObjectByName(MODEL_NAME)).toBeDefined();
     await frames(1);
 
-    const bounds = planBounds(house);
+    const bounds = planBounds(house.getObjectByName(MODEL_NAME) as Object3D);
     const across = rangeFit(bounds.x, [49, 151]);
     const along = rangeFit(bounds.y, [-76, 76]);
 

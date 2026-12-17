@@ -88,7 +88,7 @@ type AppProps = {
   random?: RandomSource;
   /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
   matTextures?: MatTextures;
-  /** Loads a terrain model by kind or scattered item; from `public/terrain/models/` when omitted. Tests pass fakes. */
+  /** Loads a terrain model or scattered item; from `public/terrain/models/` when omitted. */
   terrainModels?: LoadModel;
 };
 
