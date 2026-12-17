@@ -13,7 +13,7 @@ const TABLE_THICKNESS = 18;
 const MAT_TILE_SIZE = 300;
 
 /** In Three's box face order (+x, -x, +y, -y, +z, -z), the top face is the third. */
-const TOP_FACE = 2;
+export const TOP_FACE = 2;
 
 type TableMeshProps = { table: Table };
 

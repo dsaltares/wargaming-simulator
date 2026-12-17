@@ -1,7 +1,7 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import { LineLoop, type Material, Mesh, Vector3 } from "three";
+import { LineLoop, type Material, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import type { CameraParams } from "#/logic/camera.ts";
 import type { DiceControls } from "#/logic/dice-controls.ts";
 import type { DiePose } from "#/logic/dice-tray.ts";
@@ -18,6 +18,7 @@ import type { MeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { getDrawnSelectionBox, type SelectionBoxCorners } from "#/renderer/selection-box.tsx";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
+import { TOP_FACE } from "#/renderer/table-mesh.tsx";
 import { quaternionFromThree, vec3FromThree } from "#/renderer/three-mapping.ts";
 import type { AppStore } from "./app-store.ts";
 
@@ -53,7 +54,11 @@ export type TestBridge = {
   getDicePoses(): BridgeDiePose[];
   /** The dice panel's counts and target, kept while the panel is closed. */
   getDiceControls(): DiceControls;
+  /** The drawn `table` top face's texture: its name and repeat; null while it shows no texture. */
+  getTableTop(): BridgeTableTop | null;
 };
+
+export type BridgeTableTop = { map: string; repeat: { x: number; y: number } };
 
 export type BridgeDiePose = DiePose & { opacity: number };
 
@@ -117,6 +122,7 @@ export function installTestBridge({
     getDicePoses: drawnDicePoses,
     // req: dice.controls
     getDiceControls: () => dice.getDice().controls,
+    getTableTop: drawnTableTop,
   };
   window.__wargaming = bridge;
   return () => {
@@ -174,4 +180,14 @@ function drawnDicePoses(): BridgeDiePose[] {
 
 function opacityOf(material: Material | Material[]): number {
   return (Array.isArray(material) ? material[0] : material)?.opacity ?? 1;
+}
+
+// req: mat.render
+function drawnTableTop(): BridgeTableTop | null {
+  const table = getScene()?.getObjectByName("table");
+  const top = table instanceof Mesh && Array.isArray(table.material) && table.material[TOP_FACE];
+  if (!(top instanceof MeshStandardMaterial) || top.map === null) {
+    return null;
+  }
+  return { map: top.map.name, repeat: { x: top.map.repeat.x, y: top.map.repeat.y } };
 }
