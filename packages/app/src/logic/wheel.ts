@@ -8,6 +8,7 @@ import { add, cross, dot, scale, sub } from "@wargaming/core/model/vector.ts";
 import { type WheelPivot, wheelFrame } from "@wargaming/core/model/wheel.ts";
 import { HANDLE_REACH, type HandlePose } from "./rotate.ts";
 import type { Selection } from "./selection.ts";
+import { type Units, unitMm } from "./units.ts";
 
 /** A wheel with the wheel handles, as plain view state: never part of the game state. */
 export type WheelState =
@@ -19,6 +20,8 @@ export type WheelState =
       pivotPoint: PlanePoint;
       /** The pointer's table point at the press. */
       press: PlanePoint;
+      /** The width of the units' wheel frame, in mm. */
+      width: number;
       /** The drawn turn, in tenths, positive clockwise: what `units.wheel` will turn. */
       turn: number;
       /** The units' stands as the `units.wheel` command would leave them. */
@@ -34,7 +37,7 @@ export const WHEEL_HANDLES: readonly WheelHandle[] = ["left", "right"];
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type WheelEvent =
   | { type: "press"; unitIds: readonly EntityId[]; handle: WheelHandle; point: PlanePoint }
-  | { type: "move"; point: PlanePoint; shift: boolean }
+  | { type: "move"; point: PlanePoint; shift: boolean; units: Units }
   | { type: "release" }
   | { type: "cancel" };
 
@@ -80,8 +83,6 @@ export function wheelHandlePoses(game: GameState, unitIds: readonly EntityId[]):
 }
 
 const HALF_TURN = 1800;
-/** A Shift wheel snaps to multiples of 15°, in tenths. */
-const SHIFT_STEP = 150;
 
 // req: wheel.swing, wheel.release
 /** Decides the next wheel state and, on a release that wheeled the units, the command to dispatch. */
@@ -121,12 +122,13 @@ function startWheel(event: Extract<WheelEvent, { type: "press" }>, game: GameSta
     pivot,
     pivotPoint: pivot === "left" ? frame.frontLeft : frame.frontRight,
     press: event.point,
+    width: frame.width,
     turn: 0,
     stands: units.flatMap((unit) => unitStands(unit, game.stands)),
   };
 }
 
-// req: wheel.swing
+// req: wheel.swing, wheel.snap
 function moveWheel(
   state: WheelState,
   event: Extract<WheelEvent, { type: "move" }>,
@@ -136,7 +138,9 @@ function moveWheel(
     return state;
   }
   const degrees = signedAngle(state.pivotPoint, state.press, event.point);
-  const target = event.shift ? Math.round(degrees / 15) * SHIFT_STEP : Math.round(degrees * 10);
+  const target = event.shift
+    ? snappedTurn(degrees, state.width, event.units)
+    : Math.round(degrees * 10);
   const before = firstStand(game, state.unitIds);
   if (before === undefined) {
     return IDLE_WHEEL;
@@ -145,6 +149,15 @@ function moveWheel(
   const stands = wheelUnits(game, state.unitIds, state.pivot, target);
   const after = stands.find(({ id }) => id === before.id) ?? before;
   return { ...state, stands, turn: turnBetween(before.facing, after.facing) };
+}
+
+// req: wheel.snap
+/** The turn, in tenths, that makes the travelling corner's arc the nearest whole number of units. */
+function snappedTurn(degrees: number, width: number, units: Units): number {
+  const unit = unitMm(units);
+  const whole = Math.round((width * Math.abs(degrees) * Math.PI) / 180 / unit);
+  const tenths = Math.round((((whole * unit) / width) * HALF_TURN) / Math.PI);
+  return Math.sign(degrees) * Math.min(HALF_TURN, tenths);
 }
 
 // req: wheel.release

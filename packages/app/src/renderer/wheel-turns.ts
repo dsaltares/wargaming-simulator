@@ -14,24 +14,28 @@ import { wheelFeedback } from "#/logic/wheel-feedback.ts";
 import type { DragStore } from "./drag-store.ts";
 import { drawStands, type TurnSubject } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
+import type { UnitsStore } from "./units-store.ts";
 
 export type WheelTurnsOptions = {
   scene: Scene;
   selection: SelectionStore;
   /** Where the wheel's ghosts, arc and label are published. */
   dragStore: DragStore;
+  /** The chosen units: a Shift wheel snaps to whole ones, read on every move. */
+  units: UnitsStore;
   /** Whether a stand drag or a turn is in progress: the handles are hidden meanwhile. */
   busy: () => boolean;
   /** False while measure or terrain mode is on: the handles are hidden meanwhile. */
   enabled: () => boolean;
 };
 
-// req: wheel.handles, wheel.swing, wheel.release, wheel.feedback
+// req: wheel.handles, wheel.swing, wheel.snap, wheel.release, wheel.feedback
 /** The selected units, wheeled about a front corner by dragging a wheel handle. */
 export function wheelTurns({
   scene,
   selection,
   dragStore,
+  units,
   busy,
   enabled,
 }: WheelTurnsOptions): TurnSubject<WheelState> {
@@ -47,7 +51,7 @@ export function wheelTurns({
         : reduceWheel(IDLE_WHEEL, { type: "press", unitIds, handle: pressed, point }, game).state;
     },
     move: (state, point, shift, game) =>
-      reduceWheel(state, { type: "move", point, shift }, game).state,
+      reduceWheel(state, { type: "move", point, shift, units: units.getUnits() }, game).state,
     end: (state, how, game) => reduceWheel(state, { type: how }, game),
     handle(state, game) {
       if (state.kind === "wheeling") {

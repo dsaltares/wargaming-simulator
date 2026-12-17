@@ -54,7 +54,8 @@ function wheeled(
   to: PlanePoint,
 ): WheelState {
   const start = reduceWheel(IDLE_WHEEL, { type: "press", unitIds, handle, point: press }, game);
-  return reduceWheel(start.state, { type: "move", point: to, shift: false }, game).state;
+  return reduceWheel(start.state, { type: "move", point: to, shift: false, units: "in" }, game)
+    .state;
 }
 
 function feedbackOf(game: GameState, state: WheelState): WheelFeedback {
