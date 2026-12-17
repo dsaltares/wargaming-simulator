@@ -2,22 +2,31 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { memo, useCallback, useSyncExternalStore } from "react";
-import { CircleGeometry, PlaneGeometry } from "three";
-import { SELECTION_COLOUR, STAND_COLOUR, STAND_FRONT_COLOUR, WARNING_COLOUR } from "./colours.ts";
+import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
+import {
+  SELECTION_COLOUR,
+  STAND_COLOUR,
+  STAND_FRONT_COLOUR,
+  WARNING_COLOUR,
+  WOUND_COLOUR,
+} from "./colours.ts";
 import { useHills, useIsWarned, useStand } from "./game-store-hooks.ts";
 import { type GroundPose, groundPose } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { STAND_RENDER_ORDER } from "./overlay.ts";
 import type { SelectionStore } from "./selection-store.ts";
 import { useIsSelected } from "./selection-store-hooks.ts";
-import { type BaseMaterialProps, BaseShape, planSize } from "./stand-base.tsx";
+import { type BaseMaterialProps, BaseShape, planSize, STAND_HEIGHT } from "./stand-base.tsx";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
+import { woundsTexture } from "./wound-pip-art.ts";
 
 // req: table.render
 export const STAND_PREFIX = "stand:";
 export const HIGHLIGHT_PREFIX = "stand-selected:";
 export const WARNING_PREFIX = "stand-warning:";
 export const SWAP_TARGET_PREFIX = "stand-swap-target:";
+// req: token.pips
+export const WOUNDS_PREFIX = "stand-wounds:";
 // req: select.highlight
 /** How far the highlight reaches outside the base, and how high above the ground it lies. */
 const HIGHLIGHT_MARGIN = 1.5;
@@ -29,6 +38,7 @@ export const DRAWN_PARTS: readonly { prefix: string; lift: number }[] = [
   { prefix: HIGHLIGHT_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: WARNING_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: SWAP_TARGET_PREFIX, lift: HIGHLIGHT_HEIGHT },
+  { prefix: WOUNDS_PREFIX, lift: STAND_HEIGHT },
 ];
 // req: unit.coherency-warning
 const WARNING_MARGIN = 3.5;
@@ -38,6 +48,17 @@ const UNIT_SQUARE = new PlaneGeometry(1, 1);
 const UNIT_DISC = new CircleGeometry(0.5, 64);
 /** The highlight never takes pointer hits: they belong to the stand under it. */
 const NO_RAYCAST = () => undefined;
+// req: token.pips
+const PIP_DIAMETER = 12;
+const PIP_THICKNESS = 0.5;
+const PIP_SIDE = new CylinderGeometry(
+  PIP_DIAMETER / 2,
+  PIP_DIAMETER / 2,
+  PIP_THICKNESS,
+  64,
+  1,
+  true,
+);
 
 // req: table.render
 /** A stand's parts in their own colours; the offset keeps the front strip over the base's cap. */
@@ -114,6 +135,37 @@ function Outline({ id, base, pose, visible, style }: OutlineProps) {
   );
 }
 
+type WoundPipProps = { id: EntityId; wounds: number; pose: GroundPose };
+
+// req: token.pips
+/**
+ * A red disc on the base's top at its centre, the number of wounds on its face. Like the
+ * outlines it is the stand group's sibling, posed on the base's top; it never takes pointer hits.
+ */
+function WoundPip({ id, wounds, pose }: WoundPipProps) {
+  return (
+    <group
+      name={`${WOUNDS_PREFIX}${id}`}
+      position={pose.position}
+      quaternion={pose.quaternion}
+      userData={{ shown: String(wounds) }}
+    >
+      <mesh geometry={PIP_SIDE} position={[0, PIP_THICKNESS / 2, 0]} raycast={NO_RAYCAST}>
+        <meshStandardMaterial color={WOUND_COLOUR} />
+      </mesh>
+      <mesh
+        geometry={UNIT_DISC}
+        position={[0, PIP_THICKNESS, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[PIP_DIAMETER, PIP_DIAMETER, 1]}
+        raycast={NO_RAYCAST}
+      >
+        <meshStandardMaterial map={woundsTexture(wounds)} />
+      </mesh>
+    </group>
+  );
+}
+
 type StandMeshProps = {
   store: GameStore;
   selection: SelectionStore;
@@ -127,7 +179,7 @@ function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
   return useSyncExternalStore(hover.subscribe, select);
 }
 
-// req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands
+// req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the ground, turned to its
  * facing and tilted to the ground. It subscribes to its own slice of the state and to the hills,
@@ -183,6 +235,13 @@ export const StandMesh = memo(function StandView({ store, selection, hover, id }
         visible={swapTarget}
         style={SWAP_TARGET}
       />
+      {stand.wounds === undefined ? null : (
+        <WoundPip
+          id={stand.id}
+          wounds={stand.wounds}
+          pose={groundPose(hills, stand.position, stand.facing, STAND_HEIGHT)}
+        />
+      )}
     </>
   );
 });
