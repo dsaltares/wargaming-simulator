@@ -5,7 +5,9 @@ import { GameStateSchema } from "#/model/game-state.ts";
 import { NEW_GAME_STAND_ID as FIXED_ID, newGame } from "./fixtures.ts";
 
 const DEFAULT_GAME_JSON =
-  '{"table":{"width":1829,"depth":1219,"mat":"grass"},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}';
+  '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}';
+const HILL_ID = "H1llXq8_Pw3rTz-k7Ld5A";
+const HILL = `{"id":"${HILL_ID}","kind":"hill","position":{"x":-300,"y":150},"facing":450,"size":{"type":"area","outline":"oval","width":305,"depth":203,"height":38}}`;
 const SECOND_UNIT =
   '{"id":"BBBBBBBBBBBBBBBBBBBBB","name":"Unit 2","formation":{"type":"close-order","files":1},"standIds":[]}';
 
@@ -47,6 +49,47 @@ describe("game state codec", () => {
     expect(encodeJson(GameStateSchema, decoded.value)).toBe(DEFAULT_GAME_JSON);
   });
 
+  it("[terrain.default#missing] decodes a state without terrain with none and encodes it", () => {
+    const decoded = decodeJson(GameStateSchema, defaultGameWith('"terrain":[],', ""));
+    if (!decoded.ok) {
+      throw new Error(`expected a game state, got ${decoded.error.code}`);
+    }
+
+    expect(decoded.value.terrain).toEqual([]);
+    expect(encodeJson(GameStateSchema, decoded.value)).toBe(DEFAULT_GAME_JSON);
+  });
+
+  it("decodes and encodes a state holding a terrain piece", () => {
+    const text = defaultGameWith('"terrain":[]', `"terrain":[${HILL}]`);
+    const decoded = decodeJson(GameStateSchema, text);
+    if (!decoded.ok) {
+      throw new Error(decoded.error.message);
+    }
+
+    expect(decoded.value.terrain.map(({ kind }) => kind)).toEqual(["hill"]);
+    expect(encodeJson(GameStateSchema, decoded.value)).toBe(text);
+  });
+
+  it.each([
+    ["stand", FIXED_ID, "stands.0.id"],
+    ["unit", "U1nitXq8_Pw3rTz-k7Ld5", "units.0.id"],
+  ])("rejects a terrain piece sharing its ID with a %s", (_, id, path) => {
+    const text = defaultGameWith('"terrain":[]', `"terrain":[${HILL.replace(HILL_ID, id)}]`);
+    expect(decodeError(text)).toEqual({
+      code: "invalid-shape",
+      path,
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("rejects a terrain piece at its path in the state", () => {
+    const text = defaultGameWith(
+      '"terrain":[]',
+      `"terrain":[${HILL.replace('"hill"', '"volcano"')}]`,
+    );
+    expect(decodeError(text)?.path).toBe("terrain.0.kind");
+  });
+
   it("[state.model#extra-field] rejects an unknown top-level field at its path", () => {
     const text = DEFAULT_GAME_JSON.replace(/\}$/, ',"turn":1}');
     expect(decodeError(text)).toEqual({
@@ -81,7 +124,7 @@ describe("game state codec", () => {
     const stand = `{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}`;
     const unit = (id: string) =>
       `{"id":"${id}","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA"]}`;
-    const text = `{"table":{"width":1829,"depth":1219,"mat":"grass"},"stands":[${stand},${stand.replace('"x":0', '"x":100')}],"units":[${unit("UUUUUUUUUUUUUUUUUUUU1")},${unit("UUUUUUUUUUUUUUUUUUUU2")}]}`;
+    const text = `{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[${stand},${stand.replace('"x":0', '"x":100')}],"units":[${unit("UUUUUUUUUUUUUUUUUUUU1")},${unit("UUUUUUUUUUUUUUUUUUUU2")}]}`;
     expect(decodeError(text)).toEqual({
       code: "invalid-shape",
       path: "stands.1.id",
@@ -202,7 +245,7 @@ describe("units in the game state", () => {
 describe("bases", () => {
   it("[state.bases#shapes] decodes round and oval bases and encodes them back to the same text", () => {
     const text =
-      '{"table":{"width":1829,"depth":1219,"mat":"grass"},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}],"units":[{"id":"UUUUUUUUUUUUUUUUUUUUU","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA","BBBBBBBBBBBBBBBBBBBBB"]}],"rolls":[]}';
+      '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"round","diameter":32},"position":{"x":0,"y":0},"facing":0},{"id":"BBBBBBBBBBBBBBBBBBBBB","base":{"shape":"oval","width":35,"depth":60},"position":{"x":100,"y":0},"facing":900}],"units":[{"id":"UUUUUUUUUUUUUUUUUUUUU","name":"Unit","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA","BBBBBBBBBBBBBBBBBBBBB"]}],"rolls":[]}';
 
     const decoded = decodeJson(GameStateSchema, text);
     if (!decoded.ok) {
