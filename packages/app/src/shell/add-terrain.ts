@@ -2,7 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import type { AreaSize } from "@wargaming/core/model/terrain.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { nanoid } from "nanoid";
 import type { Vec2 } from "#/logic/camera.ts";
@@ -46,7 +46,7 @@ export function addTerrainAtFocus(
     position: placementPoint(camera.getParams().focus, store.getState().table),
     facing: 0,
     size,
-  } as TerrainPiece;
+  };
   const result = store.dispatch({ type: "terrain.add", args: { piece } });
   if (result.ok) {
     selectPieces(terrain, { type: "all", pieceIds: [piece.id] });
