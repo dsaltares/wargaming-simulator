@@ -100,8 +100,7 @@ function moveDrag(state: TerrainDragState, point: PlanePoint, game: GameState): 
     return { state: IDLE_TERRAIN_DRAG };
   }
   const target = { x: roundMm(point.x - state.grab.x), y: roundMm(point.y - state.grab.y) };
-  const offset = clampTerrainOffset(game.table, pieces, target);
-  const next = { ...state, offset: { x: roundMm(offset.x), y: roundMm(offset.y) } };
+  const next = { ...state, offset: clampTerrainOffset(game.table, pieces, target) };
   // A press that hasn't moved the pointer yet may still be a click, which selects by itself.
   if (state.selected || isZero(target)) {
     return { state: next };
