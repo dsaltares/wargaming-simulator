@@ -25,6 +25,7 @@ import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
 import { drawTokenRows } from "./token-preview.ts";
+import type { UnitsStore } from "./units-store.ts";
 import { wheelTurns } from "./wheel-turns.ts";
 
 export type DragInputEdge = FrameEdge & {
@@ -44,6 +45,8 @@ export type DragInputOptions = {
   hover: HoverStore;
   /** Where the drag state is published for the move feedback. */
   dragStore: DragStore;
+  /** The chosen units, which a Shift wheel snaps to. */
+  units: UnitsStore;
   invalidate: () => void;
   /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
   enabled: () => boolean;
@@ -451,7 +454,7 @@ function listenToHover(
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
 // req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
-// req: wheel.swing, wheel.release
+// req: wheel.swing, wheel.snap, wheel.release
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const { canvas, scene, selection, hover, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);

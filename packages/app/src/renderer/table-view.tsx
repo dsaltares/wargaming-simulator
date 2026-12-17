@@ -81,6 +81,7 @@ type SceneProps = {
   terrain: TerrainStore;
   drag: DragStore;
   tokens: TokensStore;
+  units: UnitsStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -113,7 +114,6 @@ type TableViewProps = Omit<
   | "prefersReducedMotion"
 > &
   ShellShortcuts & {
-    units: UnitsStore;
     /** Whether the player prefers reduced motion; the browser's setting when omitted. Tests pass one. */
     prefersReducedMotion?: () => boolean;
     /** The platform name; the browser's own when omitted. Tests pass one. */
@@ -179,6 +179,7 @@ function useInputEdges({
   measure,
   terrain,
   drag,
+  units,
   hover,
   selectionBoxRef,
   keys,
@@ -211,6 +212,7 @@ function useInputEdges({
       selection,
       hover,
       dragStore: drag,
+      units,
       invalidate,
       enabled,
       selectionBox: () => selectionBoxRef.current,
@@ -242,6 +244,7 @@ function useInputEdges({
     measure,
     terrain,
     drag,
+    units,
     hover,
     selectionBoxRef,
     keys,
@@ -377,7 +380,6 @@ function GameScene(props: SceneProps) {
 // req: table.render, measure.ruler, unit.label, drag.distance, path-draw.points
 /** The 3D view of the game. Needs WebGL 2: the app checks for it before mounting this. */
 export function TableView({
-  units,
   platform,
   onSave,
   onLoad,
@@ -423,9 +425,19 @@ export function TableView({
       <UnitLabel labelRef={unitLabelRef} />
       <TerrainLabel labelRef={terrainLabelRef} />
       <DrawHint terrain={props.terrain} />
-      <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
-      <MoveLabel drag={props.drag} store={props.store} units={units} labelRef={moveLabelRef} />
-      <WheelLabel drag={props.drag} units={units} labelRef={wheelLabelRef} />
+      <MeasureLabel
+        measure={props.measure}
+        store={props.store}
+        units={props.units}
+        labelRef={labelRef}
+      />
+      <MoveLabel
+        drag={props.drag}
+        store={props.store}
+        units={props.units}
+        labelRef={moveLabelRef}
+      />
+      <WheelLabel drag={props.drag} units={props.units} labelRef={wheelLabelRef} />
     </>
   );
 }

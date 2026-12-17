@@ -9,6 +9,12 @@ export type Units = z.infer<typeof UnitsSchema>;
 const MM_PER_UNIT: Record<Units, number> = { in: 25.4, cm: 10 };
 const SUFFIX: Record<Units, string> = { in: '"', cm: " cm" };
 
+// req: wheel.snap
+/** The length of one unit, in mm. */
+export function unitMm(units: Units): number {
+  return MM_PER_UNIT[units];
+}
+
 // req: unit.formation-fields
 /** A distance in the units, as whole mm rounded with Math.round. */
 export function toWholeMm(distance: number, units: Units): number {

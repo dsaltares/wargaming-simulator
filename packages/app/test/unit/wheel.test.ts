@@ -14,6 +14,7 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import type { Selection } from "#/logic/selection.ts";
+import { formatDistance, type Units } from "#/logic/units.ts";
 import {
   IDLE_WHEEL,
   reduceWheel,
@@ -23,6 +24,7 @@ import {
   wheelHandlePoses,
   wheelTarget,
 } from "#/logic/wheel.ts";
+import { wheelFeedback } from "#/logic/wheel-feedback.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_25: Base = { shape: "round", diameter: 25 };
@@ -156,8 +158,23 @@ function pressed(game: GameState, unitIds: string[], handle: WheelHandle, point:
   return reduceWheel(IDLE_WHEEL, { type: "press", unitIds, handle, point }, game).state;
 }
 
-function wheelTo(game: GameState, state: WheelState, point: PlanePoint, shift = false): WheelState {
-  return reduceWheel(state, { type: "move", point, shift }, game).state;
+function wheelTo(
+  game: GameState,
+  state: WheelState,
+  point: PlanePoint,
+  shift = false,
+  chosen: Units = "in",
+): WheelState {
+  return reduceWheel(state, { type: "move", point, shift, units: chosen }, game).state;
+}
+
+function turnOf(state: WheelState): number {
+  return state.kind === "wheeling" ? state.turn : Number.NaN;
+}
+
+function labelOf(game: GameState, state: WheelState, chosen: Units): string {
+  const feedback = wheelFeedback(state, game);
+  return feedback === null ? "" : formatDistance(feedback.distanceMm, chosen);
 }
 
 function placed(state: WheelState) {
@@ -250,6 +267,64 @@ describe("reduceWheel", () => {
     expect(pressed(newGame(), ["gone"], "left", { x: 0, y: 0 })).toEqual(IDLE_WHEEL);
     expect(wheelTo(newGame(), IDLE_WHEEL, { x: 0, y: 0 })).toEqual(IDLE_WHEEL);
     expect(reduceWheel(IDLE_WHEEL, { type: "release" }, newGame())).toEqual({ state: IDLE_WHEEL });
+  });
+});
+
+describe("reduceWheel with Shift", () => {
+  const press = { x: -23.1, y: -23.1 };
+
+  it('[wheel.snap#inches] snaps a 2.3" wheel to 2.0", facing 388', () => {
+    const game = wheelRank();
+    const start = pressed(game, [RANK], "left", press);
+    const free = wheelTo(game, start, { x: -23.4, y: 47.3 });
+    const snapped = wheelTo(game, free, { x: -23.4, y: 47.3 }, true);
+
+    expect(turnOf(free)).toBe(446);
+    expect(labelOf(game, free, "in")).toBe('2.3"');
+    expect(turnOf(snapped)).toBe(388);
+    expect(placed(snapped).map(({ facing }) => facing)).toEqual([388, 388, 388]);
+    expect(labelOf(game, snapped, "in")).toBe('2.0"');
+  });
+
+  it("[wheel.snap#centimetres] snaps a 66.0 mm wheel to 7.0 cm, facing 535", () => {
+    const game = wheelRank();
+    const start = pressed(game, [RANK], "left", press);
+    const state = wheelTo(game, start, { x: -19.5, y: 55.8 }, true, "cm");
+
+    expect(turnOf(state)).toBe(535);
+    expect(labelOf(game, state, "cm")).toBe("7.0 cm");
+  });
+
+  it('[wheel.snap#back] snaps a wheel back to 2.0" and applies turn -388', () => {
+    const game = wheelRank();
+    const start = pressed(game, [RANK], "left", press);
+    const state = wheelTo(game, start, { x: 7.5, y: -62.2 }, true);
+
+    expect(placed(state).map(({ facing }) => facing)).toEqual([3212, 3212, 3212]);
+    expect(labelOf(game, state, "in")).toBe('2.0"');
+    expect(reduceWheel(state, { type: "release" }, game)).toEqual({
+      state: IDLE_WHEEL,
+      command: { type: "units.wheel", args: { unitIds: [RANK], pivot: "right", turn: -388 } },
+    });
+  });
+
+  it("[wheel.snap#zero] an arc under half an inch turns nothing and applies nothing", () => {
+    const game = wheelRank();
+    const start = pressed(game, [RANK], "left", press);
+    const state = wheelTo(game, start, { x: -27.1, y: -11.2 }, true);
+
+    expect(turnOf(state)).toBe(0);
+    expect(placed(state).map(({ facing }) => facing)).toEqual([0, 0, 0]);
+    expect(reduceWheel(state, { type: "release" }, game)).toEqual({ state: IDLE_WHEEL });
+  });
+
+  it("[wheel.snap#half-turn] a snap past 180° stops at 1800 and reads 7.9 cm", () => {
+    const game = newGame();
+    const start = pressed(game, [NEW_GAME_UNIT_ID], "left", press);
+    const state = wheelTo(game, start, { x: 47.5, y: 48.7 }, true, "cm");
+
+    expect(turnOf(state)).toBe(1800);
+    expect(labelOf(game, state, "cm")).toBe("7.9 cm");
   });
 });
 
