@@ -16,6 +16,7 @@ export type CameraParams = {
 type TestBridge = {
   getState(): GameState;
   getCamera(): CameraParams;
+  setCamera(params: CameraParams): void;
   commandCount(): number;
   getHistory(): { step: number; saved: number | null };
   getTableTop(): { map: string; repeat: { x: number; y: number } } | null;

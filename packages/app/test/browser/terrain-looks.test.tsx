@@ -102,6 +102,24 @@ function pieceGroup(piece: TerrainPiece): Promise<Object3D> {
   return sceneObject(`terrain:${piece.id}`);
 }
 
+/** The scattered items' meshes over the pieces, by item. */
+function builtMeshes(pieces: readonly TerrainPiece[], items: readonly string[]): InstancedMesh[] {
+  const meshes: InstancedMesh[] = [];
+  for (const piece of pieces) {
+    getScene()
+      ?.getObjectByName(`terrain:${piece.id}`)
+      ?.traverse((object) => {
+        if (
+          object instanceof InstancedMesh &&
+          items.includes(object.name.slice(SCATTER_PREFIX.length))
+        ) {
+          meshes.push(object);
+        }
+      });
+  }
+  return meshes;
+}
+
 function bounds(object: Object3D): Box3 {
   object.updateWorldMatrix(true, true);
   return new Box3().setFromObject(object, true);
@@ -310,6 +328,12 @@ describe("what each kind looks like", () => {
       expect(x - (posts[i] ?? 0)).toBeCloseTo(POST_STEP, 3);
     }
     expect(drawnItems(fenceGroup, ["fence-rails"]).length).toBe(PATH_LENGTH / POST_STEP);
+    const built = ["fence-post", "fence-rails", "hedge", "stone-wall", "pipeline-pipes"];
+    const meshes = builtMeshes(PATHS, built);
+    expect(meshes).toHaveLength(built.length);
+    for (const mesh of meshes) {
+      expect(Array.isArray(mesh.material), `${mesh.name} has a single material`).toBe(false);
+    }
     const tops: [TerrainKind, number][] = [
       ["fence", 25],
       ["hedge", 30],

@@ -13,7 +13,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -b tsconfig.json tsconfig.node.json test/browser/tsconfig.json",
-    "test": "node scripts/test.ts"
+    "test": "node scripts/test.ts",
+    "thumbnails": "node scripts/thumbnails.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

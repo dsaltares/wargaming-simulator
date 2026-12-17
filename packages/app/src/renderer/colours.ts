@@ -55,3 +55,6 @@ export const TERRAIN_BLOCK_COLOURS = {
   "container-red": "#9e3b2b",
   "container-blue": "#2f5a85",
 } as const;
+// req: gallery.open
+/** The neutral background behind a gallery thumbnail's piece. */
+export const THUMBNAIL_BACKGROUND = "#d9dcd6";
