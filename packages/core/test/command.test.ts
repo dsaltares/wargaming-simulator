@@ -96,6 +96,11 @@ describe("command model", () => {
       | "dice.roll"
       | "dice.reroll"
       | "table.set-mat"
+      | "terrain.add"
+      | "terrain.move"
+      | "terrain.rotate"
+      | "terrain.resize"
+      | "terrain.remove"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

@@ -6,6 +6,11 @@ import { StandRotateSchema } from "./stand-rotate.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";
 import { TableSetMatSchema } from "./table-set-mat.ts";
+import { TerrainAddSchema } from "./terrain-add.ts";
+import { TerrainMoveSchema } from "./terrain-move.ts";
+import { TerrainRemoveSchema } from "./terrain-remove.ts";
+import { TerrainResizeSchema } from "./terrain-resize.ts";
+import { TerrainRotateSchema } from "./terrain-rotate.ts";
 import { UnitAddSchema } from "./unit-add.ts";
 import { UnitFormationSchema } from "./unit-formation.ts";
 import { UnitGroupSchema } from "./unit-group.ts";
@@ -35,6 +40,11 @@ export const CommandSchema = z.discriminatedUnion("type", [
   DiceRollSchema,
   DiceRerollSchema,
   TableSetMatSchema,
+  TerrainAddSchema,
+  TerrainMoveSchema,
+  TerrainRotateSchema,
+  TerrainResizeSchema,
+  TerrainRemoveSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];
