@@ -13,6 +13,8 @@ import {
 import { insideView, type ScreenPoint, type TablePoint } from "#/logic/camera-input.ts";
 import { HANDLE_HIT_RADIUS, ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { STAND_PREFIX } from "./stand-mesh.tsx";
+import { TERRAIN_PICK_PREFIX } from "./terrain/pick-proxy.tsx";
+import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
 import { toThree } from "./three-mapping.ts";
 
 const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
@@ -33,7 +35,24 @@ function standObjects(scene: Scene, except: EntityId | undefined): Object3D[] {
   );
 }
 
-// req: drag.move, drag.cursor, rotate.drag, measure.ruler, select.box
+function pickProxies(scene: Scene): Object3D[] {
+  return scene.children.flatMap((child) => {
+    if (!child.name.startsWith(TERRAIN_PREFIX)) {
+      return [];
+    }
+    const id = child.name.slice(TERRAIN_PREFIX.length);
+    return child.getObjectByName(`${TERRAIN_PICK_PREFIX}${id}`) ?? [];
+  });
+}
+
+type TableSize = { width: number; depth: number };
+
+// req: terrain.clip
+function onTable({ x, z }: Vector3, { width, depth }: TableSize): boolean {
+  return Math.abs(x) <= width / 2 && Math.abs(z) <= depth / 2;
+}
+
+// req: drag.move, drag.cursor, rotate.drag, measure.ruler, select.box, terrain-select.click
 export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -52,6 +71,13 @@ export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: S
       aim(point);
       const [first] = raycaster.intersectObjects(standObjects(scene, except), true);
       return standIdOf(first?.object ?? null);
+    },
+    /** The piece drawn nearest the camera under the point, on the table; stands are looked through. */
+    pieceAt(point: ScreenPoint, table: TableSize): EntityId | null {
+      aim(point);
+      const hits = raycaster.intersectObjects(pickProxies(scene), false);
+      const nearest = hits.find((candidate) => onTable(candidate.point, table));
+      return nearest === undefined ? null : nearest.object.name.slice(TERRAIN_PICK_PREFIX.length);
     },
     handleAt(point: ScreenPoint): boolean {
       const handle = scene.getObjectByName(ROTATE_HANDLE_NAME);

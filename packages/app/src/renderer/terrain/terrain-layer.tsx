@@ -10,9 +10,13 @@ import { type Material, Mesh, type Object3D, Plane, Vector3 } from "three";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
 import { useMatMaterial } from "#/renderer/table-mesh.tsx";
+import type { TerrainStore } from "#/renderer/terrain-store.ts";
+import { useIsPieceSelected } from "#/renderer/terrain-store-hooks.ts";
 import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
 import { hillGeometry } from "./hill-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
+import { PickProxy } from "./pick-proxy.tsx";
+import { TerrainHighlight } from "./terrain-highlight.tsx";
 
 // req: terrain.render
 export const TERRAIN_PREFIX = "terrain:";
@@ -57,6 +61,10 @@ type TerrainLook = {
 // req: terrain.models
 export const PLACEHOLDER_HEIGHT = 30;
 export const PLACEHOLDER_NAME = "placeholder";
+// req: terrain-select.click
+/** How tall a flat piece's pick proxy is, and the lift per place in `terrain`, as drawn. */
+const FLAT_PICK_HEIGHT = 5;
+const DRAWING_ORDER_STEP = 0.05;
 
 // req: terrain.render
 /** A hill: its heightfield in the table's mat. */
@@ -143,34 +151,74 @@ function ModelMesh({ store, piece, kind, look }: ModelMeshProps) {
   );
 }
 
-type TerrainPieceMeshProps = { store: GameStore; id: EntityId; look: TerrainLook };
-
-// req: terrain.render
+// req: terrain-select.click
 /**
- * One piece: the `terrain:<id>` group, holding its look in table coordinates. It subscribes to
- * its own piece, so changing it re-renders only this. Flat areas and paths are drawn later.
+ * The height a piece is drawn to: a hill's own, a model's placeholder box, or a flat piece's
+ * 5 mm lifted by its place in `terrain`, so the one drawn on top is nearer the camera.
+ */
+export function pickHeight(piece: TerrainPiece, index: number): number {
+  const { size } = piece;
+  if (size.type === "model") {
+    return PLACEHOLDER_HEIGHT;
+  }
+  if (size.type === "area" && size.height !== undefined) {
+    return size.height;
+  }
+  return FLAT_PICK_HEIGHT + DRAWING_ORDER_STEP * index;
+}
+
+type PiecePickProps = { store: GameStore; piece: TerrainPiece; index: number };
+
+// req: terrain-select.click
+/** The piece's pick proxy, a model's standing on the ground under its centre as the model does. */
+function PiecePick({ store, piece, index }: PiecePickProps) {
+  const hills = useHills(store);
+  const base = piece.size.type === "model" ? groundHeight(hills, piece.position) : 0;
+  return <PickProxy piece={piece} height={pickHeight(piece, index)} base={base} />;
+}
+
+type TerrainPieceMeshProps = {
+  store: GameStore;
+  terrain: TerrainStore;
+  id: EntityId;
+  index: number;
+  look: TerrainLook;
+};
+
+// req: terrain.render, terrain-select.click, terrain-select.highlight
+/**
+ * One piece: the `terrain:<id>` group, holding its look and pick proxy in table coordinates, and
+ * its outline while selected as a sibling, so the group's bounds stay the piece's. It subscribes
+ * to its own piece, so changing it re-renders only this. Flat areas and paths are drawn later.
  */
 const TerrainPieceMesh = memo(function TerrainPieceView({
   store,
+  terrain,
   id,
+  index,
   look,
 }: TerrainPieceMeshProps) {
   const piece = useTerrainPiece(store, id);
+  const selected = useIsPieceSelected(terrain, id);
   if (piece === undefined) {
     return null;
   }
   const kind = TERRAIN_KINDS[piece.kind];
   return (
-    <group name={`${TERRAIN_PREFIX}${piece.id}`}>
-      {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
-      {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
-    </group>
+    <>
+      <group name={`${TERRAIN_PREFIX}${piece.id}`}>
+        {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
+        {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
+        <PiecePick store={store} piece={piece} index={index} />
+      </group>
+      {selected && <TerrainHighlight store={store} piece={piece} planes={look.edgePlanes} />}
+    </>
   );
 });
 
-// req: terrain.render, terrain.clip, terrain.models
+// req: terrain.render, terrain.clip, terrain.models, terrain-select.highlight
 /** The game's terrain, in `terrain` order, cut at the table's edges. */
-export function TerrainLayer({ store }: { store: GameStore }) {
+export function TerrainLayer({ store, terrain }: { store: GameStore; terrain: TerrainStore }) {
   const table = useTable(store);
   const ids = useTerrainIds(store);
   const planes = useEdgePlanes(table);
@@ -186,8 +234,15 @@ export function TerrainLayer({ store }: { store: GameStore }) {
   );
   return (
     <>
-      {ids.map((id) => (
-        <TerrainPieceMesh key={id} store={store} id={id} look={look} />
+      {ids.map((id, index) => (
+        <TerrainPieceMesh
+          key={id}
+          store={store}
+          terrain={terrain}
+          id={id}
+          index={index}
+          look={look}
+        />
       ))}
     </>
   );

@@ -31,7 +31,9 @@ import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
 import { TerrainLayer } from "./terrain/terrain-layer.tsx";
+import { attachTerrainInput } from "./terrain-input-edge.ts";
 import { attachTerrainKeys } from "./terrain-keys-edge.ts";
+import { attachTerrainLabel, TerrainLabel } from "./terrain-label.tsx";
 import type { TerrainStore } from "./terrain-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
 import type { UnitsStore } from "./units-store.ts";
@@ -72,6 +74,7 @@ type SceneProps = {
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
+  terrainLabelRef: RefObject<HTMLDivElement | null>;
   moveLabelRef: RefObject<HTMLDivElement | null>;
   selectionBoxRef: RefObject<HTMLDivElement | null>;
   keys: GameKeysContext;
@@ -91,6 +94,7 @@ type TableViewProps = Omit<
   | "hover"
   | "labelRef"
   | "unitLabelRef"
+  | "terrainLabelRef"
   | "moveLabelRef"
   | "selectionBoxRef"
   | "keys"
@@ -235,7 +239,20 @@ function useInputEdges({
   return edges;
 }
 
-// req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive
+// req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive
+/** In terrain mode the left button picks pieces, and the piece under the pointer is tracked. */
+function useTerrainInput({ store, terrain, hover }: SceneProps): void {
+  const canvas = useThree((state) => state.gl.domElement);
+  const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    const getTable = () => store.getState().table;
+    const edge = attachTerrainInput({ canvas, camera, scene, terrain, hover, getTable });
+    return edge.dispose;
+  }, [canvas, camera, scene, store, terrain, hover]);
+}
+
+// req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive, terrain-label.hover
 /** The DOM labels over the canvas: they run after the input edges, at this frame's pose. */
 function useLabelEdges({
   store,
@@ -245,6 +262,7 @@ function useLabelEdges({
   hover,
   labelRef,
   unitLabelRef,
+  terrainLabelRef,
   moveLabelRef,
 }: SceneProps): readonly FrameEdge[] {
   const canvas = useThree((state) => state.gl.domElement);
@@ -260,9 +278,29 @@ function useLabelEdges({
         hidden: () => terrain.getTerrain().mode,
         label: () => unitLabelRef.current,
       }),
+      attachTerrainLabel({
+        canvas,
+        camera,
+        hover,
+        store,
+        terrain,
+        label: () => terrainLabelRef.current,
+      }),
       attachMoveLabel({ canvas, camera, drag, store, label: () => moveLabelRef.current }),
     ],
-    [canvas, camera, store, measure, terrain, drag, hover, labelRef, unitLabelRef, moveLabelRef],
+    [
+      canvas,
+      camera,
+      store,
+      measure,
+      terrain,
+      drag,
+      hover,
+      labelRef,
+      unitLabelRef,
+      terrainLabelRef,
+      moveLabelRef,
+    ],
   );
 }
 
@@ -290,10 +328,11 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
 // req: terrain.render
 function GameScene(props: SceneProps) {
-  const { store, selection, measure, drag, hover } = props;
+  const { store, selection, measure, terrain, drag, hover } = props;
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
+  useTerrainInput(props);
   const labelEdges = useLabelEdges(props);
   const diceEdges = useDiceEdges(props);
   const edges = useMemo(
@@ -305,7 +344,7 @@ function GameScene(props: SceneProps) {
       <ambientLight intensity={1.5} />
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
-      <TerrainLayer store={store} />
+      <TerrainLayer store={store} terrain={terrain} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       {standIds.map((id) => (
@@ -337,6 +376,7 @@ export function TableView({
   actions.current = { onSave, onLoad, onSelectAll };
   const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), actions }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
+  const terrainLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
   const selectionBoxRef = useRef<HTMLDivElement>(null);
   const [hover] = useState(createHoverStore);
@@ -358,12 +398,14 @@ export function TableView({
           hover={hover}
           labelRef={labelRef}
           unitLabelRef={unitLabelRef}
+          terrainLabelRef={terrainLabelRef}
           moveLabelRef={moveLabelRef}
           selectionBoxRef={selectionBoxRef}
         />
       </Canvas>
       <SelectionBox boxRef={selectionBoxRef} />
       <UnitLabel labelRef={unitLabelRef} />
+      <TerrainLabel labelRef={terrainLabelRef} />
       <MeasureLabel measure={props.measure} store={props.store} units={units} labelRef={labelRef} />
       <MoveLabel drag={props.drag} store={props.store} units={units} labelRef={moveLabelRef} />
     </>

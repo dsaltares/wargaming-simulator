@@ -1,3 +1,4 @@
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { useCallback, useSyncExternalStore } from "react";
 import type { TerrainStore } from "./terrain-store.ts";
 
@@ -5,5 +6,15 @@ import type { TerrainStore } from "./terrain-store.ts";
 /** Whether terrain mode is on. */
 export function useTerrainMode(terrain: TerrainStore): boolean {
   const select = useCallback(() => terrain.getTerrain().mode, [terrain]);
+  return useSyncExternalStore(terrain.subscribe, select);
+}
+
+// req: terrain-select.highlight, terrain-mode.exclusive
+/** Whether the piece is selected, which counts only in terrain mode. */
+export function useIsPieceSelected(terrain: TerrainStore, id: EntityId): boolean {
+  const select = useCallback(() => {
+    const { mode, selection } = terrain.getTerrain();
+    return mode && selection.includes(id);
+  }, [terrain, id]);
   return useSyncExternalStore(terrain.subscribe, select);
 }
