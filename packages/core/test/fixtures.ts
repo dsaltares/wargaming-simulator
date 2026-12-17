@@ -56,6 +56,7 @@ export function unitOf(
 export function tableWith(...stands: Stand[]): GameState {
   return {
     table: { width: 1829, depth: 1219, mat: "grass" },
+    terrain: [],
     stands,
     units: stands.map((stand, index) => unitOf(unitId(index), [stand.id])),
     rolls: [],
@@ -66,6 +67,7 @@ export function tableWith(...stands: Stand[]): GameState {
 export function tableWithUnits(...units: { unit: Unit; stands: Stand[] }[]): GameState {
   return {
     table: { width: 1829, depth: 1219, mat: "grass" },
+    terrain: [],
     stands: units.flatMap(({ stands }) => stands),
     units: units.map(({ unit }) => unit),
     rolls: [],

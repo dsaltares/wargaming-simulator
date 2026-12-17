@@ -16,6 +16,7 @@ export function createNewGame({ newId = () => nanoid() }: NewGameOptions = {}): 
   const standId = newId(); // req: state.ids
   return {
     table: { width: 1829, depth: 1219, mat: "grass" },
+    terrain: [], // req: terrain.default
     stands: [
       {
         id: standId,

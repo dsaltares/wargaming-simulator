@@ -58,7 +58,7 @@ describe("stands.remove", () => {
     expect(s1.stands).toEqual([]);
     expect(s1.units).toEqual([]);
     expect(encodeJson(GameStateSchema, s1)).toBe(
-      '{"table":{"width":1829,"depth":1219,"mat":"grass"},"stands":[],"units":[],"rolls":[]}',
+      '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[],"units":[],"rolls":[]}',
     );
   });
 

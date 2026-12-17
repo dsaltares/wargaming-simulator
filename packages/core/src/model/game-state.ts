@@ -5,6 +5,7 @@ import { checkCloseOrder } from "./formation.ts";
 import { PointSchema, SizeSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
 import { MatSchema } from "./mat.ts";
+import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
 
 // req: state.model
@@ -20,13 +21,14 @@ export const TableSchema = SizeSchema.extend({
 export const GameStateSchema = z
   .strictObject({
     table: TableSchema,
+    terrain: z.array(TerrainPieceSchema).default([]), // req: terrain.default
     stands: z.array(StandSchema),
     units: z.array(UnitSchema),
     rolls: z.array(RollSchema).default([]), // req: dice.state
   })
-  .superRefine(({ stands, units }, ctx) => {
+  .superRefine(({ terrain, stands, units }, ctx) => {
     const issues = [
-      ...repeatedIds(stands, units),
+      ...repeatedIds(terrain, stands, units),
       ...membershipIssues(stands, units),
       ...closeOrderIssues(stands, units),
     ];
@@ -41,9 +43,15 @@ export type GameState = z.infer<typeof GameStateSchema>;
 type Issue = { path: (string | number)[]; message: string };
 
 // req: state.membership
-function repeatedIds(stands: readonly Stand[], units: readonly Unit[]): Issue[] {
+// req: terrain.piece
+function repeatedIds(
+  terrain: readonly TerrainPiece[],
+  stands: readonly Stand[],
+  units: readonly Unit[],
+): Issue[] {
   const seen = new Set<string>();
   const entities = [
+    ...terrain.map(({ id }, index) => ({ id, path: ["terrain", index, "id"] })),
     ...stands.map(({ id }, index) => ({ id, path: ["stands", index, "id"] })),
     ...units.map(({ id }, index) => ({ id, path: ["units", index, "id"] })),
   ];
