@@ -78,8 +78,9 @@ without them.
   edge, but use no physics: the result is drawn first, and a scripted tumble lands on it, so
   every player and every replay sees the same roll. A die is data (faces, labels), so packs
   can add their own later. A roll is a command, so it goes in the log.
-- **Tokens.** Objective and status tokens from a small generic set. A token sits on the table
-  or attaches to a unit and moves with it.
+- **Tokens** (`tokens`). Twelve generic status tokens with counts, attached to a unit as discs
+  behind it that move with it, and wound counts on stands, edited from a Tokens panel.
+- **Loose tokens.** Objective and other markers that sit on the table on their own.
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
