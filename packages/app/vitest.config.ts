@@ -28,6 +28,8 @@ const releaseOutsideWindow: BrowserCommand<[]> = async ({ page }) => {
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // Found late otherwise, Vite reloads mid-run and a test's iframe can time out.
+    optimizeDeps: { include: ["react-dom/client"] },
     test: {
       projects: [
         {
