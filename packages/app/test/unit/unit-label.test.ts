@@ -1,0 +1,66 @@
+import type { Base } from "@wargaming/core/model/base.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { UnitToken } from "@wargaming/core/model/tokens.ts";
+import { newGame, standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
+import { describe, expect, it } from "vitest";
+import { hoverLabel } from "#/logic/unit-label.ts";
+
+const ROUND_25: Base = { shape: "round", diameter: 25 };
+const SKIRMISH_IDS = ["K1XXXXXXXXXXXXXXXXXXX", "K2XXXXXXXXXXXXXXXXXXX", "K3XXXXXXXXXXXXXXXXXXX"];
+
+function withTokens(state: GameState, tokens: UnitToken[]): GameState {
+  return { ...state, units: state.units.map((unit) => ({ ...unit, tokens })) };
+}
+
+function withWoundsOn(state: GameState, index: number, wounds: number): GameState {
+  const stands = state.stands.map((stand, i) => (i === index ? { ...stand, wounds } : stand));
+  return { ...state, stands };
+}
+
+/** "Skinks" of `state.coherency#chain`: round 25 mm stands at x 0, 40 and 120. */
+function skinks(): GameState {
+  const stands = [0, 40, 120].map((x, index) => standAt(SKIRMISH_IDS[index] ?? "", ROUND_25, x));
+  const formation = { type: "skirmish", chain: 25, spread: 229 } as const;
+  const unit = unitOf("SkirmishersXXXXXXXXXX", SKIRMISH_IDS, formation, "Skinks");
+  return tableWithUnits({ unit, stands });
+}
+
+function textOver(state: GameState, standId: string | undefined): string | undefined {
+  return hoverLabel(state, standId ?? null)?.text;
+}
+
+describe("the unit label's text", () => {
+  it("[unit.label#hover] reads the unit's name alone without tokens or wounds", () => {
+    const game = newGame();
+
+    expect(textOver(game, game.stands[0]?.id)).toBe("Unit 1");
+    expect(hoverLabel(game, null)).toBeNull();
+  });
+
+  it("[token.label#full] lists the tokens in catalogue order, then the stand's wounds", () => {
+    const tokens: UnitToken[] = [
+      { kind: "activated", count: 1 },
+      { kind: "pinned", count: 2 },
+    ];
+    const game = withWoundsOn(withTokens(newGame(), tokens), 0, 1);
+
+    expect(textOver(game, game.stands[0]?.id)).toBe("Unit 1 · Activated · Pinned 2 · Wounds 1");
+  });
+
+  it("[token.label#full] shows only the hovered stand's wounds", () => {
+    const game = withWoundsOn(skinks(), 1, 3);
+
+    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — out of coherency");
+    expect(textOver(game, SKIRMISH_IDS[1])).toBe("Skinks — out of coherency · Wounds 3");
+  });
+
+  it("[token.label#incoherent] puts the tokens after the coherency warning", () => {
+    const game = withTokens(skinks(), [{ kind: "fleeing", count: 1 }]);
+
+    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — out of coherency · Fleeing");
+  });
+
+  it("[unit.label#incoherent] reads the warning for an out-of-coherency unit", () => {
+    expect(textOver(skinks(), SKIRMISH_IDS[0])).toBe("Skinks — out of coherency");
+  });
+});

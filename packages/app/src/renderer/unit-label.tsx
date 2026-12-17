@@ -9,7 +9,7 @@ import { placeOver } from "./screen-label.ts";
 export type UnitLabelProps = { labelRef: RefObject<HTMLDivElement | null> };
 
 // req: unit.label
-/** The hovered stand's unit name, over the canvas. The unit label edge fills, places and shows it. */
+/** The hovered stand's unit name, tokens and wounds, over the canvas. The unit label edge fills, places and shows it. */
 export function UnitLabel({ labelRef }: UnitLabelProps) {
   return (
     <div
