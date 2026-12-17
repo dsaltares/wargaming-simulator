@@ -181,13 +181,16 @@ describe("terrain mode", () => {
     expect(standAt()).toEqual({ x: 0, y: 0 });
   });
 
-  it("[rotate.keys#steps] in terrain mode, Ctrl+A and Select all select no unit, and E applies no command", async () => {
+  it("[rotate.keys#steps] in terrain mode, Ctrl+A selects no unit, Select all is disabled, and E applies no command", async () => {
     await show();
     await turnOn();
 
     await userEvent.keyboard("{Control>}a{/Control}");
     await userEvent.click(toolbarButton("Select"));
-    await userEvent.click(page.getByRole("menuitem", { name: /^Select all/ }));
+    await expect
+      .element(page.getByRole("menuitem", { name: /^Select all/ }))
+      .toHaveAttribute("data-disabled");
+    await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{KeyE}");
     await frames(2);
 

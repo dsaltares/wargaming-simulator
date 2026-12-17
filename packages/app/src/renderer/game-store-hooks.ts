@@ -101,6 +101,12 @@ export function useHasUnits(store: GameStore): boolean {
   return useSyncExternalStore(store.subscribe, () => store.getState().units.length > 0);
 }
 
+// req: terrain-select.all
+/** Whether the game has at least one terrain piece. */
+export function useHasPieces(store: GameStore): boolean {
+  return useSyncExternalStore(store.subscribe, () => store.getState().terrain.length > 0);
+}
+
 // req: dice.result, dice.log
 /** The game's rolls, oldest first; stable while no roll is added or removed. */
 export function useRolls(store: GameStore): readonly Roll[] {
