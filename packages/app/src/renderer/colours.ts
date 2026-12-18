@@ -10,6 +10,9 @@ export const SELECTION_COLOUR = "#f5b301";
 // req: token.panel-focus
 /** Distinct from the selection, warning and swap-target colours. */
 export const FOCUS_COLOUR = "#7c3aed";
+// req: loose.cover-outline
+/** Distinct from the selection, warning and focus colours. */
+export const COVER_COLOUR = "#0d9488";
 // req: measure.ruler
 export const MEASURE_COLOUR: Record<Theme, string> = { light: "#0891b2", dark: "#22d3ee" };
 // req: unit.coherency-warning
