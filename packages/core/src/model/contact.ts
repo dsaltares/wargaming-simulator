@@ -77,7 +77,10 @@ type Candidate = {
   draggedIndex: number;
 };
 
-// req: snap.contact, snap.align, snap.choice
+/** `axis`: the facing line of a straight (Shift) drag, which snaps only along it. */
+export type SnapOptions = { axis?: number };
+
+// req: snap.contact, snap.align, snap.choice, snap.straight
 /**
  * The snap of the listed units, drawn moved by `delta`, into contact with an unselected unit:
  * the nearest that leaves every dragged stand exactly where it puts it, or null.
@@ -86,6 +89,7 @@ export function findSnap(
   state: GameState,
   unitIds: readonly EntityId[],
   delta: Point,
+  { axis }: SnapOptions = {},
 ): Snap | null {
   const listed = new Set(unitIds);
   const dragged = state.units.filter(({ id }) => listed.has(id));
@@ -95,7 +99,7 @@ export function findSnap(
       contactEdges(unit, state.stands).flatMap((edge) =>
         targets.flatMap((target, targetIndex) =>
           contactEdges(target, state.stands).flatMap((targetEdge) => {
-            const candidate = pairSnap(movedEdge(edge, delta), targetEdge, delta);
+            const candidate = pairSnap(movedEdge(edge, delta), targetEdge, delta, axis);
             return candidate === null
               ? []
               : [{ ...candidate, targetIndex, draggedIndex: unitIds.indexOf(unit.id) }];
@@ -155,11 +159,16 @@ function landsExactly(
 
 type Pair = Omit<Candidate, "targetIndex" | "draggedIndex">;
 
-// req: snap.contact, snap.align
+// req: snap.contact, snap.align, snap.straight
 /** The snap that turns `dragged` parallel to `target` and moves it to touch, or null. */
-function pairSnap(dragged: ContactEdge, target: ContactEdge, delta: Point): Pair | null {
+function pairSnap(
+  dragged: ContactEdge,
+  target: ContactEdge,
+  delta: Point,
+  axis: number | undefined,
+): Pair | null {
   const turn = squaringTurn(dragged.outward, target.outward);
-  if (turn === null) {
+  if (turn === null || !facesAlong(turn, target.outward, axis)) {
     return null;
   }
   const normal = direction(target.outward);
@@ -172,7 +181,7 @@ function pairSnap(dragged: ContactEdge, target: ContactEdge, delta: Point): Pair
   }
   const reach = { dragged: length(dragged) / 2, target: length(target) / 2 };
   const offset = dot(sub(mid, targetMid), along);
-  const slide = alignShift(offset, reach);
+  const slide = axis === undefined ? alignShift(offset, reach) : 0;
   const shared = sharedStretch(offset + slide, reach);
   if (shared.max - shared.min < MIN_SHARED_MM) {
     return null;
@@ -200,6 +209,12 @@ function pairSnap(dragged: ContactEdge, target: ContactEdge, delta: Point): Pair
 function squaringTurn(dragged: number, target: number): number | null {
   const turn = turned(target - dragged, 0) - 1800;
   return Math.abs(turn) <= SNAP_TURN ? turn : null;
+}
+
+// req: snap.straight
+/** Whether a pair may snap on a straight drag: already square, the target facing along the line. */
+function facesAlong(turn: number, targetOutward: number, axis: number | undefined): boolean {
+  return axis === undefined || (turn === 0 && turned(targetOutward - axis, 0) % 1800 === 0);
 }
 
 type Reach = { dragged: number; target: number };

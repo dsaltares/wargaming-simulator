@@ -179,3 +179,49 @@ describe("findSnap", () => {
     expect(findSnap(game, [REGIMENT_UNIT_ID], { x: 22, y: 0 })?.by).toEqual({ x: 25, y: 0 });
   });
 });
+
+/** `snap.straight#column`: `B` at `b` facing `facing`, and `A` at (0, -100) facing 0, both 40 × 20 mm. */
+function column(b: PlanePoint = { x: 0, y: 0 }, facing = 0): GameState {
+  return tableWith(standAt(B, RECT_40, b.x, b.y, facing), standAt(A, RECT_40, 0, -100));
+}
+
+describe("findSnap along a straight drag's line", () => {
+  it("[snap.straight#column] closes the gap along the line onto the rear edge ahead", () => {
+    expect(findSnap(column(), [unitId(1)], { x: 0, y: 77 }, { axis: 0 })).toEqual({
+      turn: 0,
+      about: { x: 0, y: -90 },
+      by: { x: 0, y: 80 },
+      contact: { from: { x: 20, y: -10 }, to: { x: -20, y: -10 } },
+    });
+  });
+
+  it("[snap.straight#column] snaps backwards along the line too", () => {
+    const game = tableWith(standAt(B, RECT_40, 0, -100), standAt(A, RECT_40, 0, 0));
+
+    expect(findSnap(game, [unitId(1)], { x: 0, y: -77 }, { axis: 0 })?.by).toEqual({
+      x: 0,
+      y: -80,
+    });
+  });
+
+  it("[snap.straight#no-slide] doesn't slide along the edge to line up", () => {
+    const game = column({ x: 2, y: 0 });
+
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 77 })?.by).toEqual({ x: 2, y: 80 });
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 77 }, { axis: 0 })?.by).toEqual({ x: 0, y: 80 });
+  });
+
+  it("[snap.straight#no-turn] doesn't turn to square up", () => {
+    const game = column({ x: 0, y: 0 }, 30);
+
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 77 })?.turn).toBe(30);
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 77 }, { axis: 0 })).toBeNull();
+  });
+
+  it("[snap.straight#column] ignores edges that don't face along the line", () => {
+    const game = tableWith(standAt(B, RECT_40, 0, 0), standAt(A, RECT_40, -43, 3));
+
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 0 })?.by).toEqual({ x: 3, y: -3 });
+    expect(findSnap(game, [unitId(1)], { x: 0, y: 0 }, { axis: 0 })).toBeNull();
+  });
+});

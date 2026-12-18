@@ -821,6 +821,48 @@ describe("choosing a snap", () => {
   });
 });
 
+function straightSnapMove(x: number, y: number): DragEvent {
+  return { type: "move", point: { x, y }, shift: true, snap: true };
+}
+
+/** `snap.straight#column`: `B` at `b` facing `facing`, and `A` at (0, -100) facing 0, both 40 × 20 mm. */
+function column(b: PlanePoint = { x: 0, y: 0 }, facing = 0): GameState {
+  return tableWith(standAt(B, RECT_40, b.x, b.y, facing), standAt(A, RECT_40, 0, -100));
+}
+
+describe("snapping along a straight drag's line", () => {
+  it("[snap.straight#column] closing up behind a unit", () => {
+    const game = column();
+    const { state } = run(game, grab(A, 0, -100), straightSnapMove(3, -23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: -20 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.straight#no-slide] no sideways slide", () => {
+    const game = column({ x: 2, y: 0 });
+    const { state } = run(game, grab(A, 0, -100), straightSnapMove(3, -23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: -20 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.straight#no-turn] no turn", () => {
+    const game = column({ x: 0, y: 0 }, 30);
+    const { state } = run(game, grab(A, 0, -100), straightSnapMove(3, -23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: -23 } })).toBeLessThanOrEqual(0.1);
+    expect(drawnOf(game, state, A).facing).toBe(0);
+  });
+
+  it("[snap.straight#column] releasing Shift snaps freely again, pressing it snaps along the line", () => {
+    const game = column({ x: 2, y: 0 });
+    const free = run(game, grab(A, 0, -100), straightSnapMove(3, -23), snapMove(3, -23));
+    const straight = run(game, grab(A, 0, -100), snapMove(3, -23), straightSnapMove(3, -23));
+
+    expect(drawnOffBy(game, free.state, { [A]: { x: 2, y: -20 } })).toBeLessThanOrEqual(0.1);
+    expect(drawnOffBy(game, straight.state, { [A]: { x: 0, y: -20 } })).toBeLessThanOrEqual(0.1);
+  });
+});
+
 describe("drags that don't snap", () => {
   it("with snap off, the drag is drawn where drag.contact leaves it", () => {
     const game = frontToFront();
