@@ -78,7 +78,7 @@ function boundingCirclesApart(a: Stand, b: Stand): boolean {
 }
 
 /** Half the diagonal of the base's unturned bounding box (its radius, for a round base). */
-function boundingRadius(base: Base): number {
+export function boundingRadius(base: Base): number {
   if (base.shape === "round") {
     return base.diameter / 2;
   }
