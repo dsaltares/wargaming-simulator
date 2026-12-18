@@ -17,6 +17,12 @@ export type CameraStore = {
   requestLookAtTray(): void;
   /** The jump asked for since the last call, if any; clears the request. */
   takeJump(): CameraJump | null;
+  /** Whether Space is held: a left press then pans, so the other edges leave it alone. */
+  isSpaceHeld(): boolean;
+  /** Whether a drag pan is in progress. */
+  isPanning(): boolean;
+  /** The input edge publishes the grab here; listeners hear about it only when it changed. */
+  setGrab(grab: { spaceHeld: boolean; panning: boolean }): void;
   /** Called on every change and reset request; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 };
@@ -24,10 +30,11 @@ export type CameraStore = {
 /** Where the camera sits before the 3D view has mounted and measured itself. */
 const UNMOUNTED: CameraParams = { focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 };
 
-// req: camera.model
+// req: camera.model, camera.drag-pan
 export function createCameraStore(initial: CameraParams = UNMOUNTED): CameraStore {
   let params = initial;
   let jump: CameraJump | null = null;
+  let grab = { spaceHeld: false, panning: false };
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) {
@@ -39,6 +46,14 @@ export function createCameraStore(initial: CameraParams = UNMOUNTED): CameraStor
     setParams(next) {
       if (next !== params) {
         params = next;
+        notify();
+      }
+    },
+    isSpaceHeld: () => grab.spaceHeld,
+    isPanning: () => grab.panning,
+    setGrab(next) {
+      if (next.spaceHeld !== grab.spaceHeld || next.panning !== grab.panning) {
+        grab = next;
         notify();
       }
     },

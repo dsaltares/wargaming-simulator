@@ -8,6 +8,9 @@ export type ScreenPoint = { x: number; y: number };
 /** A point on the table plane, in mm. */
 export type TablePoint = { x: number; y: number };
 
+/** A drag pan: the button held, the table point grabbed, and the one under the pointer now. */
+export type Panning = { button: number; anchor: TablePoint; hit: TablePoint | null };
+
 /** What the player is doing to the camera, as plain data. */
 export type CameraInput = {
   viewport: Viewport;
@@ -23,6 +26,9 @@ export type CameraInput = {
   orbit: { dx: number; dy: number };
   /** Wheel px since the last frame, and the table point under the pointer at the last event. */
   wheel: { pixels: number; hit: TablePoint | null };
+  /** While a drag pan is in progress; `hit` is null once applied, or above the horizon. */
+  panning: Panning | null;
+  spaceHeld: boolean;
 };
 
 /** DOM-derived events, as plain data. */
@@ -30,10 +36,18 @@ export type CameraEvent =
   | { type: "keydown"; code: string; key: string }
   | { type: "keyup"; code: string; key: string }
   | { type: "blur" }
-  | { type: "pointermove"; x: number; y: number }
+  /** `hit` is the table point under the pointer, or null above the horizon. */
+  | { type: "pointermove"; x: number; y: number; hit: TablePoint | null }
   | { type: "pointerleave" }
-  /** `button` and `ctrlKey` as in `PointerEvent`. */
-  | { type: "pointerdown"; button: number; ctrlKey: boolean; x: number; y: number }
+  /** `button` and `ctrlKey` as in `PointerEvent`; `hit` as for `pointermove`. */
+  | {
+      type: "pointerdown";
+      button: number;
+      ctrlKey: boolean;
+      x: number;
+      y: number;
+      hit: TablePoint | null;
+    }
   | { type: "pointerup"; button: number }
   /** `deltaMode` as in `WheelEvent`; `hit` is the table point under the pointer, if any. */
   | { type: "wheel"; deltaY: number; deltaMode: number; hit: TablePoint | null }
@@ -84,6 +98,8 @@ export function initialCameraInput(viewport: Viewport): CameraInput {
     orbiting: null,
     orbit: NO_ORBIT,
     wheel: NO_WHEEL,
+    panning: null,
+    spaceHeld: false,
   };
 }
 
@@ -95,7 +111,13 @@ function panKey(event: { code: string; key: string }): string | null {
   return KEY_DIRECTIONS.has(event.key) ? event.key : null;
 }
 
+// req: camera.drag-pan
+const SPACE = "Space";
+
 function keyDown(input: CameraInput, event: { code: string; key: string }): CameraInput {
+  if (event.code === SPACE) {
+    return input.spaceHeld ? input : { ...input, spaceHeld: true };
+  }
   // req: camera.reset
   if (event.key === "Home") {
     return { ...input, reset: true };
@@ -108,6 +130,9 @@ function keyDown(input: CameraInput, event: { code: string; key: string }): Came
 }
 
 function keyUp(input: CameraInput, event: { code: string; key: string }): CameraInput {
+  if (event.code === SPACE) {
+    return input.spaceHeld ? { ...input, spaceHeld: false } : input;
+  }
   const key = panKey(event);
   return key === null ? input : { ...input, held: input.held.filter((held) => held !== key) };
 }
@@ -118,12 +143,25 @@ function isOrbitButton(event: { button: number; ctrlKey: boolean }): boolean {
   return event.button === 2 || (event.button === 0 && event.ctrlKey);
 }
 
-// req: camera.orbit
+// req: camera.drag-pan
+/** The middle button, or the left one while Space is held, grabs the table. */
+function isPanButton(button: number, spaceHeld: boolean): boolean {
+  return button === 1 || (button === 0 && spaceHeld);
+}
+
+// req: camera.orbit, camera.drag-pan
 function pointerDown(
   input: CameraInput,
-  event: { button: number; ctrlKey: boolean; x: number; y: number },
+  event: Extract<CameraEvent, { type: "pointerdown" }>,
 ): CameraInput {
-  if (input.orbiting !== null || !isOrbitButton(event)) {
+  if (input.orbiting !== null || input.panning !== null) {
+    return input;
+  }
+  if (isPanButton(event.button, input.spaceHeld)) {
+    const { button, hit } = event;
+    return hit === null ? input : { ...input, panning: { button, anchor: hit, hit: null } };
+  }
+  if (!isOrbitButton(event)) {
     return input;
   }
   return { ...input, orbiting: { button: event.button, x: event.x, y: event.y } };
@@ -134,13 +172,19 @@ export function insideView(point: ScreenPoint, viewport: Viewport): boolean {
   return point.x >= 0 && point.y >= 0 && point.x <= viewport.width && point.y <= viewport.height;
 }
 
-// req: camera.orbit, camera.edge-pan
-// Under pointer capture, moves keep arriving from outside the view: they still orbit, but the
-// pointer counts as having left the view.
-function pointerMove(input: CameraInput, event: ScreenPoint): CameraInput {
+// req: camera.orbit, camera.edge-pan, camera.drag-pan
+// Under pointer capture, moves keep arriving from outside the view: they still orbit and pan,
+// but the pointer counts as having left the view.
+function pointerMove(
+  input: CameraInput,
+  event: Extract<CameraEvent, { type: "pointermove" }>,
+): CameraInput {
   const point = { x: event.x, y: event.y };
   const pointer = insideView(point, input.viewport) ? point : null;
-  const { orbiting, orbit } = input;
+  const { orbiting, orbit, panning } = input;
+  if (panning !== null) {
+    return { ...input, pointer, panning: { ...panning, hit: event.hit } };
+  }
   if (orbiting === null) {
     return { ...input, pointer };
   }
@@ -190,10 +234,23 @@ function pointerEvent(
       return { ...input, pointer: null };
     case "pointerdown":
       return pointerDown(input, event);
-    // req: camera.orbit
     case "pointerup":
-      return input.orbiting?.button === event.button ? { ...input, orbiting: null } : input;
+      return pointerUp(input, event.button);
   }
+}
+
+// req: camera.orbit, camera.drag-pan
+function pointerUp(input: CameraInput, button: number): CameraInput {
+  if (input.panning?.button === button) {
+    return { ...input, panning: null };
+  }
+  return input.orbiting?.button === button ? { ...input, orbiting: null } : input;
+}
+
+// req: camera.drag-pan
+/** After a frame the pan is applied: the anchor is under the pointer until it moves again. */
+function panApplied(panning: Panning | null): Panning | null {
+  return panning === null || panning.hit === null ? panning : { ...panning, hit: null };
 }
 
 export function reduceCameraInput(input: CameraInput, event: CameraEvent): CameraInput {
@@ -203,7 +260,7 @@ export function reduceCameraInput(input: CameraInput, event: CameraEvent): Camer
     case "keyup":
       return keyUp(input, event);
     case "blur":
-      return { ...input, held: [], orbiting: null };
+      return { ...input, held: [], orbiting: null, panning: null, spaceHeld: false };
     case "pointermove":
     case "pointerleave":
     case "pointerdown":
@@ -217,7 +274,13 @@ export function reduceCameraInput(input: CameraInput, event: CameraEvent): Camer
     case "reset":
       return { ...input, reset: true };
     case "frame":
-      return { ...input, reset: false, orbit: NO_ORBIT, wheel: NO_WHEEL };
+      return {
+        ...input,
+        reset: false,
+        orbit: NO_ORBIT,
+        wheel: NO_WHEEL,
+        panning: panApplied(input.panning),
+      };
   }
 }
 

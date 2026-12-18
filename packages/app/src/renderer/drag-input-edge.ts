@@ -14,12 +14,14 @@ import {
 } from "#/logic/drag.ts";
 import { type StandHit, unitHolding } from "#/logic/selection.ts";
 import { type BoxController, createBoxController } from "./box-controller.ts";
+import { showCursor } from "./canvas-cursor.ts";
 import type { DragStore } from "./drag-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
 import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
@@ -52,6 +54,8 @@ export type DragInputOptions = {
   enabled: () => boolean;
   /** The `selection-box` element, or null before it mounts. */
   selectionBox: () => HTMLElement | null;
+  /** Whether Space is held: a left press then pans the view, so it picks nothing. */
+  spaceHeld: () => boolean;
 };
 
 // req: drag.cursor
@@ -220,7 +224,7 @@ function createDragController(options: ControllerOptions): DragController {
   // In measure mode the cursor belongs to the measure edge.
   const hover = () => {
     if (enabled()) {
-      canvas.style.cursor = hoverCursor(picker, pointer, boxing());
+      showCursor(canvas, hoverCursor(picker, pointer, boxing()));
     }
   };
   const markStale = () => {
@@ -268,7 +272,7 @@ function createDragController(options: ControllerOptions): DragController {
       if (event === null || reduce(event).state.kind !== "dragging") {
         return false;
       }
-      canvas.style.cursor = "grabbing" satisfies Cursor;
+      showCursor(canvas, "grabbing" satisfies Cursor);
       return true;
     },
     move(point, held) {
@@ -294,10 +298,6 @@ function createDragController(options: ControllerOptions): DragController {
   };
 }
 
-function isDragButton(event: PointerEvent): boolean {
-  return event.button === 0 && !event.ctrlKey;
-}
-
 type Gestures = {
   drag: DragController;
   rotate: RotateController;
@@ -305,6 +305,7 @@ type Gestures = {
   box: BoxController;
   click: ClickWatcher;
   enabled: () => boolean;
+  spaceHeld: () => boolean;
 };
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
@@ -328,8 +329,8 @@ function startGesture(
 // req: measure.exclusive
 /** A left press goes to the handles first, then to the stands, then to the selection. */
 function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, event: PointerEvent) {
-  const { rotate, wheel, click, enabled } = gestures;
-  if (!isDragButton(event) || !enabled()) {
+  const { rotate, wheel, click, enabled, spaceHeld } = gestures;
+  if (!isLeftPress(event, spaceHeld) || !enabled()) {
     click.forget();
     return;
   }
@@ -454,7 +455,7 @@ function listenToHover(
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
 // req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
-// req: wheel.swing, wheel.snap, wheel.release
+// req: wheel.swing, wheel.snap, wheel.release, camera.drag-pan
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
   const { canvas, scene, selection, hover, invalidate, enabled } = options;
   const picker = createPicker(canvas, options.camera, scene);
@@ -464,11 +465,11 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     ...options,
     picker,
     grabbing: () => {
-      canvas.style.cursor = "grabbing";
+      showCursor(canvas, "grabbing");
     },
     hover: (point: ScreenPoint | null) => {
       if (enabled()) {
-        canvas.style.cursor = hoverCursor(picker, point, box.active());
+        showCursor(canvas, hoverCursor(picker, point, box.active()));
       }
     },
   };
@@ -488,7 +489,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   });
   const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
-  const gestures = { drag, rotate, wheel, box, click, enabled };
+  const gestures = { drag, rotate, wheel, box, click, enabled, spaceHeld: options.spaceHeld };
   const busy = () => drag.busy() || rotate.busy() || wheel.busy() || box.busy();
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [

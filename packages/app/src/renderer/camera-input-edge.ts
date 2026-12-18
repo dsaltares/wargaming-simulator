@@ -50,6 +50,14 @@ function listen<K extends keyof HTMLElementEventMap>(
   return () => target.removeEventListener(type, handler, options);
 }
 
+function listenOnDocument<K extends keyof DocumentEventMap>(
+  type: K,
+  handler: (event: DocumentEventMap[K]) => void,
+): Remove {
+  document.addEventListener(type, handler);
+  return () => document.removeEventListener(type, handler);
+}
+
 function listenOnWindow<K extends keyof WindowEventMap>(
   type: K,
   handler: (event: WindowEventMap[K]) => void,
@@ -58,48 +66,77 @@ function listenOnWindow<K extends keyof WindowEventMap>(
   return () => window.removeEventListener(type, handler);
 }
 
-// req: camera.key-pan, camera.key-layout, camera.reset
-function listenToKeys(dispatch: Dispatch): Remove[] {
+/** What the key listeners read of the input: whether Space grabs, and whether it is held. */
+type KeyView = { pointerOver: () => boolean; spaceHeld: () => boolean };
+
+// req: camera.drag-pan-cursor
+/** Over the view, Space grabs the table: it never presses a focused button or scrolls. */
+function claimSpace(event: KeyboardEvent, owned: boolean): void {
+  if (event.code === "Space" && owned) {
+    event.preventDefault();
+  }
+}
+
+// req: camera.key-pan, camera.key-layout, camera.reset, camera.drag-pan, camera.drag-pan-cursor
+function listenToKeys(dispatch: Dispatch, view: KeyView): Remove[] {
   return [
     listenOnWindow("keydown", (event) => {
       if (!keyBelongsElsewhere(event)) {
+        claimSpace(event, view.pointerOver() || view.spaceHeld());
         dispatch({ type: "keydown", code: event.code, key: event.key });
       }
     }),
     // A release always counts, so a key held while a menu opens is never stuck.
     listenOnWindow("keyup", (event) => {
+      claimSpace(event, view.spaceHeld());
       dispatch({ type: "keyup", code: event.code, key: event.key });
     }),
     listenOnWindow("blur", () => dispatch({ type: "blur" })),
+    listenOnDocument("visibilitychange", () => dispatch({ type: "blur" })),
   ];
 }
 
-// req: camera.orbit, camera.edge-pan
+const MIDDLE_BUTTON = 1;
+
+// req: camera.drag-pan
+/** A middle press never starts the browser's autoscroll, nor its click a paste or a new tab. */
+function claimMiddleButton(event: MouseEvent): void {
+  if (event.button === MIDDLE_BUTTON) {
+    event.preventDefault();
+  }
+}
+
+// req: camera.orbit, camera.edge-pan, camera.drag-pan
 function listenToPointer(
   canvas: HTMLCanvasElement,
   dispatch: Dispatch,
-  orbitButton: () => number | null,
+  tableHit: (point: ScreenPoint) => TablePoint | null,
+  heldButton: () => number | null,
 ): Remove[] {
+  const at = (event: MouseEvent) => {
+    const point = pointIn(canvas, event);
+    return { ...point, hit: tableHit(point) };
+  };
   return [
     listen(canvas, "pointerdown", (event) => {
+      claimMiddleButton(event);
       const { button, ctrlKey } = event;
-      dispatch({ type: "pointerdown", button, ctrlKey, ...pointIn(canvas, event) });
-      if (orbitButton() !== null && event.isTrusted) {
-        // The orbit keeps receiving moves and the release outside the view.
+      dispatch({ type: "pointerdown", button, ctrlKey, ...at(event) });
+      if (heldButton() !== null && event.isTrusted) {
+        // The orbit or pan keeps receiving moves and the release outside the view.
         canvas.setPointerCapture(event.pointerId);
       }
     }),
-    listen(canvas, "pointermove", (event) => {
-      dispatch({ type: "pointermove", ...pointIn(canvas, event) });
-    }),
+    listen(canvas, "pointermove", (event) => dispatch({ type: "pointermove", ...at(event) })),
     listen(canvas, "pointerup", (event) => dispatch({ type: "pointerup", button: event.button })),
     listen(canvas, "lostpointercapture", () => {
-      const button = orbitButton();
+      const button = heldButton();
       if (button !== null) {
         dispatch({ type: "pointerup", button });
       }
     }),
     listen(canvas, "pointerleave", () => dispatch({ type: "pointerleave" })),
+    listen(canvas, "auxclick", claimMiddleButton),
     // macOS opens it on Ctrl+click, and right-drag orbits: it never opens over the view.
     listen(canvas, "contextmenu", (event) => event.preventDefault()),
   ];
@@ -149,7 +186,8 @@ function observeSize(canvas: HTMLCanvasElement, dispatch: Dispatch): Remove {
   return () => observer.disconnect();
 }
 
-// req: camera.initial, camera.key-pan, camera.edge-pan, camera.orbit, camera.zoom, camera.reset, dice.look
+// req: camera.initial, camera.key-pan, camera.edge-pan, camera.orbit, camera.zoom, camera.reset
+// req: dice.look, camera.drag-pan
 /**
  * Connects the pure camera logic to the DOM and the Three camera (design §3). DOM events become
  * `CameraInput`; each frame `update(dt)` steps the parameters in the store and writes the pose.
@@ -162,14 +200,24 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
     const next = reduceCameraInput(input, event);
     if (next !== input) {
       input = next;
+      store.setGrab({ spaceHeld: input.spaceHeld, panning: input.panning !== null });
       invalidate();
     }
   };
   const tableHit = createTableHit(camera, store);
+  const hitInView = (point: ScreenPoint) => tableHit(point, input.viewport);
   const removers = [
-    ...listenToKeys(dispatch),
-    ...listenToPointer(canvas, dispatch, () => input.orbiting?.button ?? null),
-    listenToWheel(canvas, dispatch, (point) => tableHit(point, input.viewport)),
+    ...listenToKeys(dispatch, {
+      pointerOver: () => input.pointer !== null,
+      spaceHeld: () => input.spaceHeld,
+    }),
+    ...listenToPointer(
+      canvas,
+      dispatch,
+      hitInView,
+      () => input.orbiting?.button ?? input.panning?.button ?? null,
+    ),
+    listenToWheel(canvas, dispatch, hitInView),
     observeSize(canvas, dispatch),
     // A change from outside (reset button, test bridge) needs a frame; so does one from
     // `update`, which keeps frames coming while the camera moves.
@@ -194,6 +242,7 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
       for (const remove of removers) {
         remove();
       }
+      store.setGrab({ spaceHeld: false, panning: false });
     },
   };
 }

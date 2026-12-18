@@ -2,7 +2,9 @@ import type { Size } from "@wargaming/core/model/geometry.ts";
 import {
   type CameraInput,
   type PanDirection,
+  type Panning,
   panDirection,
+  type TablePoint,
   type Viewport,
 } from "./camera-input.ts";
 import { trayRect } from "./dice-tray.ts";
@@ -65,6 +67,15 @@ export function pan(params: CameraParams, direction: PanDirection, dt: number): 
       x: params.focus.x + (right.x * direction.right + forward.x * direction.forward) * step,
       y: params.focus.y + (right.y * direction.right + forward.y * direction.forward) * step,
     },
+  };
+}
+
+// req: camera.drag-pan
+/** Moves the focus so the table point `anchor`, now seen at `hit`, is back under the pointer. */
+export function grabPan(params: CameraParams, anchor: TablePoint, hit: TablePoint): CameraParams {
+  return {
+    ...params,
+    focus: { x: params.focus.x + anchor.x - hit.x, y: params.focus.y + anchor.y - hit.y },
   };
 }
 
@@ -249,7 +260,16 @@ function turnAndZoom(params: CameraParams, input: CameraInput, table: Size): Cam
   return clampFocus(zoomAt(turned, zoomFactor(wheel.pixels), wheel.hit, table), table);
 }
 
-// req: camera.key-pan, camera.edge-pan, camera.pan-bounds, camera.reset
+// req: camera.drag-pan, camera.pan-bounds
+/** Applies a drag pan's latest move; above the horizon, the view holds still. */
+function dragPan(params: CameraParams, panning: Panning | null, table: Size): CameraParams {
+  if (panning === null || panning.hit === null) {
+    return params;
+  }
+  return clampFocus(grabPan(params, panning.anchor, panning.hit), table);
+}
+
+// req: camera.key-pan, camera.edge-pan, camera.drag-pan, camera.pan-bounds, camera.reset
 /** The camera after `dt` seconds of `input`: the one place time enters camera logic. */
 export function stepCamera(
   params: CameraParams,
@@ -258,7 +278,7 @@ export function stepCamera(
   table: Size,
 ): CameraParams {
   const start = input.reset ? initialCamera(table, input.viewport) : params;
-  const moved = turnAndZoom(start, input, table);
+  const moved = dragPan(turnAndZoom(start, input, table), input.panning, table);
   const direction = panDirection(input);
   if (direction.right === 0 && direction.forward === 0) {
     return moved;
