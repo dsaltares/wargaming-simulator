@@ -1,13 +1,18 @@
-import { type Distance, standDistance, standToPoint } from "@wargaming/core/model/distance.ts";
-import { footprint } from "@wargaming/core/model/footprint.ts";
-import type { GameState, Stand, Table } from "@wargaming/core/model/game-state.ts";
+import { type Distance, footprintDistance, pointDistance } from "@wargaming/core/model/distance.ts";
+import { type Footprint, footprint } from "@wargaming/core/model/footprint.ts";
+import type { GameState, Table } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Size } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { looseFootprint } from "@wargaming/core/model/loose-tokens.ts";
 import { support } from "@wargaming/core/model/support.ts";
 
 export type Tool = "ruler" | "range";
 
-export type Anchor = { kind: "point"; at: PlanePoint } | { kind: "stand"; standId: EntityId };
+/** A stand or a loose token the pointer is over: a measure end anchors on its footprint. */
+export type PieceAnchor =
+  { kind: "stand"; standId: EntityId } | { kind: "loose"; tokenId: EntityId };
+
+export type Anchor = { kind: "point"; at: PlanePoint } | PieceAnchor;
 
 export type Measurement =
   | { tool: "ruler"; from: Anchor; to: Anchor }
@@ -28,13 +33,13 @@ export type MeasureEvent =
   | { type: "toggle"; tool: Tool }
   /** `anchor` null: the press was off the table, so nothing starts. */
   | { type: "press"; anchor: Anchor | null }
-  | { type: "move"; pointer: PlanePoint; hoveredStand: EntityId | null }
+  | { type: "move"; pointer: PlanePoint; hovered: PieceAnchor | null }
   | { type: "release"; moved: boolean }
   | { type: "escape" }
   | { type: "cancel" }
   /** The game was replaced: measure mode turns off. */
   | { type: "off" }
-  /** The game changed: a measurement anchored on a stand that is gone is cleared. */
+  /** The game changed: a measurement anchored on a stand or token that is gone is cleared. */
   | { type: "prune" };
 
 export const MEASURE_OFF: MeasureState = { tool: null, drag: null, shown: null };
@@ -51,7 +56,7 @@ export function reduceMeasure(
     case "press":
       return press(state, event.anchor);
     case "move":
-      return move(state, event.pointer, event.hoveredStand, game.table);
+      return move(state, event.pointer, event.hovered, game.table);
     case "release":
       return release(state, event.moved);
     case "escape":
@@ -79,11 +84,11 @@ function press(state: MeasureState, anchor: Anchor | null): MeasureState {
   return { ...state, drag: { start: anchor } };
 }
 
-// req: measure.ruler, measure.range, measure.clamp
+// req: measure.ruler, measure.range, measure.clamp, loose.measure
 function move(
   state: MeasureState,
   pointer: PlanePoint,
-  hoveredStand: EntityId | null,
+  hovered: PieceAnchor | null,
   table: Table,
 ): MeasureState {
   if (state.tool === null || state.drag === null) {
@@ -94,16 +99,21 @@ function move(
   if (state.tool === "range") {
     return { ...state, shown: { tool: "range", from, to } };
   }
-  return { ...state, shown: { tool: "ruler", from, to: rulerEnd(from, to, hoveredStand) } };
+  return { ...state, shown: { tool: "ruler", from, to: rulerEnd(from, to, hovered) } };
 }
 
-// req: measure.ruler
-/** An end over the stand the ruler started on is the table point under the pointer. */
-function rulerEnd(start: Anchor, pointer: PlanePoint, hoveredStand: EntityId | null): Anchor {
-  const sameStand = start.kind === "stand" && start.standId === hoveredStand;
-  return hoveredStand === null || sameStand
-    ? { kind: "point", at: pointer }
-    : { kind: "stand", standId: hoveredStand };
+// req: measure.ruler, loose.measure
+/** An end over the piece the ruler started on is the table point under the pointer. */
+function rulerEnd(start: Anchor, pointer: PlanePoint, hovered: PieceAnchor | null): Anchor {
+  return hovered === null || samePiece(start, hovered) ? { kind: "point", at: pointer } : hovered;
+}
+
+/** Whether both anchor on the same stand or the same loose token. */
+export function samePiece(a: Anchor | null, b: Anchor | null): boolean {
+  if (a?.kind === "stand") {
+    return b?.kind === "stand" && a.standId === b.standId;
+  }
+  return a?.kind === "loose" && b?.kind === "loose" && a.tokenId === b.tokenId;
 }
 
 // req: measure.lifetime
@@ -132,11 +142,9 @@ export function clampToTable(table: Size, { x, y }: PlanePoint): PlanePoint {
   return { x: Math.min(Math.max(x, -east), east), y: Math.min(Math.max(y, -north), north) };
 }
 
-// req: measure.lifetime
+// req: measure.lifetime, loose.measure
 function prune(state: MeasureState, game: GameState): MeasureState {
-  const gone = anchorsOf(state).some(
-    (anchor) => anchor.kind === "stand" && findStand(game, anchor.standId) === undefined,
-  );
+  const gone = anchorsOf(state).some((anchor) => resolveAnchor(game, anchor) === undefined);
   return gone ? { ...state, drag: null, shown: null } : state;
 }
 
@@ -151,19 +159,15 @@ function anchorsOf({ drag, shown }: MeasureState): Anchor[] {
   return anchors;
 }
 
-function findStand(game: GameState, standId: EntityId): Stand | undefined {
-  return game.stands.find(({ id }) => id === standId);
-}
-
 /** A ruler's drawn ends, `from` on its start and `to` on its end, and the distance between them. */
 export type RulerEnds = { from: PlanePoint; to: PlanePoint; distance: number };
 
-type Resolved = { kind: "point"; at: PlanePoint } | { kind: "stand"; stand: Stand };
+type Resolved = { kind: "point"; at: PlanePoint } | { kind: "piece"; shape: Footprint };
 
-// req: measure.ruler
+// req: measure.ruler, loose.measure
 /**
- * The ruler's ends against the game state: on a stand, its footprint's closest point to the other
- * end (state.distance). Null when an anchored stand is gone.
+ * The ruler's ends against the game state: on a stand or loose token, its footprint's closest
+ * point to the other end (state.distance). Null when an anchored piece is gone.
  */
 export function resolveRuler(game: GameState, start: Anchor, end: Anchor): RulerEnds | null {
   const from = resolveAnchor(game, start);
@@ -181,20 +185,34 @@ export function shownRuler({ shown }: MeasureState, game: GameState): RulerEnds 
   return shown?.tool === "ruler" ? resolveRuler(game, shown.from, shown.to) : null;
 }
 
+// req: loose.measure
 function resolveAnchor(game: GameState, anchor: Anchor): Resolved | undefined {
   if (anchor.kind === "point") {
     return anchor;
   }
-  const stand = findStand(game, anchor.standId);
-  return stand === undefined ? undefined : { kind: "stand", stand };
+  const shape = pieceFootprint(game, anchor);
+  return shape && { kind: "piece", shape };
+}
+
+function pieceFootprint(game: GameState, anchor: PieceAnchor): Footprint | undefined {
+  switch (anchor.kind) {
+    case "stand": {
+      const stand = game.stands.find(({ id }) => id === anchor.standId);
+      return stand && footprint(stand);
+    }
+    case "loose": {
+      const token = game.looseTokens?.find(({ id }) => id === anchor.tokenId);
+      return token && looseFootprint(token);
+    }
+  }
 }
 
 function closest(a: Resolved, b: Resolved): Distance {
-  if (a.kind === "stand") {
-    return b.kind === "stand" ? standDistance(a.stand, b.stand) : standToPoint(a.stand, b.at);
+  if (a.kind === "piece") {
+    return b.kind === "piece" ? footprintDistance(a.shape, b.shape) : pointDistance(a.shape, b.at);
   }
-  if (b.kind === "stand") {
-    const { distance, onA, onB } = standToPoint(b.stand, a.at);
+  if (b.kind === "piece") {
+    const { distance, onA, onB } = pointDistance(b.shape, a.at);
     return { distance, onA: onB, onB: onA };
   }
   return { distance: Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y), onA: a.at, onB: b.at };
@@ -206,10 +224,10 @@ export const RING_POINTS = 256;
 /** A range ring's outline, its radius, and the pointer's end, where the label sits. */
 export type RangeRing = { points: PlanePoint[]; distance: number; to: PlanePoint };
 
-// req: measure.range
+// req: measure.range, loose.measure
 /**
- * Around a stand, its footprint grown by the distance to `to` (the support point plus r·d for
- * each direction d); from a point, a circle. Null when the anchored stand is gone.
+ * Around a stand or loose token, its footprint grown by the distance to `to` (the support point
+ * plus r·d for each direction d); from a point, a circle. Null when the anchored piece is gone.
  */
 export function resolveRange(game: GameState, start: Anchor, to: PlanePoint): RangeRing | null {
   const from = resolveAnchor(game, start);
@@ -217,7 +235,7 @@ export function resolveRange(game: GameState, start: Anchor, to: PlanePoint): Ra
     return null;
   }
   const distance = radius(from, to);
-  const farthest = from.kind === "stand" ? support(footprint(from.stand), 0) : () => from.at;
+  const farthest = from.kind === "piece" ? support(from.shape, 0) : () => from.at;
   const points = Array.from({ length: RING_POINTS }, (_, i) => {
     const angle = (2 * Math.PI * i) / RING_POINTS;
     const d = { x: Math.cos(angle), y: Math.sin(angle) };

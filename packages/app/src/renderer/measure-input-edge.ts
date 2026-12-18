@@ -1,8 +1,7 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
-import { type Anchor, clampToTable } from "#/logic/measure.ts";
+import { type Anchor, clampToTable, type PieceAnchor, samePiece } from "#/logic/measure.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import { createEdgeDragSync } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
@@ -26,14 +25,25 @@ export type MeasureInputOptions = {
   edgeDrag: (active: boolean) => void;
 };
 
-type Pointing = { point: PlanePoint; hoveredStand: EntityId | null };
+type Pointing = { point: PlanePoint; hovered: PieceAnchor | null };
 
-// req: measure.ruler, measure.clamp
-/** A press on a stand anchors on it; elsewhere on the table, on the table point; off it, nothing. */
-function anchorAt(picker: Picker, options: MeasureInputOptions, point: ScreenPoint): Anchor | null {
+// req: measure.ruler, loose.measure
+/** The stand under the point, else the loose token under it, else null. */
+function pieceAt(picker: Picker, point: ScreenPoint): PieceAnchor | null {
   const standId = picker.standAt(point);
   if (standId !== null) {
     return { kind: "stand", standId };
+  }
+  const tokenId = picker.looseAt(point);
+  return tokenId === null ? null : { kind: "loose", tokenId };
+}
+
+// req: measure.ruler, measure.clamp, loose.measure
+/** A press on a piece anchors on it; elsewhere on the table, on the table point; off it, nothing. */
+function anchorAt(picker: Picker, options: MeasureInputOptions, point: ScreenPoint): Anchor | null {
+  const piece = pieceAt(picker, point);
+  if (piece !== null) {
+    return piece;
   }
   const at = picker.tableAt(point);
   if (at === null) {
@@ -48,7 +58,7 @@ function samePointing(a: Pointing | null, b: Pointing): boolean {
     a !== null &&
     a.point.x === b.point.x &&
     a.point.y === b.point.y &&
-    a.hoveredStand === b.hoveredStand
+    (a.hovered === b.hovered || samePiece(a.hovered, b.hovered))
   );
 }
 
@@ -76,11 +86,11 @@ function createMeasureDrag(options: MeasureInputOptions, picker: Picker): Measur
     if (pointer === null || point === null) {
       return;
     }
-    const pointing = { point, hoveredStand: picker.standAt(pointer) };
+    const pointing = { point, hovered: pieceAt(picker, pointer) };
     // Only a change is dispatched: an unchanged ruler needs no new frame.
     if (!samePointing(last, pointing)) {
       last = pointing;
-      measure.dispatch({ type: "move", pointer: point, hoveredStand: pointing.hoveredStand });
+      measure.dispatch({ type: "move", pointer: point, hovered: pointing.hovered });
     }
   };
   return {

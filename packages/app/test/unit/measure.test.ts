@@ -6,6 +6,7 @@ import {
   MEASURE_OFF,
   type MeasureEvent,
   type MeasureState,
+  type PieceAnchor,
   RING_POINTS,
   type RulerEnds,
   reduceMeasure,
@@ -21,7 +22,9 @@ function point(x: number, y: number): Anchor {
 }
 
 function move(x: number, y: number, hoveredStand: string | null = null): MeasureEvent {
-  return { type: "move", pointer: { x, y }, hoveredStand };
+  const hovered: PieceAnchor | null =
+    hoveredStand === null ? null : { kind: "stand", standId: hoveredStand };
+  return { type: "move", pointer: { x, y }, hovered };
 }
 
 const RULER: MeasureEvent = { type: "toggle", tool: "ruler" };
@@ -384,5 +387,87 @@ describe("resolveRange", () => {
     expect(shownLabel(range, game)).toEqual({ distance: 37.5, at: { x: 50, y: 0 } });
     expect(shownLabel(ruler, game)?.at).toEqual({ x: 50, y: 20 });
     expect(shownLabel(MEASURE_OFF, game)).toBeNull();
+  });
+});
+
+describe("measuring to a loose token", () => {
+  const Token = "L1ooseXq8_Pw3rTz-k7L5";
+  const Other = "L2ooseXq8_Pw3rTz-k7L5";
+  const token: Anchor = { kind: "loose", tokenId: Token };
+  const withToken = (x: number, y: number): GameState => ({
+    ...GAME,
+    looseTokens: [{ id: Token, kind: "objective", position: { x, y } }],
+  });
+  const overToken = (x: number, y: number, tokenId = Token): MeasureEvent => ({
+    type: "move",
+    pointer: { x, y },
+    hovered: { kind: "loose", tokenId },
+  });
+
+  it("[loose.measure#ruler] point to a token ends on its disc's edge", () => {
+    const game = withToken(100, 0);
+    const shown = reduceMeasure(
+      run(MEASURE_OFF, RULER, { type: "press", anchor: point(-21.6, 0) }),
+      overToken(100, 0),
+      game,
+    ).shown;
+
+    expect(shown?.tool === "ruler" && shown.to).toEqual(token);
+    expect(
+      gap(resolveRuler(game, point(-21.6, 0), token), {
+        from: { x: -21.6, y: 0 },
+        to: { x: 80, y: 0 },
+        distance: 101.6,
+      }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[loose.measure] a token to a stand runs disc edge to base edge", () => {
+    const game = { ...withToken(0, 0), stands: gameWith(round(B, 100, 0)).stands };
+
+    const ends = resolveRuler(game, token, standAnchor(B));
+
+    expect(
+      gap(ends, { from: { x: 20, y: 0 }, to: { x: 87.5, y: 0 }, distance: 67.5 }),
+    ).toBeLessThan(EXACT_MM);
+  });
+
+  it("[loose.measure] an end over the token the ruler started on is the table point", () => {
+    const game = withToken(0, 0);
+    const pressed = run(MEASURE_OFF, RULER, { type: "press", anchor: token });
+
+    const same = reduceMeasure(pressed, overToken(5, 5), game).shown;
+    const other = reduceMeasure(pressed, overToken(5, 5, Other), game).shown;
+
+    expect(same?.tool === "ruler" && same.to).toEqual(point(5, 5));
+    expect(other?.tool === "ruler" && other.to).toEqual({ kind: "loose", tokenId: Other });
+  });
+
+  it("[loose.measure#range] the ring around a token is a circle of the disc's radius plus the distance", () => {
+    const ring = resolveRange(withToken(0, 0), token, { x: 0, y: 121.6 });
+
+    expect(ring?.distance).toBeCloseTo(101.6, 4);
+    for (const { x, y } of ring?.points ?? []) {
+      expect(Math.hypot(x, y)).toBeCloseTo(121.6, 4);
+    }
+  });
+
+  it("[loose.measure] pruning clears a measurement whose token is gone", () => {
+    const game = withToken(0, 0);
+    const shown = [
+      { type: "press", anchor: token } as const,
+      overToken(100, 0, Other),
+      { type: "release", moved: true } as const,
+    ].reduce(
+      (state, event) => reduceMeasure(state, event, game),
+      reduceMeasure(MEASURE_OFF, RANGE, game),
+    );
+
+    expect(reduceMeasure(shown, { type: "prune" }, game)).toBe(shown);
+    expect(reduceMeasure(shown, { type: "prune" }, GAME)).toEqual({
+      tool: "range",
+      drag: null,
+      shown: null,
+    });
   });
 });
