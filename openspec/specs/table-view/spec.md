@@ -316,11 +316,11 @@ outlining its base, and no other stand has one, except while a box is dragged
 
 ### Requirement: [rotate.handle] A selected stand shows a rotate handle
 With no drag, turn or wheel in progress and measure and terrain modes off, a rotate handle SHALL
-be drawn on the table when exactly one unit is selected, or exactly one stand not held in close
+be drawn when exactly one unit is selected, or exactly one stand not held in close
 order. For a unit, it is behind the unit on the line from its centre (`state.unit-centre`)
 against its facing, 15 mm beyond the farthest point of its footprints that way. For a stand, it
-is on the line from its centre against its facing, 15 mm beyond its rear. Otherwise no handle
-is drawn.
+is on the line from its centre against its facing, 15 mm beyond its rear. Otherwise only
+`rotate.block-handle` draws one.
 
 #### Scenario: [rotate.handle#north] Handle of a stand facing north
 - **GIVEN** a new game in the default view
@@ -334,8 +334,8 @@ is drawn.
 - **THEN** a rotate handle is drawn centred at (55, 0) within 0.5 mm
 
 #### Scenario: [rotate.handle#hidden] No handle for none or several
-- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
-  (-200, 0)
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) facing 0 and
+  `B` at (-200, 0) facing 900, in two units
 - **WHEN** nothing is selected, and then both units are selected
 - **THEN** no rotate handle is drawn in either case
 
@@ -416,8 +416,9 @@ the handle and `grabbing` while turning.
 With no drag or turn in progress, the keys in the physical Q and E positions SHALL turn 15°
 counter-clockwise (Q) or clockwise (E), or 1° with Shift held, per press or key repeat: one
 `unit.rotate` when exactly one unit is selected, or one `stand.rotate` when exactly one stand
-that is in a skirmish unit or alone in its unit is selected. They do nothing otherwise, while a
-menu or dialog is open, or while measure or terrain mode is on.
+that is in a skirmish unit or alone in its unit is selected. Otherwise, apart from
+`rotate.block-keys`, and while a menu or dialog is open or measure or terrain mode is on, they
+do nothing.
 
 #### Scenario: [rotate.keys#steps] Q, E and Shift
 - **GIVEN** a new game in the default view with its unit selected
@@ -426,8 +427,8 @@ menu or dialog is open, or while measure or terrain mode is on.
   3450 and 3460 in turn
 
 #### Scenario: [rotate.keys#several] Nothing with several selected
-- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
-  (-200, 0), both units selected
+- **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) facing 0 and
+  `B` at (-200, 0) facing 900, in two units, both selected
 - **WHEN** E is pressed
 - **THEN** no command is applied
 
@@ -583,9 +584,10 @@ by another stand reads short.
 ### Requirement: [drag.straight] Shift keeps a drag on the facing line
 While Shift is held during a drag that moves stands, the group SHALL move only along the line
 through the grabbed stand's start centre in its unit's facing (`state.unit-centre`), or, for an
-Alt-drag, the stand's own facing, forward or back: to the pointer's target projected onto that
-line, shortened along it to keep every stand on the table, then stopped short of other stands
-(`drag.contact`) and snapped along the line (`snap.straight`). Shift is read live. Release applies the drawn offset.
+Alt-drag, the stand's own facing, or across it (`drag.sideways`): to the pointer's target
+projected onto that line, shortened to keep every stand on the table, then stopped
+short of other stands (`drag.contact`) and snapped along it (`snap.straight`). Shift is read
+live. Release applies the drawn offset.
 
 #### Scenario: [drag.straight#ahead] Straight ahead
 - **GIVEN** a new game and the default view
@@ -642,8 +644,8 @@ line, shortened along it to keep every stand on the table, then stopped short of
 - **GIVEN** the default view of a game with a skirmish unit of round 25 mm stands `A` at (0, 0)
   facing 0 (first in the unit) and `B` at (50, 0) facing 900
 - **WHEN** `B` is left-dragged with Shift held from its centre to the screen point over table
-  point (150, 30) and the button is still held
-- **THEN** `A` is drawn at (0, 30) and `B` at (50, 30), each within 2 mm
+  point (60, 130) and the button is still held
+- **THEN** `A` is drawn at (0, 130) and `B` at (50, 130), each within 2 mm
 
 #### Scenario: [drag.straight#stand] An Alt-dragged stand moves along its own facing
 - **GIVEN** the unit of `drag.straight#unit-facing`, with nothing selected
@@ -864,7 +866,7 @@ way). A selection of stands, or of units facing different ways, shows no wheel h
   `state.wheel-frame#group`
 - **WHEN** a stand of `U1` is clicked, and then a stand of `U2` is Shift+clicked
 - **THEN** exactly two wheel handles are drawn, centred at (-23.1, -23.1) and (173.1, -23.1)
-  within 0.5 mm, and no rotate handle is drawn
+  within 0.5 mm, and the rotate handle is drawn centred at (75, -27.5) (`rotate.block-handle`)
 
 #### Scenario: [wheel.handles#mixed] No handles for units facing different ways
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) facing 0 and
@@ -1218,8 +1220,16 @@ centre.
 
 ### Requirement: [snap.straight] With Shift, a drag snaps only along its line
 With Shift held (`drag.straight`), a drag SHALL snap only to an edge that already exactly faces
-a dragged edge and faces along the drag's line, forward or back. The units move along the line
-to touch it, if they are at most 5 mm short, without turning or sliding along the edge.
+a dragged edge and faces along the drag's line, either way along it, whether that line is the
+facing line or the line across it (`drag.sideways`). The units move along the line to touch it,
+if they are at most 5 mm short, without turning or sliding along the edge.
+
+#### Scenario: [snap.straight#side] Closing up beside a unit
+- **GIVEN** the default view of a game with two one-stand units: `B`'s 40 × 20 mm rect stand at
+  (0, 0) facing 0, and `A`'s 40 × 20 mm rect stand at (-100, 0) facing 0
+- **WHEN** `A` is left-dragged with Shift held from its centre to the screen point over table
+  point (-43, 3) and the button is still held
+- **THEN** `A` is drawn at (-40, 0) within 0.1 mm: its right edge on `B`'s left edge
 
 #### Scenario: [snap.straight#column] Closing up behind a unit
 - **GIVEN** the default view of a game with two one-stand units: `B`'s 40 × 20 mm rect stand at
@@ -1312,3 +1322,104 @@ any other text, means on.
 - **GIVEN** the saved snap text is `"false"` (with the quotes), and, separately, `0`
 - **WHEN** the app loads
 - **THEN** each time the "Snap" button is pressed
+
+### Requirement: [drag.sideways] Shift drags sideways when the pointer is off to the side
+A Shift drag (`drag.straight`) SHALL keep to the line across the facing, through the same start
+centre, when the pointer's target is farther from that centre across the facing than along it,
+by more than 0.1 mm; otherwise it keeps to the facing line. The line is chosen again at every
+pointer move and every Shift press, so one drag can switch between the two.
+
+#### Scenario: [drag.sideways#right] Straight to the right
+- **GIVEN** a new game and the default view
+- **WHEN** the stand is left-dragged with Shift held from its centre to the screen point over
+  table point (200, 40)
+- **THEN** before release the stand is drawn at x 200 and y 0 within 2 mm
+- **AND** after release exactly one `units.move` is applied and the stand is at x 200 and y 0
+  within 2 mm in the game state
+
+#### Scenario: [drag.sideways#turned] Across a turned facing
+- **GIVEN** the default view of a game with one 25 × 25 mm rect stand at (0, 0) facing 450
+- **WHEN** it is left-dragged with Shift held from its centre to the screen point over table
+  point (100, -80) and the button is still held
+- **THEN** the stand is drawn centred at (90, -90) within 2 mm
+
+#### Scenario: [drag.sideways#tie] An even split keeps to the facing line
+- **GIVEN** a new game and the default view
+- **WHEN** the stand is left-dragged with Shift held from its centre to the screen point over
+  table point (100, 100) and the button is still held
+- **THEN** the stand is drawn at x 0 and y 100 within 2 mm
+
+#### Scenario: [drag.sideways#switch] The line follows the pointer
+- **GIVEN** a new game and the default view
+- **WHEN** the stand is left-dragged with Shift held from its centre to the screen point over
+  table point (40, 200), and then, with the button still held, to the one over (200, 40)
+- **THEN** the stand is drawn at (0, 200), and then at (200, 0), each within 2 mm
+- **AND** no command has been applied
+
+#### Scenario: [drag.sideways#stand] An Alt-dragged stand steps across its own facing
+- **GIVEN** the default view of a game with a skirmish unit of round 25 mm stands `A` at (0, 0)
+  facing 0 (first in the unit) and `B` at (50, 0) facing 900, with nothing selected
+- **WHEN** `B` is left-dragged with Alt and Shift held from its centre to the screen point over
+  table point (70, -100) and released
+- **THEN** exactly one `stand.move` for `B` is applied, `B` is at (50, -100) within 2 mm, and
+  `A` is still at (0, 0)
+
+### Requirement: [rotate.block-handle] Several units facing the same way show one rotate handle
+When the rotate handle's conditions hold apart from the selection (`rotate.handle`) and several
+units that all face the same way (`state.unit-centre`) are selected, one rotate handle SHALL be
+drawn on the line from the centre of their wheel frame (`state.wheel-frame`) against their
+facing, 15 mm beyond the frame's rear. Units facing different ways show none.
+
+#### Scenario: [rotate.block-handle#line] Handle of two units side by side
+- **GIVEN** the default view of a game holding only the units `U1` and `U2` of
+  `state.wheel-frame#group`
+- **WHEN** a stand of `U1` is clicked, and then a stand of `U2` is Shift+clicked
+- **THEN** one rotate handle is drawn, centred at (75, -27.5) within 0.5 mm
+
+#### Scenario: [rotate.block-handle#column] Handle of a column of two ranks
+- **GIVEN** the default view of a game holding only the units `U1` and `U3` of
+  `state.turn-units#column`
+- **WHEN** a stand of `U1` is clicked, and then a stand of `U3` is Shift+clicked
+- **THEN** one rotate handle is drawn, centred at (25, -52.5) within 0.5 mm
+
+### Requirement: [rotate.block-drag] Dragging a block's handle turns the units together
+Left-dragging the rotate handle of several units SHALL turn them together about the centre of
+their wheel frame to face away from the pointer's table point, to the nearest 0.1°, or 15° with
+Shift held, by the shorter turn (a half turn is clockwise), drawn as `units.turn` would leave
+them. Releasing applies exactly one `units.turn` naming them with the drawn turn; a release with
+no turn, or Escape, applies none, and Escape restores them. Cursors are as in `rotate.drag`.
+
+#### Scenario: [rotate.block-drag#quarter] A line turns to face east
+- **GIVEN** the default view of a game holding only the units `U1` and `U2` of
+  `state.wheel-frame#group`, both selected
+- **WHEN** their rotate handle is left-dragged to the screen point over table point (-25, 0)
+  and released
+- **THEN** exactly one `units.turn` naming `U1` and `U2` with turn 900 is applied
+- **AND** the stands are where `state.turn-units#group` puts them, facing 900
+
+#### Scenario: [rotate.block-drag#precision] Tenths of a degree, or 15° with Shift
+- **GIVEN** the units of `rotate.block-drag#quarter`, both selected, and their rotate handle
+  being dragged
+- **WHEN** the pointer is over table point (-25, -30) (the frame's centre (75, 0) is at a
+  bearing of 73.30° from it), first without and then with Shift held
+- **THEN** every stand is drawn facing 733, and then 750
+- **AND** every stand still faces 0 in the game state and no command has been applied
+
+#### Scenario: [rotate.block-drag#escape] Escape cancels a block turn
+- **GIVEN** the units of `rotate.block-drag#quarter`, both selected, and their rotate handle
+  dragged to the screen point over table point (-25, 0)
+- **WHEN** Escape is pressed, then the button is released
+- **THEN** the stands are drawn at (0, 0), (25, 0), (50, 0), (100, 0), (125, 0) and (150, 0)
+  facing 0, no command has been applied, and both units are still selected
+
+### Requirement: [rotate.block-keys] Q and E turn several units together
+When several units that all face the same way are selected, and the other conditions of
+`rotate.keys` hold, each press or key repeat of Q or E SHALL apply one `units.turn` naming them,
+with turn -150 (Q) or 150 (E), or -10 and 10 with Shift held.
+
+#### Scenario: [rotate.block-keys#line] E and Shift+Q turn a line
+- **GIVEN** the default view of a game holding only the units `U1` and `U2` of
+  `state.wheel-frame#group`, both selected
+- **WHEN** E is pressed, then Shift+Q
+- **THEN** one `units.turn` naming `U1` and `U2` is applied per press, with turn 150 and then
+  -10, and all six stands face 150 and then 140
