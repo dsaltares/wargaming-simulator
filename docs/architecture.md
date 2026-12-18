@@ -11,7 +11,8 @@ what that change adds. Read this file first, then the design.
 Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring] (MEA),
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
-[wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF).
+[wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
+[toolbar redesign] (TBR).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -31,6 +32,7 @@ itself is in [add-software-factory] and
 [tokens]: ../openspec/changes/archive/2026-12-17-tokens/design.md
 [tenth-mm positions]: ../openspec/changes/archive/2026-12-17-tenth-mm-positions/design.md
 [wheeling feedback]: ../openspec/changes/archive/2026-12-17-wheeling-feedback/design.md
+[toolbar redesign]: ../openspec/changes/archive/2026-12-18-toolbar-redesign/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -229,7 +231,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 - **Stack.** Vite 8, React 19, React Three Fiber 9 on Three r187 (no drei), Tailwind 4, and
   shadcn/ui vendored in `src/components/ui/` (`button`, `dropdown-menu`, `dialog`,
-  `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`). (WS §3, §4; SOT §7; TER §5)
+  `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`, `tooltip`). Icons come from
+  `lucide-react`. (WS §3, §4; SOT §7; TER §5; TBR §2, §3)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
@@ -313,8 +316,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     directly.
   - Each stand component subscribes only to its own stand and its selection flag.
 - **Edges** (`src/renderer/`), attached in `table-view.tsx`:
-  - `camera-input-edge.ts` handles pan keys by `event.code`, edge pan, orbit and zoom to the
-    cursor.
+  - `camera-input-edge.ts` handles pan keys by `event.code`, edge pan, orbit, zoom to the
+    cursor and drag pan: a middle-button drag, or a left drag with Space held, grabs the table
+    point under the pointer and `grabPan` keeps it there (`CameraInput.panning`,
+    `spaceHeld`). It prevents Space over the view and the middle press's autoscroll. Edge pan
+    runs only while `edgeDrag` is set: the drag, terrain and measure edges send
+    `{ type: "edge-drag", active }` when a stand, piece, selection box, ruler or range drag
+    starts and ends. Those edges ignore a middle press and a left press with Space held
+    (`isSpaceHeld()`). `table-view.tsx` shows `grabbing` while panning and `grab` while Space
+    is held, ahead of the drag cursor. (TBR §8)
   - `drag-input-edge.ts` moves the selection: `units.move` for units, `stand.move` or
     `stands.move` for Alt-selected stands. Alt-dragging one stand of a close-order unit is a
     swap: `reduceDrag` tracks the stand under the pointer in the same unit (`swap.targetId`,
@@ -473,50 +483,60 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
-  - `game-menu.tsx` ("Game", first in the toolbar: "New game", "Save game", "Load game…")
-    and the "Undo" and "Redo" buttons just left of "Reset view", enabled by `useHistory`
-    (`renderer/game-store-hooks.ts`). `game-actions.ts` holds `newGame`, `saveGame`,
-    `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx` ("Discard unsaved
-    changes?") when the history `isUnsaved`. Replacing the game loads the store, resets the
-    camera, clears the selection and turns measuring `off`. Messages are `sonner` toasts.
-    (UR §5)
+  - `toolbar.tsx`: a `role="toolbar"` row of 32 px icon `ToolbarButton`s
+    (`toolbar-button.tsx`: a Radix tooltip with the label and the shortcut from
+    `logic/shortcut-hints.ts`; a disabled button's tooltip hangs on a wrapping `<span>`) in
+    fixed groups: "Game" · "Undo", "Redo" · "Add", "Edit" · "Ruler", "Range", "Terrain" ·
+    "Dice", "Tokens" · spacer · "Reset view". It fits in one 48 px row from 480 px wide.
+    Toggles are `aria-pressed`; accessible names are the labels. A "More" overflow menu and
+    text labels were rejected. (TBR §1–§3)
+  - Menus own their dialogs' open state: `AddUnitDialog`, `GroupDialog`,
+    `TerrainGalleryDialog` and `EditTerrainDialog` take `open` and `onOpenChange`, and the
+    Rename and Formation dialogs open from the "Edit unit" submenu's state; all render outside
+    the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
+  - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", then the "Table"
+    (`table-menu.tsx`), "Units" (`units-menu.tsx`) and "Theme" (`theme-menu.tsx`) submenus,
+    whose radio groups those files export. Choosing a different mat dispatches
+    `table.set-mat`; the current one dispatches nothing. `game-actions.ts` holds `newGame`,
+    `saveGame`, `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx`
+    ("Discard unsaved changes?") when the history `isUnsaved`. Replacing the game loads the
+    store, resets the camera, clears the selection and turns measuring `off`. Messages are
+    `sonner` toasts. "Undo" and "Redo" are enabled by `useHistory`
+    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4)
   - File I/O is injected: `App` takes optional `files: { download, pick, now }`, defaulting to
     `file-io.ts` (`downloadText` through a `Blob` and a temporary `<a download>`;
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
-  - `table-menu.tsx` ("Table", between "Game" and "Select"): a "Mat" label and one radio
-    item per mat in `MAT_ORDER`, marked from `useTable`; choosing a different mat dispatches
-    `table.set-mat`, the current one dispatches nothing. Enabled in measure mode too. Later
-    table setup joins this menu. (MAT §3)
-  - `select-menu.tsx` ("Select", right after "Table": "Select all" and "Deselect all", with
-    their shortcut hints through the vendored `DropdownMenuShortcut`; enabled by
-    `useHasUnits` and `useHasSelection`, in measure mode too). (BOX §7)
-  - `toolbar.tsx`, `add-unit-dialog.tsx` (fields in `unit-form-fields.tsx`, presets in
-    `base-presets.ts`, placement in `add-unit.ts`), `group-dialog.tsx` (`group-selected.ts`),
-    `edit-unit-menu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`
-    (`edit-unit.ts`), `units-menu.tsx` and `theme-menu.tsx` build the toolbar. The unit
-    dialogs share `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is
-    asked in skirmish too in "Add unit" and when the Formation dialog takes a regiment to
-    skirmish (REG §6). "Ruler" and
-    "Range" are `aria-pressed` buttons after "Delete", then "Terrain" (`aria-pressed`), "Add
-    terrain" and "Edit terrain", then the "Dice" and "Tokens" toggles; "Units" sits before "Theme". "Delete"
-    deletes the selected pieces in terrain mode. (MEA §6; UAF §7; DICE §5; TER §5)
-  - `terrain-gallery-dialog.tsx` ("Add terrain"): a `Dialog` with one `Tabs` tab per theme and
-    a thumbnail tile per kind. A model goes straight onto the table at the view's centre; an
-    area asks for an outline, a width, a depth and, for hills, a height
-    (`terrain-form-fields.tsx`); a path asks for a width, then the player clicks its points.
-    `edit-terrain-dialog.tsx` ("Edit terrain") reuses the panels and dispatches
-    `terrain.resize`. (TER §5)
-  - `dice-panel.tsx`: an `<aside aria-label="Dice">` to the right of the view, with the
+  - `add-menu.tsx` ("Add"): "Add unit" (`add-unit-dialog.tsx`, fields in
+    `unit-form-fields.tsx`, presets in `base-presets.ts`, placement in `add-unit.ts`) and "Add
+    terrain" (`terrain-gallery-dialog.tsx`: one `Tabs` tab per theme and a thumbnail tile per
+    kind; a model goes straight onto the table at the view's centre, an area asks for an
+    outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path
+    asks for a width, then the player clicks its points). (TER §5; TBR §4)
+  - `edit-menu.tsx` ("Edit"): the "Select" section ("Select all", "Deselect all", with
+    shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
+    submenu (`edit-unit-submenu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`,
+    `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
+    "Delete", which deletes the selected pieces in terrain mode. The unit dialogs share
+    `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
+    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4)
+  - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
+    and the panels in an `absolute inset-y-0 right-0` column, so the canvas never resizes.
+    `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a
+    window narrower than 960 px, and closes Tokens on a resize below it. A modal `Sheet` and
+    a Radix `Popover` were rejected. (TBR §5)
+  - `dice-panel.tsx`: an `<aside aria-label="Dice">`, 320 px, at the right edge, with the
     counts, target, "Roll", the latest roll, "Reroll failed", "Reroll successes", "Roll
     again", "Look at dice" and the roll log, newest first. It reads `rolls` from the game
-    state, so it follows undo, redo and load. A floating window was rejected. (DICE §5, §7)
+    state, so it follows undo, redo and load. `dice-dismiss.ts` (`attachDiceDismiss`) closes
+    it on a press on the view (a capture-phase `pointerdown` that the canvas edges never see)
+    or on Escape when no menu or dialog is open. (DICE §5; TBR §5, §6)
   - `tokens-panel.tsx`: an `<aside aria-label="Tokens">`, 320 px, left of the Dice panel when
-    both are open. With one unit selected it shows a − / + row per token kind and a "Wounds"
-    row per stand (hovering one sets the store's `focus`); each kind also has "Clear from all
-    units" (`tokens.clear`). A popover was rejected: it covers the table and closes on every
-    table click. (TOK §7)
+    both are open, with a "Close Tokens" button. It stays open while units are clicked. With
+    one unit selected it shows a − / + row per token kind and a "Wounds" row per stand
+    (hovering one sets the store's `focus`); each kind also has "Clear from all units"
+    (`tokens.clear`). (TOK §7; TBR §5)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
@@ -565,6 +585,8 @@ to the homelab. (WS §5, §6)
 - The lowest layer that can observe a scenario proves it. Time is injected (`update(dt)`), so
   timed scenarios step frames and never sleep. Assertions read state and named Three objects,
   never pixels. (WS §3, §7)
+- Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
+  (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.
   (WS §7)
 
