@@ -1,4 +1,5 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { REGIMENT_STAND_IDS, regimentOfSeven, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
@@ -14,6 +15,8 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, toolbarItemEnabled } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
+const O = "L1ooseOq8_Pw3rTz-k7L5";
+const X = "L1ooseXq8_Pw3rTz-k7L5";
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -152,6 +155,24 @@ describe("deleting the selected units or stands", () => {
 
     expect(removed).toEqual([{ type: "stands.remove", args: { standIds: [S2] } }]);
     expect(store.getState().stands.find(({ id }) => id === S7)?.position).toEqual({ x: 25, y: 0 });
+    expect(bridge().getSelection().ids).toEqual([]);
+  });
+
+  it("[delete.selected#loose] Delete applies one loose.remove naming O and X, keeping the stand", async () => {
+    const state = createNewGame();
+    const looseTokens: LooseToken[] = [
+      { id: O, kind: "objective", position: { x: -100, y: 0 }, number: 1 },
+      { id: X, kind: "blast", position: { x: 100, y: 0 } },
+    ];
+    await show({ ...state, looseTokens }, { kind: "loose", ids: [O, X] });
+    const removed: unknown[] = [];
+    store.onApplied((command) => removed.push(command));
+
+    await userEvent.keyboard("{Delete}");
+
+    expect(removed).toEqual([{ type: "loose.remove", args: { tokenIds: [O, X] } }]);
+    expect("looseTokens" in store.getState()).toBe(false);
+    expect(store.getState().stands).toEqual(state.stands);
     expect(bridge().getSelection().ids).toEqual([]);
   });
 });

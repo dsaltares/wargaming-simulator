@@ -80,7 +80,7 @@ export function followGame(selection: SelectionStore, game: GameStore): () => vo
 }
 
 // req: delete.selected
-/** Applies one `units.remove` or `stands.remove` for the selection; pruning then empties it. */
+/** Applies one `units.remove`, `stands.remove` or `loose.remove` for the selection; pruning then empties it. */
 export function deleteSelected(selection: SelectionStore, game: GameStore): void {
   const command = removeSelected(selection.getSelection());
   if (command !== null) {
