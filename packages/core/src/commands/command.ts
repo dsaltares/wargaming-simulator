@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { DiceRerollSchema } from "./dice-reroll.ts";
 import { DiceRollSchema } from "./dice-roll.ts";
+import { LooseAddSchema } from "./loose-add.ts";
+import { LooseMoveSchema } from "./loose-move.ts";
+import { LooseRemoveSchema } from "./loose-remove.ts";
+import { LooseSetNumberSchema } from "./loose-set-number.ts";
 import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
 import { StandSetWoundsSchema } from "./stand-set-wounds.ts";
@@ -53,6 +57,10 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitSetTokenSchema,
   StandSetWoundsSchema,
   TokensClearSchema,
+  LooseAddSchema,
+  LooseMoveSchema,
+  LooseSetNumberSchema,
+  LooseRemoveSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

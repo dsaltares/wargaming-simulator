@@ -1,5 +1,5 @@
-import { clampTerrainOffset } from "@wargaming/core/commands/terrain-move.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { clampTableOffset } from "@wargaming/core/model/table-offset.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
@@ -144,7 +144,11 @@ describe("dragging terrain", () => {
     const { table, terrain } = store.getState();
     const pointed = under ?? grabbed;
     const by = { x: pointed.x - grabbed.x, y: pointed.y - grabbed.y };
-    const expected = clampTerrainOffset(table, terrain, by);
+    const expected = clampTableOffset(
+      table,
+      terrain.map(({ position }) => position),
+      by,
+    );
     expect(Math.abs(drawnOffset(A).x - expected.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(drawnOffset(A).y - expected.y)).toBeLessThanOrEqual(2);
     expect(bridge().commandCount()).toBe(0);

@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { closeOrderMisfit, unitStands } from "#/model/formation.ts";
-import type { GameState } from "#/model/game-state.ts";
+import { type GameState, idsInUse } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
 import { unitMisfitAfterLeaving } from "#/model/leave-units.ts";
 import { type Formation, FormationSchema, type Unit, UnitNameSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: state.command-errors
+// req: loose.unique-ids
 /** `duplicate-id` for the first new ID already in the state or repeated among `ids`. */
 export function repeatedId(state: GameState, ids: readonly EntityId[]): CommandResult | undefined {
-  const seen = new Set([...state.stands, ...state.units].map(({ id }) => id));
+  const seen = new Set(idsInUse(state));
   for (const id of ids) {
     if (seen.has(id)) {
       return commandError("duplicate-id", `The ID ${id} is already in use`);

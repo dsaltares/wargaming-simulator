@@ -1,9 +1,9 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
-import { clampTerrainOffset } from "@wargaming/core/commands/terrain-move.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { clampTableOffset } from "@wargaming/core/model/table-offset.ts";
 import type { TerrainSelection } from "./terrain-selection.ts";
 
 /** A drag of the selected pieces, as plain view state: never part of the game state. */
@@ -100,7 +100,14 @@ function moveDrag(state: TerrainDragState, point: PlanePoint, game: GameState): 
     return { state: IDLE_TERRAIN_DRAG };
   }
   const target = { x: roundMm(point.x - state.grab.x), y: roundMm(point.y - state.grab.y) };
-  const next = { ...state, offset: clampTerrainOffset(game.table, pieces, target) };
+  const next = {
+    ...state,
+    offset: clampTableOffset(
+      game.table,
+      pieces.map(({ position }) => position),
+      target,
+    ),
+  };
   // A press that hasn't moved the pointer yet may still be a click, which selects by itself.
   if (state.selected || isZero(target)) {
     return { state: next };

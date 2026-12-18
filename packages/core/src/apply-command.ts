@@ -2,6 +2,10 @@ import type { Command } from "./commands/command.ts";
 import type { CommandResult } from "./commands/command-result.ts";
 import * as diceReroll from "./commands/dice-reroll.ts";
 import * as diceRoll from "./commands/dice-roll.ts";
+import * as looseAdd from "./commands/loose-add.ts";
+import * as looseMove from "./commands/loose-move.ts";
+import * as looseRemove from "./commands/loose-remove.ts";
+import * as looseSetNumber from "./commands/loose-set-number.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
 import * as standSetWounds from "./commands/stand-set-wounds.ts";
@@ -84,5 +88,13 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return standSetWounds.apply(state, command.args);
     case "tokens.clear":
       return tokensClear.apply(state, command.args);
+    case "loose.add":
+      return looseAdd.apply(state, command.args);
+    case "loose.move":
+      return looseMove.apply(state, command.args);
+    case "loose.set-number":
+      return looseSetNumber.apply(state, command.args);
+    case "loose.remove":
+      return looseRemove.apply(state, command.args);
   }
 }

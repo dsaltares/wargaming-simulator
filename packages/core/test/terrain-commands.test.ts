@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
-import { clampTerrainOffset, terrainMoveRange } from "#/commands/terrain-move.ts";
 import type { Resize } from "#/commands/terrain-resize.ts";
 import type { GameState } from "#/model/game-state.ts";
+import { clampTableOffset, tableMoveRange } from "#/model/table-offset.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { terrainFootprint } from "#/model/terrain-footprint.ts";
 import { NEW_GAME_STAND_ID, newGame, okState, rejectedCode } from "./fixtures.ts";
@@ -170,15 +170,15 @@ describe("terrain.move", () => {
 
   it("exports the offset range the drag preview reuses", () => {
     const { table } = newGame();
-    const pieces = [wood(A, 800, 0), house(B, 0, 100)];
+    const points = [wood(A, 800, 0), house(B, 0, 100)].map(({ position }) => position);
 
-    expect(terrainMoveRange(table, pieces)).toEqual({
+    expect(tableMoveRange(table, points)).toEqual({
       minX: -914,
       maxX: 114,
       minY: -609,
       maxY: 509,
     });
-    expect(clampTerrainOffset(table, pieces, { x: 200, y: -800 })).toEqual({ x: 114, y: -609 });
+    expect(clampTableOffset(table, points, { x: 200, y: -800 })).toEqual({ x: 114, y: -609 });
   });
 });
 
