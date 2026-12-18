@@ -1,5 +1,5 @@
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
@@ -59,6 +59,7 @@ import { addTerrainAtFocus } from "./add-terrain.ts";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
+import { attachDiceDismiss } from "./dice-dismiss.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
@@ -295,6 +296,17 @@ function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens
   };
 }
 
+// req: dice.panel-dismiss
+/** The 3D view's ref: while it is mounted, a press on it or Escape closes an open Dice panel. */
+function useDiceDismiss(dice: DiceStore) {
+  const view = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = view.current;
+    return element === null ? undefined : attachDiceDismiss(element, window, dice).dispose;
+  }, [dice]);
+  return view;
+}
+
 // req: dice.panel, token.panel
 /** Over the 3D view's right side: the Tokens panel, then the dice panel, each when open. */
 function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
@@ -317,6 +329,7 @@ function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, measure, terrain, drag, dice, tokens } = props;
   const { platform, files } = props;
   const panels = usePanelToggles(props);
+  const view = useDiceDismiss(props.dice);
   const tool = useMeasureTool(measure);
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
@@ -362,7 +375,7 @@ function Workspace(props: WorkspaceProps) {
         onRedo={store.redo}
       />
       <div className="relative min-h-0 flex-1">
-        <main aria-label="3D view" className="absolute inset-0">
+        <main ref={view} aria-label="3D view" className="absolute inset-0">
           <TableView
             store={store}
             camera={camera}
