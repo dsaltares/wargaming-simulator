@@ -7,6 +7,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { openToolbarMenu } from "./toolbar.ts";
 import {
   canvasElement,
   drag,
@@ -146,8 +147,7 @@ describe("dismissing the dice panel", () => {
   it("[dice.panel-dismiss#escape] Escape with a menu open is left to the menu", async () => {
     await showNewGame();
     await openPanel();
-    await userEvent.click(page.getByRole("button", { name: "Theme" }));
-    await expect.element(page.getByRole("menu")).toBeVisible();
+    await openToolbarMenu(page, "Game");
 
     await userEvent.keyboard("{Escape}");
 
