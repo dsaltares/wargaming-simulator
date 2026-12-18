@@ -596,9 +596,9 @@ describe("dragging straight", () => {
 
   it("a units drag of a skirmish unit follows the unit's facing", () => {
     const game = skirmishFacingApart();
-    const { state } = run(game, grab(B, 50, 0), move(150, 30, true));
+    const { state } = run(game, grab(B, 50, 0), move(60, 130, true));
 
-    expect(drawnAll(game, state)).toEqual({ [A]: { x: 0, y: 30 }, [B]: { x: 50, y: 30 } });
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 0, y: 130 }, [B]: { x: 50, y: 130 } });
   });
 
   it("an Alt-dragged stand follows its own facing", () => {
@@ -831,6 +831,13 @@ function column(b: PlanePoint = { x: 0, y: 0 }, facing = 0): GameState {
 }
 
 describe("snapping along a straight drag's line", () => {
+  it("[snap.straight#side] closing up beside a unit", () => {
+    const game = tableWith(standAt(B, RECT_40, 0, 0), standAt(A, RECT_40, -100, 0));
+    const { state } = run(game, grab(A, -100, 0), straightSnapMove(-43, 3));
+
+    expect(drawnOffBy(game, state, { [A]: { x: -40, y: 0 } })).toBeLessThanOrEqual(0.1);
+  });
+
   it("[snap.straight#column] closing up behind a unit", () => {
     const game = column();
     const { state } = run(game, grab(A, 0, -100), straightSnapMove(3, -23));
@@ -860,6 +867,59 @@ describe("snapping along a straight drag's line", () => {
 
     expect(drawnOffBy(game, free.state, { [A]: { x: 2, y: -20 } })).toBeLessThanOrEqual(0.1);
     expect(drawnOffBy(game, straight.state, { [A]: { x: 0, y: -20 } })).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe("dragging sideways", () => {
+  it("[drag.sideways#right] Shift drags straight to the right with one units.move", () => {
+    const game = newGame();
+    const drawn = run(game, press(0, 0), move(200, 40, true));
+    const { commands } = run(game, press(0, 0), move(200, 40, true), RELEASE);
+
+    expect(drawnOf(game, drawn.state, STAND_ID).position).toEqual({ x: 200, y: 0 });
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 200, y: 0 } } },
+    ]);
+  });
+
+  it("[drag.sideways#turned] the line across a turned facing", () => {
+    const game = tableWith(standAt(A, SQUARE_25, 0, 0, 450));
+    const { state } = run(game, grab(A, 0, 0), move(100, -80, true));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 90, y: -90 } });
+  });
+
+  it("[drag.sideways#tie] an even split keeps to the facing line", () => {
+    const game = newGame();
+    const { state } = run(game, press(0, 0), move(100, 100, true));
+
+    expect(drawnOf(game, state, STAND_ID).position).toEqual({ x: 0, y: 100 });
+  });
+
+  it("[drag.sideways#tie] an even split across a turned facing keeps to the facing line", () => {
+    const game = tableWith(standAt(A, SQUARE_25, 0, 0, 450));
+    const { state } = run(game, grab(A, 0, 0), move(100, 0, true));
+
+    expect(drawnAll(game, state)).toEqual({ [A]: { x: 50, y: 50 } });
+  });
+
+  it("[drag.sideways#switch] the line follows the pointer within one drag", () => {
+    const game = newGame();
+    const ahead = run(game, press(0, 0), move(40, 200, true));
+    const side = run(game, press(0, 0), move(40, 200, true), move(200, 40, true));
+
+    expect(drawnOf(game, ahead.state, STAND_ID).position).toEqual({ x: 0, y: 200 });
+    expect(drawnOf(game, side.state, STAND_ID).position).toEqual({ x: 200, y: 0 });
+    expect(side.commands).toEqual([]);
+  });
+
+  it("[drag.sideways#stand] an Alt-dragged stand steps across its own facing", () => {
+    const game = skirmishFacingApart();
+    const { commands } = run(game, altGrab(B, 50, 0), move(70, -100, true), RELEASE);
+
+    expect(commands).toEqual([
+      { type: "stand.move", args: { standId: B, to: { x: 50, y: -100 } } },
+    ]);
   });
 });
 

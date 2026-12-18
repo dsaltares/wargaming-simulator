@@ -6,6 +6,7 @@ import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { moveGroup, straightOffset, turnedAndMoved } from "@wargaming/core/model/placement.ts";
+import { cosF, sinF } from "@wargaming/core/model/trig.ts";
 import {
   reduceSelection,
   type Selection,
@@ -197,19 +198,35 @@ function nextDelta(
   if (state.held) {
     return { delta: NO_DELTA };
   }
-  const by = shift ? straightOffset(game, state.standIds, target, state.axis) : target;
+  const line = shift ? lineFacing(state.axis, target) : undefined;
+  const by = line === undefined ? target : straightOffset(game, state.standIds, target, line);
   const delta = moveGroup(game, state.standIds, by);
-  const snapped = snap ? snapOf(state, delta, shift, game) : null;
+  const snapped = snap ? snapOf(state, delta, line, game) : null;
   return snapped === null ? { delta } : { delta, snap: snapped };
 }
 
+const SIDEWAYS_MARGIN = 0.1;
+
+// req: drag.sideways
+/** The facing of a Shift drag's line: across `axis` when the target is clearly off to the side. */
+function lineFacing(axis: number, target: Point): number {
+  const along = target.x * sinF(axis) + target.y * cosF(axis);
+  const across = target.x * cosF(axis) - target.y * sinF(axis);
+  return Math.abs(across) - Math.abs(along) > SIDEWAYS_MARGIN ? (axis + 900) % 3600 : axis;
+}
+
 // req: snap.contact, snap.skip, snap.straight
-/** The snap of a unit drag, only along the facing line with Shift: never of Alt-dragged stands. */
-function snapOf(state: Dragging, delta: Point, shift: boolean, game: GameState): Snap | null {
+/** The snap of a unit drag, only along the Shift line if any: never of Alt-dragged stands. */
+function snapOf(
+  state: Dragging,
+  delta: Point,
+  line: number | undefined,
+  game: GameState,
+): Snap | null {
   if (state.grabbed.kind !== "units") {
     return null;
   }
-  return findSnap(game, state.grabbed.ids, delta, shift ? { axis: state.axis } : {});
+  return findSnap(game, state.grabbed.ids, delta, line === undefined ? {} : { axis: line });
 }
 
 // req: drag.swap
