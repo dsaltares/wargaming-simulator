@@ -32,6 +32,8 @@ import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
 
+type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}` }>;
+
 // req: state.commands
 /**
  * Applies a command to a state. Pure: it never modifies `state`, returns new objects that share
@@ -47,6 +49,41 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return standsMove.apply(state, command.args);
     case "stands.remove":
       return standsRemove.apply(state, command.args);
+    case "dice.roll":
+      return diceRoll.apply(state, command.args);
+    case "dice.reroll":
+      return diceReroll.apply(state, command.args);
+    case "table.set-mat":
+      return tableSetMat.apply(state, command.args);
+    case "terrain.add":
+      return terrainAdd.apply(state, command.args);
+    case "terrain.move":
+      return terrainMove.apply(state, command.args);
+    case "terrain.rotate":
+      return terrainRotate.apply(state, command.args);
+    case "terrain.resize":
+      return terrainResize.apply(state, command.args);
+    case "terrain.remove":
+      return terrainRemove.apply(state, command.args);
+    case "stand.set-wounds":
+      return standSetWounds.apply(state, command.args);
+    case "tokens.clear":
+      return tokensClear.apply(state, command.args);
+    case "loose.add":
+      return looseAdd.apply(state, command.args);
+    case "loose.move":
+      return looseMove.apply(state, command.args);
+    case "loose.set-number":
+      return looseSetNumber.apply(state, command.args);
+    case "loose.remove":
+      return looseRemove.apply(state, command.args);
+    default:
+      return applyUnitCommand(state, command);
+  }
+}
+
+function applyUnitCommand(state: GameState, command: UnitCommand): CommandResult {
+  switch (command.type) {
     case "unit.add":
       return unitAdd.apply(state, command.args);
     case "units.remove":
@@ -69,35 +106,7 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return unitFormation.apply(state, command.args);
     case "unit.swap":
       return unitSwap.apply(state, command.args);
-    case "dice.roll":
-      return diceRoll.apply(state, command.args);
-    case "dice.reroll":
-      return diceReroll.apply(state, command.args);
-    case "table.set-mat":
-      return tableSetMat.apply(state, command.args);
-    case "terrain.add":
-      return terrainAdd.apply(state, command.args);
-    case "terrain.move":
-      return terrainMove.apply(state, command.args);
-    case "terrain.rotate":
-      return terrainRotate.apply(state, command.args);
-    case "terrain.resize":
-      return terrainResize.apply(state, command.args);
-    case "terrain.remove":
-      return terrainRemove.apply(state, command.args);
     case "unit.set-token":
       return unitSetToken.apply(state, command.args);
-    case "stand.set-wounds":
-      return standSetWounds.apply(state, command.args);
-    case "tokens.clear":
-      return tokensClear.apply(state, command.args);
-    case "loose.add":
-      return looseAdd.apply(state, command.args);
-    case "loose.move":
-      return looseMove.apply(state, command.args);
-    case "loose.set-number":
-      return looseSetNumber.apply(state, command.args);
-    case "loose.remove":
-      return looseRemove.apply(state, command.args);
   }
 }
