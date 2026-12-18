@@ -12,7 +12,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
-[toolbar redesign] (TBR), [contact snapping] (SNP).
+[toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -34,6 +34,7 @@ itself is in [add-software-factory] and
 [wheeling feedback]: ../openspec/changes/archive/2026-12-17-wheeling-feedback/design.md
 [toolbar redesign]: ../openspec/changes/archive/2026-12-18-toolbar-redesign/design.md
 [contact snapping]: ../openspec/changes/archive/2026-12-18-contact-snapping/design.md
+[block moves]: ../openspec/changes/archive/2026-12-18-block-moves/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -82,7 +83,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
-  `unit-rotate`, `units-wheel`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
+  `unit-rotate`, `units-wheel`, `units-turn`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
   `dice-reroll`, `table-set-mat`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
@@ -221,6 +222,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     names the pivot by side (`left`/`right`), so the corner is recomputed from the state, and
     it rejects units whose facings differ. Rejected: `unit.rotate` plus `units.move` (two
     history steps, a preview unequal to the result). (WHL §1, §3)
+    `turnUnitsAboutCentre(state, unitIds, turn)` is the same walk about the unrounded centre
+    of the `wheelFrame` corners. `units.turn { unitIds, turn }` turns units that share a
+    facing together about it, with `units.wheel`'s checks shared as `unitGroupError` in
+    `unit-checks.ts`. Rejected: a `centre` pivot on `units.wheel`, and one `unit.rotate` per
+    unit (several history steps, each about its own centre). (BLK §1)
     `units.move` takes an optional `turn: { about, by }` (`TurnSchema`, shared with
     `units.wheel` from `geometry.ts`): `turnedGroup` turns the listed units about the point
     with no stepping, then `moveGroupFrom(state, turned, by)` runs `moveGroup`'s clamp and
@@ -317,8 +323,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **Selection is units or stands.** `logic/selection.ts` holds
   `{ kind: "units" | "stands"; ids }`. A click selects a whole unit; Alt (Option on macOS)
   works on a single stand of a skirmish unit. `selectedStandIds` drives highlighting and
-  dragging, and `turnTarget` (a unit, a stand that may turn alone, or none) drives the handle
-  and Q/E. (UAF §5) `reduceSelection` is the only way the selection changes; besides clicks
+  dragging, and `turnTarget` (a unit, a stand that may turn alone, several units that
+  share a facing, or none) drives the handle and Q/E. (UAF §5; BLK §3) `reduceSelection` is the only way the selection changes; besides clicks
   it takes `boxed` (the stands a box caught, in game order: their units, or with Alt the
   stands; Shift adds and never removes) and `all` (every unit in game order). (BOX §2, §7)
 - **Box select.** `logic/box-select.ts`: `reduceBox` (press, move, release, Escape; a press
@@ -353,6 +359,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (UAF §5, §6; WHL §6) A `HandlePose`'s `facing` is the bearing from what the handle turns
     to its ball, and `RotateHandle` draws its 15 mm stick along local +z from the ball, so
     every stick reaches from the footprint or corner out to the ball. (WHF §1)
+    For a block `TurnTarget` (`{ kind: "units"; unitIds }`) the handle turns the units about
+    their frame centre with core's `turnUnitsAboutCentre` and releases `units.turn` with the
+    drawn turn; Q/E send `units.turn` ±15° (1° with Shift). (BLK §3)
     Wheel handles are a second `TurnSubject` of `rotate-controller.ts`, whose `handle()`
     returns a list of poses: `logic/wheel.ts`'s `wheelTarget` offers them only for selected
     units that share a facing, `wheelHandlePoses` puts each ball 15 mm from its rear corner,
@@ -365,7 +374,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     A drag stores its `axis` at the press (the grabbed unit's facing, or the grabbed stand's
     for a stands drag). Shift is read live from `pointermove`, `keydown` and `keyup`; while it
     is held, `nextDelta` passes the target through `straightOffset`, and a Shift change marks
-    the preview stale so it redraws with the pointer still. Shift at the press still adds to
+    the preview stale so it redraws with the pointer still. On each move `nextDelta` picks
+    the facing line or the line across it (`axis + 900`), whichever the target's component
+    is larger along by more than 0.1 mm (ties keep the facing line), and passes that line to
+    `straightOffset` and the snap's `{ axis }`. (BLK §2) Shift at the press still adds to
     the selection. A swap ignores Shift. After each `reduce` the controller publishes the drag
     state to `drag-store.ts`. (MOV §2, §3)
     Unit drags snap: the `move` event carries `snap` (the toggle is on and neither Ctrl nor
