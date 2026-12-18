@@ -212,7 +212,7 @@ export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
   return (
     <aside
       aria-label="Dice"
-      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4"
+      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4 shadow-lg"
     >
       <div className="grid gap-2">
         {CONTROL_KINDS.map((kind) => (

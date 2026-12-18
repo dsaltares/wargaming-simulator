@@ -74,6 +74,7 @@ import {
 } from "./game-actions.ts";
 import type { GameMenuProps } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
+import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
 import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
@@ -294,18 +295,18 @@ function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens
 }
 
 // req: dice.panel, token.panel
-/** The Tokens panel, then the dice panel, each when open. */
+/** Over the 3D view's right side: the Tokens panel, then the dice panel, each when open. */
 function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
   const { store, selection, tokens, dice, camera, random, panels } = props;
   return (
-    <>
+    <div className="absolute inset-y-0 right-0 flex">
       {panels.tokensOpen ? (
         <TokensPanel store={store} selection={selection} tokens={tokens} />
       ) : null}
       {panels.diceOpen ? (
         <DicePanel store={store} dice={dice} camera={camera} random={random} />
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -359,8 +360,8 @@ function Workspace(props: WorkspaceProps) {
         onUndo={store.undo}
         onRedo={store.redo}
       />
-      <div className="flex min-h-0 flex-1">
-        <main aria-label="3D view" className="relative min-w-0 flex-1">
+      <div className="relative min-h-0 flex-1">
+        <main aria-label="3D view" className="absolute inset-0">
           <TableView
             store={store}
             camera={camera}
@@ -440,6 +441,8 @@ export function App(props: AppProps) {
     [measure, terrain, selection],
   );
   useAutosave(store, props);
+  // req: token.panel-narrow
+  useEffect(() => attachPanelWidthRule(dice, tokens, window).dispose, [dice, tokens]);
   useEffect(
     () => installTestBridge({ store, camera, selection, measure, terrain, drag, dice }),
     [store, camera, selection, measure, terrain, drag, dice],

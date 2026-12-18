@@ -18,7 +18,7 @@ import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const NO_UNIT_TEXT = "Select one unit to edit its tokens.";
@@ -31,7 +31,11 @@ const dicePanel = () => page.getByRole("complementary", { name: "Dice" });
 const placeholder = () => tokensPanel().getByText(NO_UNIT_TEXT, { exact: true });
 const panelButton = (name: string) => tokensPanel().getByRole("button", { name, exact: true });
 const box = (element: Element) => element.getBoundingClientRect();
-const viewWidth = () => box(page.getByRole("main", { name: "3D view" }).element()).width;
+const viewSize = () => {
+  const { width, height } = box(page.getByRole("main", { name: "3D view" }).element());
+  return { width, height };
+};
+const VIEW = { width: 1280, height: 752 };
 
 function bridge() {
   const found = window.__wargaming;
@@ -90,13 +94,13 @@ describe("the Tokens panel", () => {
     await show(createNewGame());
     await expect.element(toolbarButton("Tokens")).toHaveAttribute("aria-pressed", "false");
     expect(tokensPanel().query()).toBeNull();
-    expect(viewWidth()).toBe(1280);
+    expect(viewSize()).toEqual(VIEW);
 
     await openPanel();
     await expect.element(toolbarButton("Tokens")).toHaveAttribute("aria-pressed", "true");
     const alone = box(tokensPanel().element());
     expect({ width: alone.width, right: alone.right }).toEqual({ width: 320, right: 1280 });
-    expect(viewWidth()).toBe(960);
+    expect(viewSize()).toEqual(VIEW);
 
     await userEvent.click(toolbarButton("Dice"));
     await expect.element(dicePanel()).toBeVisible();
@@ -105,12 +109,13 @@ describe("the Tokens panel", () => {
     expect({ diceRight: dice.right, tokensRight: tokens.right, tokensWidth: tokens.width }).toEqual(
       { diceRight: 1280, tokensRight: dice.left, tokensWidth: 320 },
     );
-    expect(viewWidth()).toBe(640);
+    expect(viewSize()).toEqual(VIEW);
 
     await userEvent.click(toolbarButton("Tokens"));
     await expect.element(toolbarButton("Tokens")).toHaveAttribute("aria-pressed", "false");
     expect(tokensPanel().query()).toBeNull();
-    expect(viewWidth()).toBe(960);
+    await expect.element(dicePanel()).toBeVisible();
+    expect(viewSize()).toEqual(VIEW);
     expect(bridge().commandCount()).toBe(0);
   });
 
@@ -119,9 +124,6 @@ describe("the Tokens panel", () => {
     const standId = store.getState().stands[0]?.id ?? "";
     await expect.poll(() => getScene()?.getObjectByName(`stand:${standId}`)).toBeTruthy();
     await openPanel();
-    // The view shrinks as the panel opens: project the stand once the camera has caught up.
-    await expect.poll(() => canvasElement().getBoundingClientRect().width).toBe(960);
-    await frames(3);
     const view = await mountedCamera();
 
     await expect.element(placeholder()).toBeVisible();
@@ -135,6 +137,36 @@ describe("the Tokens panel", () => {
     await expect.element(tokensPanel().getByRole("heading", { name: "Unit 1" })).toBeVisible();
     await expect.element(placeholder()).not.toBeInTheDocument();
     await expect.element(panelButton("Add Pinned")).toBeEnabled();
+  });
+
+  it("[token.panel-close#units] clicking units and Escape keep it open; Close Tokens closes it", async () => {
+    const game = tableWith(standAt("A", SQUARE_25, 0), standAt("B", SQUARE_25, -200));
+    const named = {
+      ...game,
+      units: game.units.map((unit, i) => ({ ...unit, name: `Unit ${i + 1}` })),
+    };
+    await show(named);
+    await expect.poll(() => getScene()?.getObjectByName("stand:B")).toBeTruthy();
+    await openPanel();
+    const view = await mountedCamera();
+    const clickAt = (point: { x: number; y: number }) =>
+      userEvent.pointer({
+        target: canvasElement(),
+        coords: pixelOf(view, point),
+        keys: "[MouseLeft]",
+      });
+
+    await clickAt({ x: 0, y: 0 });
+    await expect.element(tokensPanel().getByRole("heading", { name: "Unit 1" })).toBeVisible();
+    await clickAt({ x: -200, y: 0 });
+    await expect.element(tokensPanel().getByRole("heading", { name: "Unit 2" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(placeholder()).toBeVisible();
+    expect(store.getState()).toBe(named);
+
+    await userEvent.click(tokensPanel().getByRole("button", { name: "Close Tokens" }));
+    await expect.element(tokensPanel()).not.toBeInTheDocument();
+    await expect.element(toolbarButton("Tokens")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("[token.panel-unit#two] reads the placeholder with two units selected", async () => {

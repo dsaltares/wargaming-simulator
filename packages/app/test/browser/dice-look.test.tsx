@@ -15,6 +15,9 @@ const TRAY_CORNERS = [
   { x: 150, y: -639.5 },
 ];
 
+// The tray fits the whole view's height exactly, so a corner can land a rounding error outside.
+const EDGE_EPSILON = 1e-9;
+
 const panel = () => page.getByRole("complementary", { name: "Dice" });
 
 describe("look at dice", () => {
@@ -32,7 +35,7 @@ describe("look at dice", () => {
     await mountedCamera();
     await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Dice" }));
     await expect.element(panel()).toBeVisible();
-    await expect.poll(() => canvasElement().getBoundingClientRect().width).toBe(960);
+    await expect.poll(() => canvasElement().getBoundingClientRect().width).toBe(1280);
     expect(canvasElement().getBoundingClientRect().height).toBe(720);
 
     const start = camera.getParams();
@@ -52,8 +55,8 @@ describe("look at dice", () => {
     const view = await mountedCamera();
     const corners = TRAY_CORNERS.map((corner) => project(view, corner));
     for (const corner of corners) {
-      expect(Math.abs(corner.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(corner.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(corner.x)).toBeLessThanOrEqual(1 + EDGE_EPSILON);
+      expect(Math.abs(corner.y)).toBeLessThanOrEqual(1 + EDGE_EPSILON);
       expect(corner.z).toBeLessThan(1);
     }
     const xs = corners.map((corner) => corner.x);
