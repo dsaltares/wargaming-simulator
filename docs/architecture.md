@@ -12,7 +12,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
-[toolbar redesign] (TBR).
+[toolbar redesign] (TBR), [contact snapping] (SNP).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -33,6 +33,7 @@ itself is in [add-software-factory] and
 [tenth-mm positions]: ../openspec/changes/archive/2026-12-17-tenth-mm-positions/design.md
 [wheeling feedback]: ../openspec/changes/archive/2026-12-17-wheeling-feedback/design.md
 [toolbar redesign]: ../openspec/changes/archive/2026-12-18-toolbar-redesign/design.md
+[contact snapping]: ../openspec/changes/archive/2026-12-18-contact-snapping/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -220,12 +221,28 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     names the pivot by side (`left`/`right`), so the corner is recomputed from the state, and
     it rejects units whose facings differ. Rejected: `unit.rotate` plus `units.move` (two
     history steps, a preview unequal to the result). (WHL §1, §3)
+    `units.move` takes an optional `turn: { about, by }` (`TurnSchema`, shared with
+    `units.wheel` from `geometry.ts`): `turnedGroup` turns the listed units about the point
+    with no stepping, then `moveGroupFrom(state, turned, by)` runs `moveGroup`'s clamp and
+    step-back from the turned stands; with no free step the state is unchanged. Without
+    `turn` the path and canonical JSON are as before. Rejected: a new `units.place` command
+    and `unit.rotate` plus `units.move` (two history steps). (SNP §1)
     Turned regiments stay in line without extra code: the first stand is rounded to 0.1 mm
     and every other slot is laid out from it and rounded on its own, so neighbours are within
     0.1 mm per axis and repeated turns don't drift (`state.turn-aligned`). (WHF §3)
   - `model/wheel.ts`: `wheelFrame(units, stands)` gives the front and rear corners and the
     width from the extremes of every footprint along the common facing, unrounded, so skirmish
     units, mixed bases and a short rear rank need no special case. (WHL §2)
+  - `model/contact.ts`: `contactEdges(unit, stands)` gives a close-order unit the four sides
+    of its `wheelFrame` and a skirmish unit each rect stand's footprint sides (round and oval
+    none), each with an `outward` facing in tenths, so "opposite within 5°" is an integer
+    test. `findSnap(state, unitIds, delta, { axis? })` tries every dragged/target edge pair
+    that passes the angle test and a 0–5 mm gap, squares and closes the gap, aligns ends or
+    midpoints within 5 mm, and returns `{ turn, about, by, contact }` for the first candidate
+    (by motion, then turn, then unit order) whose implied `units.move` lands exactly there,
+    retrying once 0.1 mm back for rounding. With `axis` (Shift) only unturned pairs along the
+    axis count. Snapping in the app layer was rejected: the preview and command could drift.
+    (SNP §2)
 
 ## App (`packages/app`)
 
@@ -237,7 +254,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
   `turn-keys.ts`, `token-catalog.ts`, `token-row.ts`, `token-panel.ts`,
-  `move-feedback.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
+  `move-feedback.ts`, `snap-choice.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
@@ -351,6 +368,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the preview stale so it redraws with the pointer still. Shift at the press still adds to
     the selection. A swap ignores Shift. After each `reduce` the controller publishes the drag
     state to `drag-store.ts`. (MOV §2, §3)
+    Unit drags snap: the `move` event carries `snap` (the toggle is on and neither Ctrl nor
+    Meta is held, tracked live like Shift), and `nextDelta` stores core's `findSnap` result
+    on the `dragging` state; held, swap and Alt drags never snap. `drawnStand` returns each
+    stand's position and facing from the same core transform the command applies, and
+    `moveCommand` releases one `units.move` with the snap's `by` and, if it turned, its
+    `turn`. (SNP §3)
     A left press without Ctrl on empty table (no handle, no stand, a `picker.tableAt` point)
     goes to `box-controller.ts`. Its `frame()` runs after the camera edge and re-projects the
     pressed table point (`picker.screenAt`), so the corner stays pinned through edge pans; it
@@ -394,7 +417,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   preview (`preview`, `getShown`: highlights read the shown selection, everything else the
   real one, which changes only on release), `hover-store.ts`
   (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
-  frame), `measure-store.ts`, `units-store.ts` and `dice-store.ts` (the panel's `open` and
+  frame), `measure-store.ts`, `units-store.ts`, `snap-store.ts` (the "Snap" toggle, read by the
+  drag edge at each move) and `dice-store.ts` (the panel's `open` and
   its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
   (`{ mode, selection, drawing }`, pruning pieces that leave the game; read through
   `terrain-store-hooks.ts`), and `tokens-store.ts` (the Tokens panel's `open` and `focus`,
@@ -423,6 +447,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (`logic/wheel-feedback.ts`): the same mesh draws its ghosts and a `wheel-arc` line in
   segments of at most 1°, and `move-label.tsx` shows `data-testid="wheel-label"` at `to`, the
   distance being `width × |turn| × π / 1800`. (WHL §5)
+  While a drag is snapped, `moveFeedback` also gives `contact` (the shared stretch on the
+  target edge), drawn as a `contact-line` strip in the same colour and exposed by the test
+  bridge's `getMoveFeedback()`. (SNP §5)
 - **Tokens on screen.** (TOK §5–§7)
   - `token-layer.tsx` draws one group per unit with tokens, subscribing to that unit and its
     stands, with a `token:<unit ID>:<kind>` disc per token, placed with `groundPose` like a
@@ -487,7 +514,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (`toolbar-button.tsx`: a Radix tooltip with the label and the shortcut from
     `logic/shortcut-hints.ts`; a disabled button's tooltip hangs on a wrapping `<span>`) in
     fixed groups: "Game" · "Undo", "Redo" · "Add", "Edit" · "Ruler", "Range", "Terrain" ·
-    "Dice", "Tokens" · spacer · "Reset view". It fits in one 48 px row from 480 px wide.
+    "Dice", "Tokens" · "Snap" (`snap-toggle.tsx`, SNP §4) · spacer · "Reset view". It fits in one 48 px row from 480 px wide.
     Toggles are `aria-pressed`; accessible names are the labels. A "More" overflow menu and
     text labels were rejected. (TBR §1–§3)
   - Menus own their dialogs' open state: `AddUnitDialog`, `GroupDialog`,
@@ -539,8 +566,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (`tokens.clear`). (TOK §7; TBR §5)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
-    `localStorage["wargaming.units"]` (default inches), read by the bundle. (WS §4; SOT §7,
-    §7a; MEA §5)
+    `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
+    toggle is saved in `localStorage["wargaming.snap"]` (`logic/snap-choice.ts`: anything but
+    JSON `false` means on). (WS §4; SOT §7, §7a; MEA §5; SNP §4)
   - **Autosave is opt-in.** `autosave.ts`: `main.tsx` restores
     `localStorage["wargaming.game"]` (`storeFromAutosave`; missing → new game, unreadable →
     new game and a message) and passes `autosave: window.localStorage` to `App`, which then
