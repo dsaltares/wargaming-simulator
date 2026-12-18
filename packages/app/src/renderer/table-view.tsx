@@ -18,6 +18,7 @@ import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { attachGameKeys, browserPlatform, type ShellShortcuts } from "./game-keys-edge.ts";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { createHoverStore, type HoverStore } from "./hover-store.ts";
+import { LooseLayer } from "./loose-layer.tsx";
 import { attachMeasureInput } from "./measure-input-edge.ts";
 import { attachMeasureKeys } from "./measure-keys-edge.ts";
 import { attachMeasureLabel, MeasureLabel } from "./measure-label.tsx";
@@ -386,6 +387,7 @@ function GameScene(props: SceneProps) {
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       <TokenLayer store={store} />
+      <LooseLayer store={store} />
       {standIds.map((id) => (
         <StandMesh
           key={id}

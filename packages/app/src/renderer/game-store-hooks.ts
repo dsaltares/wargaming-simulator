@@ -3,6 +3,7 @@ import { canRedo as historyCanRedo, canUndo as historyCanUndo } from "@wargaming
 import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useRef, useSyncExternalStore } from "react";
@@ -157,4 +158,23 @@ export function useUnitStands(store: GameStore, unit: Unit | undefined): readonl
 /** The game's units, in state order; stable while no unit changes. */
 export function useGameUnits(store: GameStore): readonly Unit[] {
   return useSyncExternalStore(store.subscribe, () => store.getState().units);
+}
+
+// req: loose.render
+/** The loose tokens' IDs in list order; stable while no token is added or removed. */
+export function useLooseTokenIds(store: GameStore): readonly EntityId[] {
+  const key = useSyncExternalStore(store.subscribe, () =>
+    (store.getState().looseTokens ?? []).map(({ id }) => id).join(ID_SEPARATOR),
+  );
+  return key === "" ? [] : key.split(ID_SEPARATOR);
+}
+
+// req: loose.render
+/** One loose token by ID, or undefined once it is gone. */
+export function useLooseToken(store: GameStore, id: EntityId): LooseToken | undefined {
+  const select = useCallback(
+    () => store.getState().looseTokens?.find((token) => token.id === id),
+    [store, id],
+  );
+  return useSyncExternalStore(store.subscribe, select);
 }

@@ -3,9 +3,19 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { type LooseKind, LooseKindSchema } from "@wargaming/core/model/loose-tokens.ts";
 import { type TokenKind, TokenKindSchema } from "@wargaming/core/model/tokens.ts";
-import { LineLoop, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
-import type { CameraParams } from "#/logic/camera.ts";
+import {
+  Box3,
+  LineLoop,
+  type Material,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  Quaternion,
+  Vector3,
+} from "three";
+import type { CameraParams, Vec3 } from "#/logic/camera.ts";
 import type { DiceControls } from "#/logic/dice-controls.ts";
 import type { DiePose } from "#/logic/dice-tray.ts";
 import { type Measurement, type RulerEnds, shownRuler, type Tool } from "#/logic/measure.ts";
@@ -17,6 +27,7 @@ import { dieIndex } from "#/renderer/dice-poses.ts";
 import type { DiceStore } from "#/renderer/dice-store.ts";
 import { DICE_GROUP_NAME } from "#/renderer/die-mesh.tsx";
 import type { DragStore } from "#/renderer/drag-store.ts";
+import { LOOSE_PREFIX } from "#/renderer/loose-layer.tsx";
 import { MEASURE_RING_NAME } from "#/renderer/measure-mesh.tsx";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
@@ -74,6 +85,22 @@ export type TestBridge = {
   getGroundHeight(x: number, y: number): number;
   /** Each drawn token disc: its unit, its kind, its centre in table mm and the count it shows. */
   getTokenDiscs(): BridgeTokenDisc[];
+  /**
+   * Each drawn loose disc, in list order: its token, kind, centre and diameter in table mm, the
+   * number it shows, its bottom centre's height and its up direction in core axes.
+   */
+  getLooseDiscs(): BridgeLooseDisc[];
+};
+
+export type BridgeLooseDisc = {
+  id: EntityId;
+  kind: LooseKind;
+  x: number;
+  y: number;
+  diameter: number;
+  shown: string;
+  bottom: number;
+  up: Vec3;
 };
 
 export type BridgeTokenDisc = {
@@ -164,6 +191,7 @@ export function installTestBridge({
     // req: ground.height
     getGroundHeight: (x, y) => groundHeight(store.getState().terrain, { x, y }),
     getTokenDiscs: drawnTokenDiscs,
+    getLooseDiscs: () => drawnLooseDiscs(store.getState()),
   };
   window.__wargaming = bridge;
   return () => {
@@ -253,4 +281,33 @@ function drawnTokenDiscs(): BridgeTokenDisc[] {
       shown: String(disc.userData.shown),
     };
   });
+}
+
+// req: loose.render
+/** The drawn `loose:<id>` discs, read back from the scene, in the game's list order. */
+function drawnLooseDiscs(game: GameState): BridgeLooseDisc[] {
+  const scene = getScene();
+  return (game.looseTokens ?? []).flatMap(({ id }) => {
+    const disc = scene?.getObjectByName(`${LOOSE_PREFIX}${id}`);
+    return disc instanceof Mesh ? [looseDisc(id, disc)] : [];
+  });
+}
+
+function looseDisc(id: EntityId, disc: Mesh): BridgeLooseDisc {
+  disc.updateWorldMatrix(true, false);
+  const at = disc.getWorldPosition(new Vector3());
+  const turn = disc.getWorldQuaternion(new Quaternion());
+  disc.geometry.computeBoundingBox();
+  const size = (disc.geometry.boundingBox ?? new Box3()).getSize(new Vector3());
+  const up = vec3FromThree(new Vector3(0, 1, 0).applyQuaternion(turn));
+  return {
+    id,
+    kind: LooseKindSchema.parse(disc.userData.kind),
+    x: at.x,
+    y: -at.z,
+    diameter: size.x,
+    shown: String(disc.userData.shown),
+    bottom: at.y,
+    up,
+  };
 }
