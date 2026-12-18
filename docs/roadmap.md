@@ -46,10 +46,9 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Contact snapping** (`contact-snapping`, #324). A dragged unit snaps into contact front to
-  front, side to side or back to back with another, its edges lined up, with a "Snap" toggle;
-  Ctrl/Cmd skips it. Triumph! moves blocks of elements in contact; it also helps charges and
-  deployment.
+- **Block moves** (`block-moves`). Several selected units that face the same way move, wheel
+  and turn as one block. Shift keeps a drag straight forward, back or sideways, whichever is
+  closer to the pointer, and a rotate handle and Q/E turn the block about its centre.
 - **Loose tokens** (`loose-tokens`). Objective and other markers that sit on the table on their
   own, and area tokens that outline the stands under them.
 
@@ -59,9 +58,7 @@ The MVP: a solo game of any of the first systems, played by hand. Regiment and b
 are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
 without them.
 
-- **Block moves.** Wheel a block of several units as one.
-- **Pivot, reform and casualties.** Pivot and reform a regiment, and remove casualties
-  (stands or models).
+- **Reform and casualties.** Reform a regiment, and remove casualties (stands or models).
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
@@ -155,3 +152,4 @@ without them.
 - Tokens (`tokens`, #272)
 - Wheeling feedback (`wheeling-feedback`, #302)
 - Toolbar redesign (`toolbar-redesign`, #315)
+- Contact snapping (`contact-snapping`, #324)
