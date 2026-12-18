@@ -6,6 +6,7 @@ import {
   frameRect,
   grabPan,
   initialCamera,
+  lookAtTray,
   orbit,
   poseFromParams,
   stepCamera,
@@ -20,6 +21,7 @@ import {
   type ScreenPoint,
   type TablePoint,
 } from "#/logic/camera-input.ts";
+import { trayRect } from "#/logic/dice-tray.ts";
 import { applyPose } from "#/renderer/three-mapping.ts";
 
 const TABLE = { width: 1829, depth: 1219 };
@@ -278,6 +280,86 @@ describe("reset", () => {
     const distance = frameTable({ width: Number.NaN, height: 720 });
 
     expect(distance).toBeGreaterThan(0);
+  });
+});
+
+/** The 3D view of a 1280 × 800 window. */
+const DICE_VIEW = { width: 1280, height: 752 };
+
+/** The pixel (from the view's top-left corner) showing a table point. */
+function pixelIn(params: CameraParams, view: { width: number; height: number }, point: TablePoint) {
+  const view3d = new PerspectiveCamera(FIELD_OF_VIEW, view.width / view.height, 1, 20000);
+  applyPose(view3d, poseFromParams(params));
+  view3d.updateMatrixWorld();
+  const ndc = new Vector3(point.x, 0, -point.y).project(view3d);
+  return { x: ((ndc.x + 1) / 2) * view.width, y: ((1 - ndc.y) / 2) * view.height };
+}
+
+describe("framing beside the panels", () => {
+  const tray = trayRect(TABLE);
+  const trayCorners = [-1, 1].flatMap((sx) =>
+    [-1, 1].map((sy) => ({
+      x: tray.centre.x + (sx * tray.width) / 2,
+      y: tray.centre.y + (sy * tray.depth) / 2,
+    })),
+  );
+
+  /** The tray's projected bounds and centre for a camera in the 1280 × 752 view. */
+  function projectedTray(params: CameraParams) {
+    const corners = trayCorners.map((corner) => pixelIn(params, DICE_VIEW, corner));
+    const xs = corners.map((corner) => corner.x);
+    const ys = corners.map((corner) => corner.y);
+    return {
+      centre: pixelIn(params, DICE_VIEW, tray.centre),
+      left: Math.min(...xs),
+      right: Math.max(...xs),
+      top: Math.min(...ys),
+      bottom: Math.max(...ys),
+    };
+  }
+
+  it("with no inset, centres the rect in the whole view", () => {
+    const params = frameRect(tray, DICE_VIEW, FIELD_OF_VIEW);
+    const seen = projectedTray(params);
+
+    expect(params.focus).toEqual(tray.centre);
+    expect(seen.centre.x).toBeCloseTo(640, 6);
+    expect(seen.centre.y).toBeCloseTo(376, 6);
+    expect(frameRect(tray, DICE_VIEW, FIELD_OF_VIEW, { right: 0 })).toEqual(params);
+    expect(lookAtTray(TABLE, DICE_VIEW)).toEqual(params);
+  });
+
+  it("with one panel's inset, frames the tray just inside the uncovered 960 px", () => {
+    const params = lookAtTray(TABLE, DICE_VIEW, { right: 320 });
+    const seen = projectedTray(params);
+
+    expect(params).toMatchObject({ yaw: 0, pitch: 20 });
+    expect(params.focus.x).toBeGreaterThan(tray.centre.x);
+    expect(Math.abs(seen.centre.x - 480)).toBeLessThanOrEqual(2);
+    expect(Math.abs(seen.centre.y - 376)).toBeLessThanOrEqual(2);
+    expect(seen.left).toBeGreaterThanOrEqual(-1e-6);
+    expect(seen.right).toBeLessThanOrEqual(960 + 1e-6);
+    expect(seen.top).toBeGreaterThanOrEqual(-1e-6);
+    expect(seen.bottom).toBeLessThanOrEqual(752 + 1e-6);
+    const across = (seen.right - seen.left) / 960;
+    const down = (seen.bottom - seen.top) / 752;
+    expect(Math.max(across, down)).toBeGreaterThanOrEqual(0.85);
+  });
+
+  it("with two panels' inset, centres the tray in the uncovered 640 px", () => {
+    const seen = projectedTray(lookAtTray(TABLE, DICE_VIEW, { right: 640 }));
+
+    expect(Math.abs(seen.centre.x - 320)).toBeLessThanOrEqual(2);
+    expect(Math.abs(seen.centre.y - 376)).toBeLessThanOrEqual(2);
+    expect(seen.left).toBeGreaterThanOrEqual(-1e-6);
+    expect(seen.right).toBeLessThanOrEqual(640 + 1e-6);
+  });
+
+  it("an inset frames from further away, as less of the view is left", () => {
+    const whole = frameRect(tray, DICE_VIEW, FIELD_OF_VIEW).distance;
+    const beside = frameRect(tray, DICE_VIEW, FIELD_OF_VIEW, { right: 640 }).distance;
+
+    expect(beside).toBeGreaterThan(whole);
   });
 });
 

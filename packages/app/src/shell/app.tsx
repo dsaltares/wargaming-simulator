@@ -314,7 +314,7 @@ function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, terrain, drag, tokens } = props;
+  const { store, camera, selection, units, measure, terrain, drag, dice, tokens } = props;
   const { platform, files } = props;
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
@@ -370,6 +370,7 @@ function Workspace(props: WorkspaceProps) {
             measure={measure}
             terrain={terrain}
             drag={drag}
+            dice={dice}
             tokens={tokens}
             units={units}
             platform={platform}

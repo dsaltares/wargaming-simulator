@@ -172,32 +172,46 @@ function viewAxes(params: CameraParams): { right: Vec3; up: Vec3; ahead: Vec3 } 
   };
 }
 
-/** Whether `point` projects inside the view (and in front of the camera). */
-function projectsInside(params: CameraParams, point: Vec3, viewport: Viewport, fov: number) {
+/** Pixels covered on the view's right, by panels drawn over it. */
+export type Inset = { right: number };
+
+const NO_INSET: Inset = { right: 0 };
+
+/** Whether `point` projects inside the view, less the inset (and in front of the camera). */
+function projectsInside(
+  params: CameraParams,
+  point: Vec3,
+  view: Viewport,
+  fov: number,
+  inset: Inset,
+) {
   const axes = viewAxes(params);
   const offset = subtract(point, poseFromParams(params).eye);
   const depth = dot(offset, axes.ahead);
-  const halfHeight = depth * Math.tan((fov / 2) * RADIANS);
-  const halfWidth = (halfHeight * viewport.width) / viewport.height;
+  const pixelsPerMm = view.height / (2 * depth * Math.tan((fov / 2) * RADIANS));
+  const x = dot(offset, axes.right) * pixelsPerMm;
+  const y = dot(offset, axes.up) * pixelsPerMm;
   return (
     depth > 0 &&
-    Math.abs(dot(offset, axes.right)) <= halfWidth &&
-    Math.abs(dot(offset, axes.up)) <= halfHeight
+    x >= -view.width / 2 &&
+    x <= view.width / 2 - inset.right &&
+    Math.abs(y) <= view.height / 2
   );
 }
 
 /** A rectangle on the table plane, axis-aligned, in mm. */
 export type Rect = { centre: Vec2; width: number; depth: number };
 
-function rectFits(params: CameraParams, rect: Rect, viewport: Viewport, fov: number) {
+function rectFits(params: CameraParams, rect: Rect, view: Viewport, fov: number, inset: Inset) {
   const { centre, width, depth } = rect;
   return [-1, 1].every((sx) =>
     [-1, 1].every((sy) =>
       projectsInside(
         params,
         { x: centre.x + (sx * width) / 2, y: centre.y + (sy * depth) / 2, z: 0 },
-        viewport,
+        view,
         fov,
+        inset,
       ),
     ),
   );
@@ -207,23 +221,15 @@ const FRAME_ITERATIONS = 60;
 /** Enough to frame any table in a 1 px wide view, and a bound when nothing fits (NaN sizes). */
 const MAX_DOUBLINGS = 64;
 
-// req: camera.initial, dice.look
-/**
- * The camera at the initial yaw and pitch, focused on the rectangle's centre, at the smallest
- * distance at which the whole rectangle fits the view. Total: a collapsed (0 × 0) view counts
- * as 1 px on each side, so a reset never hangs.
- */
-export function frameRect(rect: Rect, viewport: Viewport, fov: number): CameraParams {
-  const at = (distance: number): CameraParams => ({
-    focus: rect.centre,
-    distance,
-    yaw: INITIAL_YAW,
-    pitch: INITIAL_PITCH,
-  });
-  const view = { width: Math.max(1, viewport.width), height: Math.max(1, viewport.height) };
-  const fits = (distance: number) => rectFits(at(distance), rect, view, fov);
+/** Millimetres per pixel at the focus, `distance` from the camera. */
+function mmPerPx(distance: number, view: Viewport, fov: number): number {
+  return (2 * distance * Math.tan((fov / 2) * RADIANS)) / view.height;
+}
+
+/** Smallest distance in [0, start·2^k] for which `fits` holds, by binary search. */
+function smallestFitting(fits: (distance: number) => boolean, start: number): number {
   let low = 0;
-  let high = Math.max(rect.width, rect.depth);
+  let high = start;
   for (let i = 0; i < MAX_DOUBLINGS && !fits(high); i++) {
     high *= 2;
   }
@@ -235,7 +241,34 @@ export function frameRect(rect: Rect, viewport: Viewport, fov: number): CameraPa
       low = middle;
     }
   }
-  return at(high);
+  return high;
+}
+
+// req: camera.initial, dice.look
+/**
+ * The camera at the initial yaw and pitch at the smallest distance at which the whole rectangle
+ * fits the view left of `inset.right`, its centre at that part's centre. Total: a collapsed
+ * (0 × 0) view counts as 1 px on each side, so a reset never hangs.
+ */
+export function frameRect(
+  rect: Rect,
+  viewport: Viewport,
+  fov: number,
+  inset: Inset = NO_INSET,
+): CameraParams {
+  const view = { width: Math.max(1, viewport.width), height: Math.max(1, viewport.height) };
+  const right = rightOf(INITIAL_YAW);
+  const at = (distance: number): CameraParams => {
+    const shift = (inset.right / 2) * mmPerPx(distance, view, fov);
+    return {
+      focus: { x: rect.centre.x + right.x * shift, y: rect.centre.y + right.y * shift },
+      distance,
+      yaw: INITIAL_YAW,
+      pitch: INITIAL_PITCH,
+    };
+  };
+  const fits = (distance: number) => rectFits(at(distance), rect, view, fov, inset);
+  return at(smallestFitting(fits, Math.max(rect.width, rect.depth)));
 }
 
 // req: camera.initial, camera.reset
@@ -245,8 +278,12 @@ export function initialCamera(table: Size, viewport: Viewport): CameraParams {
 }
 
 // req: dice.look
-export function lookAtTray(table: Size, viewport: Viewport): CameraParams {
-  return frameRect(trayRect(table), viewport, FIELD_OF_VIEW);
+/** The width of one panel drawn over the 3D view's right side, in px. */
+export const PANEL_WIDTH = 320;
+
+// req: dice.look
+export function lookAtTray(table: Size, viewport: Viewport, inset: Inset = NO_INSET): CameraParams {
+  return clampFocus(frameRect(trayRect(table), viewport, FIELD_OF_VIEW, inset), table);
 }
 
 // req: camera.orbit, camera.zoom, camera.pan-bounds

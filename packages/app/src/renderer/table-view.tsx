@@ -1,6 +1,6 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { FIELD_OF_VIEW } from "#/logic/camera.ts";
+import { FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
 import type { AppStore } from "#/shell/app-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
@@ -8,6 +8,7 @@ import type { CameraStore } from "./camera-store.ts";
 import { type Grab, showGrab } from "./canvas-cursor.ts";
 import { attachDiceAnimation, browserPrefersReducedMotion } from "./dice-animation-edge.ts";
 import { attachDicePoses } from "./dice-poses.ts";
+import type { DiceStore } from "./dice-store.ts";
 import { DiceTrayMesh } from "./dice-tray-mesh.tsx";
 import { DiceMeshes } from "./die-mesh.tsx";
 import { attachDragInput } from "./drag-input-edge.ts";
@@ -81,6 +82,7 @@ type SceneProps = {
   measure: MeasureStore;
   terrain: TerrainStore;
   drag: DragStore;
+  dice: DiceStore;
   tokens: TokensStore;
   units: UnitsStore;
   hover: HoverStore;
@@ -188,6 +190,13 @@ function onModeChange(
   };
 }
 
+// req: dice.look
+/** The pixels the open Dice and Tokens panels cover on the 3D view's right. */
+function panelInset(dice: DiceStore, tokens: TokensStore): Inset {
+  const open = [dice.getDice().open, tokens.getTokens().open].filter(Boolean).length;
+  return { right: open * PANEL_WIDTH };
+}
+
 // req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
 // req: measure.ruler, history.keys, camera.drag-pan, camera.drag-pan-cursor
 // The camera edge goes first, so the drag and the measure recast against this frame's pose.
@@ -198,6 +207,8 @@ function useInputEdges({
   measure,
   terrain,
   drag,
+  dice,
+  tokens,
   units,
   hover,
   selectionBoxRef,
@@ -212,7 +223,8 @@ function useInputEdges({
     const getTable = () => store.getState().table;
     // req: camera.drag-pan
     const view = { canvas, camera, scene, invalidate, spaceHeld: cameraStore.isSpaceHeld };
-    const cameraEdge = attachCameraInput({ ...view, store: cameraStore, getTable });
+    const getInset = () => panelInset(dice, tokens);
+    const cameraEdge = attachCameraInput({ ...view, store: cameraStore, getTable, getInset });
     let edgesBusy = () => false;
     const busy = () => edgesBusy();
     const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });
@@ -257,6 +269,8 @@ function useInputEdges({
     measure,
     terrain,
     drag,
+    dice,
+    tokens,
     units,
     hover,
     selectionBoxRef,
