@@ -1,10 +1,11 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
+import { findSnap, type Snap } from "@wargaming/core/model/contact.ts";
 import { closeOrderUnitHolding, unitFacing } from "@wargaming/core/model/formation.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { moveGroup, straightOffset } from "@wargaming/core/model/placement.ts";
+import { moveGroup, straightOffset, turnedAndMoved } from "@wargaming/core/model/placement.ts";
 import {
   reduceSelection,
   type Selection,
@@ -38,6 +39,8 @@ export type DragState =
       held: boolean;
       /** Set when the only dragged stand is held in close order: it may swap with `targetId`. */
       swap?: Swap;
+      /** Set while a unit drag is drawn snapped into contact: it replaces `delta`. */
+      snap?: Snap;
     };
 
 /** The regiment a lone dragged stand belongs to, and the stand of it under the pointer. */
@@ -46,7 +49,14 @@ export type Swap = { unitId: EntityId; targetId?: EntityId };
 /** Input-edge events, with points already cast onto the table plane (z = 0), in mm. */
 export type DragEvent =
   | { type: "press"; standId: EntityId; point: PlanePoint; shift: boolean; alt: boolean }
-  | { type: "move"; point: PlanePoint; shift: boolean; hoverStandId?: EntityId | null }
+  | {
+      type: "move";
+      point: PlanePoint;
+      shift: boolean;
+      /** Whether the drag may snap into contact: the toggle is on and neither Ctrl nor Meta held. */
+      snap: boolean;
+      hoverStandId?: EntityId | null;
+    }
   | { type: "release" }
   | { type: "cancel" };
 
@@ -77,12 +87,28 @@ export function reduceDrag(
   }
 }
 
-/** Where to draw a stand: moved by the drag's delta if it is in the dragged group. */
-export function drawnPosition(state: DragState, stand: Stand): Point {
+export type DrawnStand = { position: Point; facing: number };
+
+// req: snap.contact
+/**
+ * Where to draw a stand: if it is in the dragged group, moved by the drag's delta or, while
+ * snapped, placed by the same turn and move the command applies.
+ */
+export function drawnStand(state: DragState, stand: Stand, game: GameState): DrawnStand {
+  const { position, facing } = stand;
   if (state.kind !== "dragging" || !state.standIds.includes(stand.id)) {
-    return stand.position;
+    return { position, facing };
   }
-  return { x: stand.position.x + state.delta.x, y: stand.position.y + state.delta.y };
+  if (state.snap === undefined || state.grabbed.kind !== "units") {
+    return { position: { x: position.x + state.delta.x, y: position.y + state.delta.y }, facing };
+  }
+  const { turn, about, by } = state.snap;
+  const placed = turnedAndMoved(game, state.grabbed.ids, { about, by: turn }, by).find(
+    ({ id }) => id === stand.id,
+  );
+  return placed === undefined
+    ? { position, facing }
+    : { position: placed.position, facing: placed.facing };
 }
 
 // req: drag.move
@@ -126,7 +152,7 @@ function startDrag(
 // The same moveGroup as the move commands, so the preview is exactly where they put the group.
 function moveDrag(
   state: DragState,
-  { point, shift, hoverStandId }: Extract<DragEvent, { type: "move" }>,
+  { point, shift, snap, hoverStandId }: Extract<DragEvent, { type: "move" }>,
   game: GameState,
 ): DragResult {
   if (state.kind === "idle") {
@@ -139,7 +165,8 @@ function moveDrag(
     x: roundMm(point.x - state.offset.x - state.start.x),
     y: roundMm(point.y - state.offset.y - state.start.y),
   };
-  const next = { ...state, ...nextDelta(state, { target, shift, hoverStandId }, game) };
+  const { snap: _, ...unsnapped } = state;
+  const next = { ...unsnapped, ...nextDelta(state, { target, shift, snap, hoverStandId }, game) };
   // req: drag.move, drag.alt
   // A press that hasn't moved the pointer yet may still be a click, which selects by itself.
   if (state.selected || isZero(target)) {
@@ -150,15 +177,20 @@ function moveDrag(
 
 type Dragging = Extract<DragState, { kind: "dragging" }>;
 
-type Pointing = { target: Point; shift: boolean; hoverStandId: EntityId | null | undefined };
+type Pointing = {
+  target: Point;
+  shift: boolean;
+  snap: boolean;
+  hoverStandId: EntityId | null | undefined;
+};
 
-// req: drag.alt, drag.swap, drag.straight
+// req: drag.alt, drag.swap, drag.straight, snap.contact
 // A swapping stand is drawn under the pointer, unclamped, with no contact search and no Shift.
 function nextDelta(
   state: Dragging,
-  { target, shift, hoverStandId }: Pointing,
+  { target, shift, snap, hoverStandId }: Pointing,
   game: GameState,
-): Pick<Dragging, "delta" | "swap"> {
+): Pick<Dragging, "delta" | "swap" | "snap"> {
   if (state.swap !== undefined) {
     return { delta: target, swap: swapAt(state.swap, game, hoverStandId) };
   }
@@ -166,7 +198,15 @@ function nextDelta(
     return { delta: NO_DELTA };
   }
   const by = shift ? straightOffset(game, state.standIds, target, state.axis) : target;
-  return { delta: moveGroup(game, state.standIds, by) };
+  const delta = moveGroup(game, state.standIds, by);
+  const snapped = snap && !shift ? snapOf(state, delta, game) : null;
+  return snapped === null ? { delta } : { delta, snap: snapped };
+}
+
+// req: snap.contact, snap.skip
+/** The snap of a unit drag: never of Alt-dragged stands. */
+function snapOf(state: Dragging, delta: Point, game: GameState): Snap | null {
+  return state.grabbed.kind === "units" ? findSnap(game, state.grabbed.ids, delta) : null;
 }
 
 // req: drag.swap

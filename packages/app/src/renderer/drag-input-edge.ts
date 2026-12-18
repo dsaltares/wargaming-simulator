@@ -8,7 +8,7 @@ import {
   type DragEvent,
   type DragResult,
   type DragState,
-  drawnPosition,
+  drawnStand,
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
@@ -153,7 +153,7 @@ function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => voi
       const listed = new Set(standIds);
       const drawn = game.stands
         .filter((stand) => listed.has(stand.id))
-        .map((stand) => ({ ...stand, position: drawnPosition(state, stand) }));
+        .map((stand) => ({ ...stand, ...drawnStand(state, stand, game) }));
       for (const stand of drawn) {
         place(game.terrain, stand);
       }
@@ -239,7 +239,7 @@ function createDragController(options: ControllerOptions): DragController {
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && pointer !== null && point !== null) {
       const hoverStandId = swapCandidate(picker, state, pointer);
-      reduce({ type: "move", point, shift, hoverStandId });
+      reduce({ type: "move", point, shift, snap: false, hoverStandId });
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }

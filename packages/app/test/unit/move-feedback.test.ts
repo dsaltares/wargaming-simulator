@@ -43,7 +43,7 @@ function press(standId: string, x: number, y: number, alt = false): DragEvent {
 }
 
 function move(x: number, y: number, hoverStandId?: string): DragEvent {
-  return { type: "move", point: { x, y }, shift: false, hoverStandId };
+  return { type: "move", point: { x, y }, shift: false, snap: false, hoverStandId };
 }
 
 describe("move feedback", () => {
