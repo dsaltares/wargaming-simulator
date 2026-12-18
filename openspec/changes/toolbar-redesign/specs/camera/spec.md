@@ -1,10 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: [camera.edge-pan] The screen edges pan the view
-While a stand or a terrain piece is being dragged and the pointer is within 16 px of an edge of
-the 3D view, the focus SHALL move toward that edge (top is forward, bottom is back) at the
-key-pan speed; in a corner it moves diagonally at that speed. At any other time the edges pan
-nothing. Edge panning SHALL stop when the pointer leaves the 3D view or the drag ends.
+While a stand, a terrain piece, a selection box or a measurement is being dragged and the
+pointer is within 16 px of an edge of the 3D view, the focus SHALL move toward that edge (top is
+forward, bottom is back) at the key-pan speed; in a corner it moves diagonally at that speed.
+At any other time, a turn or a wheel included, the edges pan nothing. Edge panning SHALL stop
+when the pointer leaves the 3D view or the drag ends.
 
 #### Scenario: [camera.edge-pan#right] Pointer at the right edge
 - **GIVEN** a 3D view 1280 px wide, focus (0, 0), distance 1000 mm, yaw 0°, and no button held
