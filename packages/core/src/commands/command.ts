@@ -27,6 +27,7 @@ import { UnitSwapSchema } from "./unit-swap.ts";
 import { UnitUngroupSchema } from "./unit-ungroup.ts";
 import { UnitsMoveSchema } from "./units-move.ts";
 import { UnitsRemoveSchema } from "./units-remove.ts";
+import { UnitsTurnSchema } from "./units-turn.ts";
 import { UnitsWheelSchema } from "./units-wheel.ts";
 
 // req: state.command-model
@@ -43,6 +44,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitsMoveSchema,
   UnitRotateSchema,
   UnitsWheelSchema,
+  UnitsTurnSchema,
   UnitGroupSchema,
   UnitFormationSchema,
   UnitSwapSchema,

@@ -74,6 +74,7 @@ const COMMANDS: Command[] = [
   { type: "units.move", args: { unitIds: [REGIMENT_UNIT_ID, LONER], by: { x: 0, y: 100 } } },
   { type: "unit.rotate", args: { unitId: REGIMENT_UNIT_ID, facing: 900 } },
   { type: "units.wheel", args: { unitIds: [REGIMENT_UNIT_ID], pivot: "right", turn: 450 } },
+  { type: "units.turn", args: { unitIds: [REGIMENT_UNIT_ID], turn: 450 } },
   {
     type: "unit.group",
     args: { unit: { id: NEW_UNIT, name: "Group", formation: LONE_SKIRMISH, standIds: [B, S1] } },
