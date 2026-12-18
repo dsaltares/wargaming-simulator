@@ -12,7 +12,7 @@ import {
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
-import { type DragEvent, type DragState, IDLE_DRAG, reduceDrag } from "#/logic/drag.ts";
+import { type DragEvent, type DragState, drawnStand, IDLE_DRAG, reduceDrag } from "#/logic/drag.ts";
 import { moveFeedback } from "#/logic/move-feedback.ts";
 import { NOTHING_SELECTED, reduceSelection, type Selection } from "#/logic/selection.ts";
 import { formatDistance } from "#/logic/units.ts";
@@ -138,5 +138,36 @@ describe("move feedback", () => {
 
     expect(drag.kind === "dragging" && drag.held).toBe(true);
     expect(moveFeedback(drag, game)).toBeNull();
+  });
+});
+
+describe("move feedback while snapped", () => {
+  const Rect40: Base = { shape: "rect", width: 40, depth: 20 };
+
+  it('[snap.release#move] the move line and label run to the snapped centre: 1.2" (30 mm)', () => {
+    const game = tableWith(standAt(A, Rect40, 0, 0), standAt(B, Rect40, 0, 50, 1800));
+    const drag = dragAfter(game, NOTHING_SELECTED, [
+      press(A, 0, 0),
+      { type: "move", point: { x: 2, y: 27 }, shift: false, snap: true },
+    ]);
+    const feedback = moveFeedback(drag, game);
+
+    expect(feedback?.from).toEqual({ x: 0, y: 0 });
+    expect(feedback?.to).toEqual({ x: 0, y: 30 });
+    expect(feedback?.length).toBe(30);
+    expect(formatDistance(feedback?.length ?? 0, "in")).toBe('1.2"');
+  });
+
+  it("[snap.release#turn] the move line ends at the turned stand's drawn centre", () => {
+    const game = tableWith(standAt(A, Rect40, 0, 0), standAt(B, Rect40, 0, 50, 1830));
+    const drag = dragAfter(game, NOTHING_SELECTED, [
+      press(A, 0, 0),
+      { type: "move", point: { x: 1, y: 27 }, shift: false, snap: true },
+    ]);
+    const stand = game.stands.find(({ id }) => id === A);
+    const feedback = moveFeedback(drag, game);
+
+    expect(stand && feedback?.to).toEqual(stand && drawnStand(drag, stand, game).position);
+    expect(Math.abs((feedback?.to.x ?? 0) + 1)).toBeLessThanOrEqual(0.2);
   });
 });

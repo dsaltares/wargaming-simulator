@@ -229,7 +229,7 @@ function releaseDrag(state: DragState): DragResult {
   if (state.swap !== undefined) {
     return { state: IDLE_DRAG, ...swapCommand(state.standIds[0], state.swap) };
   }
-  if (isZero(state.delta)) {
+  if (!moved(state)) {
     return { state: IDLE_DRAG };
   }
   return { state: IDLE_DRAG, command: moveCommand(state) };
@@ -248,7 +248,7 @@ function swapCommand(standId: EntityId | undefined, swap: Swap): { command?: Com
 function moveCommand(state: Dragging): Command {
   const { grabbed, standIds, start, delta } = state;
   if (grabbed.kind === "units") {
-    return { type: "units.move", args: { unitIds: [...grabbed.ids], by: delta } };
+    return unitsMove(grabbed.ids, delta, state.snap);
   }
   const [standId] = standIds;
   if (standId !== undefined && standIds.length === 1) {
@@ -260,12 +260,32 @@ function moveCommand(state: Dragging): Command {
   return { type: "stands.move", args: { standIds: [...standIds], by: delta } };
 }
 
+// req: snap.release
+function unitsMove(unitIds: readonly EntityId[], delta: Point, snap: Snap | undefined): Command {
+  if (snap === undefined) {
+    return { type: "units.move", args: { unitIds: [...unitIds], by: delta } };
+  }
+  const { by, turn, about } = snap;
+  const turned = turn === 0 ? {} : { turn: { about, by: turn } };
+  return { type: "units.move", args: { unitIds: [...unitIds], by, ...turned } };
+}
+
 function findStand(game: GameState, standId: EntityId): Stand | undefined {
   return game.stands.find(({ id }) => id === standId);
 }
 
 function heldInCloseOrder(game: GameState, standId: EntityId): boolean {
   return closeOrderUnitHolding(game, standId) !== undefined;
+}
+
+// req: snap.release
+// Judged by what the command would do: a group dragged back to its start may be drawn snapped
+// away from it, or already touching with nothing to apply. A click never applies a snap.
+function moved({ delta, snap, selected }: Dragging): boolean {
+  if (snap === undefined || !selected) {
+    return !isZero(delta);
+  }
+  return !isZero(snap.by) || snap.turn !== 0;
 }
 
 function isZero({ x, y }: Point): boolean {

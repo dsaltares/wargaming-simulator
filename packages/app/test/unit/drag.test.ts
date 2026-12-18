@@ -874,7 +874,7 @@ describe("drags that don't snap", () => {
     expect(drawnOffBy(game, state, { [A]: { x: 2, y: 27 } })).toBeLessThanOrEqual(0.1);
   });
 
-  it("an Alt-drag of a stand never snaps", () => {
+  it("[snap.skip#alt] an Alt-drag of a stand never snaps: one stand.move to (2, 27)", () => {
     const game = frontToFront();
     const { state, commands } = run(game, altGrab(A, 0, 0), snapMove(2, 27), RELEASE);
 
@@ -903,3 +903,87 @@ function frontGap(a: Stand): number {
   const bFront = { x: 10 * n.x, y: 50 + 10 * n.y };
   return Math.max(...front.map((p) => (p.x - bFront.x) * n.x + (p.y - bFront.y) * n.y));
 }
+
+/** The game after applying the commands. */
+function gameAfter(game: GameState, commands: Command[]): GameState {
+  return commands.reduce((current, command) => {
+    const result = applyCommand(current, command);
+    if (!result.ok) {
+      throw new Error(result.error.message);
+    }
+    return result.state;
+  }, game);
+}
+
+function standIn(game: GameState, id: string): Stand {
+  const stand = game.stands.find((candidate) => candidate.id === id);
+  if (stand === undefined) {
+    throw new Error(`missing stand ${id}`);
+  }
+  return stand;
+}
+
+describe("releasing a snapped drag", () => {
+  it("[snap.release#move] one units.move by (0, 30) without turn leaves A at (0, 30) facing 0", () => {
+    const game = frontToFront();
+    const { commands } = run(game, grab(A, 0, 0), snapMove(2, 27), RELEASE);
+    const after = standIn(gameAfter(game, commands), A);
+
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: [game.units[0]?.id], by: { x: 0, y: 30 } } },
+    ]);
+    expect(after.position).toEqual({ x: 0, y: 30 });
+    expect(after.facing).toBe(0);
+  });
+
+  it("[snap.release#turn] one units.move turning by 30 leaves A where it was drawn", () => {
+    const game = frontToFront({ x: 0, y: 50 }, 1830);
+    const dragged = run(game, grab(A, 0, 0), snapMove(1, 27));
+    const { commands } = run(game, grab(A, 0, 0), snapMove(1, 27), RELEASE);
+    const after = gameAfter(game, commands);
+    const a = standIn(after, A);
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({
+      type: "units.move",
+      args: { unitIds: [game.units[0]?.id], turn: { by: 30 } },
+    });
+    expect(a.facing).toBe(30);
+    expect(Math.abs(a.position.x + 1)).toBeLessThanOrEqual(0.2);
+    expect(Math.abs(a.position.y - 30)).toBeLessThanOrEqual(0.2);
+    expect({ position: a.position, facing: a.facing }).toEqual(drawnOf(game, dragged.state, A));
+    expect(standsOverlap(a, standIn(after, B))).toBe(false);
+  });
+
+  it("[snap.release#group] one units.move names both selected units, by (0, 30)", () => {
+    const game = frontToFront({ x: -100, y: 50 }, 1800, standAt(E, RECT_40, -100, 0));
+    const selection = unitsOf(game, A, E);
+    const { commands } = runFrom(game, selection, [grab(A, 0, 0), snapMove(2, 27), RELEASE]);
+    const after = gameAfter(game, commands);
+
+    expect(commands).toEqual([
+      {
+        type: "units.move",
+        args: { unitIds: selection.kind === "units" ? selection.ids : [], by: { x: 0, y: 30 } },
+      },
+    ]);
+    expect(standIn(after, A).position).toEqual({ x: 0, y: 30 });
+    expect(standIn(after, E).position).toEqual({ x: -100, y: 30 });
+  });
+
+  it("a group dragged back to its start still applies the snap drawn there", () => {
+    const game = frontToFront({ x: 0, y: 23 });
+    const { commands } = run(game, grab(A, 0, 0), snapMove(0, -50), snapMove(0, 0), RELEASE);
+
+    expect(commands).toEqual([
+      { type: "units.move", args: { unitIds: [game.units[0]?.id], by: { x: 0, y: 3 } } },
+    ]);
+  });
+
+  it("a unit already touching, dragged away and back to its start, applies nothing", () => {
+    const game = frontToFront({ x: 0, y: 20 });
+    const { commands } = run(game, grab(A, 0, 0), snapMove(0, -50), snapMove(0, 0), RELEASE);
+
+    expect(commands).toEqual([]);
+  });
+});

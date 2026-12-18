@@ -2,7 +2,7 @@ import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { DragState } from "./drag.ts";
+import { type DragState, drawnStand } from "./drag.ts";
 
 /** A dragged stand drawn faintly where it started. */
 export type Ghost = { standId: EntityId; position: Point; facing: number; base: Base };
@@ -18,20 +18,21 @@ export type MoveFeedback = {
   length: number;
 };
 
-// req: drag.ghost, drag.distance
+// req: drag.ghost, drag.distance, snap.release
 /** The feedback to draw for a drag, or null when it shows none. */
 export function moveFeedback(drag: DragState, game: GameState): MoveFeedback | null {
   if (drag.kind !== "dragging" || !drag.selected || drag.swap !== undefined || drag.held) {
     return null;
   }
-  const { standIds, start: from, delta } = drag;
-  const ghosts = game.stands
-    .filter(({ id }) => standIds.includes(id))
-    .map(({ id, position, facing, base }) => ({ standId: id, position, facing, base }));
-  return {
-    ghosts,
-    from,
-    to: { x: from.x + delta.x, y: from.y + delta.y },
-    length: Math.hypot(delta.x, delta.y),
-  };
+  const { standIds, start: from } = drag;
+  const dragged = game.stands.filter(({ id }) => standIds.includes(id));
+  const ghosts = dragged.map(({ id, position, facing, base }) => ({
+    standId: id,
+    position,
+    facing,
+    base,
+  }));
+  const grabbed = dragged.find(({ id }) => id === standIds[0]);
+  const to = grabbed === undefined ? from : drawnStand(drag, grabbed, game).position;
+  return { ghosts, from, to, length: Math.hypot(to.x - from.x, to.y - from.y) };
 }

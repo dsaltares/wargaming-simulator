@@ -64,11 +64,14 @@ type Cursor = "default" | "grab" | "grabbing";
 /** The modifier keys held during a press. */
 type Modifiers = { shift: boolean; alt: boolean };
 
+/** The modifier keys a drag reads live: Shift, and Ctrl or Meta, which skip snapping. */
+type DragKeys = { shift: boolean; snapKeys: boolean };
+
 type DragController = {
   press(point: ScreenPoint, modifiers: Modifiers): boolean;
-  move(point: ScreenPoint | null, shift: boolean): void;
-  /** Shift pressed or released without the pointer moving. */
-  shift(held: boolean): void;
+  move(point: ScreenPoint | null, keys: DragKeys): void;
+  /** Shift, Ctrl or Meta pressed or released without the pointer moving. */
+  keys(held: DragKeys): void;
   release(): void;
   cancel(): void;
   frame(): void;
@@ -214,8 +217,8 @@ function createDragController(options: ControllerOptions): DragController {
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
-  // req: drag.straight
-  let shift = false;
+  // req: drag.straight, snap.skip
+  let keys: DragKeys = { shift: false, snapKeys: false };
   // Stepping back from a taken end can be costly: moves only mark the preview stale, and it
   // runs once per frame (and once more on release, to end where the pointer last was).
   let stale = false;
@@ -243,7 +246,7 @@ function createDragController(options: ControllerOptions): DragController {
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && pointer !== null && point !== null) {
       const hoverStandId = swapCandidate(picker, state, pointer);
-      reduce({ type: "move", point, shift, snap: false, hoverStandId });
+      reduce({ type: "move", point, shift: keys.shift, snap: !keys.snapKeys, hoverStandId });
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }
@@ -277,18 +280,19 @@ function createDragController(options: ControllerOptions): DragController {
     },
     move(point, held) {
       pointer = point;
-      shift = held;
+      keys = held;
       if (state.kind !== "dragging") {
         hover();
       } else {
         markStale();
       }
     },
-    shift(held) {
-      if (held !== shift && state.kind === "dragging") {
+    keys(held) {
+      const changed = held.shift !== keys.shift || held.snapKeys !== keys.snapKeys;
+      if (changed && state.kind === "dragging") {
         markStale();
       }
-      shift = held;
+      keys = held;
     },
     release: () => end({ type: "release" }),
     cancel: () => end({ type: "cancel" }),
@@ -360,11 +364,12 @@ function release(gestures: Gestures) {
 }
 
 // req: drag.cancel, drag.straight, rotate.drag, wheel.swing, wheel.release, select.box
+// req: snap.skip
 function listenToKeys({ drag, rotate, wheel, box }: Gestures): Remove[] {
-  const shift = (held: boolean) => {
-    rotate.shift(held);
-    wheel.shift(held);
-    drag.shift(held);
+  const keys = (event: KeyboardEvent) => {
+    rotate.shift(event.shiftKey);
+    wheel.shift(event.shiftKey);
+    drag.keys(dragKeys(event));
   };
   return [
     listenOnWindow("keydown", (event) => {
@@ -377,10 +382,15 @@ function listenToKeys({ drag, rotate, wheel, box }: Gestures): Remove[] {
           drag.hover();
         }
       }
-      shift(event.shiftKey);
+      keys(event);
     }),
-    listenOnWindow("keyup", (event) => shift(event.shiftKey)),
+    listenOnWindow("keyup", keys),
   ];
+}
+
+// req: drag.straight, snap.skip
+function dragKeys(event: PointerEvent | KeyboardEvent): DragKeys {
+  return { shift: event.shiftKey, snapKeys: event.ctrlKey || event.metaKey };
 }
 
 // req: select.click
@@ -408,20 +418,20 @@ function listenToAltRelease(canvas: HTMLCanvasElement): Remove[] {
 // req: select.box, wheel.swing
 function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker): Remove[] {
   const { drag, rotate, wheel, click, box } = gestures;
-  const move = (point: ScreenPoint | null, shift: boolean) => {
+  const move = (point: ScreenPoint | null, event: PointerEvent) => {
     click.move(point);
     box.move(point);
     if (rotate.busy()) {
-      rotate.move(point, shift);
+      rotate.move(point, event.shiftKey);
     } else if (wheel.busy()) {
-      wheel.move(point, shift);
+      wheel.move(point, event.shiftKey);
     } else {
-      drag.move(point, shift);
+      drag.move(point, dragKeys(event));
     }
   };
   return [
     listen(canvas, "pointerdown", (event) => press(canvas, gestures, picker, event)),
-    listen(canvas, "pointermove", (event) => move(viewPoint(canvas, event), event.shiftKey)),
+    listen(canvas, "pointermove", (event) => move(viewPoint(canvas, event), event)),
     listen(canvas, "pointerup", (event) => {
       if (event.button === 0) {
         release(gestures);
@@ -429,7 +439,7 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Pic
       }
     }),
     listen(canvas, "lostpointercapture", () => release(gestures)),
-    listen(canvas, "pointerleave", (event) => move(null, event.shiftKey)),
+    listen(canvas, "pointerleave", (event) => move(null, event)),
     ...listenToKeys(gestures),
   ];
 }
