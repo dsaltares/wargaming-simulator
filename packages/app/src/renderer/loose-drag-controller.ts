@@ -106,7 +106,7 @@ export function createLooseDragController(options: LooseDragOptions): LooseDragC
       reduce({ type: "move", point: at });
     }
   };
-  // A cancel, or a command that fails, leaves the tokens drawn at the preview: put them back.
+  // Ending the drag draws the discs back where the game has them; a move then re-renders them.
   const end = (event: LooseDragEvent) => {
     if (state.kind !== "dragging") {
       return;
@@ -115,8 +115,8 @@ export function createLooseDragController(options: LooseDragOptions): LooseDragC
       follow();
     }
     const { command } = reduce(event);
-    if (command !== undefined && !store.dispatch(command).ok) {
-      preview.draw([], store.getState());
+    if (command !== undefined) {
+      store.dispatch(command);
     }
   };
   return {
