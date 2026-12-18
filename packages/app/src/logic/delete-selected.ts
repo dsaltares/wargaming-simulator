@@ -1,3 +1,4 @@
+import type { LooseRemove } from "@wargaming/core/commands/loose-remove.ts";
 import type { StandsRemove } from "@wargaming/core/commands/stands-remove.ts";
 import type { UnitsRemove } from "@wargaming/core/commands/units-remove.ts";
 import type { Selection } from "./selection.ts";
@@ -12,10 +13,12 @@ export function isDeleteKey(key: string): boolean {
 
 // req: delete.selected
 /**
- * The one command that deletes the selection: `units.remove` naming every selected unit, or
- * `stands.remove` naming every selected stand; null with nothing selected or a token selection.
+ * The one command that deletes the selection: `units.remove`, `stands.remove` or `loose.remove`
+ * naming every selected unit, stand or loose token; null with nothing selected.
  */
-export function removeSelected(selection: Selection): UnitsRemove | StandsRemove | null {
+export function removeSelected(
+  selection: Selection,
+): UnitsRemove | StandsRemove | LooseRemove | null {
   const ids = [...selection.ids];
   if (ids.length === 0) {
     return null;
@@ -26,6 +29,6 @@ export function removeSelected(selection: Selection): UnitsRemove | StandsRemove
     case "stands":
       return { type: "stands.remove", args: { standIds: ids } };
     case "loose":
-      return null;
+      return { type: "loose.remove", args: { tokenIds: ids } };
   }
 }

@@ -17,8 +17,11 @@ describe("removeSelected", () => {
     expect(removeSelected({ kind: "stands", ids: [] })).toBeNull();
   });
 
-  it("a loose token selection gives no unit or stand command", () => {
-    expect(removeSelected({ kind: "loose", ids: ["O"] })).toBeNull();
+  it("[delete.selected#loose] one loose.remove names every selected token", () => {
+    expect(removeSelected({ kind: "loose", ids: ["O", "X"] })).toEqual({
+      type: "loose.remove",
+      args: { tokenIds: ["O", "X"] },
+    });
   });
 
   it("[delete.selected#keys] Delete and Backspace delete; other keys don't", () => {
