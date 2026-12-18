@@ -3,7 +3,8 @@ import { BaseSchema, FacingSchema } from "./base.ts";
 import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
 import { PositionSchema, SizeSchema } from "./geometry.ts";
-import { EntityIdSchema } from "./ids.ts";
+import { type EntityId, EntityIdSchema } from "./ids.ts";
+import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { WoundsSchema } from "./tokens.ts";
@@ -27,10 +28,11 @@ export const GameStateSchema = z
     stands: z.array(StandSchema),
     units: z.array(UnitSchema),
     rolls: z.array(RollSchema).default([]), // req: dice.state
+    looseTokens: LooseTokensSchema.optional(), // req: loose.state
   })
-  .superRefine(({ terrain, stands, units }, ctx) => {
+  .superRefine(({ terrain, stands, units, looseTokens = [] }, ctx) => {
     const issues = [
-      ...repeatedIds(terrain, stands, units),
+      ...repeatedIds(terrain, stands, units, looseTokens),
       ...membershipIssues(stands, units),
       ...closeOrderIssues(stands, units),
     ];
@@ -44,18 +46,27 @@ export type GameState = z.infer<typeof GameStateSchema>;
 
 type Issue = { path: (string | number)[]; message: string };
 
+// req: loose.state
+export function idsInUse(state: GameState): ReadonlySet<EntityId> {
+  const { stands, units, terrain, looseTokens = [] } = state;
+  return new Set([...stands, ...units, ...terrain, ...looseTokens].map(({ id }) => id));
+}
+
 // req: state.membership
 // req: terrain.piece
+// req: loose.state
 function repeatedIds(
   terrain: readonly TerrainPiece[],
   stands: readonly Stand[],
   units: readonly Unit[],
+  looseTokens: readonly LooseToken[],
 ): Issue[] {
   const seen = new Set<string>();
   const entities = [
     ...terrain.map(({ id }, index) => ({ id, path: ["terrain", index, "id"] })),
     ...stands.map(({ id }, index) => ({ id, path: ["stands", index, "id"] })),
     ...units.map(({ id }, index) => ({ id, path: ["units", index, "id"] })),
+    ...looseTokens.map(({ id }, index) => ({ id, path: ["looseTokens", index, "id"] })),
   ];
   return entities.flatMap(({ id, path }) => {
     const repeated = seen.has(id);
