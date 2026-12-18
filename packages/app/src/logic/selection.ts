@@ -4,10 +4,10 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { wheelTarget } from "./wheel.ts";
 
-// req: select.click
-/** Selected units or selected stands, never both, in the order they were selected: view state. */
+// req: select.click, loose.select
+/** Selected units, stands or loose tokens, never mixed, in the order they were selected: view state. */
 export type Selection = {
-  readonly kind: "units" | "stands";
+  readonly kind: "units" | "stands" | "loose";
   readonly ids: readonly EntityId[];
 };
 
@@ -16,15 +16,19 @@ export type SelectionKind = Selection["kind"];
 /** A stand under the pointer, and the unit that holds it. */
 export type StandHit = { standId: EntityId; unitId: EntityId };
 
+// req: loose.select
+/** A loose token under the pointer, with no stand at that point. */
+export type LooseHit = { looseId: EntityId };
+
 export function unitHolding(state: GameState, standId: EntityId): Unit | undefined {
   return state.units.find(({ standIds }) => standIds.includes(standId));
 }
 
 export type SelectionEvent =
-  /** A left click without Ctrl: on a stand, or on empty table (`hit` null). */
-  | { type: "click"; hit: StandHit | null; shift: boolean; alt: boolean }
-  /** A left drag of a stand started: the stand joins the selection as `drag.move` says. */
-  | { type: "grabbed"; hit: StandHit; shift: boolean; alt: boolean }
+  /** A left click without Ctrl: on a stand or a loose token, or on empty table (`hit` null). */
+  | { type: "click"; hit: StandHit | LooseHit | null; shift: boolean; alt: boolean }
+  /** A left drag of a stand or token started: it joins the selection as `drag.move` says. */
+  | { type: "grabbed"; hit: StandHit | LooseHit; shift: boolean; alt: boolean }
   /** A box was released over these stands, by unit in game order. */
   | { type: "boxed"; hits: readonly StandHit[]; shift: boolean; alt: boolean }
   | { type: "escape" }
@@ -35,8 +39,13 @@ export type SelectionEvent =
   | { type: "ungrouped"; unitIds: readonly EntityId[] }
   /** "Select all": every unit of the game, in `state.units` order. */
   | { type: "all"; unitIds: readonly EntityId[] }
-  /** The game state changed: these are the units and stands it still has. */
-  | { type: "pruned"; unitIds: readonly EntityId[]; standIds: readonly EntityId[] };
+  /** The game state changed: these are the units, stands and loose tokens it still has. */
+  | {
+      type: "pruned";
+      unitIds: readonly EntityId[];
+      standIds: readonly EntityId[];
+      looseIds: readonly EntityId[];
+    };
 
 export const NOTHING_SELECTED: Selection = { kind: "units", ids: [] };
 
@@ -69,18 +78,22 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
 }
 
 // req: select.click
-// req: unit.group-order
+// req: unit.group-order, loose.highlight
 /**
  * The stands a selection covers, in selection order: every stand of each selected unit, in its
  * own order, or the selected stands.
  */
 export function selectedStandIds(selection: Selection, state: GameState): EntityId[] {
-  if (selection.kind === "stands") {
-    return [...selection.ids];
+  switch (selection.kind) {
+    case "stands":
+      return [...selection.ids];
+    case "units":
+      return selection.ids.flatMap(
+        (unitId) => state.units.find(({ id }) => id === unitId)?.standIds ?? [],
+      );
+    case "loose":
+      return [];
   }
-  return selection.ids.flatMap(
-    (unitId) => state.units.find(({ id }) => id === unitId)?.standIds ?? [],
-  );
 }
 
 // req: rotate.handle, rotate.keys, rotate.block-handle, rotate.block-keys
@@ -93,7 +106,7 @@ export type TurnTarget =
 
 export const NO_TURN: TurnTarget = { kind: "none" };
 
-// req: rotate.handle, rotate.keys, rotate.block-handle, rotate.block-keys
+// req: rotate.handle, rotate.keys, rotate.block-handle, rotate.block-keys, loose.highlight
 /**
  * Exactly one selected unit, several selected units facing the same way, or exactly one selected
  * stand not held in close order; else none.
@@ -107,12 +120,17 @@ export function turnTarget(selection: Selection, state: GameState): TurnTarget {
     const unitIds = wheelTarget(selection, state);
     return unitIds.length > 0 ? { kind: "units", unitIds } : NO_TURN;
   }
-  if (selection.kind === "units") {
-    return state.units.some((unit) => unit.id === id) ? { kind: "unit", unitId: id } : NO_TURN;
+  switch (selection.kind) {
+    case "units":
+      return state.units.some((unit) => unit.id === id) ? { kind: "unit", unitId: id } : NO_TURN;
+    case "stands": {
+      const turnsAlone =
+        state.stands.some((stand) => stand.id === id) && !closeOrderUnitHolding(state, id);
+      return turnsAlone ? { kind: "stand", standId: id } : NO_TURN;
+    }
+    case "loose":
+      return NO_TURN;
   }
-  const turnsAlone =
-    state.stands.some((stand) => stand.id === id) && !closeOrderUnitHolding(state, id);
-  return turnsAlone ? { kind: "stand", standId: id } : NO_TURN;
 }
 
 // req: select.highlight
@@ -121,15 +139,29 @@ export function isStandSelected(
   state: GameState,
   standId: EntityId,
 ): boolean {
-  if (selection.kind === "stands") {
-    return selection.ids.includes(standId);
+  switch (selection.kind) {
+    case "stands":
+      return selection.ids.includes(standId);
+    case "units": {
+      const unit = unitHolding(state, standId);
+      return unit !== undefined && selection.ids.includes(unit.id);
+    }
+    case "loose":
+      return false;
   }
-  const unit = unitHolding(state, standId);
-  return unit !== undefined && selection.ids.includes(unit.id);
 }
 
-/** The kind and ID a press on `hit` picks: the stand with Alt, else its unit. */
-function picked(hit: StandHit, alt: boolean): { kind: SelectionKind; id: EntityId } {
+// req: loose.highlight
+export function isLooseSelected(selection: Selection, looseId: EntityId): boolean {
+  return selection.kind === "loose" && selection.ids.includes(looseId);
+}
+
+// req: loose.select
+/** The kind and ID a press on `hit` picks: a token, or the stand with Alt, else its unit. */
+function picked(hit: StandHit | LooseHit, alt: boolean): { kind: SelectionKind; id: EntityId } {
+  if ("looseId" in hit) {
+    return { kind: "loose", id: hit.looseId };
+  }
   return alt ? { kind: "stands", id: hit.standId } : { kind: "units", id: hit.unitId };
 }
 
@@ -169,7 +201,7 @@ function grab(selection: Selection, event: Extract<SelectionEvent, { type: "grab
   return event.shift ? toggle(selection, kind, id) : only(selection, kind, id);
 }
 
-// req: select.box-catch
+// req: select.box-catch, loose.select
 function boxed(selection: Selection, event: Extract<SelectionEvent, { type: "boxed" }>) {
   const kind: SelectionKind = event.alt ? "stands" : "units";
   const caught = event.hits.map((hit) => picked(hit, event.alt).id);
@@ -178,19 +210,25 @@ function boxed(selection: Selection, event: Extract<SelectionEvent, { type: "box
   if (!event.shift) {
     return sameSelection(selection, next) ? selection : next;
   }
+  if (selection.kind !== kind && (ids.length > 0 || selection.kind === "loose")) {
+    return next;
+  }
   if (ids.length === 0) {
     return selection;
-  }
-  if (selection.kind !== kind) {
-    return next;
   }
   const added = ids.filter((id) => !selection.ids.includes(id));
   return added.length === 0 ? selection : { kind, ids: [...selection.ids, ...added] };
 }
 
-// req: select.highlight
+const PRUNED_IDS = {
+  units: "unitIds",
+  stands: "standIds",
+  loose: "looseIds",
+} as const satisfies Record<SelectionKind, "unitIds" | "standIds" | "looseIds">;
+
+// req: select.highlight, loose.select
 function prune(selection: Selection, event: Extract<SelectionEvent, { type: "pruned" }>) {
-  const kept = new Set(selection.kind === "units" ? event.unitIds : event.standIds);
+  const kept = new Set(event[PRUNED_IDS[selection.kind]]);
   const ids = selection.ids.filter((id) => kept.has(id));
   return ids.length === selection.ids.length ? selection : { kind: selection.kind, ids };
 }

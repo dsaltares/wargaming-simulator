@@ -387,7 +387,7 @@ function GameScene(props: SceneProps) {
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       <TokenLayer store={store} />
-      <LooseLayer store={store} />
+      <LooseLayer store={store} selection={selection} />
       {standIds.map((id) => (
         <StandMesh
           key={id}

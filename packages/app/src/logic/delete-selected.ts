@@ -13,14 +13,19 @@ export function isDeleteKey(key: string): boolean {
 // req: delete.selected
 /**
  * The one command that deletes the selection: `units.remove` naming every selected unit, or
- * `stands.remove` naming every selected stand; null with nothing selected.
+ * `stands.remove` naming every selected stand; null with nothing selected or a token selection.
  */
 export function removeSelected(selection: Selection): UnitsRemove | StandsRemove | null {
   const ids = [...selection.ids];
   if (ids.length === 0) {
     return null;
   }
-  return selection.kind === "units"
-    ? { type: "units.remove", args: { unitIds: ids } }
-    : { type: "stands.remove", args: { standIds: ids } };
+  switch (selection.kind) {
+    case "units":
+      return { type: "units.remove", args: { unitIds: ids } };
+    case "stands":
+      return { type: "stands.remove", args: { standIds: ids } };
+    case "loose":
+      return null;
+  }
 }

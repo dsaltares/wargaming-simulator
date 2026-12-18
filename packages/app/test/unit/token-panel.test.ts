@@ -69,6 +69,10 @@ describe("the Tokens panel's unit", () => {
     expect(panelUnit(stands(S1, S2), game)?.id).toBe(REGIMENT_UNIT_ID);
     expect(panelUnit(stands(), game)).toBeNull();
   });
+
+  it("is none with loose tokens selected", () => {
+    expect(panelUnit({ kind: "loose", ids: ["O"] }, newGame())).toBeNull();
+  });
 });
 
 describe("the Tokens panel's rows", () => {

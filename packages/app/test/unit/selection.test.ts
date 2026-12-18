@@ -8,12 +8,14 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  isLooseSelected,
   isStandSelected,
   NOTHING_SELECTED,
   reduceSelection,
   type Selection,
   type SelectionEvent,
   selectedStandIds,
+  turnTarget,
 } from "#/logic/selection.ts";
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
@@ -130,18 +132,28 @@ describe("reduceSelection", () => {
 
   it("[select.highlight#removed-unit] prunes units the game no longer has", () => {
     const selection = units(unitA ?? "", unitB ?? "");
-    const pruned = { type: "pruned", unitIds: [unitB ?? ""], standIds: ["B"] } as const;
+    const pruned = {
+      type: "pruned",
+      unitIds: [unitB ?? ""],
+      standIds: ["B"],
+      looseIds: [],
+    } as const;
     expect(reduceSelection(selection, pruned)).toEqual(units(unitB ?? ""));
   });
 
   it("[select.highlight#removed] prunes stands the game no longer has", () => {
-    const pruned = { type: "pruned", unitIds: [REGIMENT_UNIT_ID], standIds: [S1] } as const;
+    const pruned = {
+      type: "pruned",
+      unitIds: [REGIMENT_UNIT_ID],
+      standIds: [S1],
+      looseIds: [],
+    } as const;
     expect(reduceSelection(stands(S1, S2), pruned)).toEqual(stands(S1));
   });
 
   it("[select.highlight#removed] keeps the same selection when everything remains", () => {
     const selection = stands("A", "B");
-    const pruned = { type: "pruned", unitIds: [], standIds: ["A", "B"] } as const;
+    const pruned = { type: "pruned", unitIds: [], standIds: ["A", "B"], looseIds: [] } as const;
     expect(reduceSelection(selection, pruned)).toBe(selection);
   });
 
@@ -174,5 +186,88 @@ describe("selected stands", () => {
     expect(REGIMENT_STAND_IDS.filter((id) => isStandSelected(selection, regiment, id))).toEqual([
       S5,
     ]);
+  });
+});
+
+describe("loose token selection", () => {
+  const game = tableWith(standAt("A", SQUARE_25, 0));
+  const unitA = unitOf(game, "A");
+  const loose = (...ids: string[]): Selection => ({ kind: "loose", ids });
+  const on = (looseId: string, keys: Keys = {}): SelectionEvent => ({
+    type: "click",
+    hit: { looseId },
+    shift: keys.shift ?? false,
+    alt: keys.alt ?? false,
+  });
+
+  it("[loose.select#click] clicks and Shift+clicks build a token selection that a stand replaces", () => {
+    const seen = steps(
+      units(unitA),
+      on("O"),
+      on("X", { shift: true }),
+      on("O", { shift: true }),
+      click(game, "A"),
+      on("O", { shift: true }),
+    );
+
+    expect(seen).toEqual([loose("O"), loose("O", "X"), loose("X"), units(unitA), loose("O")]);
+  });
+
+  it("[loose.select#click] Alt makes no difference to a click on a token", () => {
+    expect(reduceSelection(stands("A"), on("O", { alt: true }))).toEqual(loose("O"));
+  });
+
+  it("[loose.select#click] grabbing an unselected token selects it alone, a selected one keeps the selection", () => {
+    const selected = loose("O", "X");
+    const grab = (looseId: string, shift = false): SelectionEvent => ({
+      type: "grabbed",
+      hit: { looseId },
+      shift,
+      alt: false,
+    });
+
+    expect(reduceSelection(selected, grab("X"))).toBe(selected);
+    expect(reduceSelection(units(unitA), grab("X"))).toEqual(loose("X"));
+    expect(reduceSelection(loose("O"), grab("X", true))).toEqual(loose("O", "X"));
+  });
+
+  it("[loose.select#box-and-all] a Shift box catching no stand clears a token selection", () => {
+    const boxed: SelectionEvent = { type: "boxed", hits: [], shift: true, alt: false };
+
+    expect(reduceSelection(loose("O", "X"), boxed)).toEqual(units());
+  });
+
+  it("[loose.select#box-and-all] a box catching a stand replaces a token selection, Shift or not", () => {
+    const hits = [{ standId: "A", unitId: unitA }];
+    for (const shift of [false, true]) {
+      const boxed: SelectionEvent = { type: "boxed", hits, shift, alt: false };
+      expect(reduceSelection(loose("O"), boxed)).toEqual(units(unitA));
+    }
+  });
+
+  it("[loose.select#box-and-all] Select all replaces a token selection with every unit", () => {
+    expect(reduceSelection(loose("O"), { type: "all", unitIds: [unitA] })).toEqual(units(unitA));
+  });
+
+  it("[loose.select#click] Escape and an empty-table click clear a token selection", () => {
+    expect(reduceSelection(loose("O"), { type: "escape" }).ids).toEqual([]);
+    expect(reduceSelection(loose("O"), click(game, null)).ids).toEqual([]);
+  });
+
+  it("[loose.select#click] prunes tokens the game no longer has", () => {
+    const pruned = { type: "pruned", unitIds: [unitA], standIds: ["A"], looseIds: ["X"] } as const;
+
+    expect(reduceSelection(loose("O", "X"), pruned)).toEqual(loose("X"));
+  });
+
+  it("[loose.highlight#outline] a token selection covers no stand and turns nothing", () => {
+    const selection = loose("O");
+
+    expect(selectedStandIds(selection, game)).toEqual([]);
+    expect(isStandSelected(selection, game, "A")).toBe(false);
+    expect(turnTarget(selection, game)).toEqual({ kind: "none" });
+    expect(isLooseSelected(selection, "O")).toBe(true);
+    expect(isLooseSelected(selection, "X")).toBe(false);
+    expect(isLooseSelected(units("O"), "O")).toBe(false);
   });
 });
