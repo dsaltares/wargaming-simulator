@@ -4,6 +4,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { memo, useCallback, useSyncExternalStore } from "react";
 import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
 import {
+  COVER_COLOUR,
   FOCUS_COLOUR,
   SELECTION_COLOUR,
   STAND_COLOUR,
@@ -11,6 +12,7 @@ import {
   WARNING_COLOUR,
   WOUND_COLOUR,
 } from "./colours.ts";
+import { type CoveredStore, useIsCovered } from "./covered-store.ts";
 import { useHills, useIsWarned, useStand } from "./game-store-hooks.ts";
 import { type GroundPose, groundPose } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
@@ -31,6 +33,8 @@ export const SWAP_TARGET_PREFIX = "stand-swap-target:";
 export const WOUNDS_PREFIX = "stand-wounds:";
 // req: token.panel-focus
 export const FOCUS_PREFIX = "stand-focus:";
+// req: loose.cover-outline
+export const COVERED_PREFIX = "stand-covered:";
 // req: select.highlight
 /** How far the highlight reaches outside the base, and how high above the ground it lies. */
 const HIGHLIGHT_MARGIN = 1.5;
@@ -43,6 +47,7 @@ export const DRAWN_PARTS: readonly { prefix: string; lift: number }[] = [
   { prefix: WARNING_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: SWAP_TARGET_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: FOCUS_PREFIX, lift: HIGHLIGHT_HEIGHT },
+  { prefix: COVERED_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: WOUNDS_PREFIX, lift: STAND_HEIGHT },
 ];
 // req: unit.coherency-warning
@@ -110,6 +115,15 @@ const FOCUS: OutlineStyle = {
   margin: 5.5,
   colour: FOCUS_COLOUR,
   renderOrder: 0.5,
+};
+
+// req: loose.cover-outline
+// Between the focus ring and the warning, so the warning, highlight and swap rings show inside it.
+const COVERED: OutlineStyle = {
+  prefix: COVERED_PREFIX,
+  margin: 4.5,
+  colour: COVER_COLOUR,
+  renderOrder: 0.75,
 };
 
 type OutlineProps = {
@@ -185,6 +199,7 @@ type StandMeshProps = {
   selection: SelectionStore;
   hover: HoverStore;
   tokens: TokensStore;
+  covered: CoveredStore;
   id: EntityId;
 };
 
@@ -195,19 +210,20 @@ function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
 }
 
 // req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips
-// req: token.panel-focus
+// req: token.panel-focus, loose.cover-outline
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the ground, turned to its
  * facing and tilted to the ground. It subscribes to its own slice of the state and to the hills,
  * so moving it re-renders only this.
  */
 export const StandMesh = memo(function StandView(props: StandMeshProps) {
-  const { store, selection, hover, tokens, id } = props;
+  const { store, selection, hover, tokens, covered, id } = props;
   const stand = useStand(store, id);
   const selected = useIsSelected(selection, store, id);
   const warned = useIsWarned(store, id);
   const swapTarget = useIsSwapTarget(hover, id);
   const focused = useIsFocused(tokens, id);
+  const isCovered = useIsCovered(covered, id);
   const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
   const hills = useHills(store);
   if (stand === undefined) {
@@ -255,6 +271,9 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
       />
       {focused ? (
         <Outline id={stand.id} base={stand.base} pose={outlinePose} visible style={FOCUS} />
+      ) : null}
+      {isCovered ? (
+        <Outline id={stand.id} base={stand.base} pose={outlinePose} visible style={COVERED} />
       ) : null}
       {stand.wounds === undefined ? null : (
         <WoundPip

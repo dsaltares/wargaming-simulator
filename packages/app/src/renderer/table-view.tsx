@@ -6,6 +6,7 @@ import type { AppStore } from "#/shell/app-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { type Grab, showGrab } from "./canvas-cursor.ts";
+import { createCoveredStore } from "./covered-store.ts";
 import { attachDiceAnimation, browserPrefersReducedMotion } from "./dice-animation-edge.ts";
 import { attachDicePoses } from "./dice-poses.ts";
 import type { DiceStore } from "./dice-store.ts";
@@ -379,9 +380,10 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 }
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
-// req: terrain.render, terrain-turn.handle, path-draw.points, token.discs
+// req: terrain.render, terrain-turn.handle, path-draw.points, token.discs, loose.cover-outline
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover, tokens } = props;
+  const covered = useMemo(() => createCoveredStore(store, drag), [store, drag]);
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
@@ -408,6 +410,7 @@ function GameScene(props: SceneProps) {
           selection={selection}
           hover={hover}
           tokens={tokens}
+          covered={covered}
           id={id}
         />
       ))}
