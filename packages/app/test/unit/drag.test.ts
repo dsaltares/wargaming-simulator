@@ -1,7 +1,11 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
+import { footprint } from "@wargaming/core/model/footprint.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { standsOverlap } from "@wargaming/core/model/overlap.ts";
+import { cosF, sinF } from "@wargaming/core/model/trig.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import {
   idsFrom,
@@ -18,7 +22,8 @@ import { describe, expect, it } from "vitest";
 import {
   type DragEvent,
   type DragState,
-  drawnPosition,
+  type DrawnStand,
+  drawnStand,
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
@@ -68,7 +73,7 @@ function press(x: number, y: number): DragEvent {
 }
 
 function move(x: number, y: number, shift = false): DragEvent {
-  return { type: "move", point: { x, y }, shift };
+  return { type: "move", point: { x, y }, shift, snap: false };
 }
 
 /** The game's only stand. */
@@ -109,7 +114,7 @@ describe("drag", () => {
     const game = newGame();
     const { state, commands } = run(game, press(0, 0), move(150, 50));
 
-    expect(drawnPosition(state, theStand(game))).toEqual({ x: 150, y: 50 });
+    expect(drawnStand(state, theStand(game), game).position).toEqual({ x: 150, y: 50 });
     expect(commands).toEqual([]);
   });
 
@@ -118,7 +123,7 @@ describe("drag", () => {
     const dragged = run(game, press(10, 10), move(200, 100));
     const { state, commands } = run(game, press(10, 10), move(200, 100), RELEASE);
 
-    expect(drawnPosition(dragged.state, theStand(game))).toEqual({ x: 190, y: 90 });
+    expect(drawnStand(dragged.state, theStand(game), game).position).toEqual({ x: 190, y: 90 });
     expect(state).toEqual(IDLE_DRAG);
     expect(commands).toEqual([
       { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 190, y: 90 } } },
@@ -140,7 +145,7 @@ describe("drag", () => {
     const dragged = run(game, press(0, 0), move(950, 0));
     const { commands } = run(game, press(0, 0), move(950, 0), RELEASE);
 
-    expect(drawnPosition(dragged.state, theStand(game))).toEqual({ x: 902, y: 0 });
+    expect(drawnStand(dragged.state, theStand(game), game).position).toEqual({ x: 902, y: 0 });
     expect(positionAfter(game, commands)).toEqual({ x: 902, y: 0 });
   });
 
@@ -156,7 +161,7 @@ describe("drag", () => {
     for (const point of points) {
       const dragged = run(game, press(3, -2), move(point.x, point.y));
       const { commands } = run(game, press(3, -2), move(point.x, point.y), RELEASE);
-      const preview = drawnPosition(dragged.state, theStand(game));
+      const preview = drawnStand(dragged.state, theStand(game), game).position;
 
       expect(commands.length > 0 ? positionAfter(game, commands) : { x: 0, y: 0 }).toEqual(preview);
     }
@@ -168,8 +173,8 @@ describe("drag", () => {
     const cancelled = run(game, press(0, 0), move(150, 50), { type: "cancel" });
     const released = run(game, press(0, 0), move(150, 50), { type: "cancel" }, RELEASE);
 
-    expect(drawnPosition(dragged.state, theStand(game))).toEqual({ x: 150, y: 50 });
-    expect(drawnPosition(cancelled.state, theStand(game))).toEqual({ x: 0, y: 0 });
+    expect(drawnStand(dragged.state, theStand(game), game).position).toEqual({ x: 150, y: 50 });
+    expect(drawnStand(cancelled.state, theStand(game), game).position).toEqual({ x: 0, y: 0 });
     expect(released.state).toEqual(IDLE_DRAG);
     expect(released.commands).toEqual([]);
   });
@@ -185,7 +190,7 @@ describe("drag", () => {
       RELEASE,
     );
 
-    expect(drawnPosition(state, theStand(game))).toEqual({ x: 0, y: 0 });
+    expect(drawnStand(state, theStand(game), game).position).toEqual({ x: 0, y: 0 });
     expect(commands).toEqual([]);
   });
 
@@ -253,7 +258,9 @@ function grab(id: string, x: number, y: number, shift = false): DragEvent {
 
 /** Where each stand is drawn during the drag. */
 function drawnAll(game: GameState, state: DragState): Record<string, { x: number; y: number }> {
-  return Object.fromEntries(game.stands.map((stand) => [stand.id, drawnPosition(state, stand)]));
+  return Object.fromEntries(
+    game.stands.map((stand) => [stand.id, drawnStand(state, stand, game).position]),
+  );
 }
 
 /** Every stand's position after applying the commands to the game. */
@@ -400,6 +407,7 @@ describe("dragging the selection", () => {
 
 const S1 = REGIMENT_STAND_IDS[0] ?? "";
 const S2 = REGIMENT_STAND_IDS[1] ?? "";
+const S3 = REGIMENT_STAND_IDS[2] ?? "";
 const S5 = REGIMENT_STAND_IDS[4] ?? "";
 const S7 = REGIMENT_STAND_IDS[6] ?? "";
 const SKIRMISH_ID = "skirmish-unit-000000";
@@ -410,7 +418,7 @@ function altGrab(id: string, x: number, y: number, shift = false): DragEvent {
 
 /** A move whose pointer is over `standId`, or over no stand, looking through the dragged one. */
 function hoverMove(x: number, y: number, hoverStandId: string | null): DragEvent {
-  return { type: "move", point: { x, y }, shift: false, hoverStandId };
+  return { type: "move", point: { x, y }, shift: false, snap: false, hoverStandId };
 }
 
 function swapTarget(state: DragState): string | undefined {
@@ -621,6 +629,7 @@ describe("dragging straight", () => {
       type: "move",
       point: { x: 25, y: -25 },
       shift: true,
+      snap: false,
       hoverStandId: S5,
     });
 
@@ -635,4 +644,220 @@ function skirmishFacingApart(): GameState {
     unit: unitOf(SKIRMISH_ID, [A, B], LONE_SKIRMISH),
     stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 50, 0, 900)],
   });
+}
+
+const RECT_40: Base = { shape: "rect", width: 40, depth: 20 };
+const D = "stand-D-0000000000000";
+const E = "stand-E-0000000000000";
+
+function snapMove(x: number, y: number): DragEvent {
+  return { type: "move", point: { x, y }, shift: false, snap: true };
+}
+
+/** Where and how the stand is drawn during the drag. */
+function drawnOf(game: GameState, state: DragState, id: string): DrawnStand {
+  const stand = game.stands.find((candidate) => candidate.id === id);
+  if (stand === undefined) {
+    throw new Error(`missing stand ${id}`);
+  }
+  return drawnStand(state, stand, game);
+}
+
+/** How far, in mm along x or y, the listed stands are drawn from where `snap.*` expects them. */
+function drawnOffBy(game: GameState, state: DragState, expected: Record<string, PlanePoint>) {
+  return Math.max(
+    ...Object.entries(expected).map(([id, { x, y }]) => {
+      const { position } = drawnOf(game, state, id);
+      return Math.max(Math.abs(position.x - x), Math.abs(position.y - y));
+    }),
+  );
+}
+
+/** `snap.contact#front`: 40 × 20 mm rect `A` at (0, 0) facing 0, `B` at `b` facing `facing`. */
+function frontToFront(b: PlanePoint = { x: 0, y: 50 }, facing = 1800, ...more: Stand[]) {
+  return tableWith(standAt(A, RECT_40, 0, 0), standAt(B, RECT_40, b.x, b.y, facing), ...more);
+}
+
+/** `snap.align#corner`: close-order `B` of three 40 × 20 mm stands, and `A` at (0, 200) facing 1800. */
+function lineAndStand(): GameState {
+  return tableWithUnits(
+    {
+      unit: unitOf("line-unit-0000000000", [B, C, D], { type: "close-order", files: 3 }),
+      stands: [standAt(B, RECT_40, -40), standAt(C, RECT_40, 0), standAt(D, RECT_40, 40)],
+    },
+    { unit: unitOf("lone-unit-0000000000", [A]), stands: [standAt(A, RECT_40, 0, 200, 1800)] },
+  );
+}
+
+describe("snapping into contact", () => {
+  it("[snap.edges#regiment] a regiment snaps by its block's side", () => {
+    const regiment = regimentOfSeven();
+    const game = {
+      ...regiment,
+      stands: [...regiment.stands, standAt(B, SQUARE_25, 100)],
+      units: [...regiment.units, unitOf("lone-unit-0000000000", [B])],
+    };
+    const { state } = run(game, grab(S1, 0, 0), snapMove(22, 0));
+
+    expect(
+      drawnOffBy(game, state, { [S1]: { x: 25, y: 0 }, [S3]: { x: 75, y: 0 } }),
+    ).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.edges#round] round stands don't snap", () => {
+    const game = tableWith(standAt(A, ROUND_25, 0, 0), standAt(B, RECT_40, 0, 50, 1800));
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 25));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 2, y: 25 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.contact#front] front to front, with no command applied", () => {
+    const game = frontToFront();
+    const { state, commands } = run(game, grab(A, 0, 0), snapMove(2, 27));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: 30 } })).toBeLessThanOrEqual(0.1);
+    expect(drawnOf(game, state, A).facing).toBe(0);
+    expect(game.stands[0]?.position).toEqual({ x: 0, y: 0 });
+    expect(commands).toEqual([]);
+  });
+
+  it("[snap.contact#too-far] more than 5 mm away doesn't snap", () => {
+    const game = frontToFront();
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 24));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 2, y: 24 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.contact#side] side by side", () => {
+    const game = tableWith(standAt(B, RECT_40, 0, 0), standAt(A, RECT_40, 200, 0));
+    const { state } = run(game, grab(A, 200, 0), snapMove(43, 3));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 40, y: 0 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.contact#back] back to back", () => {
+    const game = tableWith(standAt(B, RECT_40, 0, 0), standAt(A, RECT_40, 0, -200, 1800));
+    const { state } = run(game, grab(A, 0, -200), snapMove(2, -23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: -20 } })).toBeLessThanOrEqual(0.1);
+    expect(drawnOf(game, state, A).facing).toBe(1800);
+  });
+});
+
+describe("squaring up and lining up", () => {
+  it("[snap.contact#turn] a unit 3° off is squared up, touching but not overlapping", () => {
+    const game = frontToFront({ x: 0, y: 50 }, 1830);
+    const { state } = run(game, grab(A, 0, 0), snapMove(1, 27));
+    const drawn = drawnOf(game, state, A);
+    const b = game.stands[1];
+    const snappedA = { ...(game.stands[0] as Stand), ...drawn };
+
+    expect(drawn.facing).toBe(30);
+    expect(Math.abs(drawn.position.x + 1)).toBeLessThanOrEqual(0.2);
+    expect(Math.abs(drawn.position.y - 30)).toBeLessThanOrEqual(0.2);
+    expect(b !== undefined && standsOverlap(snappedA, b)).toBe(false);
+    expect(frontGap(snappedA)).toBeLessThanOrEqual(0.2);
+  });
+
+  it("[snap.contact#too-steep] more than 5° off doesn't snap", () => {
+    const game = frontToFront({ x: 0, y: 50 }, 1860);
+    const { state } = run(game, grab(A, 0, 0), snapMove(0, 25));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: 25 } })).toBeLessThanOrEqual(0.1);
+    expect(drawnOf(game, state, A).facing).toBe(0);
+  });
+
+  it("[snap.align#corner] corners flush with the end of a line", () => {
+    const game = lineAndStand();
+    const { state } = run(game, grab(A, 0, 200), snapMove(-37, 23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: -40, y: 20 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.align#centre] midpoints together", () => {
+    const game = lineAndStand();
+    const { state } = run(game, grab(A, 0, 200), snapMove(3, 23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: 20 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.align#free] touching, with no slide", () => {
+    const game = lineAndStand();
+    const { state } = run(game, grab(A, 0, 200), snapMove(20, 23));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 20, y: 20 } })).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe("choosing a snap", () => {
+  it("[snap.choice#nearest] the nearer edge wins", () => {
+    const game = frontToFront({ x: 0, y: 50 }, 1800, standAt(C, RECT_40, 46, 27));
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 27));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 0, y: 30 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.choice#blocked] a snap onto another stand is skipped", () => {
+    const game = frontToFront({ x: 0, y: 50 }, 1800, standAt(D, ROUND_25, -32, 25));
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 27));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 2, y: 27 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.choice#group] another selected unit snaps for the group", () => {
+    const game = frontToFront({ x: -100, y: 50 }, 1800, standAt(E, RECT_40, -100, 0));
+    const { state } = runFrom(game, unitsOf(game, A, E), [grab(A, 0, 0), snapMove(2, 27)]);
+
+    expect(
+      drawnOffBy(game, state, { [E]: { x: -100, y: 30 }, [A]: { x: 0, y: 30 } }),
+    ).toBeLessThanOrEqual(0.1);
+  });
+
+  it("[snap.choice#no-overlap] edges that don't share a stretch don't snap", () => {
+    const game = frontToFront({ x: 100, y: 50 });
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 27));
+
+    expect(drawnOffBy(game, state, { [A]: { x: 2, y: 27 } })).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe("drags that don't snap", () => {
+  it("with snap off, the drag is drawn where drag.contact leaves it", () => {
+    const game = frontToFront();
+    const snapped = run(game, grab(A, 0, 0), snapMove(2, 27));
+    const { state } = run(game, grab(A, 0, 0), snapMove(2, 27), move(2, 27));
+
+    expect(snapped.state).toMatchObject({ snap: { by: { x: 0, y: 30 } } });
+    expect(state).not.toHaveProperty("snap");
+    expect(drawnOffBy(game, state, { [A]: { x: 2, y: 27 } })).toBeLessThanOrEqual(0.1);
+  });
+
+  it("an Alt-drag of a stand never snaps", () => {
+    const game = frontToFront();
+    const { state, commands } = run(game, altGrab(A, 0, 0), snapMove(2, 27), RELEASE);
+
+    expect(commands).toEqual([{ type: "stand.move", args: { standId: A, to: { x: 2, y: 27 } } }]);
+    expect(state).toEqual(IDLE_DRAG);
+  });
+
+  it("a swap or held drag never snaps", () => {
+    const game = regimentAndLoneStand();
+    const swap = run(game, altGrab(S1, 0, 0), snapMove(170, 0));
+    const held = runFrom(game, { kind: "stands", ids: [S1, A] }, [
+      altGrab(S1, 0, 0),
+      snapMove(170, 0),
+    ]);
+
+    expect(swap.state).not.toHaveProperty("snap");
+    expect(held.state).not.toHaveProperty("snap");
+  });
+});
+
+/** How far `A`'s front edge is from `B`'s front edge line in `snap.contact#turn`. */
+function frontGap(a: Stand): number {
+  const corners = footprint(a);
+  const front = corners.kind === "polygon" ? corners.points.slice(2) : [];
+  const n = { x: sinF(1830), y: cosF(1830) };
+  const bFront = { x: 10 * n.x, y: 50 + 10 * n.y };
+  return Math.max(...front.map((p) => (p.x - bFront.x) * n.x + (p.y - bFront.y) * n.y));
 }
