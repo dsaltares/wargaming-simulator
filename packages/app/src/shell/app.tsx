@@ -1,5 +1,5 @@
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
@@ -59,6 +59,7 @@ import { addTerrainAtFocus } from "./add-terrain.ts";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
+import { attachDiceDismiss } from "./dice-dismiss.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import type { SelectMenuProps } from "./edit-menu.tsx";
@@ -295,6 +296,21 @@ function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens
   };
 }
 
+// req: dice.panel-dismiss
+/** The 3D view's landmark: while the Dice panel is open, a press on it or Escape closes the panel. */
+function ViewLandmark({ dice, children }: { dice: DiceStore; children: ReactNode }) {
+  const view = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = view.current;
+    return element === null ? undefined : attachDiceDismiss(element, window, dice).dispose;
+  }, [dice]);
+  return (
+    <main ref={view} aria-label="3D view" className="absolute inset-0">
+      {children}
+    </main>
+  );
+}
+
 // req: dice.panel, token.panel
 /** Over the 3D view's right side: the Tokens panel, then the dice panel, each when open. */
 function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
@@ -362,7 +378,7 @@ function Workspace(props: WorkspaceProps) {
         onRedo={store.redo}
       />
       <div className="relative min-h-0 flex-1">
-        <main aria-label="3D view" className="absolute inset-0">
+        <ViewLandmark dice={dice}>
           <TableView
             store={store}
             camera={camera}
@@ -380,7 +396,7 @@ function Workspace(props: WorkspaceProps) {
             // req: select.all-keys
             onSelectAll={selectMenu.onSelectAll}
           />
-        </main>
+        </ViewLandmark>
         <SidePanels {...props} panels={panels} />
       </div>
       <DiscardDialog
