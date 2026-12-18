@@ -63,8 +63,7 @@ export function coveringTokens(state: GameState, stand: Stand): LooseToken[] {
 
 // req: loose.cover
 export function coveredStandIds(state: GameState): ReadonlySet<EntityId> {
-  const areaTokens = (state.looseTokens ?? []).filter(({ kind }) => AREA_KINDS.has(kind));
-  const covered = state.stands.filter((stand) => areaTokens.some((token) => covers(token, stand)));
+  const covered = state.stands.filter((stand) => coveringTokens(state, stand).length > 0);
   return new Set(covered.map(({ id }) => id));
 }
 
