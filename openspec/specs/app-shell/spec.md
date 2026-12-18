@@ -10,8 +10,8 @@ light and dark themes every panel and control follows.
 ### Requirement: [shell.toolbar] A toolbar sits above the 3D view
 The page SHALL show a toolbar 48 px tall across the top of the window, above the 3D view. From
 left to right it holds the "Game" menu, the "Undo" and "Redo" buttons, the "Add" and "Edit"
-menus, and the "Ruler", "Range", "Terrain", "Dice" and "Tokens" buttons; the "Reset view"
-button sits at its right end. The page title SHALL be "Wargaming Simulator".
+menus, and the "Ruler", "Range", "Terrain", "Dice", "Tokens" and "Snap" buttons; the "Reset
+view" button sits at its right end. The page title SHALL be "Wargaming Simulator".
 
 #### Scenario: [shell.toolbar#layout] Toolbar contents
 - **WHEN** the app loads in a window 1280 × 800 px
@@ -30,7 +30,7 @@ button sits at its right end. The page title SHALL be "Wargaming Simulator".
 #### Scenario: [shell.toolbar#measure-controls] Measure controls
 - **WHEN** the app loads in a window 1280 × 800 px
 - **THEN** the toolbar's buttons read, from left to right, "Game", "Undo", "Redo", "Add",
-  "Edit", "Ruler", "Range", "Terrain", "Dice", "Tokens" and "Reset view"
+  "Edit", "Ruler", "Range", "Terrain", "Dice", "Tokens", "Snap" and "Reset view"
 - **AND** the right edge of "Reset view" is within 8 px of the window's right edge
 
 ### Requirement: [shell.browsers] The app runs in the major desktop browsers
