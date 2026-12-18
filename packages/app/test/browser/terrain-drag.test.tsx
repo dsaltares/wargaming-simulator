@@ -122,6 +122,23 @@ describe("dragging terrain", () => {
     expect(Math.abs((store.getState().terrain[1]?.position.y ?? 0) + 150)).toBeLessThanOrEqual(1);
   });
 
+  it("[camera.edge-pan#terrain-drag] dragging a house to the right edge pans east, the house following", async () => {
+    await show(withTerrain(house(A, { x: 0, y: 0 })));
+    bridge().setCamera({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
+    await frames(2);
+    const { width, height } = canvasElement().getBoundingClientRect();
+    const target = canvasElement();
+
+    await userEvent.pointer([
+      { target, coords: over({ x: 0, y: 0 }), keys: "[MouseLeft>]" },
+      { target, coords: { x: width - 10, y: height / 2 } },
+    ]);
+
+    await expect.poll(() => bridge().getCamera().focus.x, { timeout: 5000 }).toBeGreaterThan(100);
+    expect(drawnOffset(A).x).toBeGreaterThan(bridge().getCamera().focus.x);
+    expect(bridge().commandCount()).toBe(0);
+  });
+
   it("[terrain-drag.move#escape] Escape cancels the drag: no command, and A is drawn at (0, 0)", async () => {
     await show(withTerrain(house(A, { x: 0, y: 0 })));
 

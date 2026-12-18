@@ -186,11 +186,44 @@ describe("dragging a stand", () => {
     expectNear(drawn(), { x: 0, y: 0 });
   });
 
+  function rightEdge(): { x: number; y: number } {
+    const { width, height } = canvasElement().getBoundingClientRect();
+    return { x: width - 10, y: height / 2 };
+  }
+
+  it("[camera.edge-pan#right] a pointer resting at the right edge, no button held, leaves the focus", async () => {
+    camera.setParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
+    await frames(2);
+
+    await userEvent.pointer({ target: canvasElement(), coords: rightEdge() });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await frames(2);
+
+    expect(camera.getParams().focus).toEqual({ x: 0, y: 0 });
+  });
+
+  it("[camera.edge-pan#while-dragging] after the release at the edge, the focus stops", async () => {
+    camera.setParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
+    await frames(2);
+    const target = canvasElement();
+    await userEvent.pointer([
+      { target, coords: over({ x: 0, y: 0 }), keys: "[MouseLeft>]" },
+      { target, coords: rightEdge() },
+    ]);
+    await expect.poll(() => camera.getParams().focus.x, { timeout: 5000 }).toBeGreaterThan(100);
+
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await frames(2);
+    const released = camera.getParams().focus;
+    await frames(10);
+
+    expect(camera.getParams().focus).toEqual(released);
+  });
+
   it("[camera.edge-pan#while-dragging] the view pans east and the stand stays under the pointer", async () => {
     camera.setParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
     await frames(2);
-    const { width, height } = canvasElement().getBoundingClientRect();
-    const edge = { x: width - 10, y: height / 2 };
+    const edge = rightEdge();
 
     const target = canvasElement();
     await userEvent.pointer([

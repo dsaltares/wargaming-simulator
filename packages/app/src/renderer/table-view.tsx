@@ -222,9 +222,12 @@ function useInputEdges({
   useEffect(() => {
     const getTable = () => store.getState().table;
     // req: camera.drag-pan
-    const view = { canvas, camera, scene, invalidate, spaceHeld: cameraStore.isSpaceHeld };
+    const spaceHeld = cameraStore.isSpaceHeld;
     const getInset = () => panelInset(dice, tokens);
-    const cameraEdge = attachCameraInput({ ...view, store: cameraStore, getTable, getInset });
+    const cameraInput = { canvas, camera, invalidate, store: cameraStore, getTable, getInset };
+    const cameraEdge = attachCameraInput(cameraInput);
+    // req: camera.edge-pan
+    const view = { canvas, camera, scene, invalidate, spaceHeld, edgeDrag: cameraEdge.edgeDrag };
     let edgesBusy = () => false;
     const busy = () => edgesBusy();
     const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });

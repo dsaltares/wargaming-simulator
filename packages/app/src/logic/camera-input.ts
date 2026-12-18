@@ -29,6 +29,8 @@ export type CameraInput = {
   /** While a drag pan is in progress; `hit` is null once applied, or above the horizon. */
   panning: Panning | null;
   spaceHeld: boolean;
+  /** A stand, piece, selection box or measurement is being dragged: only then the edges pan. */
+  edgeDrag: boolean;
 };
 
 /** DOM-derived events, as plain data. */
@@ -54,6 +56,8 @@ export type CameraEvent =
   | { type: "resize"; width: number; height: number }
   /** The toolbar's "Reset view" button. */
   | { type: "reset" }
+  /** A drag that edge pans started (`active`) or ended. */
+  | { type: "edge-drag"; active: boolean }
   | { type: "frame" };
 
 const FORWARD: PanDirection = { right: 0, forward: 1 };
@@ -100,6 +104,7 @@ export function initialCameraInput(viewport: Viewport): CameraInput {
     wheel: NO_WHEEL,
     panning: null,
     spaceHeld: false,
+    edgeDrag: false,
   };
 }
 
@@ -273,6 +278,9 @@ export function reduceCameraInput(input: CameraInput, event: CameraEvent): Camer
     // req: camera.reset
     case "reset":
       return { ...input, reset: true };
+    // req: camera.edge-pan
+    case "edge-drag":
+      return input.edgeDrag === event.active ? input : { ...input, edgeDrag: event.active };
     case "frame":
       return {
         ...input,
@@ -294,7 +302,7 @@ function heldDirections(input: CameraInput): PanDirection[] {
 // req: camera.edge-pan
 function edgeDirections(input: CameraInput): PanDirection[] {
   const { pointer, viewport } = input;
-  if (pointer === null) {
+  if (pointer === null || !input.edgeDrag) {
     return [];
   }
   return [
