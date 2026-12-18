@@ -174,8 +174,8 @@ describe("camera input", () => {
     expectParamsClose(camera.getParams(), initial);
   });
 
-  it("[camera.key-pan#menu-open] keys don't pan while the Game menu is open", async () => {
-    await openToolbarMenu(page, "Game");
+  it("[camera.key-pan#menu-open] keys don't pan while the Theme submenu is open", async () => {
+    await openToolbarMenu(page, "Game", "Theme");
     const before = camera.getParams();
 
     await userEvent.keyboard("{ArrowDown>}");

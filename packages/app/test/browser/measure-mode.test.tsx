@@ -68,8 +68,8 @@ describe("measure mode", () => {
     expect(tool()).toBeNull();
   });
 
-  it("[measure.mode#menu-open] M does nothing while the Game menu is open", async () => {
-    await openToolbarMenu(page, "Game");
+  it("[measure.mode#menu-open] M does nothing while the Theme submenu is open", async () => {
+    await openToolbarMenu(page, "Game", "Theme");
 
     await userEvent.keyboard("{KeyM}");
 
