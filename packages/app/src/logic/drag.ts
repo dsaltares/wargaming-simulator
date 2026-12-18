@@ -276,9 +276,13 @@ function heldInCloseOrder(game: GameState, standId: EntityId): boolean {
 }
 
 // req: snap.release
-// A group dragged back to its start may still be drawn snapped there.
-function moved(state: Dragging): boolean {
-  return !isZero(state.delta) || (state.selected && state.snap !== undefined);
+// Judged by what the command would do: a group dragged back to its start may be drawn snapped
+// away from it, or already touching with nothing to apply. A click never applies a snap.
+function moved({ delta, snap, selected }: Dragging): boolean {
+  if (snap === undefined || !selected) {
+    return !isZero(delta);
+  }
+  return !isZero(snap.by) || snap.turn !== 0;
 }
 
 function isZero({ x, y }: Point): boolean {

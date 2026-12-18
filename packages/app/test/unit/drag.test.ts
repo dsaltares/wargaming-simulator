@@ -937,4 +937,11 @@ describe("releasing a snapped drag", () => {
       { type: "units.move", args: { unitIds: [game.units[0]?.id], by: { x: 0, y: 3 } } },
     ]);
   });
+
+  it("a unit already touching, dragged away and back to its start, applies nothing", () => {
+    const game = frontToFront({ x: 0, y: 20 });
+    const { commands } = run(game, grab(A, 0, 0), snapMove(0, -50), snapMove(0, 0), RELEASE);
+
+    expect(commands).toEqual([]);
+  });
 });
