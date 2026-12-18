@@ -1,6 +1,6 @@
 import type { Stand } from "@wargaming/core/model/game-state.ts";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
-import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +10,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
@@ -20,6 +21,7 @@ import {
   type UnitDialog,
 } from "./edit-unit-submenu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
+import { ToolbarButton } from "./toolbar-button.tsx";
 
 export type SelectMenuProps = {
   /** Whether there is something to select: a unit, or a piece in terrain mode. */
@@ -71,9 +73,7 @@ export function EditMenu(props: EditMenuProps) {
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            Edit
-          </Button>
+          <ToolbarButton label="Edit" icon={Pencil} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <EditMenuItems {...props} onOpenDialog={setDialog} />
@@ -120,11 +120,11 @@ function EditMenuItems({
       <DropdownMenuLabel>Select</DropdownMenuLabel>
       <DropdownMenuItem disabled={!select.canSelectAll} onSelect={select.onSelectAll}>
         Select all
-        <DropdownMenuShortcut>{select.mac ? "⌘A" : "Ctrl+A"}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("select-all", select.mac)}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!select.hasSelection} onSelect={select.onDeselectAll}>
         Deselect all
-        <DropdownMenuShortcut>Esc</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("deselect-all", select.mac)}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Unit</DropdownMenuLabel>

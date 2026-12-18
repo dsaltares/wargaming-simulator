@@ -1,8 +1,20 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
-import { Button } from "#/components/ui/button.tsx";
+import {
+  Coins,
+  Dices,
+  House,
+  type LucideIcon,
+  Mountain,
+  Radius,
+  Redo2,
+  Ruler,
+  Undo2,
+} from "lucide-react";
+import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import type { Tool } from "#/logic/measure.ts";
+import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
@@ -14,6 +26,7 @@ import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
 import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
+import { ToolbarButton } from "./toolbar-button.tsx";
 
 type ToolbarProps = {
   /** What the "Game" menu's items do. */
@@ -78,49 +91,52 @@ export type TerrainControls = {
 
 export type EditTerrainControls = Omit<EditTerrainDialogProps, "units">;
 
-const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
-  { tool: "ruler", label: "Ruler" },
-  { tool: "range", label: "Range" },
+const TOOL_BUTTONS: readonly { tool: Tool; label: string; icon: LucideIcon }[] = [
+  { tool: "ruler", label: "Ruler", icon: Ruler },
+  { tool: "range", label: "Range", icon: Radius },
 ];
+
+const TOOLTIP_DELAY_MS = 300;
 
 function GroupSeparator() {
   return <hr aria-orientation="vertical" className="mx-1 h-6 w-px border-0 bg-border" />;
 }
 
-// req: shell.toolbar, shell.toolbar-menus, camera.reset, measure.mode, measure.units
-// req: history.controls, file.menu, dice.panel, mat.menu, terrain-mode.toggle, token.panel
+// req: shell.toolbar, shell.toolbar-menus, shell.toolbar-icons, shell.toolbar-narrow, camera.reset
+// req: measure.mode, measure.units, history.controls, file.menu, dice.panel, mat.menu
+// req: terrain-mode.toggle, token.panel
 /**
  * The fixed 48 px bar across the top, in groups: the Game menu, Undo and Redo, the Add and Edit
  * menus, the measure and terrain tools, the Dice and Tokens panels, and "Reset view" at its right end.
  */
 export function Toolbar(props: ToolbarProps) {
-  const { game, store, onResetView, units, history, onUndo, onRedo } = props;
+  const { game, store, onResetView, units } = props;
   const currentUnits = useUnits(units);
   return (
-    <div
-      role="toolbar"
-      aria-label="App toolbar"
-      className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
-    >
-      <GameMenu {...game} store={store} units={units} />
-      <GroupSeparator />
-      <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
-        Undo
-      </Button>
-      <Button variant="ghost" size="sm" disabled={!history.canRedo} onClick={onRedo}>
-        Redo
-      </Button>
-      <GroupSeparator />
-      <ToolbarMenus {...props} currentUnits={currentUnits} />
-      <GroupSeparator />
-      <ToolButtons {...props} />
-      <GroupSeparator />
-      <PanelButtons {...props} />
-      <div className="min-w-0 flex-1" />
-      <Button variant="ghost" size="sm" onClick={onResetView}>
-        Reset view
-      </Button>
-    </div>
+    <TooltipProvider delayDuration={TOOLTIP_DELAY_MS} disableHoverableContent>
+      <div
+        role="toolbar"
+        aria-label="App toolbar"
+        className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
+      >
+        <GameMenu {...game} store={store} units={units} />
+        <GroupSeparator />
+        <HistoryButtons {...props} />
+        <GroupSeparator />
+        <ToolbarMenus {...props} currentUnits={currentUnits} />
+        <GroupSeparator />
+        <ToolButtons {...props} />
+        <GroupSeparator />
+        <PanelButtons {...props} />
+        <div className="min-w-0 flex-1" />
+        <ToolbarButton
+          label="Reset view"
+          icon={House}
+          shortcut={shortcutHint("reset-view", game.mac)}
+          onClick={onResetView}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -156,28 +172,47 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
   );
 }
 
-function ToolButtons({ tool, onToggleTool, terrainMode }: ToolbarProps) {
+function HistoryButtons({ history, onUndo, onRedo, game }: ToolbarProps) {
+  return (
+    <>
+      <ToolbarButton
+        label="Undo"
+        icon={Undo2}
+        shortcut={shortcutHint("undo", game.mac)}
+        disabled={!history.canUndo}
+        onClick={onUndo}
+      />
+      <ToolbarButton
+        label="Redo"
+        icon={Redo2}
+        shortcut={shortcutHint("redo", game.mac)}
+        disabled={!history.canRedo}
+        onClick={onRedo}
+      />
+    </>
+  );
+}
+
+function ToolButtons({ tool, onToggleTool, terrainMode, game }: ToolbarProps) {
   return (
     <>
       {TOOL_BUTTONS.map((button) => (
-        <Button
+        <ToolbarButton
           key={button.tool}
-          variant="ghost"
-          size="sm"
+          label={button.label}
+          icon={button.icon}
+          shortcut={shortcutHint(button.tool, game.mac)}
           aria-pressed={tool === button.tool}
           onClick={() => onToggleTool(button.tool)}
-        >
-          {button.label}
-        </Button>
+        />
       ))}
-      <Button
-        variant="ghost"
-        size="sm"
+      <ToolbarButton
+        label="Terrain"
+        icon={Mountain}
+        shortcut={shortcutHint("terrain", game.mac)}
         aria-pressed={terrainMode.on}
         onClick={terrainMode.onToggle}
-      >
-        Terrain
-      </Button>
+      />
     </>
   );
 }
@@ -185,12 +220,13 @@ function ToolButtons({ tool, onToggleTool, terrainMode }: ToolbarProps) {
 function PanelButtons({ diceOpen, onToggleDice, tokensOpen, onToggleTokens }: ToolbarProps) {
   return (
     <>
-      <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
-        Dice
-      </Button>
-      <Button variant="ghost" size="sm" aria-pressed={tokensOpen} onClick={onToggleTokens}>
-        Tokens
-      </Button>
+      <ToolbarButton label="Dice" icon={Dices} aria-pressed={diceOpen} onClick={onToggleDice} />
+      <ToolbarButton
+        label="Tokens"
+        icon={Coins}
+        aria-pressed={tokensOpen}
+        onClick={onToggleTokens}
+      />
     </>
   );
 }

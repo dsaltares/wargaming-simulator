@@ -93,7 +93,7 @@ describe("app shell", () => {
     const buttons = page.getByRole("toolbar").getByRole("button").elements();
     const names = buttons
       .map((button) => ({
-        name: button.textContent?.trim(),
+        name: button.getAttribute("aria-label"),
         left: button.getBoundingClientRect().left,
       }))
       .sort((a, b) => a.left - b.left)
