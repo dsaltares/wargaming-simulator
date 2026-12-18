@@ -12,7 +12,7 @@ import {
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
-import { type StandHit, unitHolding } from "#/logic/selection.ts";
+import { type LooseHit, type StandHit, unitHolding } from "#/logic/selection.ts";
 import { type BoxController, createBoxController } from "./box-controller.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import type { DragStore } from "./drag-store.ts";
@@ -101,12 +101,19 @@ type ClickWatcher = {
   forget(): void;
 };
 
-// req: select.click
-/** The stand at a screen point and the unit holding it, or null over empty table. */
-function hitAt(picker: Picker, store: GameStore, point: ScreenPoint): StandHit | null {
+// req: select.click, loose.select
+/**
+ * The stand at a screen point and the unit holding it, else the loose token there, or null over
+ * empty table: a stand wins over a token.
+ */
+function hitAt(picker: Picker, store: GameStore, point: ScreenPoint): StandHit | LooseHit | null {
   const standId = picker.standAt(point);
-  const unit = standId === null ? undefined : unitHolding(store.getState(), standId);
-  return standId === null || unit === undefined ? null : { standId, unitId: unit.id };
+  if (standId === null) {
+    const looseId = picker.looseAt(point);
+    return looseId === null ? null : { looseId };
+  }
+  const unit = unitHolding(store.getState(), standId);
+  return unit === undefined ? null : { standId, unitId: unit.id };
 }
 
 // req: select.click, select.toggle
@@ -116,7 +123,7 @@ function createClickWatcher(
   store: GameStore,
   selection: SelectionStore,
 ): ClickWatcher {
-  let pressed: ({ at: ScreenPoint; hit: StandHit | null } & Modifiers) | null = null;
+  let pressed: ({ at: ScreenPoint; hit: StandHit | LooseHit | null } & Modifiers) | null = null;
   return {
     press(point, modifiers) {
       pressed = { at: point, hit: hitAt(picker, store, point), ...modifiers };
@@ -187,7 +194,13 @@ function hoverCursor(picker: Picker, pointer: ScreenPoint | null, boxing: boolea
     return "default";
   }
   const overHandle = HANDLE_NAMES.some((name) => picker.handleAt(pointer, name));
-  return overHandle || picker.standAt(pointer) !== null ? "grab" : "default";
+  return overHandle || overPiece(picker, pointer) ? "grab" : "default";
+}
+
+// req: drag.cursor, drag.empty-table, select.box
+/** Whether a stand or a loose token is under the point. */
+function overPiece(picker: Picker, point: ScreenPoint): boolean {
+  return picker.standAt(point) !== null || picker.looseAt(point) !== null;
 }
 
 // req: drag.swap
@@ -350,7 +363,7 @@ function startGesture(
   if (rotate.press(point) || wheel.press(point) || drag.press(point, modifiers)) {
     return true;
   }
-  return picker.standAt(point) === null && box.press(point, modifiers);
+  return !overPiece(picker, point) && box.press(point, modifiers);
 }
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
@@ -469,16 +482,23 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Pic
   ];
 }
 
-// req: unit.label
-/** Publishes the stand under the pointer: none over empty table or while a drag or turn is on. */
+// req: unit.label, loose.select
+/**
+ * Publishes the stand under the pointer, else the loose token there: none over empty table or
+ * while a drag or turn is on.
+ */
 function listenToHover(
   canvas: HTMLCanvasElement,
   picker: Picker,
   hover: HoverStore,
   busy: () => boolean,
 ): Remove[] {
-  const track = (point: ScreenPoint | null) =>
-    hover.setHovered(point === null || busy() ? null : picker.standAt(point));
+  const track = (point: ScreenPoint | null) => {
+    const at = busy() ? null : point;
+    const standId = at === null ? null : picker.standAt(at);
+    hover.setHovered(standId);
+    hover.setHoveredLoose(at === null || standId !== null ? null : picker.looseAt(at));
+  };
   const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
   return [
     listen(canvas, "pointerdown", trackEvent),

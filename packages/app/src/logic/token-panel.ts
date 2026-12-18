@@ -9,19 +9,27 @@ import {
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { type Selection, unitHolding } from "./selection.ts";
 
-// req: token.panel-unit
+// req: token.panel-unit, loose.select
 /**
  * The unit the Tokens panel edits: the selected unit when exactly one is selected, or the unit of
  * the selected stands when they all belong to one; otherwise null.
  */
 export function panelUnit(selection: Selection, game: GameState): Unit | null {
-  if (selection.kind === "units") {
-    const [id] = selection.ids;
-    return selection.ids.length === 1 ? (game.units.find((unit) => unit.id === id) ?? null) : null;
+  switch (selection.kind) {
+    case "units": {
+      const [id] = selection.ids;
+      return selection.ids.length === 1
+        ? (game.units.find((unit) => unit.id === id) ?? null)
+        : null;
+    }
+    case "stands": {
+      const holders = new Set(selection.ids.map((standId) => unitHolding(game, standId)));
+      const [only] = holders;
+      return holders.size === 1 && only !== undefined ? only : null;
+    }
+    case "loose":
+      return null;
   }
-  const holders = new Set(selection.ids.map((standId) => unitHolding(game, standId)));
-  const [only] = holders;
-  return holders.size === 1 && only !== undefined ? only : null;
 }
 
 export type TokenRow = {

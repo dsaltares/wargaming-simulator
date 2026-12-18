@@ -11,6 +11,7 @@ import {
   Vector4,
 } from "three";
 import { insideView, type ScreenPoint, type TablePoint } from "#/logic/camera-input.ts";
+import { LOOSE_PREFIX } from "./loose-layer.tsx";
 import { HANDLE_HIT_RADIUS } from "./rotate-handle.tsx";
 import { STAND_PREFIX } from "./stand-mesh.tsx";
 import { TERRAIN_PICK_PREFIX } from "./terrain/pick-proxy.tsx";
@@ -35,6 +36,18 @@ function standObjects(scene: Scene, except: EntityId | undefined): Object3D[] {
   );
 }
 
+// req: loose.select
+/** The loose token whose disc lies later in the list among those hit. */
+function latestLoose(hits: readonly { object: Object3D }[]): EntityId | null {
+  let latest: Object3D | null = null;
+  for (const { object } of hits) {
+    if (latest === null || object.userData.index > latest.userData.index) {
+      latest = object;
+    }
+  }
+  return latest === null ? null : latest.name.slice(LOOSE_PREFIX.length);
+}
+
 function pickProxies(scene: Scene): Object3D[] {
   return scene.children.flatMap((child) => {
     if (!child.name.startsWith(TERRAIN_PREFIX)) {
@@ -53,6 +66,7 @@ function onTable({ x, z }: Vector3, { width, depth }: TableSize): boolean {
 }
 
 // req: drag.move, drag.cursor, rotate.drag, measure.ruler, select.box, terrain-select.click
+// req: loose.select
 // req: terrain-turn.handle
 export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
   const raycaster = new Raycaster();
@@ -72,6 +86,12 @@ export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: S
       aim(point);
       const [first] = raycaster.intersectObjects(standObjects(scene, except), true);
       return standIdOf(first?.object ?? null);
+    },
+    /** The loose token under the point, the latest in the list where discs overlap. */
+    looseAt(point: ScreenPoint): EntityId | null {
+      aim(point);
+      const discs = scene.children.filter((child) => child.name.startsWith(LOOSE_PREFIX));
+      return latestLoose(raycaster.intersectObjects(discs, false));
     },
     /** The piece drawn nearest the camera under the point, on the table; stands are looked through. */
     pieceAt(point: ScreenPoint, table: TableSize): EntityId | null {
