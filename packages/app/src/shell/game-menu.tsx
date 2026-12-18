@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { Menu } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,9 +11,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { MatRadioGroup } from "./table-menu.tsx";
 import { ThemeRadioGroup } from "./theme-menu.tsx";
+import { ToolbarButton } from "./toolbar-button.tsx";
 import { UnitsRadioGroup } from "./units-menu.tsx";
 
 export type GameMenuActions = {
@@ -46,19 +48,17 @@ export function GameMenu({ onNewGame, onSaveGame, onLoadGame, mac, store, units 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm">
-          Game
-        </Button>
+        <ToolbarButton label="Game" icon={Menu} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
         <DropdownMenuItem onSelect={onSaveGame}>
           Save game
-          <DropdownMenuShortcut>{mac ? "⌘S" : "Ctrl+S"}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>{shortcutHint("save", mac)}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onLoadGame}>
           Load game…
-          <DropdownMenuShortcut>{mac ? "⌘O" : "Ctrl+O"}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <Submenu label="Table">
           <MatRadioGroup store={store} />

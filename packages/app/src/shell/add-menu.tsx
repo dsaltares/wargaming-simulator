@@ -1,6 +1,6 @@
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,7 @@ import type { Units } from "#/logic/units.ts";
 import type { NewTerrain } from "./add-terrain.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
+import { ToolbarButton } from "./toolbar-button.tsx";
 
 export type AddMenuProps = {
   /** The name the "Add unit" dialog offers when it opens. */
@@ -41,9 +42,7 @@ export function AddMenu(props: AddMenuProps) {
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            Add
-          </Button>
+          <ToolbarButton label="Add" icon={Plus} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuItem onSelect={() => setDialog("unit")}>Add unit</DropdownMenuItem>
