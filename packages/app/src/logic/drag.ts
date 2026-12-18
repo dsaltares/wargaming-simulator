@@ -199,14 +199,17 @@ function nextDelta(
   }
   const by = shift ? straightOffset(game, state.standIds, target, state.axis) : target;
   const delta = moveGroup(game, state.standIds, by);
-  const snapped = snap && !shift ? snapOf(state, delta, game) : null;
+  const snapped = snap ? snapOf(state, delta, shift, game) : null;
   return snapped === null ? { delta } : { delta, snap: snapped };
 }
 
-// req: snap.contact, snap.skip
-/** The snap of a unit drag: never of Alt-dragged stands. */
-function snapOf(state: Dragging, delta: Point, game: GameState): Snap | null {
-  return state.grabbed.kind === "units" ? findSnap(game, state.grabbed.ids, delta) : null;
+// req: snap.contact, snap.skip, snap.straight
+/** The snap of a unit drag, only along the facing line with Shift: never of Alt-dragged stands. */
+function snapOf(state: Dragging, delta: Point, shift: boolean, game: GameState): Snap | null {
+  if (state.grabbed.kind !== "units") {
+    return null;
+  }
+  return findSnap(game, state.grabbed.ids, delta, shift ? { axis: state.axis } : {});
 }
 
 // req: drag.swap
