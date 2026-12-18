@@ -160,8 +160,8 @@ A press and release with no pointer movement SHALL apply no command.
 - **THEN** no command is applied
 
 ### Requirement: [drag.cursor] The cursor shows that stands can be grabbed
-Outside measure and terrain modes, the pointer cursor SHALL be `grab` while over a stand and no
-drag is in progress, `grabbing` during a drag of stands, and the default cursor elsewhere and
+Outside measure and terrain modes, the pointer cursor SHALL be `grab` while over a stand or a loose
+token and no drag is in progress, `grabbing` during a drag of stands or loose tokens, and the default cursor elsewhere and
 throughout a box drag (`select.box`).
 
 #### Scenario: [drag.cursor#states] Cursor through a drag
@@ -170,8 +170,14 @@ throughout a box drag (`select.box`).
   and moves, then releases over empty table
 - **THEN** the cursor is `default`, then `grab`, then `grabbing`, then `default`
 
+#### Scenario: [drag.cursor#loose] Cursor over a loose token
+- **GIVEN** the default view of a new game with a loose token at (200, 0)
+- **WHEN** the pointer moves over the token, then presses the left button and moves, then
+  releases over empty table
+- **THEN** the cursor is `grab`, then `grabbing`, then `default`
+
 ### Requirement: [drag.empty-table] Left-dragging empty table moves nothing
-A left-button drag that starts on the table outside every stand SHALL neither move the camera
+A left-button drag that starts on the table outside every stand and loose token SHALL neither move the camera
 nor apply any command. It selects as `select.box` says.
 
 #### Scenario: [drag.empty-table#noop] Drag on empty table
@@ -214,12 +220,12 @@ otherwise at the free point on that line closest to the target, short of the sta
   overlapping `C`
 
 ### Requirement: [select.click] Clicking selects one stand
-The selection SHALL be either a set of units or a set of stands, never both. Outside measure and
-terrain modes, a left click (press and release without moving, Ctrl not held) on a stand SHALL
-make its unit the only selected unit, or, with Alt held, make the stand the only selected stand.
-A click on empty table, or Escape with no drag, turn, menu or dialog in progress, SHALL clear
-the selection. A left-drag starting on empty table selects as `select.box` says. Selecting
-applies no command.
+The selection SHALL be units, stands or loose tokens (`loose.select`), never mixed. Outside
+measure and terrain modes, a left click (press and release without moving, Ctrl not held) on a
+stand SHALL make its unit the only selected unit, or, with Alt held, the stand the only
+selected stand. A click on empty table, or Escape with no drag, turn, menu or dialog in
+progress, SHALL clear the selection. A left-drag starting on empty table selects as
+`select.box` says. Selecting applies no command.
 
 #### Scenario: [select.click#select] Click a stand
 - **GIVEN** the default view of a game with 25 × 25 mm rect stands `A` at (0, 0) and `B` at
@@ -655,8 +661,8 @@ live. Release applies the drawn offset.
   is still at (0, 0)
 
 ### Requirement: [select.box] Left-dragging empty table draws a selection box
-Outside measure mode, a left press without Ctrl over the table plane, but not over a stand or
-the rotate handle, followed by pointer movement SHALL draw a selection box: the rectangle on
+Outside measure mode, a left press without Ctrl over the table plane, not over a stand, a loose
+token or the rotate handle, then pointer movement SHALL draw a selection box: the rectangle on
 screen, aligned with the view, from the pressed table point's place on screen to the pointer.
 The pressed corner stays on its table point as the camera moves, and edge panning continues. A
 release, even outside the window, selects (`select.box-catch`); Escape ends the box. A box
@@ -703,12 +709,12 @@ applies no command.
 - **THEN** `A`'s unit is selected
 
 ### Requirement: [select.box-catch] A box selects the units or stands it catches
-On release, a stand SHALL be caught when its centre, on the table, appears on screen inside the
-box or on its border. Without Alt the box selects the units holding a caught stand; with Alt,
-the caught stands. Without Shift these replace the selection, so an empty box clears it. With
-Shift they are added after it and none is removed; units replace selected stands and stands
-replace selected units. New units join in game order; new stands by unit in game order, then
-unit order.
+On release, a stand SHALL be caught when its centre on the table appears on screen in the box
+or on its border. Without Alt the box selects the units holding a caught stand; with Alt,
+the caught stands. Without Shift these replace the selection; an empty box clears it. With
+Shift they are added after it and none is removed, unless the selection is of another kind
+(units, stands or loose tokens), which they replace. New units join in game order; new stands
+by unit in game order, then unit order.
 
 #### Scenario: [select.box-catch#units] A box selects the units it catches
 - **GIVEN** the default view of a game whose units, in this order, hold the 25 × 25 mm rect

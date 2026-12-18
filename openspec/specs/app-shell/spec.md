@@ -117,10 +117,11 @@ theme changes without reloading the page or resetting the camera.
 
 ### Requirement: [delete.selected] Deleting the selected stands
 The "Delete" button, and the Delete and Backspace keys, SHALL, outside terrain mode, apply one
-`units.remove` naming every selected unit, or one `stands.remove` naming every selected stand,
-which clears the selection. With nothing selected, or while measure mode is on, the button is
-disabled and the keys do nothing; the keys also do nothing while a menu or dialog is open or a
-drag or turn is in progress. In terrain mode they delete terrain (`terrain-delete.selected`).
+`units.remove`, `stands.remove` or `loose.remove` naming every selected unit, stand or loose
+token, which clears the selection. With nothing selected, or while measure mode is on, the
+button is disabled and the keys do nothing; the keys also do nothing while a menu or dialog is
+open or a drag or turn is in progress. In terrain mode they delete terrain
+(`terrain-delete.selected`).
 
 #### Scenario: [delete.selected#button] Delete two of three
 - **GIVEN** a game with 25 × 25 mm rect stands `A` at (0, 0), `B` at (-200, 0) and `C` at
@@ -150,6 +151,12 @@ drag or turn is in progress. In terrain mode they delete terrain (`terrain-delet
 - **WHEN** Delete is pressed
 - **THEN** exactly one `stands.remove` naming `S2` is applied, `S7` is centred at (25, 0), and
   nothing is selected
+
+#### Scenario: [delete.selected#loose] Deleting loose tokens
+- **GIVEN** a new game with loose tokens `O` and `X`, both selected
+- **WHEN** Delete is pressed
+- **THEN** exactly one `loose.remove` naming `O` and `X` is applied, the game has no
+  `looseTokens` field, the stand is still there, and nothing is selected
 
 ### Requirement: [shell.toolbar-menus] What the toolbar menus hold
 The "Game" menu SHALL hold "New game", "Save game" and "Load game…" (`file.menu`), then the
