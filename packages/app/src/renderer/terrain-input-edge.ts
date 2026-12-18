@@ -210,6 +210,7 @@ function createDragController(
   const preview = createPreview(scene, invalidate);
   let state: TerrainDragState = IDLE_TERRAIN_DRAG;
   let pointer: ScreenPoint | null = null;
+  let followed: TablePoint | null = null;
   const reduce = (event: TerrainDragEvent) => {
     const view = terrain.getTerrain();
     const result = reduceTerrainDrag(state, event, store.getState(), view.selection);
@@ -219,6 +220,15 @@ function createDragController(
     }
     invalidate();
     return result;
+  };
+  // req: terrain-drag.move, camera.edge-pan
+  // Each frame too, so the pieces stay under the pointer while edge panning moves the camera.
+  const follow = () => {
+    const at = pointer === null || state.kind !== "dragging" ? null : picker.tableAt(pointer);
+    if (at !== null && (followed === null || at.x !== followed.x || at.y !== followed.y)) {
+      followed = at;
+      reduce({ type: "move", point: at });
+    }
   };
   // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.
   const hover = () => {
@@ -239,6 +249,7 @@ function createDragController(
   return {
     press(event) {
       pointer = pointIn(canvas, event);
+      followed = null;
       const pressed = pressEvent(picker, store, pointer, event.shiftKey);
       if (pressed === null || reduce(pressed).state.kind !== "dragging") {
         return;
@@ -251,17 +262,19 @@ function createDragController(
     },
     move(point) {
       pointer = point;
-      const at = point === null ? null : picker.tableAt(point);
       if (state.kind !== "dragging") {
         hover();
-      } else if (at !== null) {
-        reduce({ type: "move", point: at });
+      } else {
+        follow();
       }
     },
     release: () => end({ type: "release" }),
     cancel: () => end({ type: "cancel" }),
     hover,
-    frame: () => preview.draw(state),
+    frame() {
+      follow();
+      preview.draw(state);
+    },
     busy: () => state.kind === "dragging",
   };
 }
