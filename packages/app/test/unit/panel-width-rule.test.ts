@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { INITIAL_CONTROLS } from "#/logic/dice-controls.ts";
 import {
   attachPanelWidthRule,
   type DicePanelStore,
@@ -12,8 +13,8 @@ function fakePanel(open = false): FakePanel {
   const listeners = new Set<() => void>();
   const panel: FakePanel = {
     open,
-    getDice: () => ({ open: panel.open }),
-    getTokens: () => ({ open: panel.open }),
+    getDice: () => ({ open: panel.open, controls: INITIAL_CONTROLS }),
+    getTokens: () => ({ open: panel.open, focus: null }),
     toggle() {
       panel.open = !panel.open;
       for (const listener of [...listeners]) {
@@ -88,7 +89,7 @@ describe("the panel width rule", () => {
     expect(tokens.open).toBe(true);
   });
 
-  it("[token.panel-narrow#swap] does nothing once disposed", () => {
+  it("does nothing once disposed", () => {
     const dice = fakePanel(true);
     const tokens = fakePanel();
     const win = fakeWindow(800);

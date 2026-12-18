@@ -1,14 +1,12 @@
+import type { DiceStore } from "#/renderer/dice-store.ts";
+import type { TokensStore } from "#/renderer/tokens-store.ts";
+
 export const NARROW_WINDOW_WIDTH = 960;
 
-type Toggleable = {
-  toggle(): void;
-  subscribe(listener: () => void): () => void;
-};
+export type DicePanelStore = Pick<DiceStore, "getDice" | "toggle" | "subscribe">;
+export type TokensPanelStore = Pick<TokensStore, "getTokens" | "toggle" | "subscribe">;
 
-export type DicePanelStore = Toggleable & { getDice(): { open: boolean } };
-export type TokensPanelStore = Toggleable & { getTokens(): { open: boolean } };
-
-type PanelStore = Toggleable & { isOpen(): boolean };
+type PanelStore = Pick<DiceStore, "toggle" | "subscribe"> & { isOpen(): boolean };
 
 export type PanelWindow = {
   readonly innerWidth: number;
