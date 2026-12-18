@@ -89,12 +89,14 @@ export function findSnap(
 ): Snap | null {
   const listed = new Set(unitIds);
   const dragged = state.units.filter(({ id }) => listed.has(id));
-  const targets = state.units.filter(({ id }) => !listed.has(id));
+  const targets = state.units
+    .filter(({ id }) => !listed.has(id))
+    .map((unit) => contactEdges(unit, state.stands));
   const candidates = dragged
     .flatMap((unit) =>
       contactEdges(unit, state.stands).flatMap((edge) =>
-        targets.flatMap((target, targetIndex) =>
-          contactEdges(target, state.stands).flatMap((targetEdge) => {
+        targets.flatMap((targetEdges, targetIndex) =>
+          targetEdges.flatMap((targetEdge) => {
             const candidate = pairSnap(movedEdge(edge, delta), targetEdge, delta);
             return candidate === null
               ? []
