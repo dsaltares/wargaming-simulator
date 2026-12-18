@@ -1,6 +1,12 @@
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { initialCamera, lookAtTray, poseFromParams, stepCamera } from "#/logic/camera.ts";
+import {
+  type Inset,
+  initialCamera,
+  lookAtTray,
+  poseFromParams,
+  stepCamera,
+} from "#/logic/camera.ts";
 import {
   type CameraEvent,
   initialCameraInput,
@@ -25,6 +31,8 @@ export type CameraInputOptions = {
   getTable: () => Table;
   /** Asks the render loop for a frame (the canvas draws on demand). */
   invalidate: () => void;
+  /** The pixels the open panels cover on the view's right. */
+  getInset: () => Inset;
 };
 
 type Dispatch = (event: CameraEvent) => void;
@@ -194,7 +202,7 @@ function observeSize(canvas: HTMLCanvasElement, dispatch: Dispatch): Remove {
  * Starts at the initial overview for the canvas's size.
  */
 export function attachCameraInput(options: CameraInputOptions): CameraInputEdge {
-  const { canvas, camera, store, getTable, invalidate } = options;
+  const { canvas, camera, store, getTable, invalidate, getInset } = options;
   let input = initialCameraInput(measure(canvas));
   const dispatch: Dispatch = (event) => {
     const next = reduceCameraInput(input, event);
@@ -231,7 +239,7 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
       if (jump === "overview") {
         input = reduceCameraInput(input, { type: "reset" });
       } else if (jump === "tray") {
-        store.setParams(lookAtTray(getTable(), input.viewport));
+        store.setParams(lookAtTray(getTable(), input.viewport, getInset()));
       }
       const next = stepCamera(store.getParams(), input, dt, getTable());
       input = reduceCameraInput(input, { type: "frame" });

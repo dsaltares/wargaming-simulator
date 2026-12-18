@@ -268,8 +268,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `tumblePose(seed, i, rest, ms)`, a pure scripted tumble (splitmix32 from the seed) that
     lands exactly on `rest` at 1200 ms. No physics, so every viewer sees the same throw.
   - `logic/camera.ts`: `frameRect` frames any rectangle (`initialCamera` uses it for the
-    table), `lookAtTray` frames the tray, and `clampFocus`'s south limit reaches the tray's
-    far edge.
+    table) in the view left of an inset of covered pixels, `lookAtTray` frames the tray
+    beside the open panels (`PANEL_WIDTH` each, from the dice and tokens stores), and
+    `clampFocus`'s south limit reaches the tray's far edge.
 - **Terrain in the app.** (TER §4–§7)
   - `logic/terrain-catalog.ts`: per kind its name, theme order, thumbnail URL and model recipe
     (CC0 parts `{ file, offset, turn, scale }`, or a builder from `terrain-builders.ts`: ruined

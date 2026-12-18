@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { CameraParams } from "#/logic/camera.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createDiceStore } from "#/renderer/dice-store.ts";
 import { createDragStore } from "#/renderer/drag-store.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
 import { createMatTextures } from "#/renderer/mat-textures.ts";
@@ -61,6 +62,7 @@ describe("camera framing", () => {
             measure={createMeasureStore(store.getState)}
             terrain={createTerrainStore()}
             drag={createDragStore()}
+            dice={createDiceStore()}
             tokens={createTokensStore()}
             units={createUnitsStore()}
           />
@@ -99,6 +101,7 @@ describe("camera model", () => {
             measure={createMeasureStore(store.getState)}
             terrain={createTerrainStore()}
             drag={createDragStore()}
+            dice={createDiceStore()}
             tokens={createTokensStore()}
             units={createUnitsStore()}
           />

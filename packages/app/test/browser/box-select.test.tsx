@@ -246,6 +246,7 @@ describe("the selection box", () => {
             measure={measure}
             terrain={terrain}
             drag={drag}
+            dice={dice}
             tokens={createTokensStore()}
             units={createUnitsStore()}
           />
