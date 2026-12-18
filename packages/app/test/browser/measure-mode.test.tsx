@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
+import { openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 function tool(): string | null {
@@ -67,9 +68,8 @@ describe("measure mode", () => {
     expect(tool()).toBeNull();
   });
 
-  it("[measure.mode#menu-open] M does nothing while the Theme menu is open", async () => {
-    await userEvent.click(page.getByRole("button", { name: "Theme" }));
-    await expect.element(page.getByRole("menu")).toBeVisible();
+  it("[measure.mode#menu-open] M does nothing while the Game menu is open", async () => {
+    await openToolbarMenu(page, "Game");
 
     await userEvent.keyboard("{KeyM}");
 

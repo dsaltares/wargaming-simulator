@@ -13,7 +13,7 @@ describe("app shell", () => {
 
     const toolbar = page.getByRole("toolbar");
     await expect.element(toolbar.getByRole("button", { name: "Reset view" })).toBeVisible();
-    await expect.element(toolbar.getByRole("button", { name: "Theme" })).toBeVisible();
+    await expect.element(toolbar.getByRole("button", { name: "Game" })).toBeVisible();
 
     const bar = toolbar.element().getBoundingClientRect();
     expect({ top: bar.top, left: bar.left, width: bar.width }).toEqual({
@@ -64,7 +64,6 @@ describe("app shell", () => {
 
     expect(names).toEqual([
       "Game",
-      "Table",
       "Select",
       "Add unit",
       "Group",
@@ -80,8 +79,6 @@ describe("app shell", () => {
       "Undo",
       "Redo",
       "Reset view",
-      "Units",
-      "Theme",
     ]);
   });
 });

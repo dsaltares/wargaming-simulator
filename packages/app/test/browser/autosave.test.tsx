@@ -16,6 +16,7 @@ import {
 } from "#/shell/autosave.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 type FakeStorage = AutosaveStorage & { items: Map<string, string> };
@@ -128,12 +129,10 @@ describe("the autosave", () => {
     await userEvent.click(toolbarButton("Redo"));
     expect(autosaved(storage).file.step).toBe(1);
 
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: "Save game" }));
+    await chooseToolbarItem(page, "Game", "Save game");
     expect(autosaved(storage).saved).toBe(1);
 
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: "New game" }));
+    await chooseToolbarItem(page, "Game", "New game");
     const { file, saved } = autosaved(storage);
     expect(file.commands).toEqual([]);
     expect(file.step).toBe(0);

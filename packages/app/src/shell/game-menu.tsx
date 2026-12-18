@@ -1,20 +1,48 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { UnitsStore } from "#/renderer/units-store.ts";
+import { MatRadioGroup } from "./table-menu.tsx";
+import { ThemeRadioGroup } from "./theme-menu.tsx";
+import { UnitsRadioGroup } from "./units-menu.tsx";
 
-export type GameMenuProps = {
+export type GameMenuActions = {
   onNewGame: () => void;
   onSaveGame: () => void;
   onLoadGame: () => void;
+  /** Whether the platform is macOS, which reads Cmd for Ctrl. */
+  mac: boolean;
 };
 
-// req: file.menu
-/** The "Game" toolbar menu: "New game", "Save game" and "Load game…", always enabled. */
-export function GameMenu({ onNewGame, onSaveGame, onLoadGame }: GameMenuProps) {
+export type GameMenuProps = GameMenuActions & {
+  /** The game whose table the "Table" submenu sets up. */
+  store: GameStore;
+  /** The units distances are shown in, which the "Units" submenu sets. */
+  units: UnitsStore;
+};
+
+function Submenu({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>{children}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+// req: file.menu, mat.menu, measure.units, theme.choice
+/** The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units" and "Theme" submenus. */
+export function GameMenu({ onNewGame, onSaveGame, onLoadGame, mac, store, units }: GameMenuProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -24,8 +52,23 @@ export function GameMenu({ onNewGame, onSaveGame, onLoadGame }: GameMenuProps) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSaveGame}>Save game</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onLoadGame}>Load game…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSaveGame}>
+          Save game
+          <DropdownMenuShortcut>{mac ? "⌘S" : "Ctrl+S"}</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onLoadGame}>
+          Load game…
+          <DropdownMenuShortcut>{mac ? "⌘O" : "Ctrl+O"}</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <Submenu label="Table">
+          <MatRadioGroup store={store} />
+        </Submenu>
+        <Submenu label="Units">
+          <UnitsRadioGroup units={units} />
+        </Submenu>
+        <Submenu label="Theme">
+          <ThemeRadioGroup />
+        </Submenu>
       </DropdownMenuContent>
     </DropdownMenu>
   );

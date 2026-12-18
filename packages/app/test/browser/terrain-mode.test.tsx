@@ -10,6 +10,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
@@ -91,10 +92,9 @@ describe("terrain mode", () => {
     expect(bridge().getTerrainSelection()).toEqual([]);
   });
 
-  it("[terrain-mode.toggle#button-key] T does nothing while the Theme menu is open", async () => {
+  it("[terrain-mode.toggle#button-key] T does nothing while the Game menu is open", async () => {
     await show();
-    await userEvent.click(toolbarButton("Theme"));
-    await expect.element(page.getByRole("menu")).toBeVisible();
+    await openToolbarMenu(page, "Game");
 
     await userEvent.keyboard("{KeyT}");
 
@@ -132,8 +132,7 @@ describe("terrain mode", () => {
   it("New game and Add unit turn terrain mode off", async () => {
     await show();
     await turnOn();
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: "New game" }));
+    await chooseToolbarItem(page, "Game", "New game");
     await expect.poll(() => bridge().getTerrainMode()).toBe(false);
 
     await turnOn();

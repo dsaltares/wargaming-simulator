@@ -11,6 +11,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles, PickedFile } from "#/shell/file-io.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { frames, mountedCamera } from "./view-helpers.ts";
 
 const STAND = "V1StGXR8_Z5jdHi6B-myT";
@@ -86,8 +87,7 @@ describe("loading a game file", () => {
   }
 
   async function choose(item: string) {
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: item }));
+    await chooseToolbarItem(page, "Game", item);
   }
 
   /** Loads a bad file into a saved, moved game; returns the game and history from before. */

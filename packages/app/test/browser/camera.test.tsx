@@ -18,6 +18,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { loadFakeTexture } from "./mat-texture-helpers.ts";
 import { chooseTheme, resetTheme } from "./theme-helpers.tsx";
+import { openToolbarMenu } from "./toolbar.ts";
 import {
   canvasElement,
   drag,
@@ -173,9 +174,8 @@ describe("camera input", () => {
     expectParamsClose(camera.getParams(), initial);
   });
 
-  it("[camera.key-pan#menu-open] keys don't pan while the theme menu is open", async () => {
-    await userEvent.click(page.getByRole("button", { name: "Theme" }));
-    await expect.element(page.getByRole("menu")).toBeVisible();
+  it("[camera.key-pan#menu-open] keys don't pan while the Game menu is open", async () => {
+    await openToolbarMenu(page, "Game");
     const before = camera.getParams();
 
     await userEvent.keyboard("{ArrowDown>}");
@@ -185,7 +185,7 @@ describe("camera input", () => {
     expect(camera.getParams()).toEqual(before);
 
     // With the menu closed, the same key pans: the wiring above was live. (Down on the
-    // focused Theme button would reopen the menu, so focus leaves it first.)
+    // focused Game button would reopen the menu, so focus leaves it first.)
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
     if (document.activeElement instanceof HTMLElement) {
