@@ -25,7 +25,7 @@ view, even when the player only meant to reach the toolbar or a panel.
 - **"Look at dice" frames the tray in the part of the view the panels leave uncovered.**
 - **Camera: drag to pan, edges only while dragging.** Dragging with the middle button, or with
   the left button while Space is held, pans the view by grabbing the table. The screen edges pan
-  only while a stand is being dragged.
+  only during a drag: of a stand, a terrain piece, a selection box or a measurement.
 
 ## Out of scope
 
@@ -55,7 +55,7 @@ None.
   (`dice.panel-dismiss`), and "Look at dice" frames the uncovered area (`dice.look`).
 - `tokens`: the panel overlays the view (`token.panel`), has a close button
   (`token.panel-close`), and only one panel opens in a narrow window (`token.panel-narrow`).
-- `camera`: edge panning only during a stand drag (`camera.edge-pan`), drag panning
+- `camera`: edge panning only during a drag (`camera.edge-pan`), drag panning
   (`camera.drag-pan`) and its cursor (`camera.drag-pan-cursor`).
 
 ## Impact

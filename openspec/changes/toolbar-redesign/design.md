@@ -176,9 +176,11 @@ All pure, in `logic/camera-input.ts` and `logic/camera.ts`:
   store exposes `isSpaceHeld()` for them, as Ctrl+left orbit is excluded today.
 - Cursor: `table-view.tsx` already derives the cursor from stores. `grabbing` while panning
   and `grab` while Space is held take precedence over `drag.cursor`.
-- Edge pan: `edgeDirections` returns `[]` unless `input.edgeDrag` is true. The drag and
-  terrain edges set it through a new `CameraEvent` `{ type: "edge-drag", active }` when a stand
-  or piece drag starts and ends. A box selection, ruler or range drag doesn't set it.
+- Edge pan: `edgeDirections` returns `[]` unless `input.edgeDrag` is true. The drag, terrain
+  and measure edges set it through a new `CameraEvent` `{ type: "edge-drag", active }` when a
+  stand, piece, selection box, ruler or range drag starts and ends: each drags a table point
+  that may lie off screen, so pushing toward an edge is deliberate. A turn or wheel doesn't set
+  it: panning under the pointer would change the angle it sets.
 
 Alternatives considered:
 - **Shift + right-drag, or Alt + left-drag to pan.** Shift-click already adds to the selection
@@ -187,7 +189,10 @@ Alternatives considered:
 - **Left-drag on empty table pans** (Google Maps). Left-drag on empty table is box select
   (`box.*`).
 - **Removing edge pan altogether.** Pushing a unit across a 6 ft table while zoomed in needs
-  it, and that's the only time players want it.
+  it, and so does measuring a long range or boxing a spread-out line at that zoom.
+- **Edge pan only during a stand or piece drag.** It would drop `select.box#edge-pan` and
+  `measure.clamp#edge-pan`, and the stray pans this change removes happen with no button held,
+  never during a drag. Figma, Miro and file managers scroll during a marquee too.
 
 ## Risks / Trade-offs
 
@@ -222,4 +227,4 @@ Then narrow the browser window to about 500 px: every toolbar button stays visib
 hovering one shows its tooltip. Open Dice: the table doesn't move. Click the table: the panel
 closes and the selection stays. Open Tokens and click two units: it stays open. Middle-drag, or
 hold Space and left-drag, to pan. Resting the pointer at an edge no longer pans, but dragging a
-stand to an edge still does.
+stand, a selection box or a ruler to an edge still does.
