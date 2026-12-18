@@ -36,6 +36,7 @@ import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import { SelectionBox } from "./selection-box.tsx";
 import type { SelectionStore } from "./selection-store.ts";
+import type { SnapStore } from "./snap-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
@@ -85,6 +86,7 @@ type SceneProps = {
   dice: DiceStore;
   tokens: TokensStore;
   units: UnitsStore;
+  snap: SnapStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -210,6 +212,7 @@ function useInputEdges({
   dice,
   tokens,
   units,
+  snap,
   hover,
   selectionBoxRef,
   keys,
@@ -237,6 +240,7 @@ function useInputEdges({
       hover,
       dragStore: drag,
       units,
+      snap,
       enabled,
       selectionBox: () => selectionBoxRef.current,
     });
@@ -272,6 +276,7 @@ function useInputEdges({
     dice,
     tokens,
     units,
+    snap,
     hover,
     selectionBoxRef,
     keys,

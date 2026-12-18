@@ -25,6 +25,7 @@ import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
 import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
+import type { SnapStore } from "./snap-store.ts";
 import { DRAWN_PARTS } from "./stand-mesh.tsx";
 import { drawTokenRows } from "./token-preview.ts";
 import type { UnitsStore } from "./units-store.ts";
@@ -49,6 +50,8 @@ export type DragInputOptions = {
   dragStore: DragStore;
   /** The chosen units, which a Shift wheel snaps to. */
   units: UnitsStore;
+  /** Whether the "Snap" toggle is on: read at each move. */
+  snap: SnapStore;
   invalidate: () => void;
   /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
   enabled: () => boolean;
@@ -63,6 +66,8 @@ type Cursor = "default" | "grab" | "grabbing";
 
 /** The modifier keys held during a press. */
 type Modifiers = { shift: boolean; alt: boolean };
+
+type MoveEvent = Extract<DragEvent, { type: "move" }>;
 
 /** The modifier keys a drag reads live: Shift, and Ctrl or Meta, which skip snapping. */
 type DragKeys = { shift: boolean; snapKeys: boolean };
@@ -200,6 +205,23 @@ function pressEvent(picker: Picker, point: ScreenPoint, modifiers: Modifiers): D
     : { type: "press", standId, point: grabbed, ...modifiers };
 }
 
+// req: drag.straight, snap.skip
+/** A move to a table point: it snaps while the "Snap" toggle is on and neither Ctrl nor Meta is held. */
+function moveEvent(
+  point: MoveEvent["point"],
+  keys: DragKeys,
+  snap: SnapStore,
+  hoverStandId: EntityId | null,
+): MoveEvent {
+  return {
+    type: "move",
+    point,
+    shift: keys.shift,
+    snap: snap.getSnap() && !keys.snapKeys,
+    hoverStandId,
+  };
+}
+
 // req: drag.ghost, drag.swap
 /** Publishes a drag step: the drag state, the swap target, and the selection change to apply. */
 function publish({ dragStore, hover, selection }: ControllerOptions, result: DragResult) {
@@ -213,7 +235,7 @@ function publish({ dragStore, hover, selection }: ControllerOptions, result: Dra
 
 // req: drag.move, drag.cursor, camera.edge-pan
 function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, selection, invalidate, picker, enabled, boxing } = options;
+  const { canvas, scene, store, selection, invalidate, picker, enabled, boxing, snap } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -246,7 +268,7 @@ function createDragController(options: ControllerOptions): DragController {
     const point = pointer === null ? null : picker.tableAt(pointer);
     if (state.kind === "dragging" && pointer !== null && point !== null) {
       const hoverStandId = swapCandidate(picker, state, pointer);
-      reduce({ type: "move", point, shift: keys.shift, snap: !keys.snapKeys, hoverStandId });
+      reduce(moveEvent(point, keys, snap, hoverStandId));
       if (state.kind === "dragging") {
         drawer.draw(state.standIds, state);
       }

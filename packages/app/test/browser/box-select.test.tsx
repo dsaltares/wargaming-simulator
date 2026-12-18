@@ -22,6 +22,7 @@ import { createMatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore } from "#/renderer/measure-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { createSnapStore } from "#/renderer/snap-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTokensStore } from "#/renderer/tokens-store.ts";
@@ -249,6 +250,7 @@ describe("the selection box", () => {
             dice={dice}
             tokens={createTokensStore()}
             units={createUnitsStore()}
+            snap={createSnapStore()}
           />
         </MatTexturesProvider>
       </div>,

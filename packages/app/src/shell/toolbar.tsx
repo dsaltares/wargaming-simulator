@@ -18,6 +18,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
+import type { SnapStore } from "#/renderer/snap-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddMenu } from "./add-menu.tsx";
@@ -26,6 +27,7 @@ import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
 import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
+import { SnapToggle } from "./snap-toggle.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
 
 type ToolbarProps = {
@@ -67,6 +69,8 @@ type ToolbarProps = {
   tokensOpen: boolean;
   /** Opens or closes the Tokens panel. */
   onToggleTokens: () => void;
+  /** Whether drags snap into contact. */
+  snap: SnapStore;
   /** The units distances are shown in. */
   units: UnitsStore;
   /** Whether "Undo" and "Redo" are enabled. */
@@ -99,7 +103,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string; icon: LucideIcon }[] =
 const TOOLTIP_DELAY_MS = 300;
 
 function GroupSeparator() {
-  return <hr aria-orientation="vertical" className="mx-1 h-6 w-px border-0 bg-border" />;
+  return <hr aria-orientation="vertical" className="h-6 w-px border-0 bg-border" />;
 }
 
 // req: shell.toolbar, shell.toolbar-menus, shell.toolbar-icons, shell.toolbar-narrow, camera.reset
@@ -107,7 +111,8 @@ function GroupSeparator() {
 // req: terrain-mode.toggle, token.panel
 /**
  * The fixed 48 px bar across the top, in groups: the Game menu, Undo and Redo, the Add and Edit
- * menus, the measure and terrain tools, the Dice and Tokens panels, and "Reset view" at its right end.
+ * menus, the measure and terrain tools, the Dice and Tokens panels, the Snap toggle, and "Reset
+ * view" at its right end.
  */
 export function Toolbar(props: ToolbarProps) {
   const { game, store, onResetView, units } = props;
@@ -128,6 +133,8 @@ export function Toolbar(props: ToolbarProps) {
         <ToolButtons {...props} />
         <GroupSeparator />
         <PanelButtons {...props} />
+        <GroupSeparator />
+        <SnapToggle snap={props.snap} />
         <div className="min-w-0 flex-1" />
         <ToolbarButton
           label="Reset view"

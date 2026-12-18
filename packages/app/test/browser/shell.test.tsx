@@ -110,6 +110,7 @@ describe("app shell", () => {
       "Terrain",
       "Dice",
       "Tokens",
+      "Snap",
       "Reset view",
     ]);
     const reset = page

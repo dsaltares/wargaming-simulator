@@ -18,6 +18,7 @@ const LABELS = [
   "Terrain",
   "Dice",
   "Tokens",
+  "Snap",
   "Reset view",
 ];
 
@@ -46,7 +47,7 @@ function buttonBoxes(): DOMRect[] {
 }
 
 describe("icon toolbar buttons", () => {
-  it("[shell.toolbar-icons#icons] each of the 11 buttons holds an svg and no visible text", async () => {
+  it("[shell.toolbar-icons#icons] each toolbar button holds an svg and no visible text", async () => {
     await show();
 
     const buttons = toolbar().getByRole("button").elements();
