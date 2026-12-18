@@ -323,7 +323,7 @@ function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
   return (
     <div className="absolute inset-y-0 right-0 flex">
       {panels.tokensOpen ? (
-        <TokensPanel store={store} selection={selection} tokens={tokens} />
+        <TokensPanel store={store} selection={selection} tokens={tokens} camera={camera} />
       ) : null}
       {panels.diceOpen ? (
         <DicePanel store={store} dice={dice} camera={camera} random={random} />
