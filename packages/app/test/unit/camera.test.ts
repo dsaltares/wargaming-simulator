@@ -1,8 +1,10 @@
+import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import {
   type CameraParams,
   FIELD_OF_VIEW,
   frameRect,
+  grabPan,
   initialCamera,
   orbit,
   poseFromParams,
@@ -15,7 +17,10 @@ import {
   initialCameraInput,
   panDirection,
   reduceCameraInput,
+  type ScreenPoint,
+  type TablePoint,
 } from "#/logic/camera-input.ts";
+import { applyPose } from "#/renderer/three-mapping.ts";
 
 const TABLE = { width: 1829, depth: 1219 };
 const VIEW = { width: 1280, height: 720 };
@@ -129,7 +134,7 @@ describe("edge panning", () => {
   const midHeight = VIEW.height / 2;
 
   it("[camera.edge-pan#right] pointer in the right edge zone pans right", () => {
-    const input = inputAfter({ type: "pointermove", x: 1270, y: midHeight });
+    const input = inputAfter({ type: "pointermove", x: 1270, y: midHeight, hit: null });
     const params = hold(camera({ x: 0, y: 0 }, 1000), input, 0.5);
 
     expect(focusError(params, 500, 0)).toBeLessThanOrEqual(25);
@@ -137,13 +142,13 @@ describe("edge panning", () => {
 
   it("[camera.edge-pan#outside-zone] pointer just outside the zone does not pan", () => {
     const start = camera({ x: 0, y: 0 }, 1000);
-    const input = inputAfter({ type: "pointermove", x: 1260, y: midHeight });
+    const input = inputAfter({ type: "pointermove", x: 1260, y: midHeight, hit: null });
 
     expect(hold(start, input, 0.5).focus).toEqual({ x: 0, y: 0 });
   });
 
   it("[camera.edge-pan#left-view] focus stops when the pointer leaves the view", () => {
-    const moving = inputAfter({ type: "pointermove", x: 1270, y: midHeight });
+    const moving = inputAfter({ type: "pointermove", x: 1270, y: midHeight, hit: null });
     const panned = hold(camera({ x: 0, y: 0 }, 1000), moving, 0.25);
     expect(panned.focus.x).toBeGreaterThan(0);
 
@@ -154,8 +159,8 @@ describe("edge panning", () => {
   it("[camera.edge-pan#left-view] a captured pointer outside the view does not pan", () => {
     const start = camera({ x: 0, y: 0 }, 1000);
     const outside = inputAfter(
-      { type: "pointermove", x: 1270, y: midHeight },
-      { type: "pointermove", x: 1300, y: midHeight },
+      { type: "pointermove", x: 1270, y: midHeight, hit: null },
+      { type: "pointermove", x: 1300, y: midHeight, hit: null },
     );
 
     expect(outside.pointer).toBeNull();
@@ -164,8 +169,8 @@ describe("edge panning", () => {
 
   it("an orbit keeps counting moves outside the view", () => {
     const input = inputAfter(
-      { type: "pointerdown", button: 2, ctrlKey: false, x: 1270, y: midHeight },
-      { type: "pointermove", x: 1300, y: midHeight },
+      { type: "pointerdown", button: 2, ctrlKey: false, x: 1270, y: midHeight, hit: null },
+      { type: "pointermove", x: 1300, y: midHeight, hit: null },
     );
 
     expect(input.orbit).toEqual({ dx: 30, dy: 0 });
@@ -173,7 +178,7 @@ describe("edge panning", () => {
   });
 
   it("top-left corner pans forward and left at the key-pan speed", () => {
-    const input = inputAfter({ type: "pointermove", x: 5, y: 5 });
+    const input = inputAfter({ type: "pointermove", x: 5, y: 5, hit: null });
 
     expect(panDirection(input).right).toBeCloseTo(-Math.SQRT1_2);
     expect(panDirection(input).forward).toBeCloseTo(Math.SQRT1_2);
@@ -182,7 +187,7 @@ describe("edge panning", () => {
   it("bottom edge pans back, measured against the resized view", () => {
     const input = inputAfter(
       { type: "resize", width: 800, height: 600 },
-      { type: "pointermove", x: 400, y: 590 },
+      { type: "pointermove", x: 400, y: 590, hit: null },
     );
 
     expect(input.viewport).toEqual({ width: 800, height: 600 });
@@ -283,8 +288,8 @@ function oneFrame(params: CameraParams, ...events: CameraEvent[]): CameraParams 
 
 function rightDrag(dx: number, dy: number): CameraEvent[] {
   return [
-    { type: "pointerdown", button: 2, ctrlKey: false, x: 600, y: 300 },
-    { type: "pointermove", x: 600 + dx, y: 300 + dy },
+    { type: "pointerdown", button: 2, ctrlKey: false, x: 600, y: 300, hit: null },
+    { type: "pointermove", x: 600 + dx, y: 300 + dy, hit: null },
     { type: "pointerup", button: 2 },
   ];
 }
@@ -329,12 +334,12 @@ describe("orbit", () => {
 
   it("Ctrl + left-drag orbits, a plain left-drag does not", () => {
     const ctrl = inputAfter(
-      { type: "pointerdown", button: 0, ctrlKey: true, x: 0, y: 0 },
-      { type: "pointermove", x: 100, y: 0 },
+      { type: "pointerdown", button: 0, ctrlKey: true, x: 0, y: 0, hit: null },
+      { type: "pointermove", x: 100, y: 0, hit: null },
     );
     const plain = inputAfter(
-      { type: "pointerdown", button: 0, ctrlKey: false, x: 0, y: 0 },
-      { type: "pointermove", x: 100, y: 0 },
+      { type: "pointerdown", button: 0, ctrlKey: false, x: 0, y: 0, hit: null },
+      { type: "pointermove", x: 100, y: 0, hit: null },
     );
 
     expect(ctrl.orbit).toEqual({ dx: 100, dy: 0 });
@@ -344,9 +349,9 @@ describe("orbit", () => {
 
   it("moves add up over a frame, and a frame starts the count again", () => {
     const input = inputAfter(
-      { type: "pointerdown", button: 2, ctrlKey: false, x: 10, y: 10 },
-      { type: "pointermove", x: 30, y: 5 },
-      { type: "pointermove", x: 60, y: 0 },
+      { type: "pointerdown", button: 2, ctrlKey: false, x: 10, y: 10, hit: null },
+      { type: "pointermove", x: 30, y: 5, hit: null },
+      { type: "pointermove", x: 60, y: 0, hit: null },
     );
     expect(input.orbit).toEqual({ dx: 50, dy: -10 });
 
@@ -354,18 +359,27 @@ describe("orbit", () => {
       type: "pointermove",
       x: 70,
       y: 0,
+      hit: null,
     });
     expect(next.orbit).toEqual({ dx: 10, dy: 0 });
   });
 
   it("only releasing the orbit button, or losing focus, ends the orbit", () => {
-    const dragging = inputAfter({ type: "pointerdown", button: 2, ctrlKey: false, x: 0, y: 0 });
+    const dragging = inputAfter({
+      type: "pointerdown",
+      button: 2,
+      ctrlKey: false,
+      x: 0,
+      y: 0,
+      hit: null,
+    });
     const otherDown = reduceCameraInput(dragging, {
       type: "pointerdown",
       button: 0,
       ctrlKey: true,
       x: 5,
       y: 5,
+      hit: null,
     });
 
     expect(otherDown.orbiting).toEqual({ button: 2, x: 0, y: 0 });
@@ -464,5 +478,186 @@ describe("wheel units", () => {
 
     expect(input.wheel).toEqual({ pixels: VIEW.height, hit: { x: 5, y: 6 } });
     expect(reduceCameraInput(input, { type: "frame" }).wheel).toEqual({ pixels: 0, hit: null });
+  });
+});
+
+/** The table point under a pixel of the 1280 × 720 view, or null above the horizon. */
+function tableHitAt(params: CameraParams, pixel: ScreenPoint): TablePoint | null {
+  const view = new PerspectiveCamera(FIELD_OF_VIEW, VIEW.width / VIEW.height, 1, 20000);
+  applyPose(view, poseFromParams(params));
+  view.updateMatrixWorld();
+  const raycaster = new Raycaster();
+  const ndc = new Vector2((pixel.x / VIEW.width) * 2 - 1, 1 - (pixel.y / VIEW.height) * 2);
+  raycaster.setFromCamera(ndc, view);
+  const hit = raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
+  return hit === null ? null : { x: hit.x, y: -hit.z };
+}
+
+const TOP_DOWN: CameraParams = { focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 0 };
+const CENTRE = { x: 640, y: 360 };
+const SPACE_DOWN: CameraEvent = { type: "keydown", code: "Space", key: " " };
+const SPACE_UP: CameraEvent = { type: "keyup", code: "Space", key: " " };
+
+/**
+ * Presses `button` at `from` and moves to `to` in `steps` moves, a frame after each; the edge
+ * supplies each event's table hit against the camera as it is then.
+ */
+function grabDrag(
+  params: CameraParams,
+  input: CameraInput,
+  drag: { button: number; from: ScreenPoint; to: ScreenPoint; steps?: number },
+): { params: CameraParams; input: CameraInput } {
+  const { button, from, to, steps = 10 } = drag;
+  let current = params;
+  let state = reduceCameraInput(input, {
+    type: "pointerdown",
+    button,
+    ctrlKey: false,
+    ...from,
+    hit: tableHitAt(current, from),
+  });
+  for (let i = 1; i <= steps; i++) {
+    const at = {
+      x: from.x + ((to.x - from.x) * i) / steps,
+      y: from.y + ((to.y - from.y) * i) / steps,
+    };
+    state = reduceCameraInput(state, { type: "pointermove", ...at, hit: tableHitAt(current, at) });
+    current = stepCamera(current, state, STEP, TABLE);
+    state = reduceCameraInput(state, { type: "frame" });
+  }
+  return { params: current, input: reduceCameraInput(state, { type: "pointerup", button }) };
+}
+
+describe("drag pan", () => {
+  it("[camera.drag-pan#middle] middle-dragging 100 px right moves the focus 115.1 mm west", () => {
+    const { params } = grabDrag(TOP_DOWN, initialCameraInput(VIEW), {
+      button: 1,
+      from: CENTRE,
+      to: { x: 740, y: 360 },
+    });
+
+    expect(focusError(params, -115.1, 0)).toBeLessThanOrEqual(1);
+    expect(params.yaw).toBe(TOP_DOWN.yaw);
+    expect(params.pitch).toBe(TOP_DOWN.pitch);
+    expect(params.distance).toBe(TOP_DOWN.distance);
+  });
+
+  it("[camera.drag-pan#space] Space and a left drag 100 px down move the focus 115.1 mm north", () => {
+    const spaced = inputAfter(SPACE_DOWN);
+    const { params, input } = grabDrag(TOP_DOWN, spaced, {
+      button: 0,
+      from: CENTRE,
+      to: { x: 640, y: 460 },
+    });
+
+    expect(focusError(params, 0, 115.1)).toBeLessThanOrEqual(1);
+    expect(input.panning).toBeNull();
+    expect(reduceCameraInput(input, SPACE_UP).spaceHeld).toBe(false);
+  });
+
+  it("[camera.drag-pan#bounds] panning stops at the table's east edge", () => {
+    const { params } = grabDrag({ ...TOP_DOWN, focus: { x: 900, y: 0 } }, inputAfter(), {
+      button: 1,
+      from: CENTRE,
+      to: { x: 440, y: 360 },
+    });
+
+    expect(params.focus.x).toBeCloseTo(914.5, 6);
+    expect(params.focus.y).toBeCloseTo(0, 6);
+  });
+
+  it("[camera.drag-pan#horizon] the pointer above the horizon holds the view still", () => {
+    const start = { ...TOP_DOWN, pitch: 80 };
+    const { params } = grabDrag(start, inputAfter(), {
+      button: 1,
+      from: CENTRE,
+      to: { x: 640, y: 100 },
+      steps: 1,
+    });
+
+    expect(tableHitAt(start, { x: 640, y: 100 })).toBeNull();
+    expect(params).toEqual(start);
+  });
+
+  it("dragging back to the press point returns the focus, so the grab never drifts", () => {
+    const there = grabDrag(TOP_DOWN, inputAfter(), {
+      button: 1,
+      from: CENTRE,
+      to: { x: 900, y: 100 },
+    });
+    const pitched = { ...TOP_DOWN, pitch: 40, yaw: 30 };
+    const away = grabDrag(pitched, inputAfter(), {
+      button: 1,
+      from: CENTRE,
+      to: { x: 500, y: 500 },
+    });
+    const back = grabDrag(away.params, away.input, {
+      button: 1,
+      from: { x: 500, y: 500 },
+      to: CENTRE,
+    });
+
+    expect(focusError(there.params, 0, 0)).toBeGreaterThan(100);
+    expect(focusError(back.params, 0, 0)).toBeLessThanOrEqual(0.01);
+  });
+
+  it("grabPan moves the focus by the anchor minus the hit", () => {
+    const params = grabPan(TOP_DOWN, { x: 10, y: 20 }, { x: 40, y: -10 });
+
+    expect(params).toEqual({ ...TOP_DOWN, focus: { x: -30, y: 30 } });
+  });
+});
+
+describe("drag pan input", () => {
+  const press = (button: number, hit: TablePoint | null = { x: 1, y: 2 }): CameraEvent => ({
+    type: "pointerdown",
+    button,
+    ctrlKey: false,
+    x: 640,
+    y: 360,
+    hit,
+  });
+
+  it("Space down and up set and clear spaceHeld; blur and a hidden page clear it", () => {
+    const held = inputAfter(SPACE_DOWN);
+
+    expect(held.spaceHeld).toBe(true);
+    expect(reduceCameraInput(held, SPACE_UP).spaceHeld).toBe(false);
+    expect(reduceCameraInput(held, { type: "blur" }).spaceHeld).toBe(false);
+  });
+
+  it("the middle button, or the left with Space, anchors on the table point pressed", () => {
+    expect(inputAfter(press(1)).panning).toEqual({ button: 1, anchor: { x: 1, y: 2 }, hit: null });
+    expect(inputAfter(SPACE_DOWN, press(0)).panning).toEqual({
+      button: 0,
+      anchor: { x: 1, y: 2 },
+      hit: null,
+    });
+    expect(inputAfter(press(0)).panning).toBeNull();
+    expect(inputAfter(press(2)).panning).toBeNull();
+  });
+
+  it("a press above the horizon grabs nothing", () => {
+    expect(inputAfter(press(1, null)).panning).toBeNull();
+  });
+
+  it("a move records the hit, a frame consumes it, and only the pan's button ends it", () => {
+    const moved = inputAfter(press(1), {
+      type: "pointermove",
+      x: 700,
+      y: 360,
+      hit: { x: 5, y: 2 },
+    });
+
+    expect(moved.panning?.hit).toEqual({ x: 5, y: 2 });
+    expect(reduceCameraInput(moved, { type: "frame" }).panning?.hit).toBeNull();
+    expect(reduceCameraInput(moved, { type: "pointerup", button: 0 }).panning).not.toBeNull();
+    expect(reduceCameraInput(moved, { type: "pointerup", button: 1 }).panning).toBeNull();
+    expect(reduceCameraInput(moved, { type: "blur" }).panning).toBeNull();
+  });
+
+  it("while panning, a right press doesn't orbit, and while orbiting a middle press doesn't pan", () => {
+    expect(inputAfter(press(1), press(2)).orbiting).toBeNull();
+    expect(inputAfter(press(2), press(1)).panning).toBeNull();
   });
 });

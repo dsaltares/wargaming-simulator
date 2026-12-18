@@ -5,6 +5,7 @@ import { isMac } from "#/logic/platform.ts";
 import type { AppStore } from "#/shell/app-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
+import { type Grab, showGrab } from "./canvas-cursor.ts";
 import { attachDiceAnimation, browserPrefersReducedMotion } from "./dice-animation-edge.ts";
 import { attachDicePoses } from "./dice-poses.ts";
 import { DiceTrayMesh } from "./dice-tray-mesh.tsx";
@@ -156,6 +157,24 @@ function attachKeys({ store, selection, measure, terrain, keys, busy }: KeysOpti
   };
 }
 
+// req: camera.drag-pan-cursor
+/** `grabbing` while a drag pan is on and `grab` while Space is held, over the edges' cursors. */
+function attachGrabCursor(canvas: HTMLCanvasElement, camera: CameraStore): () => void {
+  const grab = (): Grab => {
+    if (camera.isPanning()) {
+      return "grabbing";
+    }
+    return camera.isSpaceHeld() ? "grab" : null;
+  };
+  const show = () => showGrab(canvas, grab());
+  show();
+  const unsubscribe = camera.subscribe(show);
+  return () => {
+    unsubscribe();
+    showGrab(canvas, null);
+  };
+}
+
 /** Calls `listener` when measure or terrain mode changes; returns the unsubscribe function. */
 function onModeChange(
   { measure, terrain }: Pick<SceneProps, "measure" | "terrain">,
@@ -170,7 +189,7 @@ function onModeChange(
 }
 
 // req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
-// req: measure.ruler, history.keys
+// req: measure.ruler, history.keys, camera.drag-pan, camera.drag-pan-cursor
 // The camera edge goes first, so the drag and the measure recast against this frame's pose.
 function useInputEdges({
   store,
@@ -191,29 +210,21 @@ function useInputEdges({
   const [edges, setEdges] = useState<readonly FrameEdge[]>(NO_EDGES);
   useEffect(() => {
     const getTable = () => store.getState().table;
-    const view = { canvas, camera, scene, invalidate };
-    const cameraEdge = attachCameraInput({
-      canvas,
-      camera,
-      store: cameraStore,
-      getTable,
-      invalidate,
-    });
+    // req: camera.drag-pan
+    const view = { canvas, camera, scene, invalidate, spaceHeld: cameraStore.isSpaceHeld };
+    const cameraEdge = attachCameraInput({ ...view, store: cameraStore, getTable });
     let edgesBusy = () => false;
     const busy = () => edgesBusy();
     const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });
     // req: measure.exclusive, terrain-mode.exclusive
     const enabled = standToolsOn({ measure, terrain });
     const dragEdge = attachDragInput({
-      canvas,
-      camera,
-      scene,
+      ...view,
       store,
       selection,
       hover,
       dragStore: drag,
       units,
-      invalidate,
       enabled,
       selectionBox: () => selectionBoxRef.current,
     });
@@ -223,8 +234,10 @@ function useInputEdges({
     edgesBusy = () => dragEdge.busy() || terrainEdge.busy();
     const unsubscribeModes = onModeChange({ measure, terrain }, dragEdge.refresh);
     const measureEdge = attachMeasureInput({ ...view, measure, getTable });
+    const removeGrab = attachGrabCursor(canvas, cameraStore);
     setEdges([cameraEdge, dragEdge, terrainEdge, measureEdge]);
     return () => {
+      removeGrab();
       measureEdge.dispose();
       terrainEdge.dispose();
       unsubscribeModes();

@@ -3,10 +3,12 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
 import { type Anchor, clampToTable } from "#/logic/measure.ts";
+import { showCursor } from "./canvas-cursor.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, type Remove } from "./listen.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+import { isLeftPress } from "./press-owner.ts";
 
 export type MeasureInputEdge = FrameEdge & { dispose(): void };
 
@@ -17,6 +19,8 @@ export type MeasureInputOptions = {
   measure: MeasureStore;
   getTable: () => { width: number; depth: number };
   invalidate: () => void;
+  /** Whether Space is held: a left press then pans the view, so it measures nothing. */
+  spaceHeld: () => boolean;
 };
 
 type Pointing = { point: PlanePoint; hoveredStand: EntityId | null };
@@ -109,19 +113,15 @@ function createMeasureDrag(options: MeasureInputOptions, picker: Picker): Measur
   };
 }
 
-function isMeasureButton(event: PointerEvent): boolean {
-  return event.button === 0 && !event.ctrlKey;
-}
-
 // req: measure.exclusive
 /** In measure mode the cursor is a crosshair; out of it, the drag edge sets it. */
 function showCrosshair(canvas: HTMLCanvasElement, measure: MeasureStore): void {
   if (measure.getMeasure().tool !== null) {
-    canvas.style.cursor = "crosshair";
+    showCursor(canvas, "crosshair");
   }
 }
 
-// req: measure.ruler, measure.clamp, measure.lifetime, measure.exclusive
+// req: measure.ruler, measure.clamp, measure.lifetime, measure.exclusive, camera.drag-pan
 /** The left button measures while measure mode is on (design §3). */
 export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEdge {
   const { canvas, camera, scene, measure, invalidate } = options;
@@ -129,7 +129,7 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
   showCrosshair(canvas, measure);
   const removers: Remove[] = [
     listen(canvas, "pointerdown", (event) => {
-      if (isMeasureButton(event) && measure.getMeasure().tool !== null) {
+      if (isLeftPress(event, options.spaceHeld) && measure.getMeasure().tool !== null) {
         drag.press(event);
         invalidate();
       }

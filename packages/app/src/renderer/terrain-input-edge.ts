@@ -9,12 +9,14 @@ import {
   type TerrainDragEvent,
   type TerrainDragState,
 } from "#/logic/terrain-drag.ts";
+import { showCursor } from "./canvas-cursor.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { PATH_DRAW_LIFT, PATH_DRAW_POINTER_NAME } from "./path-draw-mesh.tsx";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { pieceTurns } from "./piece-turns.ts";
+import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import { TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
 import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
@@ -30,6 +32,8 @@ export type TerrainInputOptions = {
   terrain: TerrainStore;
   hover: HoverStore;
   invalidate: () => void;
+  /** Whether Space is held: a left press then pans the view, so it picks nothing. */
+  spaceHeld: () => boolean;
 };
 
 export type TerrainInputEdge = FrameEdge & {
@@ -59,10 +63,6 @@ function piecesLive(terrain: TerrainStore): boolean {
   return mode && drawing === null;
 }
 
-function isPieceButton(event: PointerEvent): boolean {
-  return event.button === 0 && !event.ctrlKey;
-}
-
 // req: terrain-select.click
 /** A left press and release without moving, Ctrl not held, is a click: it goes to the selection. */
 function listenToClicks(
@@ -78,7 +78,7 @@ function listenToClicks(
   return [
     listen(canvas, "pointerdown", (event) => {
       // A press on the rotate handle starts a turn, never a click.
-      if (!isPieceButton(event) || !piecesLive(terrain) || turning()) {
+      if (!isLeftPress(event, options.spaceHeld) || !piecesLive(terrain) || turning()) {
         return;
       }
       const at = pointIn(canvas, event);
@@ -220,7 +220,7 @@ function createDragController(
   // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.
   const hover = () => {
     if (piecesLive(terrain) && state.kind === "idle" && !turning()) {
-      canvas.style.cursor = hoverCursor(picker, store, pointer) satisfies Cursor;
+      showCursor(canvas, hoverCursor(picker, store, pointer) satisfies Cursor);
     }
   };
   const end = (event: TerrainDragEvent) => {
@@ -240,7 +240,7 @@ function createDragController(
       if (pressed === null || reduce(pressed).state.kind !== "dragging") {
         return;
       }
-      canvas.style.cursor = "grabbing" satisfies Cursor;
+      showCursor(canvas, "grabbing" satisfies Cursor);
       if (event.isTrusted) {
         // The release still arrives when it happens outside the view or the window.
         canvas.setPointerCapture(event.pointerId);
@@ -273,7 +273,7 @@ function listenToDrag(
   const { canvas, terrain } = options;
   return [
     listen(canvas, "pointerdown", (event) => {
-      if (isPieceButton(event) && piecesLive(terrain) && !turning()) {
+      if (isLeftPress(event, options.spaceHeld) && piecesLive(terrain) && !turning()) {
         drag.press(event);
       }
     }),
@@ -306,7 +306,7 @@ function listenToTurn(options: TerrainInputOptions, rotate: RotateController): R
   const shift = (event: KeyboardEvent) => rotate.shift(event.shiftKey);
   return [
     listen(canvas, "pointerdown", (event) => {
-      const pressed = isPieceButton(event) && piecesLive(terrain);
+      const pressed = isLeftPress(event, options.spaceHeld) && piecesLive(terrain);
       if (pressed && rotate.press(pointIn(canvas, event)) && event.isTrusted) {
         // The release still arrives when it happens outside the view or the window.
         canvas.setPointerCapture(event.pointerId);
@@ -353,7 +353,7 @@ function createPieceRotate(
     handleNames: [TERRAIN_ROTATE_HANDLE_NAME],
     subject: pieceTurns({ scene, terrain, dragging: () => drag().busy() }),
     grabbing: () => {
-      canvas.style.cursor = "grabbing" satisfies Cursor;
+      showCursor(canvas, "grabbing" satisfies Cursor);
     },
     hover: () => drag().hover(),
   });
@@ -405,7 +405,7 @@ function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingI
   };
   const removers = [
     listen(canvas, "pointerdown", (event) => {
-      pressed = isPieceButton(event) && drawing() ? pointIn(canvas, event) : null;
+      pressed = isLeftPress(event, options.spaceHeld) && drawing() ? pointIn(canvas, event) : null;
     }),
     listen(canvas, "pointermove", (event) => {
       const point = viewPoint(canvas, event);
@@ -421,7 +421,7 @@ function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingI
       pressed = null;
     }),
     listen(canvas, "dblclick", (event) => {
-      if (event.button === 0 && drawing()) {
+      if (event.button === 0 && !options.spaceHeld() && drawing()) {
         add(pointIn(canvas, event));
         finishDrawing({ terrain, store });
       }
@@ -432,7 +432,7 @@ function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingI
     }),
     terrain.subscribe(() => {
       if (drawing()) {
-        canvas.style.cursor = "crosshair" satisfies Cursor;
+        showCursor(canvas, "crosshair" satisfies Cursor);
       } else {
         pointer = null;
       }
@@ -443,7 +443,7 @@ function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingI
 }
 
 // req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive, terrain-drag.move
-// req: terrain-drag.cursor, terrain-turn.handle, path-draw.points, path-draw.finish
+// req: terrain-drag.cursor, terrain-turn.handle, path-draw.points, path-draw.finish, camera.drag-pan
 /** The left button picks, drags and turns pieces, or draws a path, in terrain mode (design §4). */
 export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEdge {
   const picker = createPicker(options.canvas, options.camera, options.scene);
