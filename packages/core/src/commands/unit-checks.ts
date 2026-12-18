@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { closeOrderMisfit, unitStands } from "#/model/formation.ts";
+import { closeOrderMisfit, unitFacing, unitStands } from "#/model/formation.ts";
 import { type GameState, idsInUse } from "#/model/game-state.ts";
+import { TurnSchema } from "#/model/geometry.ts";
 import type { EntityId } from "#/model/ids.ts";
 import { unitMisfitAfterLeaving } from "#/model/leave-units.ts";
 import { type Formation, FormationSchema, type Unit, UnitNameSchema } from "#/model/unit.ts";
@@ -75,4 +76,31 @@ export function firstDefined<T, R>(
     }
   }
   return undefined;
+}
+
+// req: state.wheel-errors
+// req: state.turn-units-errors
+/** Why a group of units can't turn together, or `undefined` if it can. */
+export function unitGroupError(
+  state: GameState,
+  unitIds: readonly EntityId[],
+  turn: number,
+): CommandResult | undefined {
+  if (unitIds.length === 0 || new Set(unitIds).size !== unitIds.length) {
+    return commandError("invalid-unit-list", "List each unit to turn once, and at least one");
+  }
+  const listed = new Set(unitIds);
+  const units = state.units.filter(({ id }) => listed.has(id));
+  const missing = unitIds.find((id) => !units.some((unit) => unit.id === id));
+  if (missing !== undefined) {
+    return commandError("unit-not-found", `No unit with ID ${missing}`);
+  }
+  // A command built in code may carry fractions or out-of-range turns (state.integers).
+  if (!TurnSchema.safeParse(turn).success) {
+    return commandError("invalid-turn", "Turn must be a whole number from -1800 to 1800");
+  }
+  const facings = new Set(units.map((unit) => unitFacing(unit, state.stands)));
+  return facings.size > 1
+    ? commandError("facings-differ", "The units to turn must all face the same way")
+    : undefined;
 }

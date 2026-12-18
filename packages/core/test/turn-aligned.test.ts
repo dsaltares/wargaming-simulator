@@ -21,6 +21,10 @@ function wheel(unitIds: string[], pivot: WheelPivot, turn: number): Command {
   return { type: "units.wheel", args: { unitIds, pivot, turn } };
 }
 
+function turnAboutCentre(unitIds: string[], turn: number): Command {
+  return { type: "units.turn", args: { unitIds, turn } };
+}
+
 function rotate(unitId: string, facing: number): Command {
   return { type: "unit.rotate", args: { unitId, facing } };
 }
@@ -91,6 +95,12 @@ describe("state.turn-aligned", () => {
     const turns = Array.from({ length: 3601 }, (_, i) => i - 1800);
 
     expect(misaligning(turns.map((turn) => wheel([REGIMENT], "right", turn)))).toEqual([]);
+  });
+
+  it("[state.turn-aligned#sweep] leaves the regiment in line after every units.turn", () => {
+    const turns = Array.from({ length: 3601 }, (_, i) => i - 1800);
+
+    expect(misaligning(turns.map((turn) => turnAboutCentre([REGIMENT], turn)))).toEqual([]);
   });
 
   it("[state.turn-aligned#sweep] leaves the regiment in line after every rotate", () => {

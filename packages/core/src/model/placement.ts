@@ -243,6 +243,23 @@ export function wheelUnits(
   return turnUnits(state, units, pivot === "left" ? frame.frontLeft : frame.frontRight, turn);
 }
 
+// req: state.turn-units
+// req: state.contact
+/** The listed units' stands turned by `turn` about the centre of their wheel frame, unrounded. */
+export function turnUnitsAboutCentre(
+  state: GameState,
+  unitIds: readonly EntityId[],
+  turn: number,
+): Stand[] {
+  const units = unitsOf(state, unitIds);
+  const { frontLeft, frontRight, rearLeft, rearRight } = wheelFrame(units, state.stands);
+  const centre = {
+    x: (frontLeft.x + frontRight.x + rearLeft.x + rearRight.x) / 4,
+    y: (frontLeft.y + frontRight.y + rearLeft.y + rearRight.y) / 4,
+  };
+  return turnUnits(state, units, centre, turn);
+}
+
 function unitsOf(state: GameState, unitIds: readonly EntityId[]): Unit[] {
   return unitIds.map((unitId) => {
     const unit = state.units.find(({ id }) => id === unitId);

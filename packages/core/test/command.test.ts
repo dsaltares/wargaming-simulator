@@ -91,6 +91,7 @@ describe("command model", () => {
       | "units.move"
       | "unit.rotate"
       | "units.wheel"
+      | "units.turn"
       | "unit.group"
       | "unit.formation"
       | "unit.swap"
