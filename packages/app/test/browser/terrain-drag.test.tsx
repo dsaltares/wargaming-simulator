@@ -1,3 +1,4 @@
+import { clampTerrainOffset } from "@wargaming/core/commands/terrain-move.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
@@ -10,7 +11,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, frames, mountedCamera, pixelOf, tablePointAt } from "./view-helpers.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -127,15 +128,25 @@ describe("dragging terrain", () => {
     bridge().setCamera({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
     await frames(2);
     const { width, height } = canvasElement().getBoundingClientRect();
+    const edge = { x: width - 10, y: height / 2 };
     const target = canvasElement();
+    const grabbed = tablePointAt(view, over({ x: 0, y: 0 })) ?? { x: 0, y: 0 };
 
     await userEvent.pointer([
       { target, coords: over({ x: 0, y: 0 }), keys: "[MouseLeft>]" },
-      { target, coords: { x: width - 10, y: height / 2 } },
+      { target, coords: edge },
     ]);
 
     await expect.poll(() => bridge().getCamera().focus.x, { timeout: 5000 }).toBeGreaterThan(100);
-    expect(drawnOffset(A).x).toBeGreaterThan(bridge().getCamera().focus.x);
+    // Read in one go, between frames: the camera and the drag both stepped in the last one.
+    const under = tablePointAt(view, edge);
+    expect(under).not.toBeNull();
+    const { table, terrain } = store.getState();
+    const pointed = under ?? grabbed;
+    const by = { x: pointed.x - grabbed.x, y: pointed.y - grabbed.y };
+    const expected = clampTerrainOffset(table, terrain, by);
+    expect(Math.abs(drawnOffset(A).x - expected.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawnOffset(A).y - expected.y)).toBeLessThanOrEqual(2);
     expect(bridge().commandCount()).toBe(0);
   });
 
