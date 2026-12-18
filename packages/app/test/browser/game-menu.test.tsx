@@ -9,6 +9,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 type Download = { text: string; name: string };
@@ -16,6 +17,8 @@ type Download = { text: string; name: string };
 const DISCARD_TITLE = "Discard unsaved changes?";
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
+const hint = (item: Element) =>
+  item.querySelector('[data-slot="dropdown-menu-shortcut"]')?.textContent ?? undefined;
 const discardDialog = () => page.getByRole("dialog", { name: DISCARD_TITLE });
 
 describe("the Game menu", () => {
@@ -23,7 +26,7 @@ describe("the Game menu", () => {
   let selection: SelectionStore;
   let downloads: Download[];
 
-  async function show(now = new Date(2026, 11, 16, 9, 5)) {
+  async function show(now = new Date(2026, 11, 16, 9, 5), platform = "Windows") {
     await resetTheme();
     store = createAppStore(createNewGame());
     selection = createSelectionStore();
@@ -33,7 +36,7 @@ describe("the Game menu", () => {
       pick: () => Promise.resolve(null),
       now: () => now,
     };
-    await render(<App store={store} selection={selection} platform="Windows" files={files} />);
+    await render(<App store={store} selection={selection} platform={platform} files={files} />);
     await mountedCamera();
     await expect.poll(() => getScene()?.getObjectByName(`stand:${standA()}`)).toBeTruthy();
   }
@@ -55,29 +58,45 @@ describe("the Game menu", () => {
   }
 
   async function choose(item: string) {
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: item }));
+    await chooseToolbarItem(page, "Game", item);
   }
 
   afterEach(async () => {
     await userEvent.keyboard("{/Control}");
   });
 
-  it("[file.menu#items] the menu holds New game, Save game and Load game…, enabled in measure mode", async () => {
+  it("[file.menu#items] New game, Save game (Ctrl+S) and Load game… (Ctrl+O), enabled in measure mode, then Table, Units and Theme", async () => {
     await show();
     await userEvent.click(toolbarButton("Ruler"));
 
-    await userEvent.click(toolbarButton("Game"));
+    const menu = await openToolbarMenu(page, "Game");
 
-    const items = page.getByRole("menuitem").elements();
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
+    expect(menuLabels(menu)).toEqual([
       "New game",
       "Save game",
       "Load game…",
+      "Table",
+      "Units",
+      "Theme",
     ]);
-    for (const item of items) {
-      expect(item.getAttribute("aria-disabled")).toBeNull();
+    for (const label of ["New game", "Save game", "Load game…"]) {
+      expect(menuItem(menu, label).getAttribute("aria-disabled")).toBeNull();
     }
+    for (const label of ["Table", "Units", "Theme"]) {
+      expect(menuItem(menu, label).getAttribute("aria-haspopup")).toBe("menu");
+    }
+    expect(hint(menuItem(menu, "Save game"))).toBe("Ctrl+S");
+    expect(hint(menuItem(menu, "Load game…"))).toBe("Ctrl+O");
+    expect(hint(menuItem(menu, "New game"))).toBeUndefined();
+  });
+
+  it("[file.menu] Save game and Load game… read ⌘S and ⌘O on macOS", async () => {
+    await show(undefined, "MacIntel");
+
+    const menu = await openToolbarMenu(page, "Game");
+
+    expect(hint(menuItem(menu, "Save game"))).toBe("⌘S");
+    expect(hint(menuItem(menu, "Load game…"))).toBe("⌘O");
   });
 
   it("[file.save#name] Save game downloads wargame-2026-12-16-0905.json and changes nothing", async () => {

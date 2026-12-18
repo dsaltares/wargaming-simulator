@@ -24,6 +24,7 @@ import {
   type TablePoint,
 } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { menuItem, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 const POINTER_MM = 1;
@@ -192,22 +193,18 @@ describe("the ruler", () => {
     expect(rulerDrawn()).toBe(false);
   });
 
-  it('[measure.units#switch] choosing Centimetres relabels the shown ruler from 3.5" to 8.9 cm', async () => {
+  it('[measure.units#switch] the Units submenu of the Game menu marks Inches; choosing Centimetres relabels the ruler from 3.5" to 8.9 cm', async () => {
     await show(gameWith(rect(A, 0), round(B, 114)), {});
     await measure({ x: 0, y: 0 }, { x: 114, y: 0 });
-    await userEvent.click(page.getByRole("button", { name: "Units" }));
+    const units = await openToolbarMenu(page, "Game", "Units");
 
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Inches" }))
-      .toHaveAttribute("aria-checked", "true");
+    expect(menuItem(units, "Inches").getAttribute("aria-checked")).toBe("true");
     await expect.element(label()).toHaveTextContent('3.5"');
-    await userEvent.click(page.getByRole("menuitemradio", { name: "Centimetres" }));
+    await userEvent.click(menuItem(units, "Centimetres"));
 
     await expect.element(label()).toHaveTextContent("8.9 cm");
-    await userEvent.click(page.getByRole("button", { name: "Units" }));
-    await expect
-      .element(page.getByRole("menuitemradio", { name: "Centimetres" }))
-      .toHaveAttribute("aria-checked", "true");
+    const reopened = await openToolbarMenu(page, "Game", "Units");
+    expect(menuItem(reopened, "Centimetres").getAttribute("aria-checked")).toBe("true");
     await userEvent.keyboard("{Escape}");
   });
 });

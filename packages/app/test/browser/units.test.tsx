@@ -4,12 +4,12 @@ import { render } from "vitest-browser-react";
 import { UNITS_STORAGE_KEY, type Units } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { menuItem, openToolbarMenu } from "./toolbar.ts";
 
 const LABELS: Record<Units, string> = { in: "Inches", cm: "Centimetres" };
 
-async function openUnitsItem(units: Units) {
-  await userEvent.click(page.getByRole("button", { name: "Units" }));
-  return page.getByRole("menuitemradio", { name: LABELS[units] });
+async function openUnitsItem(units: Units): Promise<HTMLElement> {
+  return menuItem(await openToolbarMenu(page, "Game", "Units"), LABELS[units]);
 }
 
 async function chooseUnits(units: Units): Promise<void> {
@@ -23,14 +23,9 @@ async function closeMenu(): Promise<void> {
 beforeEach(resetTheme);
 
 describe("units menu", () => {
-  it("sits between Reset view and Theme and marks Inches with no saved choice", async () => {
+  it("is a submenu of the Game menu and marks Inches with no saved choice", async () => {
     await render(<App />);
 
-    const toolbar = page.getByRole("toolbar");
-    const rect = (name: string) =>
-      toolbar.getByRole("button", { name, exact: true }).element().getBoundingClientRect();
-    expect(rect("Reset view").right).toBeLessThan(rect("Units").left);
-    expect(rect("Units").right).toBeLessThan(rect("Theme").left);
     await expect.element(await openUnitsItem("in")).toHaveAttribute("aria-checked", "true");
     await closeMenu();
   });

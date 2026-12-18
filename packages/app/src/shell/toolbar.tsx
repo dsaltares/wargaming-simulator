@@ -11,18 +11,15 @@ import type { NewTerrain } from "./add-terrain.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
-import { GameMenu, type GameMenuProps } from "./game-menu.tsx";
+import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
 import { SelectMenu, type SelectMenuProps } from "./select-menu.tsx";
-import { TableMenu } from "./table-menu.tsx";
 import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
-import { ThemeMenu } from "./theme-menu.tsx";
-import { UnitsMenu } from "./units-menu.tsx";
 
 type ToolbarProps = {
   /** What the "Game" menu's items do. */
-  game: GameMenuProps;
-  /** The game whose table the "Table" menu sets up. */
+  game: GameMenuActions;
+  /** The game whose table the "Game" menu's "Table" submenu sets up. */
   store: GameStore;
   /** What the "Select" menu's items do, and when they are enabled. */
   select: SelectMenuProps;
@@ -90,7 +87,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
 // req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
 // req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
 // req: terrain-mode.toggle, gallery.open, terrain-edit.dialog, token.panel
-/** The fixed 48 px bar across the top: the game, table and select menus, stand, measure, dice and token tools at its left end, app-wide controls at its right. */
+/** The fixed 48 px bar across the top: the game and select menus, stand, measure, dice and token tools at its left end, app-wide controls at its right. */
 export function Toolbar(props: ToolbarProps) {
   const {
     game,
@@ -124,8 +121,7 @@ export function Toolbar(props: ToolbarProps) {
       aria-label="App toolbar"
       className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
     >
-      <GameMenu {...game} />
-      <TableMenu store={store} />
+      <GameMenu {...game} store={store} units={units} />
       <SelectMenu {...select} />
       <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
       <GroupDialog
@@ -181,8 +177,6 @@ export function Toolbar(props: ToolbarProps) {
       <Button variant="ghost" size="sm" onClick={onResetView}>
         Reset view
       </Button>
-      <UnitsMenu units={units} />
-      <ThemeMenu />
     </div>
   );
 }

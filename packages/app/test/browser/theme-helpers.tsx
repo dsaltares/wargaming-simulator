@@ -2,6 +2,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { App } from "#/shell/app.tsx";
 import type { ThemeChoice } from "#/theme/theme-choice.ts";
+import { menuItem, openToolbarMenu } from "./toolbar.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -30,10 +31,9 @@ export function htmlIsDark(): boolean {
   return document.documentElement.classList.contains("dark");
 }
 
-/** The Theme menu's item for a choice; opens the menu first. */
-export async function openThemeItem(choice: ThemeChoice) {
-  await userEvent.click(page.getByRole("button", { name: "Theme" }));
-  return page.getByRole("menuitemradio", { name: LABELS[choice] });
+/** The Theme submenu's item for a choice; opens the "Game" menu and the submenu first. */
+export async function openThemeItem(choice: ThemeChoice): Promise<HTMLElement> {
+  return menuItem(await openToolbarMenu(page, "Game", "Theme"), LABELS[choice]);
 }
 
 export async function chooseTheme(choice: ThemeChoice): Promise<void> {

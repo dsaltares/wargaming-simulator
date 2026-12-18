@@ -7,8 +7,16 @@ async function htmlIsDark(page: Page): Promise<boolean> {
   return classes.split(/\s+/).includes("dark");
 }
 
+/** Opens the "Game" menu, then its "Theme" submenu with ArrowRight on the focused item. */
+async function openThemeSubmenu(page: Page): Promise<void> {
+  await page.getByRole("toolbar").getByRole("button", { name: "Game", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Theme", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("menu", { name: "Theme", exact: true }).waitFor();
+}
+
 async function markedChoice(page: Page): Promise<string> {
-  await page.getByRole("button", { name: "Theme" }).click();
+  await openThemeSubmenu(page);
   const marked = page.getByRole("menuitemradio", { checked: true });
   const label = (await marked.textContent()) ?? "";
   await page.keyboard.press("Escape");
@@ -30,7 +38,7 @@ describe("the theme across reloads", () => {
     const { page } = session;
     await openApp(page);
     expect(await htmlIsDark(page)).toBe(false);
-    await page.getByRole("button", { name: "Theme" }).click();
+    await openThemeSubmenu(page);
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     expect(await htmlIsDark(page)).toBe(true);
 

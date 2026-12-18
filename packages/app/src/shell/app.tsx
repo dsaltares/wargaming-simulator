@@ -72,7 +72,7 @@ import {
   requestReplace,
   saveGame,
 } from "./game-actions.ts";
-import type { GameMenuProps } from "./game-menu.tsx";
+import type { GameMenuActions } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
@@ -162,8 +162,8 @@ function useEditUnit(
   };
 }
 
-type GameMenuActions = {
-  game: GameMenuProps;
+type GameMenuWiring = {
+  game: GameMenuActions;
   onSave: () => void;
   onLoad: () => void;
   /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
@@ -174,7 +174,7 @@ type GameMenuActions = {
 
 // req: file.menu, file.save, file.load, file.new-game, file.unsaved
 /** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard dialog they may open. */
-function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuActions {
+function useGameMenu(stores: GameActionStores, files: GameFiles, platform: string): GameMenuWiring {
   const [pending, setPending] = useState<(() => void) | null>(null);
   const askDiscard = (action: () => void) => setPending(() => action);
   const onSave = () => saveGame(stores.store, files);
@@ -186,6 +186,7 @@ function useGameMenu(stores: GameActionStores, files: GameFiles): GameMenuAction
       onNewGame: () => requestReplace(stores.store, () => newGame(stores), askDiscard),
       onSaveGame: onSave,
       onLoadGame: onLoad,
+      mac: isMac(platform),
     },
     onSave,
     onLoad,
@@ -320,7 +321,7 @@ function Workspace(props: WorkspaceProps) {
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
-  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files);
+  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files, platform);
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const selectionStores = { store, selection, terrain, platform };
   const selectMenu = useSelectMenu(selectionStores, terrainMode.on);

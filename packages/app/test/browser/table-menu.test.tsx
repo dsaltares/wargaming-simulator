@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, menuItem, openToolbarMenu } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 function bridge() {
@@ -17,11 +18,10 @@ function bridge() {
 
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
-const matItem = (name: string) => page.getByRole("menuitemradio", { name, exact: true });
-
 /** Each mat item's name and whether it is marked. */
 function matItems() {
   return page
+    .getByRole("menu", { name: "Table", exact: true })
     .getByRole("menuitemradio")
     .elements()
     .map((item) => ({
@@ -42,23 +42,21 @@ describe("the Table menu", () => {
     await mountedCamera();
   }
 
-  async function openTable() {
-    await userEvent.click(toolbarButton("Table"));
-    await expect.element(page.getByRole("menu")).toBeVisible();
+  function openTable() {
+    return openToolbarMenu(page, "Game", "Table");
   }
 
   async function choose(name: string) {
-    await openTable();
-    await userEvent.click(matItem(name));
+    await chooseToolbarItem(page, "Game", "Table", name);
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   }
 
   it("[mat.catalog#list] the mat items read Grass to Volcanic under Mat", async () => {
     await show();
 
-    await openTable();
+    const table = await openTable();
 
-    await expect.element(page.getByRole("menu").getByText("Mat", { exact: true })).toBeVisible();
+    await expect.element(table.getByText("Mat", { exact: true })).toBeVisible();
     expect(matItems().map(({ name }) => name)).toEqual([
       "Grass",
       "Grass and dirt",
@@ -70,7 +68,7 @@ describe("the Table menu", () => {
     ]);
   });
 
-  it("[mat.menu#marked] a new game marks only Grass", async () => {
+  it("[mat.menu#marked] the Game menu's Table submenu marks only Grass in a new game", async () => {
     await show();
 
     await openTable();
@@ -118,12 +116,14 @@ describe("the Table menu", () => {
     expect(bridge().getHistory()).toEqual(before);
   });
 
-  it("[mat.menu] the menu works in measure mode", async () => {
+  it("[mat.menu] the submenu works in measure mode", async () => {
     await show();
     await userEvent.click(toolbarButton("Ruler"));
     await expect.element(toolbarButton("Ruler")).toHaveAttribute("aria-pressed", "true");
 
-    await expect.element(toolbarButton("Table")).toBeEnabled();
+    const game = await openToolbarMenu(page, "Game");
+    expect(menuItem(game, "Table").getAttribute("aria-disabled")).toBeNull();
+    await userEvent.keyboard("{Escape}");
     await choose("Snow");
 
     expect(bridge().getState().table.mat).toBe("snow");

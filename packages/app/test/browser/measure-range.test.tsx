@@ -18,6 +18,7 @@ import {
   showMeasuring,
   type TablePoint,
 } from "./measure-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, pixelOf } from "./view-helpers.ts";
 
 const RING_MM = 1;
@@ -129,8 +130,7 @@ describe("the range ring", () => {
     await dragOver(view, { x: 0, y: 0 }, { x: 0, y: 110 });
     await expect.element(label()).toHaveTextContent('4.3"');
 
-    await userEvent.click(page.getByRole("button", { name: "Units" }));
-    await userEvent.click(page.getByRole("menuitemradio", { name: "Centimetres" }));
+    await chooseToolbarItem(page, "Game", "Units", "Centimetres");
 
     await expect.element(label()).toHaveTextContent("11.0 cm");
   });

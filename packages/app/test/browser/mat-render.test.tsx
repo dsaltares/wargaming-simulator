@@ -1,7 +1,7 @@
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import type { Light, Mesh, MeshStandardMaterial, Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { TABLE_EDGE_COLOUR } from "#/renderer/colours.ts";
 import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
@@ -11,13 +11,11 @@ import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles, PickedFile } from "#/shell/file-io.ts";
 import { recordingLoader } from "./mat-texture-helpers.ts";
 import { chooseTheme, htmlIsDark, resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { frames, mountedCamera } from "./view-helpers.ts";
 
 const STAND = "V1StGXR8_Z5jdHi6B-myT";
 const SNOW_GAME = `{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219,"mat":"snow"},"terrain":[],"stands":[{"id":"${STAND}","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["${STAND}"]}],"rolls":[]},"commands":[],"step":0}`;
-
-const toolbarButton = (name: string) =>
-  page.getByRole("toolbar").getByRole("button", { name, exact: true });
 
 function tableMaterials(): MeshStandardMaterial[] {
   const table = getScene()?.getObjectByName("table") as Mesh | undefined;
@@ -68,8 +66,7 @@ describe("the table mat on the table top", () => {
   }
 
   async function chooseMat(name: string) {
-    await userEvent.click(toolbarButton("Table"));
-    await userEvent.click(page.getByRole("menuitemradio", { name, exact: true }));
+    await chooseToolbarItem(page, "Game", "Table", name);
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   }
 
@@ -95,8 +92,7 @@ describe("the table mat on the table top", () => {
     await expect.poll(topMapName).toBe("mat:grass");
     picks.push({ name: "snow.json", text: SNOW_GAME });
 
-    await userEvent.click(toolbarButton("Game"));
-    await userEvent.click(page.getByRole("menuitem", { name: "Load game…" }));
+    await chooseToolbarItem(page, "Game", "Load game…");
 
     await expect.poll(() => store.getState().table.mat).toBe("snow");
     await expect.poll(topMapName).toBe("mat:snow");
