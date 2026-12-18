@@ -67,6 +67,9 @@ export async function showMeasuring(
   for (const { id } of game.stands) {
     await expect.poll(() => getScene()?.getObjectByName(`stand:${id}`)).toBeTruthy();
   }
+  for (const { id } of game.looseTokens ?? []) {
+    await expect.poll(() => getScene()?.getObjectByName(`loose:${id}`)).toBeTruthy();
+  }
   await userEvent.keyboard(`{${key}}`);
   expect(bridge().getMeasurement()?.tool).toBe(key === "KeyM" ? "ruler" : "range");
   return { store, view };

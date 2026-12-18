@@ -145,7 +145,7 @@ describe("loading a game file", () => {
     selection.dispatch({ type: "added", unitId: store.getState().units[0]?.id ?? "" });
     measure.dispatch({ type: "toggle", tool: "ruler" });
     measure.dispatch({ type: "press", anchor: { kind: "point", at: { x: -100, y: 0 } } });
-    measure.dispatch({ type: "move", pointer: { x: 100, y: 0 }, hoveredStand: null });
+    measure.dispatch({ type: "move", pointer: { x: 100, y: 0 }, hovered: null });
     measure.dispatch({ type: "release", moved: true });
     expect(measure.getMeasure().shown).not.toBeNull();
     picks.push({ name: "example.json", text: EXAMPLE });
