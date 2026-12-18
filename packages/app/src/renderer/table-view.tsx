@@ -18,6 +18,7 @@ import { type FrameEdge, FrameLoop } from "./frame-loop.tsx";
 import { attachGameKeys, browserPlatform, type ShellShortcuts } from "./game-keys-edge.ts";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { createHoverStore, type HoverStore } from "./hover-store.ts";
+import { attachLooseLabel, LooseLabel } from "./loose-label.tsx";
 import { LooseLayer } from "./loose-layer.tsx";
 import { attachMeasureInput } from "./measure-input-edge.ts";
 import { attachMeasureKeys } from "./measure-keys-edge.ts";
@@ -91,6 +92,7 @@ type SceneProps = {
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
+  looseLabelRef: RefObject<HTMLDivElement | null>;
   terrainLabelRef: RefObject<HTMLDivElement | null>;
   moveLabelRef: RefObject<HTMLDivElement | null>;
   wheelLabelRef: RefObject<HTMLDivElement | null>;
@@ -112,6 +114,7 @@ type TableViewProps = Omit<
   | "hover"
   | "labelRef"
   | "unitLabelRef"
+  | "looseLabelRef"
   | "terrainLabelRef"
   | "moveLabelRef"
   | "wheelLabelRef"
@@ -289,7 +292,7 @@ function useInputEdges({
 }
 
 // req: measure.ruler, unit.label, drag.distance, terrain-mode.exclusive, terrain-label.hover
-// req: wheel.feedback
+// req: wheel.feedback, loose.label
 /** The DOM labels over the canvas: they run after the input edges, at this frame's pose. */
 function useLabelEdges({
   store,
@@ -299,6 +302,7 @@ function useLabelEdges({
   hover,
   labelRef,
   unitLabelRef,
+  looseLabelRef,
   terrainLabelRef,
   moveLabelRef,
   wheelLabelRef,
@@ -315,6 +319,14 @@ function useLabelEdges({
         store,
         hidden: () => terrain.getTerrain().mode,
         label: () => unitLabelRef.current,
+      }),
+      attachLooseLabel({
+        canvas,
+        camera,
+        hover,
+        store,
+        hidden: () => terrain.getTerrain().mode,
+        label: () => looseLabelRef.current,
       }),
       attachTerrainLabel({
         canvas,
@@ -337,6 +349,7 @@ function useLabelEdges({
       hover,
       labelRef,
       unitLabelRef,
+      looseLabelRef,
       terrainLabelRef,
       moveLabelRef,
       wheelLabelRef,
@@ -429,6 +442,7 @@ export function TableView({
   actions.current = { onSave, onLoad, onSelectAll };
   const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), actions }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
+  const looseLabelRef = useRef<HTMLDivElement>(null);
   const terrainLabelRef = useRef<HTMLDivElement>(null);
   const moveLabelRef = useRef<HTMLDivElement>(null);
   const wheelLabelRef = useRef<HTMLDivElement>(null);
@@ -452,6 +466,7 @@ export function TableView({
           hover={hover}
           labelRef={labelRef}
           unitLabelRef={unitLabelRef}
+          looseLabelRef={looseLabelRef}
           terrainLabelRef={terrainLabelRef}
           moveLabelRef={moveLabelRef}
           wheelLabelRef={wheelLabelRef}
@@ -460,6 +475,7 @@ export function TableView({
       </Canvas>
       <SelectionBox boxRef={selectionBoxRef} />
       <UnitLabel labelRef={unitLabelRef} />
+      <LooseLabel labelRef={looseLabelRef} />
       <TerrainLabel labelRef={terrainLabelRef} />
       <DrawHint terrain={props.terrain} />
       <MeasureLabel

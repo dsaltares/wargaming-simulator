@@ -1,5 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
@@ -132,6 +133,24 @@ describe("the unit label and coherency warning", () => {
     await pointAt({ x: 0, y: 0 });
 
     await expect.poll(shownLabel).toBe("Skinks — out of coherency · Fleeing");
+  });
+
+  it("[token.label#covered] the label lists the area tokens covering the stand", async () => {
+    const game = createNewGame();
+    const looseTokens: LooseToken[] = [
+      { id: "B1astXXXXXXXXXXXXXXXX", kind: "blast", position: { x: 30, y: 0 }, number: 2 },
+      { id: "ObjectiveXXXXXXXXXXXX", kind: "objective", position: { x: 0, y: -30 } },
+      { id: "SmokeXXXXXXXXXXXXXXXX", kind: "smoke", position: { x: 0, y: 30 } },
+    ];
+    await show({
+      ...game,
+      units: game.units.map((unit) => ({ ...unit, tokens: [{ kind: "pinned", count: 2 }] })),
+      looseTokens,
+    });
+
+    await pointAt({ x: 0, y: 0 });
+
+    await expect.poll(shownLabel).toBe("Unit 1 · Pinned 2 · Under Blast 2 · Under Smoke");
   });
 
   it("[unit.label#drag] no label is shown while a stand is dragged", async () => {
