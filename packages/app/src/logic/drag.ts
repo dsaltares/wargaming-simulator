@@ -226,7 +226,7 @@ function releaseDrag(state: DragState): DragResult {
   if (state.swap !== undefined) {
     return { state: IDLE_DRAG, ...swapCommand(state.standIds[0], state.swap) };
   }
-  if (isZero(state.delta)) {
+  if (!moved(state)) {
     return { state: IDLE_DRAG };
   }
   return { state: IDLE_DRAG, command: moveCommand(state) };
@@ -245,7 +245,7 @@ function swapCommand(standId: EntityId | undefined, swap: Swap): { command?: Com
 function moveCommand(state: Dragging): Command {
   const { grabbed, standIds, start, delta } = state;
   if (grabbed.kind === "units") {
-    return { type: "units.move", args: { unitIds: [...grabbed.ids], by: delta } };
+    return unitsMove(grabbed.ids, delta, state.snap);
   }
   const [standId] = standIds;
   if (standId !== undefined && standIds.length === 1) {
@@ -257,12 +257,28 @@ function moveCommand(state: Dragging): Command {
   return { type: "stands.move", args: { standIds: [...standIds], by: delta } };
 }
 
+// req: snap.release
+function unitsMove(unitIds: readonly EntityId[], delta: Point, snap: Snap | undefined): Command {
+  if (snap === undefined) {
+    return { type: "units.move", args: { unitIds: [...unitIds], by: delta } };
+  }
+  const { by, turn, about } = snap;
+  const turned = turn === 0 ? {} : { turn: { about, by: turn } };
+  return { type: "units.move", args: { unitIds: [...unitIds], by, ...turned } };
+}
+
 function findStand(game: GameState, standId: EntityId): Stand | undefined {
   return game.stands.find(({ id }) => id === standId);
 }
 
 function heldInCloseOrder(game: GameState, standId: EntityId): boolean {
   return closeOrderUnitHolding(game, standId) !== undefined;
+}
+
+// req: snap.release
+// A group dragged back to its start may still be drawn snapped there.
+function moved(state: Dragging): boolean {
+  return !isZero(state.delta) || (state.selected && state.snap !== undefined);
 }
 
 function isZero({ x, y }: Point): boolean {
