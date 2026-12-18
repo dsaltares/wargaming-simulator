@@ -58,6 +58,7 @@ describe("move feedback", () => {
       from: { x: 0, y: 0 },
       to: { x: 150, y: 50 },
       length: Math.hypot(150, 50),
+      contact: null,
     });
   });
 

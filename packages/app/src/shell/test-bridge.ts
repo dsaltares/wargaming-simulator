@@ -52,7 +52,7 @@ export type TestBridge = {
   getMeasurement(): BridgeMeasurement | null;
   /** The game's commands, its current step and its saved step. */
   getHistory(): BridgeHistory;
-  /** What the drag in progress shows: its ghosts and move line; null when it shows none. */
+  /** What the drag in progress shows: its ghosts, move line and contact line; null when none. */
   getMoveFeedback(): MoveFeedback | null;
   /** What the wheel in progress shows: its ghosts, arc and distance; null when none is. */
   getWheelFeedback(): WheelFeedback | null;

@@ -15,6 +15,8 @@ import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 export const GHOST_PREFIX = "stand-ghost:";
 // req: drag.distance
 export const MOVE_LINE_NAME = "move-line";
+// req: snap.contact-line
+export const CONTACT_LINE_NAME = "contact-line";
 // req: wheel.feedback
 export const WHEEL_ARC_NAME = "wheel-arc";
 const GHOST_OPACITY = 0.35;
@@ -67,8 +69,11 @@ const GhostMesh = memo(function GhostView({
 
 type MoveFeedbackMeshProps = { drag: DragStore; store: GameStore };
 
-// req: drag.ghost, drag.distance
-/** While a drag moves stands: a ghost of each at its start, and the move line in measure colour. */
+// req: drag.ghost, drag.distance, snap.contact-line
+/**
+ * While a drag moves stands: a ghost of each at its start, the move line in measure colour and,
+ * while snapped, the contact line along the touching stretch in the same colour.
+ */
 export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   const state = useSyncExternalStore(drag.subscribe, drag.getDrag);
   const game = useSyncExternalStore(store.subscribe, store.getState);
@@ -85,6 +90,11 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
       <group name={MOVE_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         <TableStrip from={feedback.from} to={feedback.to} colour={colour} />
       </group>
+      {feedback.contact !== null && (
+        <group name={CONTACT_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
+          <TableStrip from={feedback.contact.from} to={feedback.contact.to} colour={colour} />
+        </group>
+      )}
     </>
   );
 }
