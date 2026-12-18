@@ -1,7 +1,9 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useSyncExternalStore } from "react";
+import { selectedLooseToken } from "#/logic/loose-panel.ts";
 import { isStandSelected, selectedStandIds } from "#/logic/selection.ts";
 import { panelUnit } from "#/logic/token-panel.ts";
 import type { SelectionStore } from "./selection-store.ts";
@@ -72,6 +74,20 @@ export function usePanelUnit(selection: SelectionStore, game: GameStore): Unit |
   const subscribe = useSelectionAndGame(selection, game);
   const select = useCallback(
     () => panelUnit(selection.getSelection(), game.getState()),
+    [selection, game],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
+// req: loose.panel-number
+/** The one selected loose token, following the selection and the game; else null. */
+export function useSelectedLooseToken(
+  selection: SelectionStore,
+  game: GameStore,
+): LooseToken | null {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(
+    () => selectedLooseToken(selection.getSelection(), game.getState()),
     [selection, game],
   );
   return useSyncExternalStore(subscribe, select);

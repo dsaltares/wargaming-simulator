@@ -1,19 +1,25 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { LOOSE_KINDS, type LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
+import { LOOSE_CATALOG, looseTokenName } from "#/logic/loose-catalog.ts";
+import { numberRow } from "#/logic/loose-panel.ts";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
 import { type TokenRow, tokenRows, type WoundRow, woundRows } from "#/logic/token-panel.ts";
+import type { CameraStore } from "#/renderer/camera-store.ts";
 import { useGameUnits, useUnitStands } from "#/renderer/game-store-hooks.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
-import { usePanelUnit } from "#/renderer/selection-store-hooks.ts";
+import { usePanelUnit, useSelectedLooseToken } from "#/renderer/selection-store-hooks.ts";
 import type { TokensStore } from "#/renderer/tokens-store.ts";
+import { addLooseAtFocus } from "./add-loose.ts";
 
 type TokensPanelProps = {
   store: GameStore;
   selection: SelectionStore;
   tokens: TokensStore;
+  camera: Pick<CameraStore, "getParams">;
 };
 
 const NO_UNIT_TEXT = "Select one unit to edit its tokens.";
@@ -36,9 +42,7 @@ function TokenRowControls({
   return (
     <div className="grid gap-1">
       <div className="flex items-center gap-2">
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill={colour} aria-hidden="true">
-          <path d={glyph} />
-        </svg>
+        <KindGlyph colour={colour} glyph={glyph} />
         <span id={id} className="flex-1">
           {name}
         </span>
@@ -135,9 +139,90 @@ function WoundRowControls({
   );
 }
 
+function KindGlyph({ colour, glyph }: { colour: string; glyph: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill={colour} aria-hidden="true">
+      <path d={glyph} />
+    </svg>
+  );
+}
+
+// req: loose.panel-number
+/** The one selected token's name and a Number row lowering or raising its number. */
+function LooseNumberRow({ token, store }: { token: LooseToken; store: GameStore }) {
+  const id = useId();
+  const row = numberRow(token);
+  const setNumber = (number: number) =>
+    store.dispatch({ type: "loose.set-number", args: { tokenId: token.id, number } });
+  return (
+    <div className="grid gap-2">
+      <h4 className="font-medium">{looseTokenName(token)}</h4>
+      <div className="flex items-center gap-2">
+        <span id={id} className="flex-1">
+          Number
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Lower number"
+          disabled={!row.canLower}
+          onClick={() => setNumber(row.lowerNumber)}
+        >
+          <MinusIcon />
+        </Button>
+        <output aria-labelledby={id} className="w-10 text-center tabular-nums">
+          {row.number ?? "None"}
+        </output>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Raise number"
+          disabled={!row.canRaise}
+          onClick={() => setNumber(row.raiseNumber)}
+        >
+          <PlusIcon />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// req: loose.panel-add, loose.panel-number
+/** A row per loose kind adding one at the camera's focus, then the selected token's number. */
+function OnTheTable({ store, selection, camera }: TokensPanelProps) {
+  const id = useId();
+  const token = useSelectedLooseToken(selection, store);
+  return (
+    <section aria-labelledby={id} className="grid gap-3">
+      <h3 id={id} className="font-medium">
+        On the table
+      </h3>
+      {LOOSE_KINDS.map((kind) => {
+        const { name, colour, glyph } = LOOSE_CATALOG[kind];
+        return (
+          <div key={kind} className="flex items-center gap-2">
+            <KindGlyph colour={colour} glyph={glyph} />
+            <span className="flex-1">{name}</span>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={`Add ${name}`}
+              onClick={() => addLooseAtFocus({ store, camera, selection }, kind)}
+            >
+              <PlusIcon />
+            </Button>
+          </div>
+        );
+      })}
+      {token === null ? null : <LooseNumberRow token={token} store={store} />}
+    </section>
+  );
+}
+
 // req: token.panel, token.panel-close, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds
 /** The right-hand panel editing the panel unit's tokens, left of the dice panel when both are open. */
-export function TokensPanel({ store, selection, tokens }: TokensPanelProps) {
+export function TokensPanel(props: TokensPanelProps) {
+  const { store, selection, tokens } = props;
   const unit = usePanelUnit(selection, store);
   const rows = tokenRows(unit, useGameUnits(store));
   const wounds = woundRows(useUnitStands(store, unit ?? undefined));
@@ -167,6 +252,7 @@ export function TokensPanel({ store, selection, tokens }: TokensPanelProps) {
           ))}
         </section>
       )}
+      <OnTheTable {...props} />
     </aside>
   );
 }

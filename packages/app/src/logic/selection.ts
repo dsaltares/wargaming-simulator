@@ -35,6 +35,8 @@ export type SelectionEvent =
   /** The game was replaced: nothing stays selected. */
   | { type: "cleared" }
   | { type: "added"; unitId: EntityId }
+  /** A loose token was added from the Tokens panel: it is all that's selected. */
+  | { type: "addedLoose"; looseId: EntityId }
   /** A unit was ungrouped: its new units are all that's selected. */
   | { type: "ungrouped"; unitIds: readonly EntityId[] }
   /** "Select all": every unit of the game, in `state.units` order. */
@@ -66,6 +68,9 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
       return only(selection, "units", undefined);
     case "added":
       return only(selection, "units", event.unitId);
+    case "addedLoose":
+      // req: loose.panel-add
+      return only(selection, "loose", event.looseId);
     case "ungrouped":
       // req: unit.ungroup-action
       return { kind: "units", ids: [...event.unitIds] };
