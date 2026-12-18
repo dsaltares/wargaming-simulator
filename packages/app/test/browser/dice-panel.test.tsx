@@ -21,8 +21,13 @@ const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
 const panel = () => page.getByRole("complementary", { name: "Dice" });
 const panelButton = (name: string) => panel().getByRole("button", { name, exact: true });
-const width = (element: Element) => element.getBoundingClientRect().width;
-const viewWidth = () => width(page.getByRole("main", { name: "3D view" }).element());
+const viewSize = () => {
+  const { width, height } = page
+    .getByRole("main", { name: "3D view" })
+    .element()
+    .getBoundingClientRect();
+  return { width, height };
+};
 
 async function show(random: RandomSource = () => 0): Promise<AppStore> {
   await resetTheme();
@@ -51,18 +56,23 @@ describe("the dice panel", () => {
     await show();
     await expect.element(toolbarButton("Dice")).toHaveAttribute("aria-pressed", "false");
     expect(panel().query()).toBeNull();
-    expect(viewWidth()).toBe(1280);
+    expect(viewSize()).toEqual({ width: 1280, height: 752 });
 
     await openPanel();
     await expect.element(toolbarButton("Dice")).toHaveAttribute("aria-pressed", "true");
-    const box = panel().element().getBoundingClientRect();
-    expect({ width: box.width, right: box.right }).toEqual({ width: 320, right: 1280 });
-    expect(viewWidth()).toBe(960);
+    const { width, right, top, bottom } = panel().element().getBoundingClientRect();
+    expect({ width, right, top, bottom }).toEqual({
+      width: 320,
+      right: 1280,
+      top: 48,
+      bottom: 800,
+    });
+    expect(viewSize()).toEqual({ width: 1280, height: 752 });
 
     await userEvent.click(toolbarButton("Dice"));
     await expect.element(toolbarButton("Dice")).toHaveAttribute("aria-pressed", "false");
     expect(panel().query()).toBeNull();
-    expect(viewWidth()).toBe(1280);
+    expect(viewSize()).toEqual({ width: 1280, height: 752 });
     expect(bridge().commandCount()).toBe(0);
   });
 

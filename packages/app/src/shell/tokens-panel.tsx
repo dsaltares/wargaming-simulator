@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
@@ -135,7 +135,7 @@ function WoundRowControls({
   );
 }
 
-// req: token.panel, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds
+// req: token.panel, token.panel-close, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds
 /** The right-hand panel editing the panel unit's tokens, left of the dice panel when both are open. */
 export function TokensPanel({ store, selection, tokens }: TokensPanelProps) {
   const unit = usePanelUnit(selection, store);
@@ -144,9 +144,16 @@ export function TokensPanel({ store, selection, tokens }: TokensPanelProps) {
   return (
     <aside
       aria-label="Tokens"
-      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4"
+      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4 shadow-lg"
     >
-      {unit === null ? <p>{NO_UNIT_TEXT}</p> : <h2 className="font-medium">{unit.name}</h2>}
+      <div className="flex items-start gap-2">
+        <div className="flex-1">
+          {unit === null ? <p>{NO_UNIT_TEXT}</p> : <h2 className="font-medium">{unit.name}</h2>}
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Close Tokens" onClick={tokens.toggle}>
+          <XIcon />
+        </Button>
+      </div>
       <div className="grid gap-3">
         {rows.map((row) => (
           <TokenRowControls key={row.kind} row={row} unit={unit} store={store} />
