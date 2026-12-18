@@ -6,6 +6,7 @@ import { Toaster } from "#/components/ui/sonner.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { isMac } from "#/logic/platform.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
+import type { GroupSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
@@ -33,6 +34,7 @@ import {
   useSelectedStandCount,
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
+import { createSnapStore, type SnapStore } from "#/renderer/snap-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createModelCache, type LoadModel } from "#/renderer/terrain/model-cache.ts";
 import { TerrainModelsProvider } from "#/renderer/terrain/model-cache-context.tsx";
@@ -91,6 +93,8 @@ type AppProps = {
   selection?: SelectionStore;
   /** The chosen units; loaded from this browser when omitted. */
   units?: UnitsStore;
+  /** Whether drags snap; loaded from this browser when omitted. */
+  snap?: SnapStore;
   /** The measure state; measure mode off when omitted. */
   measure?: MeasureStore;
   /** The platform name, as the browser reports it; the browser's own when omitted. */
@@ -116,6 +120,7 @@ type WorkspaceProps = {
   camera: CameraStore;
   selection: SelectionStore;
   units: UnitsStore;
+  snap: SnapStore;
   measure: MeasureStore;
   terrain: TerrainStore;
   drag: DragStore;
@@ -327,10 +332,18 @@ function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
   );
 }
 
+// req: unit.group-dialog, unit.no-room
+function groupOrWarn(stores: Pick<WorkspaceProps, "store" | "selection">, group: GroupSpec): void {
+  const result = groupSelected(stores, group);
+  if (!result.ok && result.error.code === "no-room") {
+    toast(NO_ROOM_MESSAGE);
+  }
+}
+
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
-  const { store, camera, selection, units, measure, terrain, drag, dice, tokens } = props;
+  const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const { platform, files } = props;
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
@@ -358,12 +371,7 @@ function Workspace(props: WorkspaceProps) {
         }}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
-        onGroup={(group) => {
-          const result = groupSelected({ store, selection }, group);
-          if (!result.ok && result.error.code === "no-room") {
-            toast(NO_ROOM_MESSAGE);
-          }
-        }}
+        onGroup={(group) => groupOrWarn({ store, selection }, group)}
         editUnit={editUnit}
         canDelete={canDelete}
         onDelete={onDelete}
@@ -371,6 +379,7 @@ function Workspace(props: WorkspaceProps) {
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}
         {...panels}
+        snap={snap}
         units={units}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
@@ -389,6 +398,7 @@ function Workspace(props: WorkspaceProps) {
             dice={dice}
             tokens={tokens}
             units={units}
+            snap={snap}
             platform={platform}
             prefersReducedMotion={props.prefersReducedMotion}
             onSave={gameMenu.onSave}
@@ -432,6 +442,7 @@ export function App(props: AppProps) {
   const [camera] = useState(() => props.camera ?? createCameraStore());
   const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [units] = useState(() => props.units ?? createUnitsStore());
+  const [snap] = useState(() => props.snap ?? createSnapStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [terrain] = useState(() => createTerrainStore());
   const [drag] = useState(createDragStore);
@@ -476,6 +487,7 @@ export function App(props: AppProps) {
               camera={camera}
               selection={selection}
               units={units}
+              snap={snap}
               measure={measure}
               terrain={terrain}
               drag={drag}

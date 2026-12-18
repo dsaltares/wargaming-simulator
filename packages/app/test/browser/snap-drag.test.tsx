@@ -65,10 +65,13 @@ describe("snapped drags", () => {
   let applied: Command[];
   let unsubscribe: () => void = () => undefined;
 
-  async function show(game: GameState, units?: "in" | "cm") {
+  async function show(game: GameState, units?: "in" | "cm", snap?: boolean) {
     await resetTheme();
     if (units !== undefined) {
       localStorage.setItem("wargaming.units", `"${units}"`);
+    }
+    if (snap !== undefined) {
+      localStorage.setItem("wargaming.snap", `${snap}`);
     }
     store = createAppStore(game);
     applied = [];
@@ -196,6 +199,19 @@ describe("snapped drags", () => {
     ]);
     expect(standAt(A)).toEqual({ x: 0, y: 30 });
     expect(store.getState().stands.find(({ id }) => id === A)?.facing).toBe(0);
+  });
+
+  it("[snap.skip#off] with the Snap toggle off, A ends at (2, 27)", async () => {
+    await show(frontToFront(), undefined, false);
+    await expect
+      .element(page.getByRole("toolbar").getByRole("button", { name: "Snap", exact: true }))
+      .toHaveAttribute("aria-pressed", "false");
+
+    await grab(A, { x: 2, y: 27 });
+    await drawnAt(A, { x: 2, y: 27 });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+
+    expect(offBy(standAt(A), { x: 2, y: 27 })).toBeLessThanOrEqual(0.1);
   });
 
   it("[snap.skip#keys] Ctrl, then Cmd, held mid-drag skips the snap, read live", async () => {
