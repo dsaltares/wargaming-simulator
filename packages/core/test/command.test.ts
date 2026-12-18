@@ -105,6 +105,10 @@ describe("command model", () => {
       | "unit.set-token"
       | "stand.set-wounds"
       | "tokens.clear"
+      | "loose.add"
+      | "loose.move"
+      | "loose.set-number"
+      | "loose.remove"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;

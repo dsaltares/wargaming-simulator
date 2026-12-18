@@ -21,6 +21,7 @@ const LONER = "LonerXXXXXXXXXXXXXXXX";
 const NEW_UNIT = "NewUnitXXXXXXXXXXXXXX";
 const NEW_STAND = "NewStandXXXXXXXXXXXXX";
 const WOOD = "WoodXXXXXXXXXXXXXXXXX";
+const LOOSE = "LooseXXXXXXXXXXXXXXXX";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };
 
 function wood(id: string): TerrainPiece {
@@ -34,8 +35,8 @@ function wood(id: string): TerrainPiece {
 }
 
 /**
- * The regiment of `state.close-order#layout`, a lone stand `B` at (300, 0), a wood and a roll,
- * with tokens on every unit and wounds on every stand, each different.
+ * The regiment of `state.close-order#layout`, a lone stand `B` at (300, 0), a wood, a roll and a
+ * loose token, with tokens on every unit and wounds on every stand, each different.
  */
 function markedGame(): GameState {
   const regiment = regimentOfSeven();
@@ -47,6 +48,7 @@ function markedGame(): GameState {
     stands: stands.map((stand, i) => withWounds(stand, i + 1)),
     units: units.map((unit, i) => withToken(withToken(unit, "pinned", i + 1), "objective", 1)),
     rolls: [{ dice: [{ kind: "d6", face: 1 }], target: 4, reroll: null }],
+    looseTokens: [{ id: LOOSE, kind: "objective", position: { x: 0, y: -300 }, number: 1 }],
   };
 }
 
@@ -99,6 +101,10 @@ const COMMANDS: Command[] = [
   { type: "unit.set-token", args: { unitId: LONER, kind: "activated", count: 3 } },
   { type: "stand.set-wounds", args: { standId: B, wounds: 0 } },
   { type: "tokens.clear", args: { kind: "fleeing" } },
+  { type: "loose.add", args: { token: { id: NEW_UNIT, kind: "blast", position: { x: 0, y: 0 } } } },
+  { type: "loose.move", args: { tokenIds: [LOOSE], by: { x: 10, y: 0 } } },
+  { type: "loose.set-number", args: { tokenId: LOOSE, number: 2 } },
+  { type: "loose.remove", args: { tokenIds: [LOOSE] } },
 ];
 
 /** The unit or stand a command sets the tokens or wounds of, left out of the comparison. */

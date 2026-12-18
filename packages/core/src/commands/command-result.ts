@@ -29,7 +29,9 @@ export type CommandErrorCode =
   | "terrain-not-found"
   | "invalid-terrain-list"
   | "not-resizable"
-  | "invalid-size";
+  | "invalid-size"
+  | "loose-not-found"
+  | "invalid-loose-list";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { FacingSchema } from "#/model/base.ts";
-import type { GameState } from "#/model/game-state.ts";
+import { type GameState, idsInUse } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "#/model/terrain.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -17,8 +17,7 @@ export type TerrainAdd = z.infer<typeof TerrainAddSchema>;
 // req: terrain.add
 /** Appends the piece to `terrain` if its ID is new and its position is on the table. */
 export function apply(state: GameState, { piece }: TerrainAdd["args"]): CommandResult {
-  const ids = [...state.terrain, ...state.stands, ...state.units].map(({ id }) => id);
-  if (ids.includes(piece.id)) {
+  if (idsInUse(state).has(piece.id)) {
     return commandError("duplicate-id", `The ID ${piece.id} is already in use`);
   }
   const invalid = invalidPiece(piece);
