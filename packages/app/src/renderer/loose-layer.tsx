@@ -1,6 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { LOOSE_DIAMETER, type LooseToken } from "@wargaming/core/model/loose-tokens.ts";
+import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { memo, useCallback, useSyncExternalStore } from "react";
 import { CircleGeometry, CylinderGeometry, MeshStandardMaterial } from "three";
 import { LOOSE_CATALOG } from "#/logic/loose-catalog.ts";
@@ -49,6 +51,12 @@ function materialsOf({ kind, number }: LooseToken): MeshStandardMaterial[] {
   return materials;
 }
 
+// req: loose.render, loose.drag
+/** Where a token's disc is drawn: on the ground under its centre, lifted by its list index. */
+export function looseDiscPose(terrain: readonly TerrainPiece[], centre: Point, index: number) {
+  return groundPose(terrain, centre, 0, STACK_LIFT * index);
+}
+
 /** The name of a loose token's disc. */
 export function looseDiscName(id: EntityId): string {
   return `${LOOSE_PREFIX}${id}`;
@@ -87,7 +95,7 @@ const LooseDisc = memo(function LooseDiscView({ store, selection, id, index }: D
   if (token === undefined) {
     return null;
   }
-  const pose = groundPose(hills, token.position, 0, STACK_LIFT * index);
+  const pose = looseDiscPose(hills, token.position, index);
   return (
     <mesh
       name={looseDiscName(id)}
