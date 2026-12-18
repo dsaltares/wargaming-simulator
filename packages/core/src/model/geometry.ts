@@ -10,6 +10,8 @@ export const PositionMm = z
   .number()
   .refine((value) => Math.round(value * 10) / 10 === value, "Not a multiple of 0.1 mm");
 export const PositionSchema = z.strictObject({ x: PositionMm, y: PositionMm });
+// Tenths of a degree, positive clockwise.
+export const TurnSchema = z.number().int().min(-1800).max(1800);
 export const SizeSchema = z.strictObject({ width: Mm.positive(), depth: Mm.positive() });
 export type Point = z.infer<typeof PointSchema>;
 export type Size = z.infer<typeof SizeSchema>;

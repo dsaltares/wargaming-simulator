@@ -16,6 +16,9 @@ import { type WheelPivot, wheelFrame } from "./wheel.ts";
 
 type Range = { min: number; max: number };
 
+/** A turn of a group: `by` tenths of a degree, positive clockwise, about the point `about`. */
+export type GroupTurn = { about: PlanePoint; by: number };
+
 // req: state.move-group
 // req: state.contact
 /** The offset the listed stands end up moving by. */
@@ -26,17 +29,64 @@ export function moveGroup(state: GameState, ids: readonly EntityId[], by: Point)
   const delta = clampGroupDelta(state, members, by);
   const isFree = (step: Point) =>
     !members.some((stand) => overlapsAnother(movedBy(stand, step), others, state));
-  if (isFree(delta)) {
-    return delta;
-  }
+  return closestFreeStep(delta, isFree) ?? { x: 0, y: 0 };
+}
+
+// req: state.move-turn
+/** Where `turn` puts the listed units' stands, unit by unit in `standIds` order, with no stepping. */
+export function turnedGroup(
+  state: GameState,
+  unitIds: readonly EntityId[],
+  turn: GroupTurn,
+): Stand[] {
+  return unitsOf(state, unitIds).flatMap((unit) => {
+    const stands = unitStands(unit, state.stands);
+    return turn.by === 0 ? stands : turnedStands(unit, stands, turn.about, turn.by);
+  });
+}
+
+// req: state.move-turn
+// req: state.contact
+/**
+ * The offset `turned` (already turned in place) end up moving by, as `moveGroup` steps back
+ * toward its start; `null` if no step, 0 included, leaves them on the table and free.
+ */
+export function moveGroupFrom(state: GameState, turned: readonly Stand[], by: Point): Point | null {
+  const listed = new Set(turned.map(({ id }) => id));
+  const others = state.stands.filter(({ id }) => !listed.has(id));
+  const isFree = (step: Point) =>
+    turned.every((stand) => {
+      const moved = movedBy(stand, step);
+      return isOnTable(state.table, moved) && !overlapsAnother(moved, others, state);
+    });
+  return closestFreeStep(clampGroupDelta(state, turned, by), isFree);
+}
+
+// req: state.move-turn
+/** The listed units' stands turned by `turn` and moved by `by`, exactly, as a snapped drag draws them. */
+export function turnedAndMoved(
+  state: GameState,
+  unitIds: readonly EntityId[],
+  turn: GroupTurn,
+  by: Point,
+): Stand[] {
+  return turnedGroup(state, unitIds, turn).map((stand) => movedBy(stand, by));
+}
+
+/** The step from `delta` back toward 0, in steps of about 1 mm, closest to `delta` that is free. */
+function closestFreeStep(delta: Point, isFree: (step: Point) => boolean): Point | null {
   const n = Math.ceil(Math.sqrt(delta.x * delta.x + delta.y * delta.y));
-  for (let k = n - 1; k > 0; k--) {
-    const step = { x: roundPosition((delta.x * k) / n), y: roundPosition((delta.y * k) / n) };
+  for (let k = n; k > 0; k--) {
+    const step =
+      k === n
+        ? delta
+        : { x: roundPosition((delta.x * k) / n), y: roundPosition((delta.y * k) / n) };
     if (isFree(step)) {
       return step;
     }
   }
-  return { x: 0, y: 0 };
+  const still = { x: 0, y: 0 };
+  return isFree(still) ? still : null;
 }
 
 // req: drag.straight
@@ -188,15 +238,19 @@ export function wheelUnits(
   pivot: WheelPivot,
   turn: number,
 ): Stand[] {
-  const units = unitIds.map((unitId) => {
+  const units = unitsOf(state, unitIds);
+  const frame = wheelFrame(units, state.stands);
+  return turnUnits(state, units, pivot === "left" ? frame.frontLeft : frame.frontRight, turn);
+}
+
+function unitsOf(state: GameState, unitIds: readonly EntityId[]): Unit[] {
+  return unitIds.map((unitId) => {
     const unit = state.units.find(({ id }) => id === unitId);
     if (unit === undefined) {
       throw new Error(`No unit with ID ${unitId}`);
     }
     return unit;
   });
-  const frame = wheelFrame(units, state.stands);
-  return turnUnits(state, units, pivot === "left" ? frame.frontLeft : frame.frontRight, turn);
 }
 
 /** The units' stands turned about `centre` toward Δ `turn`; listed stands never block each other. */

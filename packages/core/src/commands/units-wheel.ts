@@ -1,12 +1,10 @@
 import { z } from "zod";
 import { unitFacing } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
+import { TurnSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { wheelUnits, withStandsReplaced } from "#/model/placement.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-
-// tenths of a degree, positive clockwise
-const TurnSchema = z.number().int().min(-1800).max(1800);
 
 // req: state.unit-commands
 /** Wheel units as one: their IDs, the front corner to turn about and the turn (the intent). */
