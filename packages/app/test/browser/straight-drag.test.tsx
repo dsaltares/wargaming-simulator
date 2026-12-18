@@ -190,10 +190,10 @@ describe("dragging straight with Shift", () => {
   it("[drag.straight#unit-facing] dragging B moves the skirmish unit along A's facing", async () => {
     await show(skirmishFacingApart());
 
-    await shiftGrab(B, { x: 150, y: 30 });
+    await shiftGrab(B, { x: 60, y: 130 });
 
-    await expect.poll(() => offBy(drawn(A), { x: 0, y: 30 })).toBeLessThanOrEqual(2);
-    expect(offBy(drawn(B), { x: 50, y: 30 })).toBeLessThanOrEqual(2);
+    await expect.poll(() => offBy(drawn(A), { x: 0, y: 130 })).toBeLessThanOrEqual(2);
+    expect(offBy(drawn(B), { x: 50, y: 130 })).toBeLessThanOrEqual(2);
   });
 
   it("[drag.straight#stand] Alt+Shift-dragging B moves it along its own facing with one stand.move", async () => {
@@ -206,6 +206,67 @@ describe("dragging straight with Shift", () => {
     expect(applied.map(({ type }) => type)).toEqual(["stand.move"]);
     expect(applied[0]?.type === "stand.move" && applied[0].args.standId).toBe(B);
     expect(offBy(standAt(B), { x: 150, y: 0 })).toBeLessThanOrEqual(2);
+    expect(standAt(A)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("[drag.sideways#right] the stand moves straight right to (200, 0) and one units.move places it", async () => {
+    await show(newGame());
+
+    await shiftGrab(NEW_GAME_STAND_ID, { x: 200, y: 40 });
+    await expect
+      .poll(() => offBy(drawn(NEW_GAME_STAND_ID), { x: 200, y: 0 }))
+      .toBeLessThanOrEqual(2);
+    await release();
+
+    expect(applied.map(({ type }) => type)).toEqual(["units.move"]);
+    expect(offBy(standAt(NEW_GAME_STAND_ID), { x: 200, y: 0 })).toBeLessThanOrEqual(2);
+  });
+
+  it("[drag.sideways#turned] a stand facing 450 moves across its facing to (90, -90)", async () => {
+    await show(tableWith(placedStand(A, SQUARE_25, 0, 0, 450)));
+
+    await shiftGrab(A, { x: 100, y: -80 });
+
+    await expect.poll(() => offBy(drawn(A), { x: 90, y: -90 })).toBeLessThanOrEqual(2);
+    expect(applied).toEqual([]);
+  });
+
+  it("[drag.sideways#tie] an even split keeps the stand on its facing line at (0, 100)", async () => {
+    await show(newGame());
+
+    await shiftGrab(NEW_GAME_STAND_ID, { x: 100, y: 100 });
+
+    await expect
+      .poll(() => offBy(drawn(NEW_GAME_STAND_ID), { x: 0, y: 100 }))
+      .toBeLessThanOrEqual(2);
+    expect(applied).toEqual([]);
+  });
+
+  it("[drag.sideways#switch] the stand switches from ahead to the right as the pointer moves", async () => {
+    await show(newGame());
+
+    await shiftGrab(NEW_GAME_STAND_ID, { x: 40, y: 200 });
+    await expect
+      .poll(() => offBy(drawn(NEW_GAME_STAND_ID), { x: 0, y: 200 }))
+      .toBeLessThanOrEqual(2);
+    await userEvent.pointer({ target: canvasElement(), coords: pixelOf(view, { x: 200, y: 40 }) });
+    await expect
+      .poll(() => offBy(drawn(NEW_GAME_STAND_ID), { x: 200, y: 0 }))
+      .toBeLessThanOrEqual(2);
+
+    expect(applied).toEqual([]);
+  });
+
+  it("[drag.sideways#stand] Alt+Shift-dragging B steps it across its own facing with one stand.move", async () => {
+    await show(skirmishFacingApart());
+
+    await shiftGrab(B, { x: 70, y: -100 }, true);
+    await expect.poll(() => offBy(drawn(B), { x: 50, y: -100 })).toBeLessThanOrEqual(2);
+    await release();
+
+    expect(applied.map(({ type }) => type)).toEqual(["stand.move"]);
+    expect(applied[0]?.type === "stand.move" && applied[0].args.standId).toBe(B);
+    expect(offBy(standAt(B), { x: 50, y: -100 })).toBeLessThanOrEqual(2);
     expect(standAt(A)).toEqual({ x: 0, y: 0 });
   });
 });
