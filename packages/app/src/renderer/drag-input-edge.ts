@@ -21,6 +21,7 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
+import { createLooseDragController, type LooseDragController } from "./loose-drag-controller.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
@@ -92,6 +93,8 @@ type ControllerOptions = Omit<DragInputOptions, "camera"> & {
   picker: Picker;
   /** Whether a selection box is pressed: the cursor stays default meanwhile. */
   boxing: () => boolean;
+  /** Whether loose tokens are dragged: the cursor stays `grabbing` meanwhile. */
+  looseDragging: () => boolean;
 };
 
 type ClickWatcher = {
@@ -252,6 +255,7 @@ function publish({ dragStore, hover, selection }: ControllerOptions, result: Dra
 // req: drag.move, drag.cursor, camera.edge-pan
 function createDragController(options: ControllerOptions): DragController {
   const { canvas, scene, store, selection, invalidate, picker, enabled, boxing, snap } = options;
+  const { looseDragging } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -264,7 +268,7 @@ function createDragController(options: ControllerOptions): DragController {
   // req: measure.exclusive
   // In measure mode the cursor belongs to the measure edge.
   const hover = () => {
-    if (enabled()) {
+    if (enabled() && !looseDragging()) {
       showCursor(canvas, hoverCursor(picker, pointer, boxing()));
     }
   };
@@ -342,6 +346,7 @@ function createDragController(options: ControllerOptions): DragController {
 
 type Gestures = {
   drag: DragController;
+  loose: LooseDragController;
   rotate: RotateController;
   wheel: RotateController;
   box: BoxController;
@@ -351,16 +356,22 @@ type Gestures = {
 };
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
-// req: rotate.drag, wheel.swing, select.box
-/** The gesture a left press starts: a turn, a wheel, a stand drag or a selection box; whether it did. */
+// req: rotate.drag, wheel.swing, select.box, loose.drag
+/**
+ * The gesture a left press starts: a turn, a wheel, a stand drag, a token drag or a selection box;
+ * whether it did.
+ */
 function startGesture(
   gestures: Gestures,
   picker: Picker,
   point: ScreenPoint,
   modifiers: Modifiers,
 ): boolean {
-  const { drag, rotate, wheel, box } = gestures;
+  const { drag, loose, rotate, wheel, box } = gestures;
   if (rotate.press(point) || wheel.press(point) || drag.press(point, modifiers)) {
+    return true;
+  }
+  if (loose.press(point, modifiers.shift)) {
     return true;
   }
   return !overPiece(picker, point) && box.press(point, modifiers);
@@ -390,11 +401,15 @@ function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, ev
   }
 }
 
-// req: drag.move, drag.cancel, rotate.drag, wheel.release, select.box
+// req: drag.move, drag.cancel, rotate.drag, wheel.release, select.box, loose.drag, drag.cursor
 function release(gestures: Gestures) {
   gestures.rotate.release();
   gestures.wheel.release();
   gestures.drag.release();
+  if (gestures.loose.busy()) {
+    gestures.loose.release();
+    gestures.drag.hover();
+  }
   if (gestures.box.active()) {
     gestures.box.release();
     gestures.drag.hover();
@@ -402,8 +417,8 @@ function release(gestures: Gestures) {
 }
 
 // req: drag.cancel, drag.straight, rotate.drag, wheel.swing, wheel.release, select.box
-// req: snap.skip
-function listenToKeys({ drag, rotate, wheel, box }: Gestures): Remove[] {
+// req: snap.skip, loose.drag
+function listenToKeys({ drag, loose, rotate, wheel, box }: Gestures): Remove[] {
   const keys = (event: KeyboardEvent) => {
     rotate.shift(event.shiftKey);
     wheel.shift(event.shiftKey);
@@ -415,6 +430,10 @@ function listenToKeys({ drag, rotate, wheel, box }: Gestures): Remove[] {
         rotate.cancel();
         wheel.cancel();
         drag.cancel();
+        if (loose.busy()) {
+          loose.cancel();
+          drag.hover();
+        }
         if (box.active()) {
           box.cancel();
           drag.hover();
@@ -453,9 +472,9 @@ function listenToAltRelease(canvas: HTMLCanvasElement): Remove[] {
 }
 
 // req: drag.move, drag.cancel, drag.empty-table, camera.orbit, select.click, select.toggle
-// req: select.box, wheel.swing
+// req: select.box, wheel.swing, loose.drag
 function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker): Remove[] {
-  const { drag, rotate, wheel, click, box } = gestures;
+  const { drag, loose, rotate, wheel, click, box } = gestures;
   const move = (point: ScreenPoint | null, event: PointerEvent) => {
     click.move(point);
     box.move(point);
@@ -464,6 +483,7 @@ function listenToDrag(canvas: HTMLCanvasElement, gestures: Gestures, picker: Pic
     } else if (wheel.busy()) {
       wheel.move(point, event.shiftKey);
     } else {
+      loose.move(point);
       drag.move(point, dragKeys(event));
     }
   };
@@ -510,12 +530,18 @@ function listenToHover(
 
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
 // req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
-// req: wheel.swing, wheel.snap, wheel.release, camera.drag-pan
+// req: wheel.swing, wheel.snap, wheel.release, camera.drag-pan, loose.drag
 export function attachDragInput(options: DragInputOptions): DragInputEdge {
-  const { canvas, scene, selection, hover, invalidate, enabled } = options;
+  const { canvas, scene, selection, hover, invalidate, enabled, spaceHeld } = options;
   const picker = createPicker(canvas, options.camera, scene);
   const box = createBoxController({ ...options, picker, element: options.selectionBox });
-  const drag = createDragController({ ...options, picker, boxing: box.active });
+  const loose = createLooseDragController({ ...options, picker });
+  const drag = createDragController({
+    ...options,
+    picker,
+    boxing: box.active,
+    looseDragging: loose.busy,
+  });
   const turning = {
     ...options,
     picker,
@@ -528,7 +554,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       }
     },
   };
-  const dragging = () => drag.busy() || box.busy();
+  const dragging = () => drag.busy() || loose.busy() || box.busy();
   // req: rotate.handle
   // A wheel in progress hides the rotate handle; `wheel` is only read once a frame is drawn.
   const rotate: RotateController = createRotateController({
@@ -544,8 +570,8 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   });
   const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
-  const gestures = { drag, rotate, wheel, box, click, enabled, spaceHeld: options.spaceHeld };
-  const busy = () => drag.busy() || rotate.busy() || wheel.busy() || box.busy();
+  const gestures = { drag, loose, rotate, wheel, box, click, enabled, spaceHeld };
+  const busy = () => dragging() || rotate.busy() || wheel.busy();
   const edgeDrag = createEdgeDragSync(dragging, options.edgeDrag);
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [
@@ -563,6 +589,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   return {
     update: () => {
       drag.frame();
+      loose.frame();
       rotate.frame();
       wheel.frame();
       box.frame();
@@ -579,6 +606,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       edgeDrag.dispose();
       options.dragStore.set(IDLE_DRAG);
       options.dragStore.setWheel(null);
+      options.dragStore.setLoose([]);
       box.dispose();
     },
   };
