@@ -117,8 +117,10 @@ describe("turning with Q and E", () => {
     expect(facing()).toBe(450);
   });
 
-  it("[rotate.keys#several] E with two stands selected applies no command", async () => {
-    await show(tableWith(rectStand(A, 0) as Stand, rectStand(B, -200) as Stand));
+  it("[rotate.keys#several] E with two units facing different ways applies no command", async () => {
+    await show(
+      tableWith(rectStand(A, 0) as Stand, { ...(rectStand(B, -200) as Stand), facing: 900 }),
+    );
     await click(A);
     await click(B, "Shift");
     expect(selectedStands()).toEqual([A, B]);

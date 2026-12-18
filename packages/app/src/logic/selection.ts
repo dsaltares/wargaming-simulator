@@ -2,6 +2,7 @@ import { closeOrderUnitHolding } from "@wargaming/core/model/formation.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
+import { wheelTarget } from "./wheel.ts";
 
 // req: select.click
 /** Selected units or selected stands, never both, in the order they were selected: view state. */
@@ -82,19 +83,29 @@ export function selectedStandIds(selection: Selection, state: GameState): Entity
   );
 }
 
-// req: rotate.handle, rotate.keys
+// req: rotate.handle, rotate.keys, rotate.block-handle, rotate.block-keys
 /** What the rotate handle and Q/E turn. */
 export type TurnTarget =
-  { kind: "unit"; unitId: EntityId } | { kind: "stand"; standId: EntityId } | { kind: "none" };
+  | { kind: "unit"; unitId: EntityId }
+  | { kind: "units"; unitIds: readonly EntityId[] }
+  | { kind: "stand"; standId: EntityId }
+  | { kind: "none" };
 
 export const NO_TURN: TurnTarget = { kind: "none" };
 
-// req: rotate.handle, rotate.keys
-/** Exactly one selected unit, or exactly one selected stand not held in close order; else none. */
+// req: rotate.handle, rotate.keys, rotate.block-handle, rotate.block-keys
+/**
+ * Exactly one selected unit, several selected units facing the same way, or exactly one selected
+ * stand not held in close order; else none.
+ */
 export function turnTarget(selection: Selection, state: GameState): TurnTarget {
   const [id] = selection.ids;
-  if (id === undefined || selection.ids.length !== 1) {
+  if (id === undefined) {
     return NO_TURN;
+  }
+  if (selection.ids.length > 1) {
+    const unitIds = wheelTarget(selection, state);
+    return unitIds.length > 0 ? { kind: "units", unitIds } : NO_TURN;
   }
   if (selection.kind === "units") {
     return state.units.some((unit) => unit.id === id) ? { kind: "unit", unitId: id } : NO_TURN;

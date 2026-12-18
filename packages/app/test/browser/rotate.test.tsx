@@ -190,8 +190,8 @@ describe("the rotate handle", () => {
     expect(handleOffFrom({ x: 55, y: 0 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#hidden] no handle with nothing or two stands selected", async () => {
-    await show(tableWith(rectStand(A, 0), rectStand(B, -200)));
+  it("[rotate.handle#hidden] no handle with nothing selected or two units facing different ways", async () => {
+    await show(tableWith(rectStand(A, 0), { ...rectStand(B, -200), facing: 900 }));
     await frames(2);
     expect(handleShown()).toBe(false);
 

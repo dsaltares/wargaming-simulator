@@ -4,9 +4,16 @@ import { unitCentre, unitStands } from "@wargaming/core/model/formation.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { rotateStand, rotateUnit } from "@wargaming/core/model/placement.ts";
+import {
+  rotateStand,
+  rotateUnit,
+  shorterTurn,
+  turnUnitsAboutCentre,
+} from "@wargaming/core/model/placement.ts";
 import { support } from "@wargaming/core/model/support.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import { add, dot, scale, sub } from "@wargaming/core/model/vector.ts";
+import { wheelFrame, wheelFrameCentre } from "@wargaming/core/model/wheel.ts";
 import type { TurnTarget } from "./selection.ts";
 
 // req: rotate.handle
@@ -31,7 +38,7 @@ export type RotateState =
       target: Turnable;
       /** The target's facing when the turn started. */
       start: number;
-      /** The target's stands as the unit.rotate or stand.rotate command would leave them. */
+      /** The target's stands as its unit.rotate, stand.rotate or units.turn would leave them. */
       stands: Members;
     };
 
@@ -109,13 +116,14 @@ export function reduceRotate(
   }
 }
 
-/** The target's stands, in the game's order: a unit's in `standIds` order. */
+// req: rotate.block-drag
+/** The target's stands: a unit's in `standIds` order, several units' unit by unit; none if one is gone. */
 export function targetStands(game: GameState, target: Turnable): Stand[] {
   if (target.kind === "stand") {
     return game.stands.filter(({ id }) => id === target.standId);
   }
-  const unit = game.units.find(({ id }) => id === target.unitId);
-  return unit === undefined ? [] : unitStands(unit, game.stands);
+  const units = targetUnits(game, target);
+  return units === undefined ? [] : units.flatMap((unit) => unitStands(unit, game.stands));
 }
 
 // req: rotate.drag, terrain-turn.handle
@@ -150,7 +158,7 @@ function moveTurn(
   // The target faces away from the pointer, so the handle behind it stays under the pointer.
   const facing = bearing(event.point, turnCentre(game, state.target, stands), event.shift);
   // The same walk as the command, so the preview is what it will leave.
-  const turned = nonEmpty(turnedStands(game, state.target, facing));
+  const turned = nonEmpty(turnedStands(game, state.target, state.start, facing));
   return turned === undefined ? IDLE_ROTATE : { ...state, stands: turned };
 }
 
@@ -159,14 +167,24 @@ function releaseTurn(state: RotateState): RotateResult {
   if (state.kind === "idle" || state.stands[0].facing === state.start) {
     return { state: IDLE_ROTATE };
   }
-  return { state: IDLE_ROTATE, command: rotateCommand(state.target, state.stands[0].facing) };
+  const command = rotateCommand(state.target, state.start, state.stands[0].facing);
+  return { state: IDLE_ROTATE, command };
 }
 
-// req: rotate.drag, rotate.keys
-export function rotateCommand(target: Turnable, facing: number): Command {
-  return target.kind === "unit"
-    ? { type: "unit.rotate", args: { unitId: target.unitId, facing } }
-    : { type: "stand.rotate", args: { standId: target.standId, facing } };
+// req: rotate.drag, rotate.keys, rotate.block-drag, rotate.block-keys
+/** The command turning the target from facing `from` to `facing`: several units turn the shorter way. */
+export function rotateCommand(target: Turnable, from: number, facing: number): Command {
+  switch (target.kind) {
+    case "unit":
+      return { type: "unit.rotate", args: { unitId: target.unitId, facing } };
+    case "units":
+      return {
+        type: "units.turn",
+        args: { unitIds: [...target.unitIds], turn: shorterTurn(from, facing) },
+      };
+    case "stand":
+      return { type: "stand.rotate", args: { standId: target.standId, facing } };
+  }
 }
 
 // req: rotate.keys
@@ -174,10 +192,30 @@ export function targetFacing(game: GameState, target: Turnable): number | undefi
   return members(game, target)?.[0].facing;
 }
 
-// req: rotate.drag
+// req: rotate.drag, rotate.block-handle
+/** A unit's centre, several units' wheel-frame centre, or a stand's centre, as `stands` lie. */
 function turnCentre(game: GameState, target: Turnable, stands: Members): PlanePoint {
-  const unit = target.kind === "unit" ? findUnit(game, target.unitId) : undefined;
-  return unit === undefined ? stands[0].position : unitCentre(unit, stands);
+  if (target.kind === "stand") {
+    return stands[0].position;
+  }
+  const units = targetUnits(game, target);
+  const [unit] = units ?? [];
+  if (units === undefined || unit === undefined) {
+    return stands[0].position;
+  }
+  return target.kind === "unit"
+    ? unitCentre(unit, stands)
+    : wheelFrameCentre(wheelFrame(units, stands));
+}
+
+/** The target's units, in its order, or undefined when one of them is gone. */
+function targetUnits(
+  game: GameState,
+  target: Exclude<Turnable, { kind: "stand" }>,
+): Unit[] | undefined {
+  const ids = target.kind === "unit" ? [target.unitId] : target.unitIds;
+  const units = ids.map((unitId) => game.units.find(({ id }) => id === unitId));
+  return units.every((unit) => unit !== undefined) ? units : undefined;
 }
 
 function members(game: GameState, target: Turnable): Members | undefined {
@@ -189,22 +227,32 @@ function nonEmpty(stands: readonly Stand[]): Members | undefined {
   return first === undefined ? undefined : [first, ...rest];
 }
 
-function turnedStands(game: GameState, target: Turnable, facing: number): Stand[] {
-  if (target.kind === "unit") {
-    return rotateUnit(game, target.unitId, facing);
+// req: rotate.drag, rotate.block-drag
+function turnedStands(game: GameState, target: Turnable, start: number, facing: number): Stand[] {
+  switch (target.kind) {
+    case "unit":
+      return rotateUnit(game, target.unitId, facing);
+    case "units":
+      return turnUnitsAboutCentre(game, target.unitIds, shorterTurn(start, facing));
+    case "stand":
+      return targetStands(game, target).map((stand) => ({
+        ...stand,
+        facing: rotateStand(game, stand.id, facing),
+      }));
   }
-  return targetStands(game, target).map((stand) => ({
-    ...stand,
-    facing: rotateStand(game, stand.id, facing),
-  }));
 }
 
 function sameTarget(a: Turnable, b: Turnable): boolean {
-  return a.kind === "unit"
-    ? b.kind === "unit" && a.unitId === b.unitId
-    : b.kind === "stand" && a.standId === b.standId;
+  return idsOf(a).join() === idsOf(b).join() && a.kind === b.kind;
 }
 
-function findUnit(game: GameState, unitId: EntityId) {
-  return game.units.find(({ id }) => id === unitId);
+function idsOf(target: Turnable): readonly EntityId[] {
+  switch (target.kind) {
+    case "unit":
+      return [target.unitId];
+    case "units":
+      return target.unitIds;
+    case "stand":
+      return [target.standId];
+  }
 }

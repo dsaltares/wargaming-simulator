@@ -26,10 +26,12 @@ export function keyedFacing(key: TurnKey, from: number): number | null {
   return (from + direction * (key.shift ? FINE_STEP : STEP) + FULL_TURN) % FULL_TURN;
 }
 
-// req: rotate.keys
-/** The `unit.rotate` or `stand.rotate` a Q or E press applies to the turn target, or null. */
+// req: rotate.keys, rotate.block-keys
+/** The `unit.rotate`, `units.turn` or `stand.rotate` a Q or E press applies to the target, or null. */
 export function turnForKey(key: TurnKey, target: TurnTarget, state: GameState): Command | null {
   const from = target.kind === "none" ? undefined : targetFacing(state, target);
   const facing = from === undefined ? null : keyedFacing(key, from);
-  return facing === null || target.kind === "none" ? null : rotateCommand(target, facing);
+  return facing === null || from === undefined || target.kind === "none"
+    ? null
+    : rotateCommand(target, from, facing);
 }

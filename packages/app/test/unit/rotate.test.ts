@@ -37,6 +37,10 @@ const SKIRMISH_ID = "skirmish";
 const RANK_ID = "rank";
 
 const NEW_UNIT: Turnable = { kind: "unit", unitId: NEW_GAME_UNIT_ID };
+const U1 = "U1";
+const U2 = "U2";
+const U3 = "U3";
+const BLOCK: Turnable = { kind: "units", unitIds: [U1, U2] };
 
 function units(...ids: string[]): Selection {
   return { kind: "units", ids };
@@ -57,6 +61,31 @@ function rank(): GameState {
   const unit = unitOf(RANK_ID, [A, B, C], { type: "close-order", files: 3 });
   const members = [standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 25), standAt(C, SQUARE_25, 50)];
   return tableWithUnits({ unit, stands: members });
+}
+
+/** A close-order unit of 3 files of 25 × 25 mm stands `<id>-0` to `<id>-2`, the first at (x, y). */
+function rankOf(id: string, x: number, y: number) {
+  const ids = [0, 1, 2].map((index) => `${id}-${index}`);
+  return {
+    unit: unitOf(id, ids, { type: "close-order", files: 3 }),
+    stands: ids.map((standId, index) => standAt(standId, SQUARE_25, x + index * 25, y)),
+  };
+}
+
+/** The units `U1` and `U2` of `state.wheel-frame#group`. */
+function line(): GameState {
+  return tableWithUnits(rankOf(U1, 0, 0), rankOf(U2, 100, 0));
+}
+
+/** The units `U1` and `U3` of `state.turn-units#column`. */
+function column(): GameState {
+  return tableWithUnits(rankOf(U1, 0, 0), rankOf(U3, 0, -25));
+}
+
+function positions(game: GameState, ...unitIds: string[]): PlanePoint[] {
+  return unitIds.flatMap((id) =>
+    [0, 1, 2].map((index) => standOf(game, `${id}-${index}`).position),
+  );
 }
 
 function target(selection: Selection, game: GameState): Turnable {
@@ -119,8 +148,8 @@ function standOf(game: GameState, id: string): Stand {
 }
 
 describe("turn target", () => {
-  it("[rotate.handle#hidden] none for no selection, or for several units or stands", () => {
-    const game = tableWith(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200));
+  it("[rotate.handle#hidden] none for no selection, units facing different ways, or several stands", () => {
+    const game = tableWith(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200, 0, 900));
 
     expect(turnTarget(units(), game)).toEqual(NO_TURN);
     expect(turnTarget(units(unitId(0), unitId(1)), game)).toEqual(NO_TURN);
@@ -266,5 +295,75 @@ describe("rotate drag", () => {
     expect(commands).toEqual([{ type: "stand.rotate", args: { standId: A, facing: 1800 } }]);
     expect(standOf(after, A).facing).toBe(1800);
     expect(standOf(after, B).facing).toBe(0);
+  });
+});
+
+describe("block turn", () => {
+  it("[rotate.block-handle#line] several units facing the same way turn as one block", () => {
+    const game = line();
+
+    expect(turnTarget(units(U1, U2), game)).toEqual(BLOCK);
+    expect(offFrom(handleAt(game, units(U1, U2)), 75, -27.5)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("[rotate.block-handle#column] sits at (25, -52.5) behind a column of two ranks", () => {
+    expect(offFrom(handleAt(column(), units(U1, U3)), 25, -52.5)).toBeLessThanOrEqual(0.5);
+  });
+
+  it("[rotate.block-drag#quarter] turning to face east applies one units.turn of 900", () => {
+    const game = line();
+    const { state, commands } = run(game, BLOCK, move(-25, 0), RELEASE);
+    const after = applied(game, commands);
+
+    expect(state).toEqual(IDLE_ROTATE);
+    expect(commands).toEqual([{ type: "units.turn", args: { unitIds: [U1, U2], turn: 900 } }]);
+    expect(positions(after, U1, U2)).toEqual([
+      { x: 75, y: 75 },
+      { x: 75, y: 50 },
+      { x: 75, y: 25 },
+      { x: 75, y: -25 },
+      { x: 75, y: -50 },
+      { x: 75, y: -75 },
+    ]);
+    expect(after.stands.map(({ facing }) => facing)).toEqual([900, 900, 900, 900, 900, 900]);
+  });
+
+  it("[rotate.block-drag#quarter] the drawn stands are what the command leaves", () => {
+    const game = line();
+    const { state } = run(game, BLOCK, move(-25, 0));
+    const after = applied(game, run(game, BLOCK, move(-25, 0), RELEASE).commands);
+
+    expect(state.kind === "turning" ? state.stands : []).toEqual(after.stands);
+  });
+
+  it("[rotate.block-drag#quarter] a half turn is clockwise, and no turn applies nothing", () => {
+    const game = line();
+
+    expect(run(game, BLOCK, move(75, 100), RELEASE).commands).toEqual([
+      { type: "units.turn", args: { unitIds: [U1, U2], turn: 1800 } },
+    ]);
+    expect(run(game, BLOCK, move(75, -100), RELEASE).commands).toEqual([]);
+  });
+
+  it("[rotate.block-drag#precision] tenths without Shift, 15° with Shift, and no command", () => {
+    const game = line();
+    const plain = run(game, BLOCK, move(-25, -30));
+    const shifted = run(game, BLOCK, move(-25, -30), move(-25, -30, true));
+
+    expect(
+      plain.state.kind === "turning" && plain.state.stands.map(({ facing }) => facing),
+    ).toEqual([733, 733, 733, 733, 733, 733]);
+    expect(
+      shifted.state.kind === "turning" && shifted.state.stands.map(({ facing }) => facing),
+    ).toEqual([750, 750, 750, 750, 750, 750]);
+    expect(game.stands.every(({ facing }) => facing === 0)).toBe(true);
+    expect([...plain.commands, ...shifted.commands]).toEqual([]);
+  });
+
+  it("[rotate.block-drag#escape] a cancel ends the turn and applies no command", () => {
+    const cancelled = run(line(), BLOCK, move(-25, 0), { type: "cancel" }, RELEASE);
+
+    expect(cancelled.state).toEqual(IDLE_ROTATE);
+    expect(cancelled.commands).toEqual([]);
   });
 });

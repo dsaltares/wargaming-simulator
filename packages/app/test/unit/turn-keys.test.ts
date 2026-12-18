@@ -45,8 +45,8 @@ describe("turnForKey", () => {
     expect(facingAfter("KeyQ", true, 5)).toBe(3595);
   });
 
-  it("[rotate.keys#several] nothing with several or no units or stands selected", () => {
-    const game = gameFacing(["A", 0], ["B", 0]);
+  it("[rotate.keys#several] nothing with units facing different ways, several stands or none", () => {
+    const game = gameFacing(["A", 0], ["B", 900]);
 
     expect(press("KeyE", units(unitId(0), unitId(1)), game)).toBeNull();
     expect(press("KeyE", { kind: "stands", ids: ["A", "B"] }, game)).toBeNull();
@@ -90,5 +90,21 @@ describe("turnForKey", () => {
       type: "stand.rotate",
       args: { standId: "A", facing: 150 },
     });
+  });
+
+  it("[rotate.block-keys#line] E and Shift+Q turn units facing the same way with units.turn", () => {
+    const game = gameFacing(["A", 0], ["B", 0]);
+    const both = units(unitId(0), unitId(1));
+    const unitIds = [unitId(0), unitId(1)];
+    const e = press("KeyE", both, game);
+    const turned = e === null ? undefined : applyCommand(game, e);
+    const afterE = turned?.ok ? turned.state : game;
+    const shiftQ = press("KeyQ", both, afterE, true);
+    const result = shiftQ === null ? undefined : applyCommand(afterE, shiftQ);
+
+    expect(e).toEqual({ type: "units.turn", args: { unitIds, turn: 150 } });
+    expect(afterE.stands.map(({ facing }) => facing)).toEqual([150, 150]);
+    expect(shiftQ).toEqual({ type: "units.turn", args: { unitIds, turn: -10 } });
+    expect(result?.ok && result.state.stands.map(({ facing }) => facing)).toEqual([140, 140]);
   });
 });

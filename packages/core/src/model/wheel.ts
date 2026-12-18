@@ -41,3 +41,13 @@ export function wheelFrame(units: readonly Unit[], stands: readonly Stand[]): Wh
     width: rightmost - left,
   };
 }
+
+// req: state.turn-units
+/** The mean of the frame's four corners, unrounded. */
+export function wheelFrameCentre(frame: WheelFrame): PlanePoint {
+  const { frontLeft, frontRight, rearLeft, rearRight } = frame;
+  return {
+    x: (frontLeft.x + frontRight.x + rearLeft.x + rearRight.x) / 4,
+    y: (frontLeft.y + frontRight.y + rearLeft.y + rearRight.y) / 4,
+  };
+}
