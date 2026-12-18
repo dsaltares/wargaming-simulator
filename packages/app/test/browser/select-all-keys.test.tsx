@@ -11,6 +11,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const WINDOWS = "Windows";
@@ -115,8 +116,7 @@ describe("Ctrl+A in the app", () => {
       alt: false,
     });
 
-    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Edit unit" }));
-    await userEvent.click(page.getByRole("menuitem", { name: "Rename…" }));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
     const name = page.getByRole("dialog", { name: "Rename unit" }).getByLabelText("Name");
     await userEvent.click(name);
     const event = ctrlA(name.element());

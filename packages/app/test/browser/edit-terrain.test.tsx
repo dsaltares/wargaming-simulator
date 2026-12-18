@@ -11,6 +11,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, toolbarItemEnabled } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const HILL = "HiLLAAq8_Pw3rTz-k7Ld5";
@@ -65,6 +66,7 @@ function withPieces(...ids: string[]): GameState {
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
 const dialog = () => page.getByRole("dialog", { name: "Edit terrain" });
+const editTerrainEnabled = () => toolbarItemEnabled(page, "Edit", "Edit terrain");
 const field = (label: string) => dialog().getByLabelText(label);
 const dialogButton = (name: string) => dialog().getByRole("button", { name, exact: true });
 
@@ -91,7 +93,7 @@ describe("the Edit terrain dialog", () => {
   }
 
   async function openEdit() {
-    await userEvent.click(toolbarButton("Edit terrain"));
+    await chooseToolbarItem(page, "Edit", "Edit terrain");
     await expect.element(dialog()).toBeVisible();
   }
 
@@ -131,20 +133,19 @@ describe("the Edit terrain dialog", () => {
     await selectAllInTerrainMode();
 
     expect(bridge().getTerrainSelection()).toEqual([HOUSE]);
-    await expect.element(toolbarButton("Edit terrain")).toBeDisabled();
+    expect(await editTerrainEnabled()).toBe(false);
   });
 
   it("[terrain-edit.dialog] disabled outside terrain mode, with nothing selected and with two pieces selected", async () => {
     await show(withPieces(HILL, RIVER));
-    await expect.element(toolbarButton("Edit terrain")).toBeDisabled();
+    expect(await editTerrainEnabled()).toBe(false);
 
     await selectAllInTerrainMode();
     expect(bridge().getTerrainSelection()).toEqual([HILL, RIVER]);
-    await expect.element(toolbarButton("Edit terrain")).toBeDisabled();
+    expect(await editTerrainEnabled()).toBe(false);
 
-    await userEvent.click(toolbarButton("Select"));
-    await userEvent.click(page.getByRole("menuitem", { name: /^Deselect all/ }));
-    await expect.element(toolbarButton("Edit terrain")).toBeDisabled();
+    await chooseToolbarItem(page, "Edit", "Deselect all");
+    expect(await editTerrainEnabled()).toBe(false);
   });
 
   it("[terrain-edit.dialog] Save with no change, Cancel and Escape apply nothing", async () => {

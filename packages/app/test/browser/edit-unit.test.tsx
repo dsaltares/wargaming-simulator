@@ -17,6 +17,13 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import {
+  chooseToolbarItem,
+  isDisabled,
+  menuItem,
+  openToolbarMenu,
+  toolbarItemEnabled,
+} from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
@@ -36,8 +43,7 @@ function bridge() {
   return found;
 }
 
-const editButton = () => page.getByRole("toolbar").getByRole("button", { name: "Edit unit" });
-const menuItem = (name: string) => page.getByRole("menuitem", { name });
+const editUnitEnabled = () => toolbarItemEnabled(page, "Edit", "Edit unit");
 
 describe("the Edit unit menu", () => {
   let store: AppStore;
@@ -67,26 +73,26 @@ describe("the Edit unit menu", () => {
   it("[unit.edit-menu#disabled] disabled with none, enabled without Ungroup for one, disabled for two", async () => {
     await show(tableWith(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     const [first, second] = store.getState().units.map(({ id }) => id);
-    await expect.element(editButton()).toBeDisabled();
+    expect(await editUnitEnabled()).toBe(false);
 
     selectUnits(first ?? "");
-    await expect.element(editButton()).toBeEnabled();
-    await userEvent.click(editButton());
-    await expect.element(menuItem("Rename…")).toBeEnabled();
-    await expect.element(menuItem("Formation…")).toBeEnabled();
-    await expect.element(menuItem("Ungroup")).toHaveAttribute("aria-disabled", "true");
+    const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
+    expect(
+      ["Rename…", "Formation…", "Ungroup"].map((item) => isDisabled(menuItem(submenu, item))),
+    ).toEqual([false, false, true]);
     await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
 
     selectUnits(first ?? "", second ?? "");
-    await expect.element(editButton()).toBeDisabled();
+    expect(await editUnitEnabled()).toBe(false);
   });
 
   it("is disabled in measure mode", async () => {
     const game = createNewGame();
     await show(game, [game.units[0]?.id ?? ""]);
-    await expect.element(editButton()).toBeEnabled();
+    expect(await editUnitEnabled()).toBe(true);
     await userEvent.click(page.getByRole("button", { name: "Ruler" }));
-    await expect.element(editButton()).toBeDisabled();
+    expect(await editUnitEnabled()).toBe(false);
   });
 
   it("[unit.rename-dialog#rename] renames the unit to the trimmed name", async () => {
@@ -94,8 +100,7 @@ describe("the Edit unit menu", () => {
     const unitId = game.units[0]?.id ?? "";
     await show(game, [unitId]);
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Rename…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
     const dialog = page.getByRole("dialog", { name: "Rename unit" });
     await expect.element(dialog.getByLabelText("Name")).toHaveValue(game.units[0]?.name ?? "");
     await userEvent.fill(dialog.getByLabelText("Name"), "  Skinks ");
@@ -112,16 +117,14 @@ describe("the Edit unit menu", () => {
     await show(game, [game.units[0]?.id ?? ""]);
     const dialog = page.getByRole("dialog", { name: "Rename unit" });
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Rename…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
     await userEvent.fill(dialog.getByLabelText("Name"), "   ");
     await expect.element(dialog.getByText("Enter a name of 1 to 40 characters.")).toBeVisible();
     await expect.element(dialog.getByRole("button", { name: "Rename" })).toBeDisabled();
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await expect.element(dialog).not.toBeInTheDocument();
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Rename…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
     await expect.element(dialog).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect.element(dialog).not.toBeInTheDocument();
@@ -133,8 +136,7 @@ describe("the Edit unit menu", () => {
     await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
     const applied = recordCommands();
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Formation…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
     const dialog = page.getByRole("dialog", { name: "Formation" });
     await expect.element(dialog.getByRole("radio", { name: "Close order" })).toBeChecked();
     await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
@@ -175,8 +177,7 @@ describe("the Edit unit menu", () => {
     await show(game, [SKIRMISHERS]);
     const applied = recordCommands();
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Formation…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
     const dialog = page.getByRole("dialog", { name: "Formation" });
     await expect.element(dialog.getByLabelText("Spread")).toBeVisible();
     await expect.element(dialog.getByLabelText("Files")).not.toBeInTheDocument();
@@ -198,8 +199,7 @@ describe("the Edit unit menu", () => {
   it("Files go from 1 to the unit's stand count", async () => {
     await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Formation…"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
     const dialog = page.getByRole("dialog", { name: "Formation" });
     await userEvent.fill(dialog.getByLabelText("Files"), "8");
     await expect.element(dialog.getByText("Enter a whole number from 1 to 7.")).toBeVisible();
@@ -217,8 +217,7 @@ describe("the Edit unit menu", () => {
       [SPEARMEN],
     );
 
-    await userEvent.click(editButton());
-    await userEvent.click(menuItem("Ungroup"));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Ungroup");
 
     expect(bridge().commandCount()).toBe(1);
     expect(bridge().lastCommandType()).toBe("unit.ungroup");

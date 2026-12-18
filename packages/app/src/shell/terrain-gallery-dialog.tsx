@@ -30,8 +30,8 @@ import type { NewTerrain } from "./add-terrain.ts";
 import { AreaFields, PathFields } from "./terrain-form-fields.tsx";
 
 type TerrainGalleryDialogProps = {
-  /** Turns terrain mode on as the dialog opens. */
-  onOpen: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The units an area's sizes are typed in. */
   units: Units;
   /** Called with the chosen piece once the dialog closes. */
@@ -46,35 +46,28 @@ type GalleryChoice = {
 };
 
 // req: gallery.open
-/** The "Add terrain" toolbar button and its gallery of terrain kinds, one tab per theme. */
-export function TerrainGalleryDialog({ onOpen, units, onAdd, onDraw }: TerrainGalleryDialogProps) {
-  const [open, setOpen] = useState(false);
+/** The "Add terrain" gallery of terrain kinds, one tab per theme. */
+export function TerrainGalleryDialog({
+  open,
+  onOpenChange,
+  units,
+  onAdd,
+  onDraw,
+}: TerrainGalleryDialogProps) {
   const add = (piece: NewTerrain) => {
-    setOpen(false);
+    onOpenChange(false);
     onAdd(piece);
   };
   const draw = (kind: TerrainKind, width: number) => {
-    setOpen(false);
+    onOpenChange(false);
     onDraw(kind, width);
   };
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          onOpen();
-          setOpen(true);
-        }}
-      >
-        Add terrain
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <Gallery units={units} choice={{ onAdd: add, onDraw: draw }} />
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <Gallery units={units} choice={{ onAdd: add, onDraw: draw }} />
+      </DialogContent>
+    </Dialog>
   );
 }
 

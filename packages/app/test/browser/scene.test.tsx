@@ -210,7 +210,7 @@ describe("without WebGL 2", () => {
     expect(htmlIsDark()).toBe(true);
     expect(document.querySelector("canvas")).toBeNull();
     expect(document.querySelector('[role="toolbar"]')).toBeNull();
-    for (const name of ["Add unit", "Delete", "Reset view", "Game"]) {
+    for (const name of ["Add", "Edit", "Reset view", "Game"]) {
       expect(page.getByRole("button", { name }).elements()).toHaveLength(0);
     }
   });

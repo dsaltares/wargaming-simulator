@@ -10,6 +10,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const FANTASY = ["wizard-tower", "standing-stones", "ruined-temple", "mushroom-grove", "crystals"];
@@ -48,9 +49,7 @@ describe("the Add terrain gallery", () => {
   }
 
   async function openGallery() {
-    await userEvent.click(
-      page.getByRole("toolbar").getByRole("button", { name: "Add terrain", exact: true }),
-    );
+    await chooseToolbarItem(page, "Add", "Add terrain");
     await expect.element(dialog()).toBeVisible();
   }
 

@@ -2,7 +2,7 @@ import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { NOTHING_SELECTED, type Selection } from "#/logic/selection.ts";
 import { getScene } from "#/renderer/scene-access.ts";
@@ -10,6 +10,13 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import {
+  chooseToolbarItem,
+  isDisabled,
+  menuItem,
+  menuOutline,
+  openToolbarMenu,
+} from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const WINDOWS = "Windows";
@@ -20,7 +27,6 @@ const C = "stand-C-0000000000000";
 
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
-const menuItem = (name: string) => page.getByRole("menuitem", { name: new RegExp(`^${name}`) });
 
 function rectStand(id: string, x: number): Stand {
   return { id, base: { shape: "rect", width: 25, depth: 25 }, position: { x, y: 0 }, facing: 0 };
@@ -37,19 +43,25 @@ function bridge() {
   return found;
 }
 
-/** Each item's label and its hint, and whether it is disabled. */
-function items() {
-  return page
-    .getByRole("menuitem")
-    .elements()
-    .map((item) => ({
-      label: item.firstChild?.textContent?.trim(),
+/** The "Select" section of the open "Edit" menu: each item's label and hint, and whether it is disabled. */
+function selectSection(menu: Locator) {
+  const outline = menuOutline(menu);
+  const start = outline.findIndex((entry) => "heading" in entry && entry.heading === "Select");
+  const end = outline.findIndex((entry, at) => at > start && "heading" in entry);
+  return outline.slice(start + 1, end).map((entry) => {
+    const label = "item" in entry ? entry.item : "";
+    const item = menuItem(menu, label);
+    return {
+      label,
       hint: item.querySelector("[data-slot=dropdown-menu-shortcut]")?.textContent,
-      disabled: item.getAttribute("aria-disabled") === "true",
-    }));
+      disabled: isDisabled(item),
+    };
+  });
 }
 
-describe("the Select menu", () => {
+const openEditMenu = () => openToolbarMenu(page, "Edit");
+
+describe('the "Select" section of the Edit menu', () => {
   let store: AppStore;
   let selection: SelectionStore;
 
@@ -73,8 +85,7 @@ describe("the Select menu", () => {
   }
 
   async function choose(item: string) {
-    await userEvent.click(toolbarButton("Select"));
-    await userEvent.click(menuItem(item));
+    await chooseToolbarItem(page, "Edit", item);
   }
 
   it("[select.menu#items] Select all selects every unit in game order, Deselect all clears", async () => {
@@ -88,12 +99,12 @@ describe("the Select menu", () => {
     });
     expect(bridge().getSelection()).toEqual({ kind: "stands", ids: [A] });
 
-    await userEvent.click(toolbarButton("Select"));
-    expect(items()).toEqual([
+    const menu = await openEditMenu();
+    expect(selectSection(menu)).toEqual([
       { label: "Select all", hint: "Ctrl+A", disabled: false },
       { label: "Deselect all", hint: "Esc", disabled: false },
     ]);
-    await userEvent.click(menuItem("Select all"));
+    await userEvent.click(menuItem(menu, "Select all"));
     expect(bridge().getSelection()).toEqual(unitsOf(A, B, C));
 
     await choose("Deselect all");
@@ -104,18 +115,18 @@ describe("the Select menu", () => {
   it("[select.menu#disabled] a game with no stands disables both items", async () => {
     await show(tableWith());
 
-    await userEvent.click(toolbarButton("Select"));
+    const menu = await openEditMenu();
 
-    expect(items().map(({ disabled }) => disabled)).toEqual([true, true]);
+    expect(selectSection(menu).map(({ disabled }) => disabled)).toEqual([true, true]);
   });
 
   it("[select.menu#disabled] a new game with nothing selected disables only Deselect all", async () => {
     await show(createNewGame());
 
-    await userEvent.click(toolbarButton("Select"));
+    const menu = await openEditMenu();
 
     expect(bridge().getSelection()).toEqual(NOTHING_SELECTED);
-    expect(items().map(({ disabled }) => disabled)).toEqual([false, true]);
+    expect(selectSection(menu).map(({ disabled }) => disabled)).toEqual([false, true]);
   });
 
   it("[select.menu#measure] Select all works with the Ruler tool on", async () => {
@@ -135,8 +146,8 @@ describe("the Select menu", () => {
   it("[select.menu#mac] Select all reads ⌘A on macOS", async () => {
     await show(createNewGame(), MAC);
 
-    await userEvent.click(toolbarButton("Select"));
+    const menu = await openEditMenu();
 
-    expect(items()[0]).toEqual({ label: "Select all", hint: "⌘A", disabled: false });
+    expect(selectSection(menu)[0]).toEqual({ label: "Select all", hint: "⌘A", disabled: false });
   });
 });

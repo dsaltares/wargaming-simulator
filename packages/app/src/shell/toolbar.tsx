@@ -4,24 +4,23 @@ import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { Button } from "#/components/ui/button.tsx";
 import type { Tool } from "#/logic/measure.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
+import type { Units } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
+import { AddMenu } from "./add-menu.tsx";
 import type { NewTerrain } from "./add-terrain.ts";
-import { AddUnitDialog } from "./add-unit-dialog.tsx";
-import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
-import { EditUnitMenu, type EditUnitMenuProps } from "./edit-unit-menu.tsx";
+import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
+import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
+import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
-import { GroupDialog } from "./group-dialog.tsx";
-import { SelectMenu, type SelectMenuProps } from "./select-menu.tsx";
-import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
 
 type ToolbarProps = {
   /** What the "Game" menu's items do. */
   game: GameMenuActions;
   /** The game whose table the "Game" menu's "Table" submenu sets up. */
   store: GameStore;
-  /** What the "Select" menu's items do, and when they are enabled. */
+  /** What the "Edit" menu's "Select" items do, and when they are enabled. */
   select: SelectMenuProps;
   /** Returns the camera to the initial overview. */
   onResetView: () => void;
@@ -36,7 +35,7 @@ type ToolbarProps = {
   /** Groups the selected stands into the unit the "Group" dialog describes. */
   onGroup: (group: GroupSpec) => void;
   /** The selected unit and what "Edit unit" does with it. */
-  editUnit: Omit<EditUnitMenuProps, "units">;
+  editUnit: EditUnitSubmenuProps;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -45,7 +44,7 @@ type ToolbarProps = {
   tool: Tool | null;
   /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
   onToggleTool: (tool: Tool) => void;
-  /** The "Terrain", "Add terrain" and "Edit terrain" buttons: terrain mode, what adds a piece and what resizes one. */
+  /** The "Terrain" button and the "Add terrain" and "Edit terrain" items: terrain mode, what adds a piece and what resizes one. */
   terrainMode: TerrainControls;
   /** Whether the dice panel is open. */
   diceOpen: boolean;
@@ -84,57 +83,82 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string }[] = [
   { tool: "range", label: "Range" },
 ];
 
-// req: shell.toolbar, camera.reset, unit.add-dialog, unit.group-dialog, delete.selected, measure.mode, measure.units
-// req: unit.edit-menu, history.controls, file.menu, select.menu, dice.panel, mat.menu
-// req: terrain-mode.toggle, gallery.open, terrain-edit.dialog, token.panel
-/** The fixed 48 px bar across the top: the game and select menus, stand, measure, dice and token tools at its left end, app-wide controls at its right. */
+function GroupSeparator() {
+  return <hr aria-orientation="vertical" className="mx-1 h-6 w-px border-0 bg-border" />;
+}
+
+// req: shell.toolbar, shell.toolbar-menus, camera.reset, measure.mode, measure.units
+// req: history.controls, file.menu, dice.panel, mat.menu, terrain-mode.toggle, token.panel
+/**
+ * The fixed 48 px bar across the top, in groups: the Game menu, Undo and Redo, the Add and Edit
+ * menus, the measure and terrain tools, the Dice and Tokens panels, and "Reset view" at its right end.
+ */
 export function Toolbar(props: ToolbarProps) {
-  const {
-    game,
-    store,
-    select,
-    onResetView,
-    defaultUnitName,
-    onAddUnit,
-    canGroup,
-    selectedStands,
-    onGroup,
-    editUnit,
-    canDelete,
-    onDelete,
-    tool,
-    onToggleTool,
-    terrainMode,
-    diceOpen,
-    onToggleDice,
-    tokensOpen,
-    onToggleTokens,
-    units,
-    history,
-    onUndo,
-    onRedo,
-  } = props;
+  const { game, store, onResetView, units, history, onUndo, onRedo } = props;
   const currentUnits = useUnits(units);
   return (
     <div
       role="toolbar"
       aria-label="App toolbar"
-      className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-2"
+      className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
     >
       <GameMenu {...game} store={store} units={units} />
-      <SelectMenu {...select} />
-      <AddUnitDialog defaultName={defaultUnitName} units={currentUnits} onAdd={onAddUnit} />
-      <GroupDialog
-        enabled={canGroup}
-        defaultName={defaultUnitName}
-        selectedStands={selectedStands}
-        units={currentUnits}
-        onGroup={onGroup}
-      />
-      <EditUnitMenu {...editUnit} units={currentUnits} />
-      <Button variant="ghost" size="sm" disabled={!canDelete} onClick={onDelete}>
-        Delete
+      <GroupSeparator />
+      <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
+        Undo
       </Button>
+      <Button variant="ghost" size="sm" disabled={!history.canRedo} onClick={onRedo}>
+        Redo
+      </Button>
+      <GroupSeparator />
+      <ToolbarMenus {...props} currentUnits={currentUnits} />
+      <GroupSeparator />
+      <ToolButtons {...props} />
+      <GroupSeparator />
+      <PanelButtons {...props} />
+      <div className="min-w-0 flex-1" />
+      <Button variant="ghost" size="sm" onClick={onResetView}>
+        Reset view
+      </Button>
+    </div>
+  );
+}
+
+// req: unit.add-dialog, unit.group-dialog, delete.selected, unit.edit-menu, select.menu
+// req: gallery.open, terrain-edit.dialog
+function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
+  const { terrainMode, currentUnits } = props;
+  return (
+    <>
+      <AddMenu
+        defaultUnitName={props.defaultUnitName}
+        onAddUnit={props.onAddUnit}
+        enterTerrainMode={terrainMode.enter}
+        onAddTerrain={terrainMode.onAdd}
+        onDrawTerrain={terrainMode.onDraw}
+        units={currentUnits}
+      />
+      <EditMenu
+        select={props.select}
+        group={{
+          enabled: props.canGroup,
+          defaultName: props.defaultUnitName,
+          selectedStands: props.selectedStands,
+          onGroup: props.onGroup,
+        }}
+        editUnit={props.editUnit}
+        editTerrain={terrainMode.edit}
+        canDelete={props.canDelete}
+        onDelete={props.onDelete}
+        units={currentUnits}
+      />
+    </>
+  );
+}
+
+function ToolButtons({ tool, onToggleTool, terrainMode }: ToolbarProps) {
+  return (
+    <>
       {TOOL_BUTTONS.map((button) => (
         <Button
           key={button.tool}
@@ -154,29 +178,19 @@ export function Toolbar(props: ToolbarProps) {
       >
         Terrain
       </Button>
-      <TerrainGalleryDialog
-        onOpen={terrainMode.enter}
-        units={currentUnits}
-        onAdd={terrainMode.onAdd}
-        onDraw={terrainMode.onDraw}
-      />
-      <EditTerrainDialog {...terrainMode.edit} units={currentUnits} />
+    </>
+  );
+}
+
+function PanelButtons({ diceOpen, onToggleDice, tokensOpen, onToggleTokens }: ToolbarProps) {
+  return (
+    <>
       <Button variant="ghost" size="sm" aria-pressed={diceOpen} onClick={onToggleDice}>
         Dice
       </Button>
       <Button variant="ghost" size="sm" aria-pressed={tokensOpen} onClick={onToggleTokens}>
         Tokens
       </Button>
-      <div className="flex-1" />
-      <Button variant="ghost" size="sm" disabled={!history.canUndo} onClick={onUndo}>
-        Undo
-      </Button>
-      <Button variant="ghost" size="sm" disabled={!history.canRedo} onClick={onRedo}>
-        Redo
-      </Button>
-      <Button variant="ghost" size="sm" onClick={onResetView}>
-        Reset view
-      </Button>
-    </div>
+    </>
   );
 }

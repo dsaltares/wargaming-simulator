@@ -31,7 +31,7 @@ export function isEditable(piece: TerrainPiece | undefined): piece is EditablePi
 }
 
 export type EditTerrainDialogProps = {
-  /** The one selected area or path in terrain mode; the button is disabled while it is null. */
+  /** The one selected area or path in terrain mode; "Edit terrain" is disabled while it is null. */
   piece: EditablePiece | null;
   /** The units the sizes are typed in. */
   units: Units;
@@ -40,32 +40,32 @@ export type EditTerrainDialogProps = {
 };
 
 // req: terrain-edit.dialog
-/** The "Edit terrain" toolbar button and its dialog of the selected area's or path's size. */
-export function EditTerrainDialog({ piece, units, onResize }: EditTerrainDialogProps) {
-  const [open, setOpen] = useState(false);
+/** The "Edit terrain" dialog of the selected area's or path's size. */
+export function EditTerrainDialog({
+  open,
+  onOpenChange,
+  piece,
+  units,
+  onResize,
+}: EditTerrainDialogProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <>
-      <Button variant="ghost" size="sm" disabled={piece === null} onClick={() => setOpen(true)}>
-        Edit terrain
-      </Button>
-      <Dialog open={open && piece !== null} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-sm">
-          {piece === null ? null : (
-            <EditForm
-              key={piece.id}
-              piece={piece}
-              units={units}
-              onSave={(size) => {
-                setOpen(false);
-                if (size !== null) {
-                  onResize(piece, size);
-                }
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={open && piece !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        {piece === null ? null : (
+          <EditForm
+            key={piece.id}
+            piece={piece}
+            units={units}
+            onSave={(size) => {
+              onOpenChange(false);
+              if (size !== null) {
+                onResize(piece, size);
+              }
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1,0 +1,76 @@
+import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
+import { useState } from "react";
+import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import type { UnitSpec } from "#/logic/unit-form.ts";
+import type { Units } from "#/logic/units.ts";
+import type { NewTerrain } from "./add-terrain.ts";
+import { AddUnitDialog } from "./add-unit-dialog.tsx";
+import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
+
+export type AddMenuProps = {
+  /** The name the "Add unit" dialog offers when it opens. */
+  defaultUnitName: () => string;
+  /** Adds the unit the "Add unit" dialog describes. */
+  onAddUnit: (unit: UnitSpec) => void;
+  /** Turns terrain mode on; "Add terrain" calls it as the gallery opens. */
+  enterTerrainMode: () => void;
+  /** Adds the piece the "Add terrain" gallery describes. */
+  onAddTerrain: (piece: NewTerrain) => void;
+  /** Starts drawing a path of the kind and width, in mm, the gallery describes. */
+  onDrawTerrain: (kind: TerrainKind, width: number) => void;
+  /** The units sizes are typed in. */
+  units: Units;
+};
+
+type OpenDialog = "unit" | "terrain";
+
+// req: shell.toolbar-menus, shell.toolbar-names, unit.add-dialog, gallery.open
+/** The "Add" toolbar menu: "Add unit" and "Add terrain"; it owns the dialogs they open. */
+export function AddMenu(props: AddMenuProps) {
+  const { defaultUnitName, onAddUnit, enterTerrainMode, onAddTerrain, onDrawTerrain, units } =
+    props;
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const onOpenChange = (open: boolean) => open || setDialog(null);
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm">
+            Add
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => setDialog("unit")}>Add unit</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              enterTerrainMode();
+              setDialog("terrain");
+            }}
+          >
+            Add terrain
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AddUnitDialog
+        open={dialog === "unit"}
+        onOpenChange={onOpenChange}
+        defaultName={defaultUnitName}
+        units={units}
+        onAdd={onAddUnit}
+      />
+      <TerrainGalleryDialog
+        open={dialog === "terrain"}
+        onOpenChange={onOpenChange}
+        units={units}
+        onAdd={onAddTerrain}
+        onDraw={onDrawTerrain}
+      />
+    </>
+  );
+}

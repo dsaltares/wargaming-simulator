@@ -25,7 +25,8 @@ async function focusOn(page: Page, focus: Point): Promise<void> {
 }
 
 async function chooseTile(page: Page, kind: string): Promise<void> {
-  await toolbarButton(page, "Add terrain").click();
+  await toolbarButton(page, "Add").click();
+  await page.getByRole("menuitem", { name: "Add terrain", exact: true }).click();
   await gallery(page).getByTestId(`terrain-tile:${kind}`).click();
 }
 

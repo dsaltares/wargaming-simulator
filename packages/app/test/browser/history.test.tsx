@@ -9,6 +9,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const WINDOWS = "Windows";
@@ -164,8 +165,7 @@ describe("undo and redo in the app", () => {
       shift: false,
       alt: false,
     });
-    await userEvent.click(toolbarButton("Edit unit"));
-    await userEvent.click(page.getByRole("menuitem", { name: "Rename…" }));
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
     const name = page.getByRole("dialog", { name: "Rename unit" }).getByLabelText("Name");
     await userEvent.click(name);
     await userEvent.keyboard("{Control>}z{/Control}");
@@ -184,7 +184,7 @@ describe("undo and redo in the app", () => {
 
   it("[history.view#selection] undoing Add unit drops U2 from the selection and keeps the camera", async () => {
     await show();
-    await userEvent.click(toolbarButton("Add unit"));
+    await chooseToolbarItem(page, "Add", "Add unit");
     const dialog = page.getByRole("dialog", { name: "Add unit" });
     await userEvent.click(dialog.getByRole("button", { name: "Add", exact: true }));
     await expect.element(dialog).not.toBeInTheDocument();

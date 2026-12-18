@@ -1,6 +1,40 @@
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { App } from "#/shell/app.tsx";
+import { createAppStore } from "#/shell/app-store.ts";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
+import {
+  chooseToolbarItem,
+  isDisabled,
+  menuItem,
+  menuLabels,
+  menuOutline,
+  openToolbarMenu,
+} from "./toolbar.ts";
+
+const EDIT_ITEMS = [
+  "Select all",
+  "Deselect all",
+  "Group",
+  "Edit unit",
+  "Edit terrain",
+  "Delete",
+] as const;
+
+/** A new game; `selectTheUnit` selects its one unit. */
+async function show() {
+  await resetTheme();
+  const store = createAppStore(createNewGame());
+  const selection = createSelectionStore();
+  await render(<App store={store} selection={selection} />);
+  return {
+    selectTheUnit: () =>
+      selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
+  };
+}
 
 describe("app shell", () => {
   it("[shell.toolbar#layout] the toolbar spans the top and the 3D view fills the rest", async () => {
@@ -31,7 +65,7 @@ describe("app shell", () => {
     });
   });
 
-  it("[shell.toolbar#stand-controls] Add unit, Group, Edit unit and Delete sit left of Reset view", async () => {
+  it("[shell.toolbar#stand-controls] Add and Edit sit left of Reset view and hold the stand controls", async () => {
     await resetTheme();
     await renderApp();
 
@@ -42,14 +76,17 @@ describe("app shell", () => {
       .getByRole("button", { name: "Reset view" })
       .element()
       .getBoundingClientRect().left;
+    expect(right("Add")).toBeLessThan(resetLeft);
+    expect(right("Edit")).toBeLessThan(resetLeft);
 
-    expect(right("Add unit")).toBeLessThan(resetLeft);
-    expect(right("Group")).toBeLessThan(resetLeft);
-    expect(right("Edit unit")).toBeLessThan(resetLeft);
-    expect(right("Delete")).toBeLessThan(resetLeft);
+    expect(menuLabels(await openToolbarMenu(page, "Add"))).toContain("Add unit");
+    await userEvent.keyboard("{Escape}");
+    expect(menuLabels(await openToolbarMenu(page, "Edit"))).toEqual(
+      expect.arrayContaining(["Group", "Edit unit", "Delete"]),
+    );
   });
 
-  it("[shell.toolbar#measure-controls] the toolbar's buttons read left to right", async () => {
+  it("[shell.toolbar#measure-controls] the toolbar's buttons read left to right, Reset view at the right edge", async () => {
     await resetTheme();
     await renderApp();
 
@@ -64,21 +101,106 @@ describe("app shell", () => {
 
     expect(names).toEqual([
       "Game",
-      "Select",
-      "Add unit",
-      "Group",
-      "Edit unit",
-      "Delete",
+      "Undo",
+      "Redo",
+      "Add",
+      "Edit",
       "Ruler",
       "Range",
       "Terrain",
-      "Add terrain",
-      "Edit terrain",
       "Dice",
       "Tokens",
-      "Undo",
-      "Redo",
       "Reset view",
     ]);
+    const reset = page
+      .getByRole("toolbar")
+      .getByRole("button", { name: "Reset view" })
+      .element()
+      .getBoundingClientRect();
+    expect(window.innerWidth - reset.right).toBeLessThanOrEqual(8);
+  });
+});
+
+describe("the toolbar menus", () => {
+  it("[shell.toolbar-menus#game] Game holds New game, Save game, Load game…, then the Table, Units and Theme submenus", async () => {
+    await resetTheme();
+    await renderApp();
+
+    const menu = await openToolbarMenu(page, "Game");
+
+    expect(menuLabels(menu)).toEqual([
+      "New game",
+      "Save game",
+      "Load game…",
+      "Table",
+      "Units",
+      "Theme",
+    ]);
+    for (const submenu of ["Table", "Units", "Theme"]) {
+      expect(menuItem(menu, submenu).getAttribute("aria-haspopup")).toBe("menu");
+    }
+  });
+
+  it("[shell.toolbar-menus#add] Add holds Add unit, then Add terrain, in measure mode too", async () => {
+    await resetTheme();
+    await renderApp();
+    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
+
+    const menu = await openToolbarMenu(page, "Add");
+
+    expect(menuLabels(menu)).toEqual(["Add unit", "Add terrain"]);
+  });
+
+  it("[shell.toolbar-menus#edit] Edit reads the Select, Unit and Terrain sections, then Delete; Edit unit opens its submenu", async () => {
+    const { selectTheUnit } = await show();
+    const menu = await openToolbarMenu(page, "Edit");
+
+    expect(menuOutline(menu)).toEqual([
+      { heading: "Select" },
+      { item: "Select all" },
+      { item: "Deselect all" },
+      { heading: "Unit" },
+      { item: "Group" },
+      { item: "Edit unit" },
+      { heading: "Terrain" },
+      { item: "Edit terrain" },
+      { item: "Delete" },
+    ]);
+
+    await userEvent.keyboard("{Escape}");
+    selectTheUnit();
+    const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
+    expect(menuLabels(submenu)).toEqual(["Rename…", "Formation…", "Ungroup"]);
+  });
+});
+
+describe("toolbar names and rules", () => {
+  it("[shell.toolbar-names#disabled] with nothing selected only Select all is enabled; with the unit, Edit unit and Delete too", async () => {
+    const { selectTheUnit } = await show();
+    const enabled = (menu: Awaited<ReturnType<typeof openToolbarMenu>>) =>
+      EDIT_ITEMS.filter((item) => !isDisabled(menuItem(menu, item)));
+
+    expect(enabled(await openToolbarMenu(page, "Edit"))).toEqual(["Select all"]);
+    await userEvent.keyboard("{Escape}");
+
+    selectTheUnit();
+    expect(enabled(await openToolbarMenu(page, "Edit"))).toEqual([
+      "Select all",
+      "Deselect all",
+      "Edit unit",
+      "Delete",
+    ]);
+  });
+
+  it("[shell.toolbar-names#dialog] choosing Add unit closes the menu and opens its dialog reading Unit 2", async () => {
+    await resetTheme();
+    await renderApp();
+
+    await chooseToolbarItem(page, "Add", "Add unit");
+
+    const dialog = page.getByRole("dialog", { name: "Add unit" });
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog.getByLabelText("Name")).toHaveValue("Unit 2");
+    expect(page.getByRole("menu").elements()).toEqual([]);
   });
 });

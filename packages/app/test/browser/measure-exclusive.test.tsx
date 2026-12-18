@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import type { CameraParams } from "#/logic/camera.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { renderApp, resetTheme } from "./theme-helpers.tsx";
+import { toolbarItemEnabled } from "./toolbar.ts";
 import {
   canvasElement,
   drag,
@@ -35,8 +36,8 @@ function handleShown(): boolean {
   return getScene()?.getObjectByName("rotate-handle")?.visible === true;
 }
 
-function deleteButton() {
-  return page.getByRole("button", { name: "Delete", exact: true });
+function deleteEnabled(): Promise<boolean> {
+  return toolbarItemEnabled(page, "Edit", "Delete");
 }
 
 function cursor(): string {
@@ -73,7 +74,7 @@ describe("measure mode pauses the stand tools", () => {
   it("[measure.exclusive#paused] with the Ruler on, no handle, Delete disabled, E/Delete/Backspace apply nothing", async () => {
     await clickStand();
     await expect.poll(handleShown).toBe(true);
-    await expect.element(deleteButton()).toBeEnabled();
+    expect(await deleteEnabled()).toBe(true);
 
     await userEvent.keyboard("{KeyM}");
     await userEvent.keyboard("{KeyE}");
@@ -81,7 +82,7 @@ describe("measure mode pauses the stand tools", () => {
     await userEvent.keyboard("{Backspace}");
 
     await expect.poll(handleShown).toBe(false);
-    await expect.element(deleteButton()).toBeDisabled();
+    expect(await deleteEnabled()).toBe(false);
     expect(bridge().commandCount()).toBe(0);
     expect(bridge().getState().stands).toHaveLength(1);
     expect(bridge().getState().stands[0]?.facing).toBe(0);
@@ -90,7 +91,7 @@ describe("measure mode pauses the stand tools", () => {
     await userEvent.keyboard("{KeyM}");
 
     await expect.poll(handleShown).toBe(true);
-    await expect.element(deleteButton()).toBeEnabled();
+    expect(await deleteEnabled()).toBe(true);
   });
 
   it("[measure.exclusive] with the Ruler on, clicking and left-dragging the stand select and move nothing", async () => {

@@ -10,7 +10,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem, openToolbarMenu } from "./toolbar.ts";
+import { chooseToolbarItem, openToolbarMenu, toolbarItemEnabled } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
@@ -136,7 +136,7 @@ describe("terrain mode", () => {
     await expect.poll(() => bridge().getTerrainMode()).toBe(false);
 
     await turnOn();
-    await userEvent.click(toolbarButton("Add unit"));
+    await chooseToolbarItem(page, "Add", "Add unit");
     const dialog = page.getByRole("dialog", { name: "Add unit" });
     await userEvent.click(dialog.getByLabelText("Base"));
     await userEvent.click(page.getByRole("menuitem", { name: "Round 25 mm", exact: true }));
@@ -185,11 +185,7 @@ describe("terrain mode", () => {
     await turnOn();
 
     await userEvent.keyboard("{Control>}a{/Control}");
-    await userEvent.click(toolbarButton("Select"));
-    await expect
-      .element(page.getByRole("menuitem", { name: /^Select all/ }))
-      .toHaveAttribute("data-disabled");
-    await userEvent.keyboard("{Escape}");
+    expect(await toolbarItemEnabled(page, "Edit", "Select all")).toBe(false);
     await userEvent.keyboard("{KeyE}");
     await frames(2);
 

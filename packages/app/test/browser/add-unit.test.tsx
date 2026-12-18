@@ -10,6 +10,7 @@ import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
@@ -62,7 +63,7 @@ const addButton = () => dialog().getByRole("button", { name: "Add", exact: true 
 const field = (label: string) => dialog().getByLabelText(label);
 
 async function openDialog() {
-  await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Add unit" }));
+  await chooseToolbarItem(page, "Add", "Add unit");
   await expect.element(dialog()).toBeVisible();
 }
 

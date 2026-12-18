@@ -1,0 +1,149 @@
+import type { Stand } from "@wargaming/core/model/game-state.ts";
+import { useState } from "react";
+import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import type { GroupSpec } from "#/logic/unit-form.ts";
+import type { Units } from "#/logic/units.ts";
+import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
+import {
+  EditUnitDialogs,
+  EditUnitSubmenu,
+  type EditUnitSubmenuProps,
+  type UnitDialog,
+} from "./edit-unit-submenu.tsx";
+import { GroupDialog } from "./group-dialog.tsx";
+
+export type SelectMenuProps = {
+  /** Whether there is something to select: a unit, or a piece in terrain mode. */
+  canSelectAll: boolean;
+  /** Whether anything is selected: "Deselect all" is disabled otherwise. */
+  hasSelection: boolean;
+  /** Whether the platform is macOS, which reads Cmd for Ctrl. */
+  mac: boolean;
+  onSelectAll: () => void;
+  onDeselectAll: () => void;
+};
+
+export type GroupControls = {
+  /** Whether the selection covers at least two stands outside measure mode. */
+  enabled: boolean;
+  /** The name the "Group" dialog offers when it opens. */
+  defaultName: () => string;
+  /** The stands the selection covers, in selection order. */
+  selectedStands: () => readonly Stand[];
+  /** Groups the selected stands into the unit the "Group" dialog describes. */
+  onGroup: (group: GroupSpec) => void;
+};
+
+export type EditMenuProps = {
+  /** What the "Select" section's items do, and when they are enabled. */
+  select: SelectMenuProps;
+  group: GroupControls;
+  /** The selected unit and what "Edit unit" does with it. */
+  editUnit: EditUnitSubmenuProps;
+  /** The one selected area or path, and what resizes it. */
+  editTerrain: Omit<EditTerrainDialogProps, "units">;
+  /** Whether "Delete" is enabled. */
+  canDelete: boolean;
+  onDelete: () => void;
+  /** The units distances are typed in. */
+  units: Units;
+};
+
+type OpenDialog = { kind: "group" } | { kind: "edit-terrain" } | UnitDialog;
+
+// req: shell.toolbar-menus, shell.toolbar-names
+/** The "Edit" toolbar menu: the "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
+export function EditMenu(props: EditMenuProps) {
+  const { group, editUnit, editTerrain, units } = props;
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const close = () => setDialog(null);
+  const onOpenChange = (open: boolean) => open || close();
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm">
+            Edit
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <EditMenuItems {...props} onOpenDialog={setDialog} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <GroupDialog
+        open={dialog?.kind === "group"}
+        onOpenChange={onOpenChange}
+        defaultName={group.defaultName}
+        selectedStands={group.selectedStands}
+        units={units}
+        onGroup={group.onGroup}
+      />
+      <EditTerrainDialog
+        open={dialog?.kind === "edit-terrain"}
+        onOpenChange={onOpenChange}
+        {...editTerrain}
+        units={units}
+      />
+      <EditUnitDialogs
+        dialog={dialog?.kind === "rename" || dialog?.kind === "formation" ? dialog : null}
+        units={units}
+        onClose={close}
+        onRename={editUnit.onRename}
+        onFormation={editUnit.onFormation}
+      />
+    </>
+  );
+}
+
+// req: select.menu, terrain-select.all, unit.group-dialog, unit.edit-menu, terrain-edit.dialog
+// req: delete.selected
+function EditMenuItems({
+  select,
+  group,
+  editUnit,
+  editTerrain,
+  canDelete,
+  onDelete,
+  onOpenDialog,
+}: EditMenuProps & { onOpenDialog: (dialog: OpenDialog) => void }) {
+  return (
+    <>
+      <DropdownMenuLabel>Select</DropdownMenuLabel>
+      <DropdownMenuItem disabled={!select.canSelectAll} onSelect={select.onSelectAll}>
+        Select all
+        <DropdownMenuShortcut>{select.mac ? "⌘A" : "Ctrl+A"}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!select.hasSelection} onSelect={select.onDeselectAll}>
+        Deselect all
+        <DropdownMenuShortcut>Esc</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Unit</DropdownMenuLabel>
+      <DropdownMenuItem disabled={!group.enabled} onSelect={() => onOpenDialog({ kind: "group" })}>
+        Group
+      </DropdownMenuItem>
+      <EditUnitSubmenu {...editUnit} onOpenDialog={onOpenDialog} />
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>Terrain</DropdownMenuLabel>
+      <DropdownMenuItem
+        disabled={editTerrain.piece === null}
+        onSelect={() => onOpenDialog({ kind: "edit-terrain" })}
+      >
+        Edit terrain
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={!canDelete} onSelect={onDelete}>
+        Delete
+      </DropdownMenuItem>
+    </>
+  );
+}
