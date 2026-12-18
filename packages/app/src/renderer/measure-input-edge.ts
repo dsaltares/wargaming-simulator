@@ -4,6 +4,7 @@ import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
 import { type Anchor, clampToTable } from "#/logic/measure.ts";
 import { showCursor } from "./canvas-cursor.ts";
+import { createEdgeDragSync } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, type Remove } from "./listen.ts";
 import type { MeasureStore } from "./measure-store.ts";
@@ -21,6 +22,8 @@ export type MeasureInputOptions = {
   invalidate: () => void;
   /** Whether Space is held: a left press then pans the view, so it measures nothing. */
   spaceHeld: () => boolean;
+  /** Tells the camera a drag that edge pans started (`active`) or ended. */
+  edgeDrag: (active: boolean) => void;
 };
 
 type Pointing = { point: PlanePoint; hoveredStand: EntityId | null };
@@ -127,6 +130,8 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
   const { canvas, camera, scene, measure, invalidate } = options;
   const drag = createMeasureDrag(options, createPicker(canvas, camera, scene));
   showCrosshair(canvas, measure);
+  // req: camera.edge-pan
+  const edgeDrag = createEdgeDragSync(() => measure.getMeasure().drag !== null, options.edgeDrag);
   const removers: Remove[] = [
     listen(canvas, "pointerdown", (event) => {
       if (isLeftPress(event, options.spaceHeld) && measure.getMeasure().tool !== null) {
@@ -143,6 +148,7 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
     listen(canvas, "lostpointercapture", drag.release),
     listen(canvas, "pointerleave", () => drag.move(null)),
     measure.subscribe(() => showCrosshair(canvas, measure)),
+    measure.subscribe(edgeDrag.sync),
   ];
   return {
     update: drag.follow,
@@ -150,6 +156,7 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
       for (const remove of removers) {
         remove();
       }
+      edgeDrag.dispose();
     },
   };
 }

@@ -16,6 +16,7 @@ import { type StandHit, unitHolding } from "#/logic/selection.ts";
 import { type BoxController, createBoxController } from "./box-controller.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import type { DragStore } from "./drag-store.ts";
+import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
@@ -56,6 +57,8 @@ export type DragInputOptions = {
   selectionBox: () => HTMLElement | null;
   /** Whether Space is held: a left press then pans the view, so it picks nothing. */
   spaceHeld: () => boolean;
+  /** Tells the camera a drag that edge pans started (`active`) or ended. */
+  edgeDrag: (active: boolean) => void;
 };
 
 // req: drag.cursor
@@ -501,6 +504,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   drag.hover();
   const gestures = { drag, rotate, wheel, box, click, enabled, spaceHeld: options.spaceHeld };
   const busy = () => drag.busy() || rotate.busy() || wheel.busy() || box.busy();
+  const edgeDrag = createEdgeDragSync(dragging, options.edgeDrag);
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.
   const removers = [
     ...listenToDrag(canvas, gestures, picker),
@@ -511,6 +515,8 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     listen(canvas, "pointerdown", invalidate),
     listen(canvas, "pointerup", invalidate),
     selection.subscribe(invalidate),
+    // Registered after the gestures, so it sees the drag a press started or Escape cancelled.
+    ...listenToEdgeDrag(canvas, edgeDrag),
   ];
   return {
     update: () => {
@@ -528,6 +534,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
       for (const remove of removers) {
         remove();
       }
+      edgeDrag.dispose();
       options.dragStore.set(IDLE_DRAG);
       options.dragStore.setWheel(null);
       box.dispose();

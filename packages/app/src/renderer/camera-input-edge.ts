@@ -20,7 +20,11 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 import { applyPose } from "./three-mapping.ts";
 
-export type CameraInputEdge = FrameEdge & { dispose(): void };
+export type CameraInputEdge = FrameEdge & {
+  /** A drag that edge pans started (`active`) or ended: only then the edges pan. */
+  edgeDrag(active: boolean): void;
+  dispose(): void;
+};
 
 export type CameraInputOptions = {
   /** The 3D view's canvas: pointer, wheel and context-menu events are read here. */
@@ -246,6 +250,8 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
       store.setParams(next);
       applyPose(camera, poseFromParams(next));
     },
+    // req: camera.edge-pan
+    edgeDrag: (active) => dispatch({ type: "edge-drag", active }),
     dispose() {
       for (const remove of removers) {
         remove();

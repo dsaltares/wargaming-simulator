@@ -10,6 +10,7 @@ import {
   type TerrainDragState,
 } from "#/logic/terrain-drag.ts";
 import { showCursor } from "./canvas-cursor.ts";
+import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
@@ -34,6 +35,8 @@ export type TerrainInputOptions = {
   invalidate: () => void;
   /** Whether Space is held: a left press then pans the view, so it picks nothing. */
   spaceHeld: () => boolean;
+  /** Tells the camera a drag that edge pans started (`active`) or ended. */
+  edgeDrag: (active: boolean) => void;
 };
 
 export type TerrainInputEdge = FrameEdge & {
@@ -451,6 +454,7 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
   const drag = createDragController(options, picker, rotate.busy);
   const drawing = listenToDrawing(options, picker);
   const busy = () => drag.busy() || rotate.busy() || options.terrain.getTerrain().drawing !== null;
+  const edgeDrag = createEdgeDragSync(drag.busy, options.edgeDrag);
   const removers = [
     ...drawing.removers,
     // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
@@ -459,6 +463,9 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
     // Registered after the drag and turn start, so a press that starts one hides the label.
     ...listenToDrag(options, drag, rotate.busy),
     ...listenToHover(options, picker, busy),
+    // Registered after the drag, so it sees the drag a press started or Escape cancelled.
+    ...listenToEdgeDrag(options.canvas, edgeDrag),
+    options.terrain.subscribe(edgeDrag.sync),
   ];
   return {
     update() {
@@ -471,6 +478,7 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
       for (const remove of removers) {
         remove();
       }
+      edgeDrag.dispose();
     },
   };
 }

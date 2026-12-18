@@ -134,23 +134,40 @@ describe("key panning", () => {
 
 describe("edge panning", () => {
   const midHeight = VIEW.height / 2;
+  const dragging: CameraEvent = { type: "edge-drag", active: true };
 
-  it("[camera.edge-pan#right] pointer in the right edge zone pans right", () => {
+  it("[camera.edge-pan#right] a pointer resting in the right edge zone, no drag on, does not pan", () => {
+    const start = camera({ x: 0, y: 0 }, 1000);
     const input = inputAfter({ type: "pointermove", x: 1270, y: midHeight, hit: null });
+
+    expect(hold(start, input, 0.5).focus).toEqual({ x: 0, y: 0 });
+  });
+
+  it("[camera.edge-pan#while-dragging] during a drag the right edge zone pans right", () => {
+    const input = inputAfter(dragging, { type: "pointermove", x: 1270, y: midHeight, hit: null });
     const params = hold(camera({ x: 0, y: 0 }, 1000), input, 0.5);
 
     expect(focusError(params, 500, 0)).toBeLessThanOrEqual(25);
   });
 
+  it("[camera.edge-pan#while-dragging] the focus stops once the drag ends", () => {
+    const moving = inputAfter(dragging, { type: "pointermove", x: 1270, y: midHeight, hit: null });
+    const panned = hold(camera({ x: 0, y: 0 }, 1000), moving, 0.25);
+    expect(panned.focus.x).toBeGreaterThan(0);
+
+    const ended = reduceCameraInput(moving, { type: "edge-drag", active: false });
+    expect(hold(panned, ended, 0.25).focus).toEqual(panned.focus);
+  });
+
   it("[camera.edge-pan#outside-zone] pointer just outside the zone does not pan", () => {
     const start = camera({ x: 0, y: 0 }, 1000);
-    const input = inputAfter({ type: "pointermove", x: 1260, y: midHeight, hit: null });
+    const input = inputAfter(dragging, { type: "pointermove", x: 1260, y: midHeight, hit: null });
 
     expect(hold(start, input, 0.5).focus).toEqual({ x: 0, y: 0 });
   });
 
   it("[camera.edge-pan#left-view] focus stops when the pointer leaves the view", () => {
-    const moving = inputAfter({ type: "pointermove", x: 1270, y: midHeight, hit: null });
+    const moving = inputAfter(dragging, { type: "pointermove", x: 1270, y: midHeight, hit: null });
     const panned = hold(camera({ x: 0, y: 0 }, 1000), moving, 0.25);
     expect(panned.focus.x).toBeGreaterThan(0);
 
@@ -161,6 +178,7 @@ describe("edge panning", () => {
   it("[camera.edge-pan#left-view] a captured pointer outside the view does not pan", () => {
     const start = camera({ x: 0, y: 0 }, 1000);
     const outside = inputAfter(
+      dragging,
       { type: "pointermove", x: 1270, y: midHeight, hit: null },
       { type: "pointermove", x: 1300, y: midHeight, hit: null },
     );
@@ -180,7 +198,7 @@ describe("edge panning", () => {
   });
 
   it("top-left corner pans forward and left at the key-pan speed", () => {
-    const input = inputAfter({ type: "pointermove", x: 5, y: 5, hit: null });
+    const input = inputAfter(dragging, { type: "pointermove", x: 5, y: 5, hit: null });
 
     expect(panDirection(input).right).toBeCloseTo(-Math.SQRT1_2);
     expect(panDirection(input).forward).toBeCloseTo(Math.SQRT1_2);
@@ -188,6 +206,7 @@ describe("edge panning", () => {
 
   it("bottom edge pans back, measured against the resized view", () => {
     const input = inputAfter(
+      dragging,
       { type: "resize", width: 800, height: 600 },
       { type: "pointermove", x: 400, y: 590, hit: null },
     );
