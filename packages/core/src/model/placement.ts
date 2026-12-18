@@ -12,7 +12,7 @@ import type { EntityId } from "./ids.ts";
 import { overlapsAnother } from "./overlap.ts";
 import { cosF, sinF } from "./trig.ts";
 import type { Unit } from "./unit.ts";
-import { type WheelPivot, wheelFrame } from "./wheel.ts";
+import { type WheelPivot, wheelFrame, wheelFrameCentre } from "./wheel.ts";
 
 type Range = { min: number; max: number };
 
@@ -172,7 +172,7 @@ function isFreeFacing(state: GameState, stand: Stand, facing: number): boolean {
 }
 
 /** The turn Δ from `from` to `to` the shorter way, from -1799 to 1800. */
-function shorterTurn(from: number, to: number): number {
+export function shorterTurn(from: number, to: number): number {
   const diff = (to - from + 3600) % 3600;
   return diff <= 1800 ? diff : diff - 3600;
 }
@@ -252,12 +252,7 @@ export function turnUnitsAboutCentre(
   turn: number,
 ): Stand[] {
   const units = unitsOf(state, unitIds);
-  const { frontLeft, frontRight, rearLeft, rearRight } = wheelFrame(units, state.stands);
-  const centre = {
-    x: (frontLeft.x + frontRight.x + rearLeft.x + rearRight.x) / 4,
-    y: (frontLeft.y + frontRight.y + rearLeft.y + rearRight.y) / 4,
-  };
-  return turnUnits(state, units, centre, turn);
+  return turnUnits(state, units, wheelFrameCentre(wheelFrame(units, state.stands)), turn);
 }
 
 function unitsOf(state: GameState, unitIds: readonly EntityId[]): Unit[] {

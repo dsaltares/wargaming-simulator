@@ -135,7 +135,7 @@ describe("the wheel handles", () => {
     expectHandlesAt({ x: -23.1, y: -73.1 }, { x: 73.1, y: -73.1 });
   });
 
-  it("[wheel.handles#group] a line of two units has two wheel handles and no rotate handle", async () => {
+  it("[wheel.handles#group] a line of two units has two wheel handles and the rotate handle at (75, -27.5)", async () => {
     const game = line();
     await show(game);
     const [u1, u2] = game.units;
@@ -147,7 +147,7 @@ describe("the wheel handles", () => {
     expect(selectedStands()).toHaveLength(6);
     await expect.poll(() => wheelHandles().length).toBe(2);
     expectHandlesAt({ x: -23.1, y: -23.1 }, { x: 173.1, y: -23.1 });
-    expect(rotateHandleCentre()).toBeNull();
+    expect(offFrom(rotateHandleCentre(), { x: 75, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
   it("[wheel.handles#mixed] units facing different ways show no wheel handles", async () => {
