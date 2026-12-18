@@ -23,6 +23,8 @@ import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 const DEFAULT_PRESET = "Square 25 mm";
 
 type AddUnitDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The name the Name field starts with when the dialog opens. */
   defaultName: () => string;
   /** The units Chain and Spread are typed in. */
@@ -40,27 +42,27 @@ function defaultBase() {
 }
 
 // req: unit.add-dialog
-/** The "Add unit" toolbar button and its dialog: Name, Base, Stands and Formation. */
-export function AddUnitDialog({ defaultName, units, onAdd }: AddUnitDialogProps) {
-  const [open, setOpen] = useState(false);
+/** The "Add unit" dialog: Name, Base, Stands and Formation. */
+export function AddUnitDialog({
+  open,
+  onOpenChange,
+  defaultName,
+  units,
+  onAdd,
+}: AddUnitDialogProps) {
   return (
-    <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        Add unit
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <AddUnitForm
-            initial={() => unitFormDefaults(defaultName(), defaultBase(), units)}
-            units={units}
-            onAdd={(unit) => {
-              setOpen(false);
-              onAdd(unit);
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <AddUnitForm
+          initial={() => unitFormDefaults(defaultName(), defaultBase(), units)}
+          units={units}
+          onAdd={(unit) => {
+            onOpenChange(false);
+            onAdd(unit);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 

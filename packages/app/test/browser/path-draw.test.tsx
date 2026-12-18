@@ -10,6 +10,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge, type TablePoint } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
@@ -39,7 +40,7 @@ describe("drawing a path", () => {
   }
 
   async function openRiver() {
-    await userEvent.click(toolbarButton("Add terrain"));
+    await chooseToolbarItem(page, "Add", "Add terrain");
     await expect.element(dialog()).toBeVisible();
     await userEvent.click(dialog().getByTestId("terrain-tile:river"));
   }

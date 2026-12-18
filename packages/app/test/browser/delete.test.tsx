@@ -11,6 +11,7 @@ import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, toolbarItemEnabled } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const A = "stand-A-0000000000000";
@@ -33,7 +34,7 @@ function bridge() {
   return found;
 }
 
-const deleteButton = () => page.getByRole("toolbar").getByRole("button", { name: "Delete" });
+const deleteEnabled = () => toolbarItemEnabled(page, "Edit", "Delete");
 const standIds = (store: AppStore) => store.getState().stands.map(({ id }) => id);
 
 /** The selection of the units holding the given stands, in that order. */
@@ -74,7 +75,7 @@ describe("deleting the selected units or stands", () => {
     const removed: unknown[] = [];
     store.onApplied((command) => removed.push(command));
 
-    await userEvent.click(deleteButton());
+    await chooseToolbarItem(page, "Edit", "Delete");
 
     expect(removed).toEqual([{ type: "units.remove", args: { unitIds: selected.ids } }]);
     expect(standIds(store)).toEqual([B]);
@@ -82,7 +83,7 @@ describe("deleting the selected units or stands", () => {
       state.units.filter(({ standIds: held }) => held.includes(B)),
     );
     expect(bridge().getSelection().ids).toEqual([]);
-    await expect.element(deleteButton()).toBeDisabled();
+    expect(await deleteEnabled()).toBe(false);
   });
 
   it("[delete.selected#keys] Backspace, then a click on B and Delete, remove every stand", async () => {
@@ -104,7 +105,7 @@ describe("deleting the selected units or stands", () => {
   it("[delete.selected#nothing] with nothing selected the button is disabled and Delete does nothing", async () => {
     await show(createNewGame());
 
-    await expect.element(deleteButton()).toBeDisabled();
+    expect(await deleteEnabled()).toBe(false);
     await userEvent.keyboard("{Delete}");
 
     expect(bridge().commandCount()).toBe(0);
@@ -115,7 +116,7 @@ describe("deleting the selected units or stands", () => {
     const state = createNewGame();
     const id = state.stands[0]?.id ?? "";
     await show(state, unitsOf(state, id));
-    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Add unit" }));
+    await chooseToolbarItem(page, "Add", "Add unit");
     const name = page.getByRole("dialog", { name: "Add unit" }).getByLabelText("Name");
 
     await userEvent.click(name);
@@ -130,7 +131,7 @@ describe("deleting the selected units or stands", () => {
   it("[delete.selected] Delete does nothing while the Base menu is open", async () => {
     const state = game([A, 0]);
     await show(state, unitsOf(state, A));
-    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Add unit" }));
+    await chooseToolbarItem(page, "Add", "Add unit");
     await userEvent.click(page.getByRole("dialog", { name: "Add unit" }).getByLabelText("Base"));
     await expect.element(page.getByRole("menu")).toBeVisible();
 

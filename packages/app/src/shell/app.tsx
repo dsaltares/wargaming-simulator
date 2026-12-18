@@ -61,9 +61,10 @@ import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
+import type { SelectMenuProps } from "./edit-menu.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
 import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
-import type { EditUnitMenuProps } from "./edit-unit-menu.tsx";
+import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
 import {
   type GameActionStores,
@@ -76,7 +77,6 @@ import type { GameMenuActions } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
-import type { SelectMenuProps } from "./select-menu.tsx";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
@@ -146,7 +146,7 @@ function WebglMissing() {
 function useEditUnit(
   { store, selection }: Pick<WorkspaceProps, "store" | "selection">,
   measureOn: boolean,
-): Omit<EditUnitMenuProps, "units"> {
+): EditUnitSubmenuProps {
   const selected = useSelectedUnit(selection, store);
   return {
     unit: measureOn ? null : selected,

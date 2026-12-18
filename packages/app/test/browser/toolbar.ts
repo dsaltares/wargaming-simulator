@@ -66,3 +66,36 @@ export async function chooseToolbarItem(
   const open = await openToolbarMenu(screen, menu, ...submenus);
   await userEvent.click(menuItem(open, item));
 }
+
+/** A heading or an item of an open menu. */
+export type MenuEntry = { heading: string } | { item: string };
+
+/** An open menu's headings and items, without their hints, top to bottom. */
+export function menuOutline(menu: Locator): MenuEntry[] {
+  const entries = menu
+    .element()
+    .querySelectorAll('[data-slot="dropdown-menu-label"], [role^="menuitem"]');
+  return [...entries].map((entry) =>
+    entry.getAttribute("data-slot") === "dropdown-menu-label"
+      ? { heading: entry.textContent?.trim() ?? "" }
+      : { item: itemLabel(entry) },
+  );
+}
+
+/** Whether a menu item shows disabled. */
+export function isDisabled(item: Element): boolean {
+  return item.getAttribute("aria-disabled") === "true" || item.hasAttribute("data-disabled");
+}
+
+/** Whether the item at the end of `path` in the toolbar menu `menu` is enabled; closes the menus after reading it. */
+export async function toolbarItemEnabled(
+  screen: Screen,
+  menu: string,
+  ...path: [...submenus: string[], item: string]
+): Promise<boolean> {
+  const open = await openToolbarMenu(screen, menu, ...path.slice(0, -1));
+  const enabled = !isDisabled(menuItem(open, path.at(-1) ?? ""));
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
+  return enabled;
+}

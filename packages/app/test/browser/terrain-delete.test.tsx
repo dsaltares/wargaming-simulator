@@ -11,6 +11,13 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
+import {
+  chooseToolbarItem,
+  isDisabled,
+  menuItem,
+  openToolbarMenu,
+  toolbarItemEnabled,
+} from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
@@ -40,10 +47,6 @@ function withHouses(state: GameState, ...ids: string[]): GameState {
 
 function toolbarButton(name: string) {
   return page.getByRole("toolbar").getByRole("button", { name, exact: true });
-}
-
-function menuItem(name: RegExp) {
-  return page.getByRole("menuitem", { name });
 }
 
 const pieceIds = (store: AppStore) => store.getState().terrain.map(({ id }) => id);
@@ -105,7 +108,7 @@ describe("deleting and selecting all terrain pieces", () => {
     await show(withHouses(tableWith(), A, B, C));
     await select(A, C);
 
-    await userEvent.click(toolbarButton("Delete"));
+    await chooseToolbarItem(page, "Edit", "Delete");
     await select(B);
     await userEvent.keyboard("{Backspace}");
 
@@ -121,16 +124,15 @@ describe("deleting and selecting all terrain pieces", () => {
 
     await userEvent.keyboard("{Delete}");
 
-    await expect.element(toolbarButton("Delete")).toBeDisabled();
+    expect(await toolbarItemEnabled(page, "Edit", "Delete")).toBe(false);
     expect(applied).toEqual([]);
     expect(pieceIds(store)).toEqual([A]);
   });
 
-  it("[terrain-delete.selected#two] Delete does nothing while the Select menu is open", async () => {
+  it("[terrain-delete.selected#two] Delete does nothing while the Edit menu is open", async () => {
     await show(withHouses(tableWith(), A));
     await select(A);
-    await userEvent.click(toolbarButton("Select"));
-    await expect.element(menuItem(/^Select all/)).toBeVisible();
+    await openToolbarMenu(page, "Edit");
 
     await userEvent.keyboard("{Delete}");
 
@@ -160,11 +162,9 @@ describe("deleting and selecting all terrain pieces", () => {
   it("[terrain-select.all#all] Select all selects every piece and Deselect all clears them", async () => {
     await show(withHouses(createNewGame(), A, B));
 
-    await userEvent.click(toolbarButton("Select"));
-    await userEvent.click(menuItem(/^Select all/));
+    await chooseToolbarItem(page, "Edit", "Select all");
     const selected = bridge().getTerrainSelection();
-    await userEvent.click(toolbarButton("Select"));
-    await userEvent.click(menuItem(/^Deselect all/));
+    await chooseToolbarItem(page, "Edit", "Deselect all");
 
     expect(selected).toEqual([A, B]);
     expect(bridge().getTerrainSelection()).toEqual([]);
@@ -175,10 +175,10 @@ describe("deleting and selecting all terrain pieces", () => {
     await show(createNewGame(), "Windows");
 
     await userEvent.keyboard("{Control>}a{/Control}");
-    await userEvent.click(toolbarButton("Select"));
+    const menu = await openToolbarMenu(page, "Edit");
 
-    await expect.element(menuItem(/^Select all/)).toHaveAttribute("data-disabled");
-    await expect.element(menuItem(/^Deselect all/)).toHaveAttribute("data-disabled");
+    expect(isDisabled(menuItem(menu, "Select all"))).toBe(true);
+    expect(isDisabled(menuItem(menu, "Deselect all"))).toBe(true);
     expect(bridge().getTerrainSelection()).toEqual([]);
     expect(bridge().getSelection().ids).toEqual([]);
   });

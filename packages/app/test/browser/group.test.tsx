@@ -9,6 +9,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
+import { chooseToolbarItem, menuOutline, openToolbarMenu, toolbarItemEnabled } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
@@ -41,7 +42,8 @@ function namedUnits(...stands: ReturnType<typeof standAt>[]): GameState {
   };
 }
 
-const groupButton = () => page.getByRole("toolbar").getByRole("button", { name: "Group" });
+const groupEnabled = () => toolbarItemEnabled(page, "Edit", "Group");
+const openGroupDialog = () => chooseToolbarItem(page, "Edit", "Group");
 const dialog = () => page.getByRole("dialog", { name: "Group" });
 const confirm = () => dialog().getByRole("button", { name: "Group", exact: true });
 
@@ -70,7 +72,7 @@ describe("the Group dialog", () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     select([A, B]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await expect.element(dialog()).toBeVisible();
     await expect.element(dialog().getByLabelText("Name")).toHaveValue("Unit 3");
     await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
@@ -93,41 +95,36 @@ describe("the Group dialog", () => {
     await show(createNewGame());
     const [unit] = store.getState().units;
     selection.dispatch({ type: "added", unitId: unit?.id ?? "" });
-    await expect.element(groupButton()).toBeDisabled();
+    expect(await groupEnabled()).toBe(false);
   });
 
   it("Group is disabled with nothing selected and in measure mode, enabled for two stands", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
-    await expect.element(groupButton()).toBeDisabled();
+    expect(await groupEnabled()).toBe(false);
 
     select([A, B]);
-    await expect.element(groupButton()).toBeEnabled();
+    expect(await groupEnabled()).toBe(true);
 
     await userEvent.click(page.getByRole("button", { name: "Ruler" }));
-    await expect.element(groupButton()).toBeDisabled();
+    expect(await groupEnabled()).toBe(false);
   });
 
-  it("sits after Add unit", async () => {
+  it("sits first under the Edit menu's Unit heading", async () => {
     await show(createNewGame());
-    const rect = (name: string) =>
-      page
-        .getByRole("toolbar")
-        .getByRole("button", { name, exact: true })
-        .element()
-        .getBoundingClientRect();
-    expect(rect("Add unit").right).toBeLessThanOrEqual(rect("Group").left);
-    expect(rect("Group").right).toBeLessThanOrEqual(rect("Delete").left);
+    const outline = menuOutline(await openToolbarMenu(page, "Edit"));
+    const unit = outline.findIndex((entry) => "heading" in entry && entry.heading === "Unit");
+    expect(outline[unit + 1]).toEqual({ item: "Group" });
   });
 
   it("Cancel, then Escape, group nothing", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     select([A, B]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
     await expect.element(dialog()).not.toBeInTheDocument();
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await expect.element(dialog()).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect.element(dialog()).not.toBeInTheDocument();
@@ -142,7 +139,7 @@ describe("the Group dialog", () => {
     );
     select([C, A, B], true);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
     await userEvent.click(confirm());
 
@@ -154,7 +151,7 @@ describe("the Group dialog", () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)));
     select([A, B]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
 
     await expect.element(dialog().getByLabelText("Chain")).toBeVisible();
@@ -166,7 +163,7 @@ describe("the Group dialog", () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, ROUND_32, 100)));
     select([A, B]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
 
     await expect.element(dialog().getByRole("radio", { name: "Close order" })).toBeDisabled();
     await expect.element(dialog().getByRole("radio", { name: "Skirmish" })).toBeChecked();
@@ -181,7 +178,7 @@ describe("the Group dialog", () => {
     await show(monsterAndTwo());
     select([A, B, M]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
     await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
     const files = dialog().getByLabelText("Files");
     const message = dialog().getByText("Enter a whole number from 2 to 4.");
@@ -200,7 +197,7 @@ describe("the Group dialog", () => {
     await show(monsterAndTwo());
     select([A, B, M]);
 
-    await userEvent.click(groupButton());
+    await openGroupDialog();
 
     const closeOrder = dialog().getByRole("radio", { name: "Close order" });
     await expect.element(closeOrder).toBeEnabled();

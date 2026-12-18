@@ -21,8 +21,8 @@ import type { Units } from "#/logic/units.ts";
 import { FormationFields, TextField } from "./unit-form-fields.tsx";
 
 type GroupDialogProps = {
-  /** Whether the selection covers at least two stands outside measure mode. */
-  enabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The name the Name field starts with when the dialog opens. */
   defaultName: () => string;
   /** The stands the selection covers, read when the dialog opens. */
@@ -34,58 +34,43 @@ type GroupDialogProps = {
 };
 
 // req: unit.group-dialog
-/** The "Group" toolbar button and its dialog: Name and Formation for the selected stands. */
+/** The "Group" dialog: Name and Formation for the selected stands. */
 export function GroupDialog({
-  enabled,
+  open,
+  onOpenChange,
   defaultName,
   selectedStands,
   units,
   onGroup,
 }: GroupDialogProps) {
-  const [stands, setStands] = useState<readonly Stand[] | null>(null);
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={!enabled}
-        onClick={() => setStands(selectedStands())}
-      >
-        Group
-      </Button>
-      <Dialog open={stands !== null} onOpenChange={(open) => open || setStands(null)}>
-        <DialogContent className="sm:max-w-sm">
-          {stands === null ? null : (
-            <GroupForm
-              initial={() => groupFormDefaults(defaultName(), stands, units)}
-              stands={stands}
-              units={units}
-              onGroup={(group) => {
-                setStands(null);
-                onGroup(group);
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <GroupForm
+          defaultName={defaultName}
+          selectedStands={selectedStands}
+          units={units}
+          onGroup={(group) => {
+            onOpenChange(false);
+            onGroup(group);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // req: unit.group-dialog
 // req: unit.mixed-bases
 function GroupForm({
-  initial,
-  stands,
+  defaultName,
+  selectedStands,
   units,
   onGroup,
-}: {
-  initial: () => GroupFormFields;
-  stands: readonly Stand[];
-  units: Units;
-  onGroup: (group: GroupSpec) => void;
-}) {
-  const [fields, setFields] = useState(initial);
+}: Omit<GroupDialogProps, "open" | "onOpenChange">) {
+  // The form mounts as the dialog opens: the stands are read once, then kept.
+  const [stands] = useState(selectedStands);
+  const [fields, setFields] = useState(() => groupFormDefaults(defaultName(), stands, units));
   const { errors, group } = readGroupForm(fields, stands, units);
   const props = {
     fields,
