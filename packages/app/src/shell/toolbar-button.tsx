@@ -12,8 +12,7 @@ export type ToolbarButtonProps = Omit<ComponentProps<"button">, "children"> & {
   shortcut?: string;
 };
 
-/** A tooltip's text: the label, then its shortcut in brackets. */
-export function tooltipText(label: string, shortcut?: string): string {
+function tooltipText(label: string, shortcut?: string): string {
   return shortcut === undefined ? label : `${label} (${shortcut})`;
 }
 

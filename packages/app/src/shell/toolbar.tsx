@@ -96,8 +96,7 @@ const TOOL_BUTTONS: readonly { tool: Tool; label: string; icon: LucideIcon }[] =
   { tool: "range", label: "Range", icon: Radius },
 ];
 
-// The toolbar's tooltips wait this long, in ms, before showing.
-const TOOLTIP_DELAY = 300;
+const TOOLTIP_DELAY_MS = 300;
 
 function GroupSeparator() {
   return <hr aria-orientation="vertical" className="mx-1 h-6 w-px border-0 bg-border" />;
@@ -114,7 +113,7 @@ export function Toolbar(props: ToolbarProps) {
   const { game, store, onResetView, units } = props;
   const currentUnits = useUnits(units);
   return (
-    <TooltipProvider delayDuration={TOOLTIP_DELAY} disableHoverableContent>
+    <TooltipProvider delayDuration={TOOLTIP_DELAY_MS} disableHoverableContent>
       <div
         role="toolbar"
         aria-label="App toolbar"
