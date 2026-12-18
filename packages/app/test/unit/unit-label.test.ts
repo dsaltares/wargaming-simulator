@@ -1,5 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { newGame, standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
@@ -58,6 +59,27 @@ describe("the unit label's text", () => {
     const game = withTokens(skinks(), [{ kind: "fleeing", count: 1 }]);
 
     expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — out of coherency · Fleeing");
+  });
+
+  it("[token.label#covered] appends each covering area token in list order", () => {
+    const looseTokens: LooseToken[] = [
+      { id: "B1astXXXXXXXXXXXXXXXX", kind: "blast", position: { x: 30, y: 0 }, number: 2 },
+      { id: "ObjectiveXXXXXXXXXXXX", kind: "objective", position: { x: 0, y: -30 } },
+      { id: "SmokeXXXXXXXXXXXXXXXX", kind: "smoke", position: { x: 0, y: 30 } },
+    ];
+    const game = { ...withTokens(newGame(), [{ kind: "pinned", count: 2 }]), looseTokens };
+
+    expect(textOver(game, game.stands[0]?.id)).toBe(
+      "Unit 1 · Pinned 2 · Under Blast 2 · Under Smoke",
+    );
+  });
+
+  it("[token.label#covered] leaves out area tokens clear of the hovered stand", () => {
+    const looseTokens: LooseToken[] = [
+      { id: "B1astXXXXXXXXXXXXXXXX", kind: "blast", position: { x: 200, y: 0 } },
+    ];
+
+    expect(textOver({ ...newGame(), looseTokens }, newGame().stands[0]?.id)).toBe("Unit 1");
   });
 
   it("[unit.label#incoherent] reads the warning for an out-of-coherency unit", () => {

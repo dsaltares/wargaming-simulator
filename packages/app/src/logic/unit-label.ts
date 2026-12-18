@@ -2,8 +2,10 @@ import { unitCentre } from "@wargaming/core/model/formation.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { coveringTokens } from "@wargaming/core/model/loose-tokens.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
+import { looseTokenName } from "./loose-catalog.ts";
 import { unitHolding } from "./selection.ts";
 import { TOKEN_CATALOG } from "./token-catalog.ts";
 import { isOutOfCoherency } from "./unit-coherency.ts";
@@ -17,11 +19,15 @@ export function hoverLabel(state: GameState, standId: EntityId | null): UnitLabe
   if (unit === undefined) {
     return null;
   }
-  const wounds = state.stands.find((stand) => stand.id === standId)?.wounds;
+  const stand = state.stands.find(({ id }) => id === standId);
+  const wounds = stand?.wounds;
   const parts = [
     nameText(unit, state),
     ...(unit.tokens ?? []).map(tokenText),
     ...(wounds === undefined ? [] : [`Wounds ${wounds}`]),
+    ...(stand === undefined ? [] : coveringTokens(state, stand)).map(
+      (token) => `Under ${looseTokenName(token)}`,
+    ),
   ];
   return { text: parts.join(" · "), at: unitCentre(unit, state.stands) };
 }
