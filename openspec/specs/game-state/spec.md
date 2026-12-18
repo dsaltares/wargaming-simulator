@@ -19,11 +19,12 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 - **THEN** they are (-914.5, -609.5), (914.5, -609.5), (914.5, 609.5) and (-914.5, 609.5)
 
 ### Requirement: [state.model] The game state has a fixed shape
-The game state SHALL have exactly five fields, in this order: `table`, `{ width, depth, mat }`,
-sizes above 0 and `mat` a mat ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, a list
-of `{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), with `base` as `state.bases` says and `facing` in
-tenths of a degree, 0–3599; `units` (`state.unit-shape`); and `rolls` (`dice.state`). Decoding
-text that breaks a rule fails with `invalid-shape` at the path of the offending field.
+The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`,
+sizes above 0, `mat` a mat ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, a list
+of `{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), `base` as
+`state.bases` says, `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
+`rolls` (`dice.state`); and an optional `looseTokens` (`loose.state`). Breaking a rule fails
+decoding with `invalid-shape` at the offending field's path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -83,12 +84,12 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 - **AND** its ID matches `^[A-Za-z0-9_-]{21}$` and differs from the stand's
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
-A command SHALL be an object with exactly two fields: `type`, a string `<entity>.<verb>`, and
-`args`, an object whose exact shape is fixed by `type`. The stand commands are exactly
+A command SHALL be an object of exactly two fields: `type`, a string `<entity>.<verb>`, and
+`args`, an object whose exact shape `type` fixes. The stand commands are exactly
 `stand.move` `{ standId, to: { x, y } }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{
 standIds, by: { x, y } }` and `stands.remove` `{ standIds }`. The rest are the unit
-(`state.unit-commands`), dice (`dice.commands`), mat (`state.set-mat`), terrain (`terrain` spec) and
-token (`token.commands`) commands.
+(`state.unit-commands`), dice (`dice.commands`), mat (`state.set-mat`), terrain, token
+(`token.commands`) and loose (`loose.commands`) ones.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON

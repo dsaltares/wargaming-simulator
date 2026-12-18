@@ -12,7 +12,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
-[toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK).
+[toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -35,6 +35,7 @@ itself is in [add-software-factory] and
 [toolbar redesign]: ../openspec/changes/archive/2026-12-18-toolbar-redesign/design.md
 [contact snapping]: ../openspec/changes/archive/2026-12-18-contact-snapping/design.md
 [block moves]: ../openspec/changes/archive/2026-12-18-block-moves/design.md
+[loose tokens]: ../openspec/changes/archive/2026-12-18-loose-tokens/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -77,9 +78,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Core (`packages/core`)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
-  mat }`, `terrain`, `stands`, `units`, `rolls`; `terrain` and `rolls` default to `[]` and
+  mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
-  always writes them; an ID is unique across stands, units and terrain pieces),
+  always writes them; an ID is unique across stands, units, terrain pieces and loose tokens,
+  and `idsInUse(state)` is the one list every adding command checks against),
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
@@ -87,10 +89,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
   `dice-reroll`, `table-set-mat`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
-  `unit-set-token`, `stand-set-wounds`, `tokens-clear`.
+  `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
+  `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`).
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2)
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -128,6 +131,19 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and moves stay flat.
   - Only a piece's centre must be on the table. `terrain.move` clamps each axis to the range
     that keeps every listed piece's centre on it, so the app's drag preview equals the command.
+    The clamp is `model/table-offset.ts` (`tableMoveRange`, `clampTableOffset`), over
+    positions, shared with `loose.move`. (LT §2)
+- **Loose tokens.** (LT §1–§3)
+  - `model/loose-tokens.ts`: `LOOSE_KINDS` (a `const` tuple in catalogue order), `AREA_KINDS`,
+    `LOOSE_DIAMETER = 40` and `LooseTokenSchema` (`{ id, kind, position, number? }`, whole-mm
+    position, number 1–99). `looseTokens` is a non-empty list, **absent, never `undefined`**,
+    when empty (`withLooseTokens` deletes the key), so every existing exact JSON is unchanged.
+    Rejected: always writing `[]`, tokens as terrain kinds, stand-like entities.
+  - `loose.add` carries the whole token (ID and objective number chosen by the app).
+    `loose.set-number` with the current value succeeds with an equal state.
+  - Coverage is computed, never stored: `looseFootprint(token)` is a circle of radius 20, and
+    `coveringTokens(state, stand)` / `coveredStandIds(state)` use `footprintsOverlap` (touching
+    doesn't count) after a bounding-circle reject. In core so an AI or rules engine can use it.
 - **Dice.** `model/dice.ts`: `DieKindSchema` (`d6`, `d3`, `artillery`, `scatter`) and a
   `DICE` table per kind (name, six face labels, `value(face)`), so a die is data. `DieSchema`
   is one integer `face` per die (and a `heading` for Scatter); `RollSchema` is 1–50 dice, an
@@ -278,7 +294,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     unit, centred on `unitCentre` and turned to `unitFacing`, unrounded (drawing only).
   - `logic/token-panel.ts`: `panelUnit` (the one selected unit, or null), `tokenRows` and
     `woundRows` (counts, enabled states and each button's next count).
-  - `logic/unit-label.ts` adds the tokens and the hovered stand's wounds to the label.
+  - `logic/unit-label.ts` adds the tokens, the hovered stand's wounds and "Under …" for each
+    area token covering the stand (`coveringTokens`). (LT §10)
+- **Loose tokens in the app.** (LT §4–§10)
+  - `logic/loose-catalog.ts`: `LOOSE_CATALOG`, a `Record<LooseKind, { name, colour, glyph }>`
+    like `TOKEN_CATALOG`.
+  - `logic/loose-drag.ts`: the drag reducer, offset rounded to whole mm and clamped with core's
+    `clampTableOffset`, so the preview equals `loose.move`; `renderer/loose-drag-controller.ts`
+    runs it for `drag-input-edge.ts`.
+  - `logic/loose-panel.ts`: `nextObjectiveNumber` (lowest free 1–99), `addLooseArgs` (at the
+    view's centre, rounded, clamped, numbered) and the Number row model.
  (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
@@ -320,8 +345,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
   `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
   `formation-…`. (UAF Context)
-- **Selection is units or stands.** `logic/selection.ts` holds
-  `{ kind: "units" | "stands"; ids }`. A click selects a whole unit; Alt (Option on macOS)
+- **Selection is units, stands or loose tokens.** `logic/selection.ts` holds
+  `{ kind: "units" | "stands" | "loose"; ids }`, never mixed: a `LooseHit` replaces a units or
+  stands selection and a `StandHit` a loose one; `boxed` and `all` never catch tokens.
+  `selectedStandIds` and `turnTarget` return nothing for `"loose"`. A separate loose
+  selection store was rejected. (LT §5) A click selects a whole unit; Alt (Option on macOS)
   works on a single stand of a skirmish unit. `selectedStandIds` drives highlighting and
   dragging, and `turnTarget` (a unit, a stand that may turn alone, several units that
   share a facing, or none) drives the handle and Q/E. (UAF §5; BLK §3) `reduceSelection` is the only way the selection changes; besides clicks
@@ -393,8 +421,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `selection-box.tsx` DOM rectangle (`data-testid="selection-box"`) through a ref. A box
     that has moved counts as `busy()`, which pauses Q/E, Delete, undo, redo, the rotate handle
     and the unit label, and Escape ends it with the selection unchanged. (BOX §4, §5)
-  - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove` or
-    `stands.remove`) and Escape. (UAF §6)
+    A press on a loose token (a stand wins; among tokens the highest list index, via
+    `picker.looseAt`) is a third drag subject: it selects, drags through
+    `loose-drag-controller.ts`, edge-pans like a stand drag, publishes the previewed
+    positions to the drag store and releases `loose.move`; Escape cancels. No ghost or line.
+    (LT §6, §7)
+  - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove`,
+    `stands.remove` or `loose.remove`) and Escape. (UAF §6; LT §10)
   - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
     Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
     redo off macOS, S save, O load, A select all. It prevents the browser's own action. Undo
@@ -408,7 +441,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     pose every frame. (DICE §6)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
-    M/R by `event.code` and Escape in measure mode. (MEA §3)
+    M/R by `event.code` and Escape in measure mode. (MEA §3) An anchor is a point, a stand
+    or a loose token (`{ kind: "loose"; tokenId }`, measured from `looseFootprint`),
+    picked in the order stand, token, table. (LT §9)
   - **Measure mode pauses the stand tools.** The drag and stand-keys edges take an `enabled()`
     callback that reads the measure store, so they are switched off rather than rewritten. The
     camera edge is untouched. The rotate handle and the "Delete" button also read the store.
@@ -428,7 +463,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `selection-store.ts`, which prunes units and stands that leave the game and holds a box's
   preview (`preview`, `getShown`: highlights read the shown selection, everything else the
   real one, which changes only on release), `hover-store.ts`
-  (the stand under the pointer), `drag-store.ts` (the drag state, published at most once a
+  (the stand under the pointer, or `looseId` when no stand is), `covered-store.ts` (the
+  covered stands, from the game store and the drag store's previews; each stand subscribes to
+  its own flag), `drag-store.ts` (the drag state, published at most once a
   frame), `measure-store.ts`, `units-store.ts`, `snap-store.ts` (the "Snap" toggle, read by the
   drag edge at each move) and `dice-store.ts` (the panel's `open` and
   its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
@@ -474,6 +511,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `stand-mesh.tsx` draws `stand-wounds:<id>`, a 12 mm red pip on the base with its number
     (`wound-pip-art.ts`), joined to `DRAWN_PARTS` so previews move it, and a
     `stand-focus:<id>` outline in `FOCUS_COLOUR` while the panel's `focus` names the stand.
+- **Loose tokens on screen.** (LT §4, §6, §8)
+  - `loose-layer.tsx`: one `loose:<id>` disc per token (40 mm, 1 mm thick, a canvas texture per
+    kind and number from `loose-disc-art.ts`), placed with `groundPose` and lifted 0.02 mm per
+    list index so stacked discs never z-fight. Discs are pickable; a stand's 3 mm base hides
+    the part under it by depth testing.
+  - `loose-label.tsx` (`data-testid="loose-label"`) shows the hovered token's name, such as
+    "Objective 2". `stand-mesh.tsx` draws a `stand-covered:<id>` outline in `COVER_COLOUR`,
+    joined to `DRAWN_PARTS`, for each covered stand.
 - **The table and its mat.** `table-mesh.tsx` draws one box with six materials: the top face
   (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
@@ -518,8 +563,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `wheel-handle:left`,
   `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
-  `terrain-pick:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`.
-  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7)
+  `terrain-pick:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`,
+  `loose:<id>`, `stand-covered:<id>`.
+  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`: a `role="toolbar"` row of 32 px icon `ToolbarButton`s
@@ -557,7 +603,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
     submenu (`edit-unit-submenu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`,
     `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
-    "Delete", which deletes the selected pieces in terrain mode. The unit dialogs share
+    "Delete", which deletes the selected pieces in terrain mode and the selected loose
+    tokens (`loose.remove`) otherwise. The unit dialogs share
     `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
     skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4)
   - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
@@ -575,7 +622,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     both are open, with a "Close Tokens" button. It stays open while units are clicked. With
     one unit selected it shows a − / + row per token kind and a "Wounds" row per stand
     (hovering one sets the store's `focus`); each kind also has "Clear from all units"
-    (`tokens.clear`). (TOK §7; TBR §5)
+    (`tokens.clear`). Below them, "On the table" has an "Add <name>" button per loose kind
+    (placed at the view's centre and selected) and, with one loose token selected, its Number
+    with − / + buttons. (TOK §7; TBR §5; LT §10)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
@@ -589,14 +638,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     touch the player's autosave. IndexedDB and debounced writes were rejected for now. (UR §7)
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
   `getState`, `setGame` (a fresh history at step 0, never unsaved), `getCamera`, `setCamera`,
-  `getSelection` (the tagged units-or-stands selection), `getShownSelection` (with a box's
+  `getSelection` (the tagged units, stands or loose selection), `getShownSelection` (with a box's
   preview), `getSelectionBox` (`{ corner, pointer }` in CSS px, or null), `getMeasurement`, `getMoveFeedback`,
   `getHistory` (`{ commands, step, saved }`), `commandCount`, `lastCommandType`,
   `getDicePoses` (each die's pose and opacity), `getDiceControls`, `getTerrainMode`,
   `getTerrainSelection`, `getPathDraw`, `getGroundHeight(x, y)` and `getTokenDiscs` (each
-  disc's unit, kind, table position and shown count). The random source is
+  disc's unit, kind, table position and shown count), `getLooseDiscs` (each loose disc's ID,
+  kind, position, diameter, shown number and pose). The random source is
   deliberately not settable through it. (WS §4; SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6;
-  DICE §8; TER §8; TOK §9)
+  DICE §8; TER §8; TOK §9; LT §11)
 
 ## Server (`packages/server`)
 
