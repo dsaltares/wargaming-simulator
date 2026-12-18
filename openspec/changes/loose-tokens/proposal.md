@@ -61,6 +61,7 @@ them on the table, saved with the game and undoable like everything else.
   `select.box-catch` replaces a token selection.
 - `app-shell`: `delete.selected` removes selected loose tokens.
 - `tokens`: `token.label` adds the area tokens covering the hovered stand.
+- `camera`: `camera.edge-pan` also pans while a loose token is dragged.
 
 ## Impact
 

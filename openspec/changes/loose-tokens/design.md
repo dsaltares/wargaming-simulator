@@ -133,9 +133,11 @@ change touches:
 - `drag-input-edge.ts` gets a third drag subject beside units and Alt-stands. A press on a
   `LooseHit` dispatches `grabbed` to the selection, and moving reduces in a new pure
   `logic/loose-drag.ts`: offset = pointer − press point, rounded to whole mm and clamped with
-  the same `clampOffsetToTable` as the command, so the preview equals the result. Release
+  the same `clampTableOffset` as the command, so the preview equals the result. Release
   applies `loose.move`; Escape cancels. Shift has no straight-line meaning for tokens; it only
   adds at the press.
+- A token drag reports itself as active to the camera, as stand and terrain drags do, so the
+  edges pan (`camera.edge-pan`) and the preview follows the table point under the pointer.
 - The preview moves the `loose:` meshes directly, as stand previews do, and publishes the
   previewed positions to `drag-store.ts`. That way `covered-layer` can recompute coverage on
   the previewed state.
@@ -165,7 +167,7 @@ change touches:
   section below the wound rows. New IDs come from `nanoid` through an injectable `newId`, as
   in `add-unit.ts` and `add-terrain.ts`. After the dispatch the shell sends the selection an `addedLoose` event.
 - `logic/unit-label.ts` appends the "Under …" parts from `coveringTokens`.
-- `stand-keys-edge.ts` and the toolbar "Delete" button add the loose case: one `loose.remove`.
+- `stand-keys-edge.ts` and the "Edit" menu's "Delete" item (`shell/edit-menu.tsx`) add the loose case: one `loose.remove`.
 
 ### 11. Test bridge
 

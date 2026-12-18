@@ -46,42 +46,22 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now
 
-- **Box select** (`box-select`). Left-drag on empty table draws a selection box on screen. It
-  selects the units it catches, or with Alt the stands; Shift adds to the selection.
+- **Contact snapping** (`contact-snapping`, #324). A dragged unit snaps into contact front to
+  front, side to side or back to back with another, its edges lined up, with a "Snap" toggle;
+  Ctrl/Cmd skips it. Triumph! moves blocks of elements in contact; it also helps charges and
+  deployment.
+- **Loose tokens** (`loose-tokens`). Objective and other markers that sit on the table on their
+  own, and area tokens that outline the stands under them.
 
-- **Table mat** (`table-mat`). Pick the table's mat from seven tileable CC0 textures (grass,
-  grass and dirt, forest floor, wasteland, desert, snow, volcanic). The mat is game state, so
-  it is undoable and saved with the game.
-
-- **Terrain** (`terrain`). A terrain mode and an "Add terrain" gallery of 33 kinds in four
-  themes (Nature, Medieval, Fantasy, Futuristic): sized areas (hills, woods, fields, rough
-  ground, outcrops, ponds), drawn paths (rivers, roads, fences, hedges, walls) and CC0 models.
-  Pieces are selected, moved, turned, resized and deleted like stands, may hang off the table
-  edge for edge pieces, and hills tilt the stands on them.
-
-## Next: a solo sandbox
+## Next: finish the solo sandbox
 
 The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves
 are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
 without them.
 
-- **Wheeling.** Wheel a unit from handles at its front corners, showing the distance the
-  outer corner travels.
 - **Block moves.** Wheel a block of several units as one.
 - **Pivot, reform and casualties.** Pivot and reform a regiment, and remove casualties
   (stands or models).
-- **Contact snapping.** A moved unit snaps into contact front to front, side to side or back
-  to back with another, aligned edge to edge. Triumph! moves blocks of elements in contact;
-  it also helps charges and deployment.
-- **Dice** (`dice`). D6, D3, Artillery and Scatter dice from a dice panel, with a target,
-  rerolls of failures or successes, and a roll log. Dice are 3D, in a tray off the near table
-  edge, but use no physics: the result is drawn first, and a scripted tumble lands on it, so
-  every player and every replay sees the same roll. A die is data (faces, labels), so packs
-  can add their own later. A roll is a command, so it goes in the log.
-- **Tokens** (`tokens`). Twelve generic status tokens with counts, attached to a unit as discs
-  behind it that move with it, and wound counts on stands, edited from a Tokens panel.
-- **Loose tokens** (`loose-tokens`). Objective and other markers that sit on the table on their
-  own, and area tokens that outline the stands under them.
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
@@ -167,3 +147,11 @@ without them.
 - Regiment composition (`regiment-composition`, #127)
 - Movement feedback (`movement-feedback`, #147)
 - Undo, redo, save and load (`undo-redo`, #153)
+- Box select (`box-select`, #189)
+- Dice (`dice`, #177)
+- Table mat (`table-mat`, #199)
+- Terrain (`terrain`, #204)
+- Wheeling (`wheeling`, #266)
+- Tokens (`tokens`, #272)
+- Wheeling feedback (`wheeling-feedback`, #302)
+- Toolbar redesign (`toolbar-redesign`, #315)
