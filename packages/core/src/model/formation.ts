@@ -237,12 +237,51 @@ export function relayFromSlot0(
   const axes = axesAt(facing);
   const before = packedBlocks(previousMembers, files);
   const origin = slotZero(previousFirst.position, axes, before.slot, before.blocks[0] as Block);
-  const after = packedBlocks(newOrder, files);
-  const first = after.blocks[0] as Block;
-  const centre = offsetFrom(origin, axes, first.across * after.slot.w, first.back * after.slot.d);
+  return laidOutFromSlotZero(origin, facing, newOrder, files);
+}
+
+// req: state.reform
+// req: state.relayout
+/**
+ * The stands turned to `facing` and laid out in close order in `files`, with P₀ where the
+ * block's centre (`state.unit-centre`) is `centre`.
+ */
+export function closeOrderLayoutAbout(
+  centre: PlanePoint,
+  facing: number,
+  members: readonly Stand[],
+  files: number,
+): Stand[] {
+  const turned = members.map((stand) => ({ ...stand, facing }));
+  if (turned.length === 0) {
+    return turned;
+  }
+  const { slot, blocks } = packedBlocks(turned, files);
+  const covered = coveredSpan(blocks, files);
+  const origin = offsetFrom(
+    centre,
+    axesAt(facing),
+    -((covered.files - 1) * slot.w) / 2,
+    -((covered.ranks - 1) * slot.d) / 2,
+  );
+  return laidOutFromSlotZero(origin, facing, turned, files);
+}
+
+// req: state.relayout
+/** The stands laid out from P₀ `origin`: the first at its block's centre, rounded, the rest from it. */
+function laidOutFromSlotZero(
+  origin: PlanePoint,
+  facing: number,
+  members: readonly Stand[],
+  files: number,
+): Stand[] {
+  const axes = axesAt(facing);
+  const { slot, blocks } = packedBlocks(members, files);
+  const first = blocks[0] as Block;
+  const centre = offsetFrom(origin, axes, first.across * slot.w, first.back * slot.d);
   const firstCentre = { x: roundPosition(centre.x), y: roundPosition(centre.y) };
-  const slots = closeOrderLayout(firstCentre, facing, newOrder, files);
-  return newOrder.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
+  const slots = closeOrderLayout(firstCentre, facing, members, files);
+  return members.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
 }
 
 export type CloseOrderIssue =
