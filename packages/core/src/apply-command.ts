@@ -21,6 +21,7 @@ import * as tokensClear from "./commands/tokens-clear.ts";
 import * as unitAdd from "./commands/unit-add.ts";
 import * as unitFormation from "./commands/unit-formation.ts";
 import * as unitGroup from "./commands/unit-group.ts";
+import * as unitReform from "./commands/unit-reform.ts";
 import * as unitRename from "./commands/unit-rename.ts";
 import * as unitRotate from "./commands/unit-rotate.ts";
 import * as unitSetToken from "./commands/unit-set-token.ts";
@@ -104,6 +105,8 @@ function applyUnitCommand(state: GameState, command: UnitCommand): CommandResult
       return unitGroup.apply(state, command.args);
     case "unit.formation":
       return unitFormation.apply(state, command.args);
+    case "unit.reform":
+      return unitReform.apply(state, command.args);
     case "unit.swap":
       return unitSwap.apply(state, command.args);
     case "unit.set-token":

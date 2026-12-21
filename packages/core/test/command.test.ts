@@ -94,6 +94,7 @@ describe("command model", () => {
       | "units.turn"
       | "unit.group"
       | "unit.formation"
+      | "unit.reform"
       | "unit.swap"
       | "dice.roll"
       | "dice.reroll"

@@ -210,6 +210,20 @@ describe("unit command JSON", () => {
   });
 });
 
+describe("unit.reform JSON", () => {
+  it.each([
+    '{"type":"unit.reform","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"close-order","files":4},"face":"left"}}',
+    '{"type":"unit.reform","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"skirmish","chain":25,"spread":229},"face":"front","stagger":3}}',
+  ])("[state.unit-commands#reform-json] decodes and encodes back %s", (text) => {
+    const decoded = decodeJson(CommandSchema, text);
+    if (!decoded.ok) {
+      throw new Error(`expected a command, got ${decoded.error.code}`);
+    }
+
+    expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+});
+
 describe("unit.formation stagger", () => {
   const Staggered =
     '{"type":"unit.formation","args":{"unitId":"U1nitXq8_Pw3rTz-k7Ld5","formation":{"type":"skirmish","chain":25,"spread":229},"stagger":3}}';

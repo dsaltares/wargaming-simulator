@@ -24,6 +24,14 @@ export const SkirmishSchema = z
 
 export const FormationSchema = z.discriminatedUnion("type", [CloseOrderSchema, SkirmishSchema]);
 
+// req: state.reform
+export const FaceSchema = z.enum(["front", "right", "back", "left"]);
+export type Face = z.infer<typeof FaceSchema>;
+
+// req: state.reform
+/** The turn, in tenths of a degree, each face makes from the unit's facing. */
+export const FACE_TURNS: Record<Face, number> = { front: 0, right: 900, back: 1800, left: 2700 };
+
 export const UnitSchema = z.strictObject({
   id: EntityIdSchema,
   name: UnitNameSchema,

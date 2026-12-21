@@ -20,6 +20,7 @@ import { TokensClearSchema } from "./tokens-clear.ts";
 import { UnitAddSchema } from "./unit-add.ts";
 import { UnitFormationSchema } from "./unit-formation.ts";
 import { UnitGroupSchema } from "./unit-group.ts";
+import { UnitReformSchema } from "./unit-reform.ts";
 import { UnitRenameSchema } from "./unit-rename.ts";
 import { UnitRotateSchema } from "./unit-rotate.ts";
 import { UnitSetTokenSchema } from "./unit-set-token.ts";
@@ -47,6 +48,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   UnitsTurnSchema,
   UnitGroupSchema,
   UnitFormationSchema,
+  UnitReformSchema,
   UnitSwapSchema,
   DiceRollSchema,
   DiceRerollSchema,

@@ -87,6 +87,10 @@ const COMMANDS: Command[] = [
     type: "unit.formation",
     args: { unitId: REGIMENT_UNIT_ID, formation: LONE_SKIRMISH, stagger: 3 },
   },
+  {
+    type: "unit.reform",
+    args: { unitId: REGIMENT_UNIT_ID, formation: { type: "close-order", files: 2 }, face: "left" },
+  },
   { type: "unit.swap", args: { unitId: REGIMENT_UNIT_ID, a: S1, b: S2 } },
   { type: "dice.roll", args: { dice: [{ kind: "d6", face: 3 }], target: 4, seed: 1 } },
   { type: "dice.reroll", args: { which: "failed", faces: [5], seed: 2 } },
