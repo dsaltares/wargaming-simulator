@@ -1,4 +1,3 @@
-import { useThree } from "@react-three/fiber";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
@@ -6,8 +5,9 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { type Category, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { memo, useEffect, useMemo } from "react";
-import { type Material, Mesh, type Object3D, Plane, Vector3 } from "three";
+import { type Material, Mesh, type Object3D, type Plane } from "three";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
+import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
 import { useMatMaterial } from "#/renderer/table-mesh.tsx";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
@@ -22,36 +22,6 @@ import { TerrainHighlight } from "./terrain-highlight.tsx";
 
 // req: terrain.render
 export const TERRAIN_PREFIX = "terrain:";
-
-// req: terrain.clip
-/** One plane per table edge, each keeping the table's side; moved in place when the table changes. */
-function useEdgePlanes(table: Table): Plane[] {
-  const planes = useMemo(
-    () => [
-      new Plane(new Vector3(-1, 0, 0)),
-      new Plane(new Vector3(1, 0, 0)),
-      new Plane(new Vector3(0, 0, -1)),
-      new Plane(new Vector3(0, 0, 1)),
-    ],
-    [],
-  );
-  useMemo(() => {
-    const [east, west, south, north] = planes;
-    east?.set(east.normal, table.width / 2);
-    west?.set(west.normal, table.width / 2);
-    south?.set(south.normal, table.depth / 2);
-    north?.set(north.normal, table.depth / 2);
-  }, [planes, table.width, table.depth]);
-  return planes;
-}
-
-// req: terrain.clip
-function useLocalClipping(): void {
-  const gl = useThree((state) => state.gl);
-  useEffect(() => {
-    gl.localClippingEnabled = true;
-  }, [gl]);
-}
 
 type TableSize = Pick<Table, "width" | "depth">;
 type TerrainLook = {

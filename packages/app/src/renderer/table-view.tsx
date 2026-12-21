@@ -7,6 +7,7 @@ import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { type Grab, showGrab } from "./canvas-cursor.ts";
 import { createCoveredStore } from "./covered-store.ts";
+import { DeploymentLayer } from "./deployment-layer.tsx";
 import { attachDiceAnimation, browserPrefersReducedMotion } from "./dice-animation-edge.ts";
 import { attachDicePoses } from "./dice-poses.ts";
 import type { DiceStore } from "./dice-store.ts";
@@ -399,6 +400,7 @@ function GameScene(props: SceneProps) {
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
+      <DeploymentLayer store={store} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       <TokenLayer store={store} />
