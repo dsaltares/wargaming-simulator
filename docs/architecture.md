@@ -12,7 +12,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [units and formations] (UAF), [regiment composition] (REG), [movement feedback] (MOV),
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
-[toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT).
+[toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
+[reform and casualties] (RC).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -36,6 +37,7 @@ itself is in [add-software-factory] and
 [contact snapping]: ../openspec/changes/archive/2026-12-18-contact-snapping/design.md
 [block moves]: ../openspec/changes/archive/2026-12-18-block-moves/design.md
 [loose tokens]: ../openspec/changes/archive/2026-12-18-loose-tokens/design.md
+[reform and casualties]: ../openspec/changes/archive/2026-12-21-reform-casualties/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -86,7 +88,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-wheel`, `units-turn`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
-  `unit-formation`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
+  `unit-formation`, `unit-reform`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
   `dice-reroll`, `table-set-mat`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
   `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
@@ -169,11 +171,18 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `standIds`, `files` and the first stand: no slots are stored. `relayFromSlot0` re-lays a
     reordered unit from the old slot 0 and is shared by `refill` (casualties refilled from the
     rear by one-slot stands), `unit.swap` and `unit.group`. Also `unitCentre` (bounding box
-    of the taken blocks), `unitFacing`, `checkCloseOrder` and `closeOrderMisfit`. The
+    of the taken blocks), `unitFacing`, `checkCloseOrder` and `closeOrderMisfit`.
+    `closeOrderLayoutAbout` lays a close-order unit out about a given centre and facing
+    (P₀ from the covered rectangle, then `closeOrderLayout`); `unit.reform` uses it. (RC §1) The
     `stand.*` commands refuse a stand of a close-order unit with more than one stand.
   - `model/stagger.ts`: `staggeredLayout`, rows of F and F + 1 stands about a centre and
     facing. `unit.formation`'s optional `stagger` re-lays a unit going to skirmish with it,
     and "Add unit" uses it for new skirmish units.
+  - `unit.reform { unitId, formation, face, stagger? }` re-forms a unit about its old
+    `unitCentre`: close order through `closeOrderLayoutAbout`, skirmish with `stagger` through
+    `staggeredLayout` at the turned facing, then `placeNewUnit`. `face` is `FaceSchema`
+    (front, right, back, left) and `FACE_TURNS` turns it into tenths, both in `model/unit.ts`.
+    `unit.formation` stays for old histories. (RC §1)
   - `model/coherency.ts`: `inCoherency`, by `standDistance` with a 0.01 mm allowance.
     `model/leave-units.ts` prunes removed stands from their units.
 - **Store.** `game-store.ts` is the single funnel for every change; networking will attach
@@ -277,6 +286,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `selection.ts`, `box-select.ts`,
   `turn-keys.ts`, `token-catalog.ts`, `token-row.ts`, `token-panel.ts`,
   `move-feedback.ts`, `snap-choice.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
+  `casualties.ts` (`casualtyIds`, `casualtyForKey`, `casualtiesForm`: casualties are `stands.remove`),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
   `game-keys.ts` (`gameShortcut`), `platform.ts` (`isMac`) and `game-file-name.ts`
@@ -427,7 +437,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     positions to the drag store and releases `loose.move`; Escape cancels. No ghost or line.
     (LT §6, §7)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove`,
-    `stands.remove` or `loose.remove`) and Escape. (UAF §6; LT §10)
+    `stands.remove` or `loose.remove`), X (a casualty from the one selected unit, by
+    `event.code`) and Escape. (UAF §6; LT §10; RC §3)
   - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
     Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
     redo off macOS, S save, O load, A select all. It prevents the browser's own action. Undo
@@ -601,12 +612,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     asks for a width, then the player clicks its points). (TER §5; TBR §4)
   - `edit-menu.tsx` ("Edit"): the "Select" section ("Select all", "Deselect all", with
     shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
-    submenu (`edit-unit-submenu.tsx` with `rename-unit-dialog.tsx` and `formation-dialog.tsx`,
-    `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
+    submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, "Reform…" with
+    `reform-dialog.tsx` (Face and Redress), "Remove a casualty", "Remove casualties…" with
+    `casualties-dialog.tsx`, and "Ungroup"; `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
     "Delete", which deletes the selected pieces in terrain mode and the selected loose
     tokens (`loose.remove`) otherwise. The unit dialogs share
     `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
-    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4)
+    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3)
   - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
     and the panels in an `absolute inset-y-0 right-0` column, so the canvas never resizes.
     `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a

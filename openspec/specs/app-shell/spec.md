@@ -181,7 +181,8 @@ submenus "Table" (`mat.menu`), "Units" (`measure.units`) and "Theme" (`theme.cho
 - **WHEN** the "Edit" menu is opened
 - **THEN** it reads, from top to bottom, the heading "Select", "Select all", "Deselect all",
   the heading "Unit", "Group", "Edit unit", the heading "Terrain", "Edit terrain" and "Delete"
-- **AND** "Edit unit" opens a submenu holding "Rename…", "Formation…" and "Ungroup"
+- **AND** "Edit unit" opens a submenu holding "Rename…", "Reform…", "Remove a
+  casualty", "Remove casualties…" and "Ungroup"
 
 ### Requirement: [shell.toolbar-names] Toolbar controls keep their names and rules
 Where a requirement names a toolbar button or menu, it SHALL mean the control with that label
