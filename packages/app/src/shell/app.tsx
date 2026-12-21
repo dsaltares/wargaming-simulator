@@ -74,9 +74,12 @@ import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
 import {
   type ClipboardMenuProps,
+  type CopyOutcome,
   copySelected,
   cutSelected,
+  PASTE_NO_ROOM_MESSAGE,
   pasteClipboard,
+  STORAGE_FULL_MESSAGE,
   useClipboardState,
 } from "./clipboard.ts";
 import { attachDiceDismiss } from "./dice-dismiss.ts";
@@ -308,10 +311,19 @@ function useEditTerrain({
   };
 }
 
-// req: clip.menu, clip.copy, clip.cut, clip.paste
+function toastCopyOutcome(outcome: CopyOutcome): void {
+  if (outcome === "storage-full") {
+    toast(STORAGE_FULL_MESSAGE);
+  }
+}
+
+// req: clip.menu, clip.copy, clip.cut, clip.paste, clip.place-units, clip.storage-full
 /** The "Clipboard" items: off in measure mode or while a path is drawn; "Paste" goes to the focus. */
 function useClipboardMenu(
-  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
+  stores: Pick<
+    WorkspaceProps,
+    "store" | "selection" | "terrain" | "clipboard" | "camera" | "measure"
+  >,
   measureOn: boolean,
 ): ClipboardMenuProps {
   const { canCopy, canPaste } = useClipboardState(stores);
@@ -320,9 +332,13 @@ function useClipboardMenu(
   return {
     canCopy: canCopy && !off,
     canPaste: canPaste && !off,
-    onCut: () => cutSelected(stores),
-    onCopy: () => copySelected(stores),
-    onPaste: () => pasteClipboard(stores, stores.camera.getParams().focus),
+    onCut: () => toastCopyOutcome(cutSelected(stores)),
+    onCopy: () => toastCopyOutcome(copySelected(stores)),
+    onPaste: () => {
+      if (pasteClipboard(stores, stores.camera.getParams().focus) === "no-room") {
+        toast(PASTE_NO_ROOM_MESSAGE);
+      }
+    },
   };
 }
 
@@ -526,6 +542,12 @@ function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): v
   }, [restoreMessage]);
 }
 
+// req: clip.storage
+/** The clipboard kept in `storage`, following other tabs' copies; one living as long as the page without it. */
+function browserClipboard(storage: ClipboardStorage | undefined): ClipboardStore {
+  return createClipboardStore(storage ?? memoryStorage(), window);
+}
+
 // req: table.webgl-missing, mat.render, terrain.models
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
@@ -540,7 +562,7 @@ export function App(props: AppProps) {
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [tokens] = useState(createTokensStore);
-  const [clipboard] = useState(() => createClipboardStore(props.clipboard ?? memoryStorage()));
+  const [clipboard] = useState(() => browserClipboard(props.clipboard));
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [terrainModels] = useState(() =>

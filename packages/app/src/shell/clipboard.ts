@@ -6,6 +6,8 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
 import { copySelection, pastePlan } from "#/logic/clipboard.ts";
+import type { MeasureEvent } from "#/logic/measure.ts";
+import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { ClipboardStore } from "#/renderer/clipboard-store.ts";
 import { deleteSelected, type SelectionStore } from "#/renderer/selection-store.ts";
 import { deleteSelectedPieces, selectPieces, type TerrainStore } from "#/renderer/terrain-store.ts";
@@ -15,7 +17,17 @@ export type ClipboardStores = {
   selection: SelectionStore;
   terrain: TerrainStore;
   clipboard: ClipboardStore;
+  measure: { dispatch(event: MeasureEvent): void };
 };
+
+export const PASTE_NO_ROOM_MESSAGE = "No free space on the table to paste.";
+export const STORAGE_FULL_MESSAGE = "Couldn't copy: browser storage is full.";
+
+/** What a Copy or Cut did: copied, found nothing selected, or couldn't store the copy. */
+export type CopyOutcome = "copied" | "nothing" | "storage-full";
+
+/** What a Paste did: pasted, found an empty clipboard, found no room for the units, or was rejected. */
+export type PasteOutcome = "pasted" | "empty" | "no-room" | "rejected";
 
 /** What the "Clipboard" section of the "Edit" menu does, and when its items are enabled. */
 export type ClipboardMenuProps = {
@@ -33,22 +45,22 @@ function currentCopy({ store, selection, terrain }: ClipboardStores): TablePaste
   return copySelection(store.getState(), selection.getSelection(), view.selection, view.mode);
 }
 
-// req: clip.copy
-/** Replaces the clipboard with copies of the selection; false, changing nothing, when nothing is selected. */
-export function copySelected(stores: ClipboardStores): boolean {
+// req: clip.copy, clip.storage-full
+/** Replaces the clipboard with copies of the selection; changes nothing when there are none or they can't be stored. */
+export function copySelected(stores: ClipboardStores): CopyOutcome {
   const copy = currentCopy(stores);
   if (copy === null) {
-    return false;
+    return "nothing";
   }
-  stores.clipboard.set(copy);
-  return true;
+  return stores.clipboard.set(copy) ? "copied" : "storage-full";
 }
 
-// req: clip.cut
-/** Copies the selection, then applies the one remove command "Delete" applies. */
-export function cutSelected(stores: ClipboardStores): void {
-  if (!copySelected(stores)) {
-    return;
+// req: clip.cut, clip.storage-full
+/** Copies the selection, then, once it is stored, applies the one remove command "Delete" applies. */
+export function cutSelected(stores: ClipboardStores): CopyOutcome {
+  const outcome = copySelected(stores);
+  if (outcome !== "copied") {
+    return outcome;
   }
   const { store, selection, terrain } = stores;
   if (terrain.getTerrain().mode) {
@@ -56,33 +68,41 @@ export function cutSelected(stores: ClipboardStores): void {
   } else {
     deleteSelected(selection, store);
   }
+  return outcome;
 }
 
-// req: clip.paste, clip.place
+// req: clip.paste, clip.place, clip.place-units, clip.place-clamp, clip.mode
 /**
- * Applies one `table.paste` of the clipboard about `target` and makes the copies the only
- * selection; false, applying nothing, with an empty clipboard or no room for the units.
+ * Applies one `table.paste` of the clipboard about `target`, switching terrain mode on for
+ * pieces and off for units or tokens, and makes the copies the only selection; applies
+ * nothing with an empty clipboard or no room for the units.
  */
 export function pasteClipboard(
   stores: ClipboardStores,
   target: PlanePoint,
   newId: () => EntityId = nanoid,
-): boolean {
+): PasteOutcome {
   const { store, clipboard } = stores;
   const copies = clipboard.get();
   if (copies === null) {
-    return false;
+    return "empty";
   }
   const at = { x: roundMm(target.x), y: roundMm(target.y) };
   const args = pastePlan(store.getState(), copies, at, newId);
   if (args === "no-room") {
-    return false;
+    return "no-room";
   }
+  switchTerrainMode(stores, isTerrainOnly(args));
   const result = store.dispatch({ type: "table.paste", args });
-  if (result.ok) {
-    selectPasted(stores, args);
+  if (!result.ok) {
+    return "rejected";
   }
-  return result.ok;
+  selectPasted(stores, args);
+  return "pasted";
+}
+
+function isTerrainOnly(args: TablePasteArgs): boolean {
+  return args.units.length === 0 && args.looseTokens.length === 0;
 }
 
 function selectPasted({ selection, terrain }: ClipboardStores, args: TablePasteArgs): void {
