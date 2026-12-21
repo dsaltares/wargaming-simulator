@@ -32,7 +32,7 @@ describe("removing casualties", () => {
     await resetTheme();
     store = createAppStore(game);
     selection = createSelectionStore({ kind: "units", ids: selected });
-    await render(<App store={store} selection={selection} />);
+    await render(<App store={store} selection={selection} platform="Windows" />);
     await mountedCamera();
     const applied: Command[] = [];
     store.onApplied((command) => applied.push(command));
@@ -93,7 +93,7 @@ describe("removing casualties", () => {
     await expect.poll(() => window.__wargaming?.getSelection()).toEqual(nothingSelected());
   });
 
-  it("[unit.casualty#ignored] X with two units selected, in measure mode, or with Cmd or Ctrl held, applies nothing", async () => {
+  it("[unit.casualty#ignored] X with two units selected, in measure mode, or with Cmd held on Windows, applies nothing", async () => {
     const game = tableWith(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200));
     const [first, second] = game.units.map(({ id }) => id);
     const applied = await show(game, [first ?? "", second ?? ""]);
@@ -109,7 +109,6 @@ describe("removing casualties", () => {
     await userEvent.keyboard("{KeyX}");
     await userEvent.click(page.getByRole("button", { name: "Ruler" }));
     await userEvent.keyboard("{Meta>}{KeyX}{/Meta}");
-    await userEvent.keyboard("{Control>}{KeyX}{/Control}");
 
     expect(applied).toEqual([]);
     expect(store.getState().units).toHaveLength(2);

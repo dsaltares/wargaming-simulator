@@ -56,6 +56,22 @@ describe("game shortcuts", () => {
     ]);
   });
 
+  it("[clip.keys#windows] Ctrl+X, C and V cut, copy and paste, upper or lower case; Cmd does not", () => {
+    expect(
+      [ctrl("x"), ctrl("C"), ctrl("v"), cmd("x"), cmd("c"), cmd("v")].map((k) =>
+        gameShortcut(k, false),
+      ),
+    ).toEqual(["cut", "copy", "paste", null, null, null]);
+  });
+
+  it("[clip.keys#mac] Cmd+X, C and V cut, copy and paste on macOS; Ctrl does not", () => {
+    expect(
+      [cmd("X"), cmd("c"), cmd("V"), ctrl("x"), ctrl("c"), ctrl("v")].map((k) =>
+        gameShortcut(k, true),
+      ),
+    ).toEqual(["cut", "copy", "paste", null, null, null]);
+  });
+
   it("[history.keys#mac] macOS platforms are recognised, others are not", () => {
     expect(["macOS", "MacIntel", "Windows", "Win32", "Linux x86_64", ""].map(isMac)).toEqual([
       true,

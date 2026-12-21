@@ -17,7 +17,7 @@ import {
 } from "#/renderer/clipboard-store.ts";
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
-import { browserPlatform } from "#/renderer/game-keys-edge.ts";
+import { browserPlatform, type ShellShortcuts } from "#/renderer/game-keys-edge.ts";
 import {
   type HistoryControls,
   useHasPieces,
@@ -326,6 +326,24 @@ function useClipboardMenu(
   };
 }
 
+// req: clip.keys, clip.place
+/**
+ * Ctrl+X, C and V do what the "Clipboard" items do, each left to the browser while its item is
+ * disabled; Ctrl+V pastes about the point under the pointer, else the camera's focus.
+ */
+function clipboardKeys(
+  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
+  { canCopy, canPaste, onCut, onCopy }: ClipboardMenuProps,
+): Pick<ShellShortcuts, "onCut" | "onCopy" | "onPaste"> {
+  return {
+    onCut: canCopy ? onCut : undefined,
+    onCopy: canCopy ? onCopy : undefined,
+    onPaste: canPaste
+      ? (at) => pasteClipboard(stores, at ?? stores.camera.getParams().focus)
+      : undefined,
+  };
+}
+
 type EditMenuWiring = {
   clipboard: ClipboardMenuProps;
   select: SelectMenuProps;
@@ -477,6 +495,7 @@ function Workspace(props: WorkspaceProps) {
             onLoad={gameMenu.onLoad}
             // req: select.all-keys
             onSelectAll={edit.select.onSelectAll}
+            {...clipboardKeys(props, edit.clipboard)}
           />
         </ViewLandmark>
         <SidePanels {...props} panels={panels} />
