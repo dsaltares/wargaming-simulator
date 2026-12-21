@@ -1,3 +1,4 @@
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -74,9 +75,12 @@ import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
 import {
   type ClipboardMenuProps,
+  type CopyOutcome,
   copySelected,
   cutSelected,
+  PASTE_NO_ROOM_MESSAGE,
   pasteClipboard,
+  STORAGE_FULL_MESSAGE,
   useClipboardState,
 } from "./clipboard.ts";
 import { attachDiceDismiss } from "./dice-dismiss.ts";
@@ -308,21 +312,37 @@ function useEditTerrain({
   };
 }
 
-// req: clip.menu, clip.copy, clip.cut, clip.paste
+function toastCopyOutcome(outcome: CopyOutcome): void {
+  if (outcome === "storage-full") {
+    toast(STORAGE_FULL_MESSAGE);
+  }
+}
+
+type ClipboardWiring = Pick<
+  WorkspaceProps,
+  "store" | "selection" | "terrain" | "clipboard" | "camera" | "measure"
+>;
+
+// req: clip.place-units
+/** Pastes about `at`, or the camera's focus, saying so when there is no room for the units. */
+function pasteAt(stores: ClipboardWiring, at: PlanePoint | null): void {
+  if (pasteClipboard(stores, at ?? stores.camera.getParams().focus) === "no-room") {
+    toast(PASTE_NO_ROOM_MESSAGE);
+  }
+}
+
+// req: clip.menu, clip.copy, clip.cut, clip.paste, clip.storage-full
 /** The "Clipboard" items: off in measure mode or while a path is drawn; "Paste" goes to the focus. */
-function useClipboardMenu(
-  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
-  measureOn: boolean,
-): ClipboardMenuProps {
+function useClipboardMenu(stores: ClipboardWiring, measureOn: boolean): ClipboardMenuProps {
   const { canCopy, canPaste } = useClipboardState(stores);
   const drawing = useIsDrawing(stores.terrain);
   const off = measureOn || drawing;
   return {
     canCopy: canCopy && !off,
     canPaste: canPaste && !off,
-    onCut: () => cutSelected(stores),
-    onCopy: () => copySelected(stores),
-    onPaste: () => pasteClipboard(stores, stores.camera.getParams().focus),
+    onCut: () => toastCopyOutcome(cutSelected(stores)),
+    onCopy: () => toastCopyOutcome(copySelected(stores)),
+    onPaste: () => pasteAt(stores, null),
   };
 }
 
@@ -332,15 +352,13 @@ function useClipboardMenu(
  * disabled; Ctrl+V pastes about the point under the pointer, else the camera's focus.
  */
 function clipboardKeys(
-  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
+  stores: ClipboardWiring,
   { canCopy, canPaste, onCut, onCopy }: ClipboardMenuProps,
 ): Pick<ShellShortcuts, "onCut" | "onCopy" | "onPaste"> {
   return {
     onCut: canCopy ? onCut : undefined,
     onCopy: canCopy ? onCopy : undefined,
-    onPaste: canPaste
-      ? (at) => pasteClipboard(stores, at ?? stores.camera.getParams().focus)
-      : undefined,
+    onPaste: canPaste ? (at) => pasteAt(stores, at) : undefined,
   };
 }
 
@@ -526,6 +544,12 @@ function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): v
   }, [restoreMessage]);
 }
 
+// req: clip.storage
+/** The clipboard kept in `storage`, following other tabs' copies; one living as long as the page without it. */
+function browserClipboard(storage: ClipboardStorage | undefined): ClipboardStore {
+  return createClipboardStore(storage ?? memoryStorage(), window);
+}
+
 // req: table.webgl-missing, mat.render, terrain.models
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
@@ -540,7 +564,7 @@ export function App(props: AppProps) {
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [tokens] = useState(createTokensStore);
-  const [clipboard] = useState(() => createClipboardStore(props.clipboard ?? memoryStorage()));
+  const [clipboard] = useState(() => browserClipboard(props.clipboard));
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [terrainModels] = useState(() =>
