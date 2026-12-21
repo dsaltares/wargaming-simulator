@@ -40,6 +40,7 @@ import { setScene } from "./scene-access.ts";
 import { attachSceneBackground } from "./scene-background.ts";
 import { SelectionBox } from "./selection-box.tsx";
 import type { SelectionStore } from "./selection-store.ts";
+import type { ShowDeploymentStore } from "./show-deployment-store.ts";
 import type { SnapStore } from "./snap-store.ts";
 import { attachStandKeys } from "./stand-keys-edge.ts";
 import { StandMesh } from "./stand-mesh.tsx";
@@ -91,6 +92,7 @@ type SceneProps = {
   tokens: TokensStore;
   units: UnitsStore;
   snap: SnapStore;
+  showDeployment: ShowDeploymentStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -400,7 +402,7 @@ function GameScene(props: SceneProps) {
       <directionalLight position={[600, 1500, 900]} intensity={1.5} />
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
-      <DeploymentLayer store={store} />
+      <DeploymentLayer store={store} showDeployment={props.showDeployment} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       <TokenLayer store={store} />

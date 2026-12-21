@@ -10,6 +10,8 @@ import { SIDE_COLOURS } from "#/logic/table-setup.ts";
 import { DeploymentLabel } from "./deployment-label.tsx";
 import { useEdgePlanes, useLocalClipping } from "./edge-planes.ts";
 import { useDeployment, useHills, useTable } from "./game-store-hooks.ts";
+import type { ShowDeploymentStore } from "./show-deployment-store.ts";
+import { useShowDeployment } from "./show-deployment-store-hooks.ts";
 import {
   drapedGeometry,
   type PlanMesh,
@@ -128,9 +130,16 @@ const LineMesh = memo(function LineView({ line, look }: { line: DeploymentLine; 
   );
 });
 
-// req: deploy.render
+type DeploymentLayerProps = {
+  store: GameStore;
+  /** Whether the zones, their labels and the lines are shown. */
+  showDeployment: ShowDeploymentStore;
+};
+
+// req: deploy.render, deploy.show
 /** The game's deployment zones and lines, draped on the table and cut at its edges; never picked. */
-export function DeploymentLayer({ store }: { store: GameStore }) {
+export function DeploymentLayer({ store, showDeployment }: DeploymentLayerProps) {
+  const shown = useShowDeployment(showDeployment);
   const deployment = useDeployment(store);
   const table = useTable(store);
   const hills = useHills(store);
@@ -141,13 +150,13 @@ export function DeploymentLayer({ store }: { store: GameStore }) {
     return null;
   }
   return (
-    <>
+    <group visible={shown}>
       {deployment.zones.map((zone) => (
         <ZoneMesh key={zone.id} zone={zone} look={look} />
       ))}
       {deployment.lines.map((line) => (
         <LineMesh key={line.id} line={line} look={look} />
       ))}
-    </>
+    </group>
   );
 }

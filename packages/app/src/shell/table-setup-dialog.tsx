@@ -49,24 +49,28 @@ export type TableSetupDialogProps = {
   store: GameStore;
   /** The units Width and Depth are typed in. */
   units: Units;
+  /** Called when "Apply" applies a setup with a deployment. */
+  onDeploymentApplied: () => void;
 };
 
 // req: setup.dialog
 /** The "Table setup" dialog: the table's size and deployment, applied together by "Apply". */
-export function TableSetupDialog({ open, onOpenChange, store, units }: TableSetupDialogProps) {
+export function TableSetupDialog({ open, onOpenChange, ...props }: TableSetupDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <SetupForm store={store} units={units} onClose={() => onOpenChange(false)} />
+        <SetupForm {...props} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-type SetupFormProps = { store: GameStore; units: Units; onClose: () => void };
+type SetupFormProps = Omit<TableSetupDialogProps, "open" | "onOpenChange"> & {
+  onClose: () => void;
+};
 
-// req: setup.dialog-apply
-function SetupForm({ store, units, onClose }: SetupFormProps) {
+// req: setup.dialog-apply, deploy.show
+function SetupForm({ store, units, onDeploymentApplied, onClose }: SetupFormProps) {
   const [game] = useState(() => store.getState());
   const [form, setForm] = useState(() => initialForm(game, units));
   const [offTable, setOffTable] = useState(false);
@@ -81,6 +85,9 @@ function SetupForm({ store, units, onClose }: SetupFormProps) {
     }
     const args = setupCommand(form, store.getState(), units, nanoid);
     const result = args === null ? null : store.dispatch({ type: "table.setup", args });
+    if (result?.ok && args?.deployment !== undefined) {
+      onDeploymentApplied();
+    }
     if (result === null || result.ok) {
       onClose();
     } else {

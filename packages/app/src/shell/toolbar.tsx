@@ -18,6 +18,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
+import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
@@ -71,6 +72,8 @@ type ToolbarProps = {
   onToggleTokens: () => void;
   /** Whether drags snap into contact. */
   snap: SnapStore;
+  /** Whether the deployment is shown, which the "Table" menu shows and sets. */
+  showDeployment: ShowDeploymentStore;
   /** The units distances are shown in. */
   units: UnitsStore;
   /** Whether "Undo" and "Redo" are enabled. */
@@ -124,7 +127,7 @@ export function Toolbar(props: ToolbarProps) {
         aria-label="App toolbar"
         className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
       >
-        <GameMenu {...game} store={store} units={units} />
+        <GameMenu {...game} store={store} units={units} showDeployment={props.showDeployment} />
         <GroupSeparator />
         <HistoryButtons {...props} />
         <GroupSeparator />

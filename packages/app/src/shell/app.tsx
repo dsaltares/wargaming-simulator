@@ -6,7 +6,7 @@ import { Toaster } from "#/components/ui/sonner.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { isMac } from "#/logic/platform.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
-import type { GroupSpec } from "#/logic/unit-form.ts";
+import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
@@ -34,6 +34,10 @@ import {
   useSelectedStandCount,
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
+import {
+  createShowDeploymentStore,
+  type ShowDeploymentStore,
+} from "#/renderer/show-deployment-store.ts";
 import { createSnapStore, type SnapStore } from "#/renderer/snap-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createModelCache, type LoadModel } from "#/renderer/terrain/model-cache.ts";
@@ -95,6 +99,8 @@ type AppProps = {
   units?: UnitsStore;
   /** Whether drags snap; loaded from this browser when omitted. */
   snap?: SnapStore;
+  /** Whether the deployment is shown; loaded from this browser when omitted. */
+  showDeployment?: ShowDeploymentStore;
   /** The measure state; measure mode off when omitted. */
   measure?: MeasureStore;
   /** The platform name, as the browser reports it; the browser's own when omitted. */
@@ -121,6 +127,7 @@ type WorkspaceProps = {
   selection: SelectionStore;
   units: UnitsStore;
   snap: SnapStore;
+  showDeployment: ShowDeploymentStore;
   measure: MeasureStore;
   terrain: TerrainStore;
   drag: DragStore;
@@ -341,6 +348,16 @@ function groupOrWarn(stores: Pick<WorkspaceProps, "store" | "selection">, group:
   }
 }
 
+// req: unit.add-place, unit.no-room
+function addUnitOrWarn(
+  stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
+  unit: UnitSpec,
+): void {
+  if (!addUnitAtFocus(stores, unit)) {
+    toast(NO_ROOM_MESSAGE);
+  }
+}
+
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
@@ -366,9 +383,7 @@ function Workspace(props: WorkspaceProps) {
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
           terrainMode.leave();
-          if (!addUnitAtFocus({ store, camera, selection }, unit)) {
-            toast(NO_ROOM_MESSAGE);
-          }
+          addUnitOrWarn({ store, camera, selection }, unit);
         }}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
@@ -381,6 +396,7 @@ function Workspace(props: WorkspaceProps) {
         terrainMode={terrainMode}
         {...panels}
         snap={snap}
+        showDeployment={props.showDeployment}
         units={units}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
@@ -400,6 +416,7 @@ function Workspace(props: WorkspaceProps) {
             tokens={tokens}
             units={units}
             snap={snap}
+            showDeployment={props.showDeployment}
             platform={platform}
             prefersReducedMotion={props.prefersReducedMotion}
             onSave={gameMenu.onSave}
@@ -444,6 +461,7 @@ export function App(props: AppProps) {
   const [selection] = useState(() => props.selection ?? createSelectionStore());
   const [units] = useState(() => props.units ?? createUnitsStore());
   const [snap] = useState(() => props.snap ?? createSnapStore());
+  const [showDeployment] = useState(() => props.showDeployment ?? createShowDeploymentStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [terrain] = useState(() => createTerrainStore());
   const [drag] = useState(createDragStore);
@@ -489,6 +507,7 @@ export function App(props: AppProps) {
               selection={selection}
               units={units}
               snap={snap}
+              showDeployment={showDeployment}
               measure={measure}
               terrain={terrain}
               drag={drag}
