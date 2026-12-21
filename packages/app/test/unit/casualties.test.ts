@@ -38,10 +38,11 @@ describe("casualtyIds", () => {
 
 describe("casualtyForKey", () => {
   const units = (...ids: string[]) => ({ kind: "units", ids }) as const;
+  const plain = (code: string) => ({ code, ctrl: false, meta: false });
 
   it("[unit.casualty#key] X with the regiment selected removes its last stand", () => {
     const game = regimentOfSeven();
-    const command = casualtyForKey("KeyX", units(REGIMENT_UNIT_ID), game);
+    const command = casualtyForKey(plain("KeyX"), units(REGIMENT_UNIT_ID), game);
     expect(command).toEqual({ type: "stands.remove", args: { standIds: [S7] } });
     if (command === null) {
       throw new Error("No command");
@@ -59,21 +60,28 @@ describe("casualtyForKey", () => {
   it("[unit.casualty#last] X on a one-stand unit names its stand", () => {
     const game = createNewGame();
     const unit = game.units[0];
-    expect(casualtyForKey("KeyX", units(unit?.id ?? ""), game)).toEqual({
+    expect(casualtyForKey(plain("KeyX"), units(unit?.id ?? ""), game)).toEqual({
       type: "stands.remove",
       args: { standIds: unit?.standIds },
     });
   });
 
+  it("[unit.casualty#ignored] no command with Ctrl or Cmd held", () => {
+    const game = createNewGame();
+    const selected = units(game.units[0]?.id ?? "");
+    expect(casualtyForKey({ code: "KeyX", ctrl: false, meta: true }, selected, game)).toBeNull();
+    expect(casualtyForKey({ code: "KeyX", ctrl: true, meta: false }, selected, game)).toBeNull();
+  });
+
   it("[unit.casualty#ignored] no command for two units, stands, tokens or other keys", () => {
     const game = tableWith(standAt("A", SQUARE_25, 0), standAt("B", SQUARE_25, 100));
     const [first, second] = game.units.map(({ id }) => id);
-    expect(casualtyForKey("KeyX", units(first ?? "", second ?? ""), game)).toBeNull();
-    expect(casualtyForKey("KeyX", units(), game)).toBeNull();
-    expect(casualtyForKey("KeyX", { kind: "stands", ids: ["A"] }, game)).toBeNull();
-    expect(casualtyForKey("KeyX", { kind: "loose", ids: ["T"] }, game)).toBeNull();
-    expect(casualtyForKey("KeyE", units(first ?? ""), game)).toBeNull();
-    expect(casualtyForKey("KeyX", units("missing"), game)).toBeNull();
+    expect(casualtyForKey(plain("KeyX"), units(first ?? "", second ?? ""), game)).toBeNull();
+    expect(casualtyForKey(plain("KeyX"), units(), game)).toBeNull();
+    expect(casualtyForKey(plain("KeyX"), { kind: "stands", ids: ["A"] }, game)).toBeNull();
+    expect(casualtyForKey(plain("KeyX"), { kind: "loose", ids: ["T"] }, game)).toBeNull();
+    expect(casualtyForKey(plain("KeyE"), units(first ?? ""), game)).toBeNull();
+    expect(casualtyForKey(plain("KeyX"), units("missing"), game)).toBeNull();
   });
 });
 

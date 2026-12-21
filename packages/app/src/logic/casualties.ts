@@ -6,6 +6,8 @@ import type { Selection } from "./selection.ts";
 
 const CASUALTY_KEY = "KeyX";
 
+export type CasualtyKey = { code: string; ctrl: boolean; meta: boolean };
+
 // req: unit.casualty, unit.casualties-dialog
 /** The unit's last `count` stand IDs, in `standIds` order. */
 export function casualtyIds(unit: Unit, count: number): EntityId[] {
@@ -21,14 +23,17 @@ export function casualtiesCommand(unit: Unit, count: number): StandsRemove {
 // req: unit.casualty
 /**
  * The `stands.remove` of the selected unit's last stand for the key in the physical X position
- * (`KeyboardEvent.code`), when exactly one unit is selected; null otherwise.
+ * (`KeyboardEvent.code`) without Ctrl or Cmd, when exactly one unit is selected; null otherwise.
  */
 export function casualtyForKey(
-  code: string,
+  { code, ctrl, meta }: CasualtyKey,
   selection: Selection,
   state: GameState,
 ): StandsRemove | null {
-  if (code !== CASUALTY_KEY || selection.kind !== "units" || selection.ids.length !== 1) {
+  if (code !== CASUALTY_KEY || ctrl || meta) {
+    return null;
+  }
+  if (selection.kind !== "units" || selection.ids.length !== 1) {
     return null;
   }
   const unit = state.units.find(({ id }) => id === selection.ids[0]);
