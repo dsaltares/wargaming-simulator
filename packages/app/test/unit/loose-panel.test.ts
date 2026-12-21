@@ -6,6 +6,7 @@ import {
   addLooseArgs,
   nextObjectiveNumber,
   numberRow,
+  objectiveNumbers,
   selectedLooseToken,
 } from "#/logic/loose-panel.ts";
 import { reduceSelection } from "#/logic/selection.ts";
@@ -38,14 +39,14 @@ describe("the On the table section's logic", () => {
       position: { x: 0, y: 0 },
       number: 2,
     });
-    expect(nextObjectiveNumber(withTokens)).toBe(2);
+    expect(nextObjectiveNumber(objectiveNumbers(withTokens))).toBe(2);
   });
 
   it("every number from 1 to 99 taken leaves none, and the objective is added unnumbered", () => {
     const full = newGameWith(
       ...Array.from({ length: 99 }, (_, i) => objective(`O${i + 1}`, i + 1)),
     );
-    expect(nextObjectiveNumber(full)).toBeUndefined();
+    expect(nextObjectiveNumber(objectiveNumbers(full))).toBeUndefined();
     expect(
       addLooseArgs("objective", { x: 0, y: 0 }, full.table, "N", full).token,
     ).not.toHaveProperty("number");
