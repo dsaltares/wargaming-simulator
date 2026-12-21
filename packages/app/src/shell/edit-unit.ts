@@ -5,6 +5,7 @@ import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
 import { nanoid } from "nanoid";
+import { casualtiesCommand } from "#/logic/casualties.ts";
 import { unitFormationArgs } from "#/logic/unit-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
@@ -32,6 +33,12 @@ export function setFormation(
     type: "unit.formation",
     args: unitFormationArgs(unitId, formation, stagger),
   });
+}
+
+// req: unit.casualty, unit.casualties-dialog
+/** Applies one `stands.remove` of the unit's last `count` stands; the selection keeps what is left. */
+export function removeCasualties(store: GameStore, unit: Unit, count: number): CommandResult {
+  return store.dispatch(casualtiesCommand(unit, count));
 }
 
 // req: unit.ungroup-action

@@ -66,7 +66,7 @@ import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import type { SelectMenuProps } from "./edit-menu.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
-import { renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
+import { removeCasualties, renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
 import {
@@ -164,6 +164,7 @@ function useEditUnit(
         toast(NO_ROOM_MESSAGE);
       }
     },
+    onCasualties: (unit, count) => removeCasualties(store, unit, count),
     onUngroup: (unit) => ungroupUnit({ store, selection }, unit),
   };
 }

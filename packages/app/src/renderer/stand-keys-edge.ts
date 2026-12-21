@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { casualtyForKey } from "#/logic/casualties.ts";
 import { isDeleteKey } from "#/logic/delete-selected.ts";
 import { turnTarget } from "#/logic/selection.ts";
 import { turnForKey } from "#/logic/turn-keys.ts";
@@ -14,7 +15,7 @@ export type StandKeysOptions = {
   enabled: () => boolean;
 };
 
-// req: select.click, rotate.keys, delete.selected, measure.exclusive
+// req: select.click, rotate.keys, delete.selected, measure.exclusive, unit.casualty
 /** Keys that act on the selected stands; returns the function that removes the listener. */
 export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -30,13 +31,14 @@ export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOp
       deleteSelected(selection, store);
       return;
     }
-    const turn = turnForKey(
-      { code: event.code, shift: event.shiftKey },
-      turnTarget(selection.getSelection(), store.getState()),
-      store.getState(),
-    );
-    if (turn !== null) {
-      store.dispatch(turn);
+    const command =
+      turnForKey(
+        { code: event.code, shift: event.shiftKey },
+        turnTarget(selection.getSelection(), store.getState()),
+        store.getState(),
+      ) ?? casualtyForKey(event.code, selection.getSelection(), store.getState());
+    if (command !== null) {
+      store.dispatch(command);
     }
   };
   window.addEventListener("keydown", onKeyDown);
