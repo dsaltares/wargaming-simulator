@@ -1,0 +1,280 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import { nanoid } from "nanoid";
+import { type FormEvent, useId, useState } from "react";
+import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "#/components/ui/select.tsx";
+import { MAP_GROUPS, SIZE_PRESETS } from "#/logic/table-setup.ts";
+import {
+  canApply,
+  type DeploymentChoice,
+  fieldErrors,
+  initialForm,
+  keepAvailable,
+  mirrorEnabled,
+  reduceForm,
+  type SizeChoice,
+  setupCommand,
+  type TableSetupForm,
+  type TableSetupFormEvent,
+  widthEnabled,
+} from "#/logic/table-setup-form.ts";
+import type { Units } from "#/logic/units.ts";
+
+export const OFF_TABLE_MESSAGE = "Some pieces would be off the table. Move them first.";
+
+export type TableSetupDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The game whose table size and deployment the dialog sets up. */
+  store: GameStore;
+  /** The units Width and Depth are typed in. */
+  units: Units;
+};
+
+// req: setup.dialog
+/** The "Table setup" dialog: the table's size and deployment, applied together by "Apply". */
+export function TableSetupDialog({ open, onOpenChange, store, units }: TableSetupDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <SetupForm store={store} units={units} onClose={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type SetupFormProps = { store: GameStore; units: Units; onClose: () => void };
+
+// req: setup.dialog-apply
+function SetupForm({ store, units, onClose }: SetupFormProps) {
+  const [game] = useState(() => store.getState());
+  const [form, setForm] = useState(() => initialForm(game, units));
+  const [offTable, setOffTable] = useState(false);
+  const change = (event: TableSetupFormEvent) => {
+    setForm((current) => reduceForm(current, event));
+    setOffTable(false);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!canApply(form, units)) {
+      return;
+    }
+    const args = setupCommand(form, store.getState(), units, nanoid);
+    const result = args === null ? null : store.dispatch({ type: "table.setup", args });
+    if (result === null || result.ok) {
+      onClose();
+    } else {
+      setOffTable(result.error.code === "off-table");
+    }
+  };
+  return (
+    <form className="grid gap-4" onSubmit={submit}>
+      <DialogHeader>
+        <DialogTitle>Table setup</DialogTitle>
+        <DialogDescription>Choose the table's size and deployment.</DialogDescription>
+      </DialogHeader>
+      <SetupFields form={form} units={units} hasDeployment={keepAvailable(game)} change={change} />
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline">
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button type="submit" disabled={!canApply(form, units)}>
+          Apply
+        </Button>
+      </DialogFooter>
+      {offTable ? (
+        <p role="alert" className="text-destructive text-sm">
+          {OFF_TABLE_MESSAGE}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+type FieldsProps = {
+  form: TableSetupForm;
+  units: Units;
+  /** Whether the game has a deployment, which "Keep current" keeps. */
+  hasDeployment: boolean;
+  change: (event: TableSetupFormEvent) => void;
+};
+
+// req: setup.dialog, setup.dialog-validation
+function SetupFields({ form, units, hasDeployment, change }: FieldsProps) {
+  const errors = fieldErrors(form, units);
+  const custom = widthEnabled(form);
+  return (
+    <>
+      <SizeField value={form.size} onChange={(size) => change({ type: "size", size, units })} />
+      <div className="grid grid-cols-2 gap-4">
+        <LengthField
+          label="Width"
+          value={form.width}
+          error={errors.width}
+          enabled={custom}
+          units={units}
+          onChange={(text) => change({ type: "width", text })}
+        />
+        <LengthField
+          label="Depth"
+          value={form.depth}
+          error={errors.depth}
+          enabled={custom}
+          units={units}
+          onChange={(text) => change({ type: "depth", text })}
+        />
+      </div>
+      <DeploymentField
+        value={form.deployment}
+        hasDeployment={hasDeployment}
+        onChange={(deployment) => change({ type: "deployment", deployment, units })}
+      />
+      <MirrorField
+        checked={form.mirror}
+        enabled={mirrorEnabled(form)}
+        onChange={(checked) => change({ type: "mirror", checked })}
+      />
+    </>
+  );
+}
+
+function SizeField({
+  value,
+  onChange,
+}: {
+  value: SizeChoice;
+  onChange: (size: SizeChoice) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Size</Label>
+      <Select value={value} onValueChange={(size) => onChange(size as SizeChoice)}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SIZE_PRESETS.map((preset) => (
+            <SelectItem key={preset.id} value={preset.id}>
+              {preset.name}
+            </SelectItem>
+          ))}
+          <SelectItem value="custom">Custom</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+type LengthFieldProps = {
+  label: string;
+  value: string;
+  error: string | undefined;
+  enabled: boolean;
+  units: Units;
+  onChange: (text: string) => void;
+};
+
+function LengthField({ label, value, error, enabled, units, onChange }: LengthFieldProps) {
+  const id = useId();
+  return (
+    <div className="grid content-start gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          type="text"
+          value={value}
+          disabled={!enabled}
+          aria-invalid={error !== undefined}
+          aria-describedby={error === undefined ? undefined : `${id}-error`}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span className="text-muted-foreground text-sm">{units}</span>
+      </div>
+      {error === undefined ? null : (
+        <p id={`${id}-error`} className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type DeploymentFieldProps = {
+  value: DeploymentChoice;
+  hasDeployment: boolean;
+  onChange: (deployment: DeploymentChoice) => void;
+};
+
+// req: setup.dialog
+function DeploymentField({ value, hasDeployment, onChange }: DeploymentFieldProps) {
+  const id = useId();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Deployment</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {hasDeployment ? <SelectItem value="keep">Keep current</SelectItem> : null}
+          <SelectItem value="none">None</SelectItem>
+          {MAP_GROUPS.map((group) => (
+            <SelectGroup key={group.id}>
+              <SelectLabel>{group.name}</SelectLabel>
+              {group.maps.map((map) => (
+                <SelectItem key={map.id} value={map.id}>
+                  {map.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+type MirrorFieldProps = {
+  checked: boolean;
+  enabled: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+function MirrorField({ checked, enabled, onChange }: MirrorFieldProps) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={!enabled}
+        onCheckedChange={(state) => onChange(state === true)}
+      />
+      <Label htmlFor={id}>Mirror</Label>
+    </div>
+  );
+}
