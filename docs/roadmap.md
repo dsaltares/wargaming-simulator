@@ -58,7 +58,8 @@ The MVP: a solo game of any of the first systems, played by hand. Regiment and b
 are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
 without them.
 
-- **Reform and casualties.** Reform a regiment, and remove casualties (stands or models).
+- **Reform and casualties** (`reform-casualties`). Reform a unit about its centre, facing any
+  quarter, and remove casualties from the rear.
 - **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
   with their distance from the table edge shown.
 
