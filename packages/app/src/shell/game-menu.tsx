@@ -13,7 +13,7 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
-import { MatRadioGroup } from "./table-menu.tsx";
+import { useTableMenu } from "./table-menu.tsx";
 import { ThemeRadioGroup } from "./theme-menu.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
 import { UnitsRadioGroup } from "./units-menu.tsx";
@@ -42,34 +42,36 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// req: file.menu, mat.menu, measure.units, theme.choice
+// req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog
 /** The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units" and "Theme" submenus. */
 export function GameMenu({ onNewGame, onSaveGame, onLoadGame, mac, store, units }: GameMenuProps) {
+  const table = useTableMenu({ store, units });
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <ToolbarButton label="Game" icon={Menu} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSaveGame}>
-          Save game
-          <DropdownMenuShortcut>{shortcutHint("save", mac)}</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onLoadGame}>
-          Load game…
-          <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <Submenu label="Table">
-          <MatRadioGroup store={store} />
-        </Submenu>
-        <Submenu label="Units">
-          <UnitsRadioGroup units={units} />
-        </Submenu>
-        <Submenu label="Theme">
-          <ThemeRadioGroup />
-        </Submenu>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <ToolbarButton label="Game" icon={Menu} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSaveGame}>
+            Save game
+            <DropdownMenuShortcut>{shortcutHint("save", mac)}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onLoadGame}>
+            Load game…
+            <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <Submenu label="Table">{table.items}</Submenu>
+          <Submenu label="Units">
+            <UnitsRadioGroup units={units} />
+          </Submenu>
+          <Submenu label="Theme">
+            <ThemeRadioGroup />
+          </Submenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {table.dialog}
+    </>
   );
 }
