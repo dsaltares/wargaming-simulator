@@ -100,6 +100,7 @@ describe("command model", () => {
       | "dice.reroll"
       | "table.set-mat"
       | "table.setup"
+      | "table.paste"
       | "terrain.add"
       | "terrain.move"
       | "terrain.rotate"

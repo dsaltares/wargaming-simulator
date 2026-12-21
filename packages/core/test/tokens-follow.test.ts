@@ -96,6 +96,10 @@ const COMMANDS: Command[] = [
   { type: "dice.reroll", args: { which: "failed", faces: [5], seed: 2 } },
   { type: "table.set-mat", args: { mat: "grass" } },
   { type: "table.setup", args: { width: 1829, depth: 1219 } },
+  {
+    type: "table.paste",
+    args: { units: [], terrain: [wood(NEW_UNIT)], looseTokens: [] },
+  },
   { type: "terrain.add", args: { piece: wood(NEW_UNIT) } },
   { type: "terrain.move", args: { terrainIds: [WOOD], by: { x: 10, y: 0 } } },
   { type: "terrain.rotate", args: { terrainId: WOOD, facing: 900 } },
