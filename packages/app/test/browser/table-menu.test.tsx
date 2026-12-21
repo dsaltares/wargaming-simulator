@@ -5,7 +5,13 @@ import { render } from "vitest-browser-react";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem, menuItem, openToolbarMenu } from "./toolbar.ts";
+import {
+  chooseToolbarItem,
+  isDisabled,
+  menuItem,
+  menuOutline,
+  openToolbarMenu,
+} from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 function bridge() {
@@ -128,5 +134,29 @@ describe("the Table menu", () => {
 
     expect(bridge().getState().table.mat).toBe("snow");
     expect(bridge().getMeasurement()?.tool).toBe("ruler");
+  });
+
+  it("[mat.menu#setup-items] in measure mode it reads Setup…, Mat and its mats, then Show deployment checked, all enabled", async () => {
+    await show();
+    await userEvent.click(toolbarButton("Ruler"));
+    await expect.element(toolbarButton("Ruler")).toHaveAttribute("aria-pressed", "true");
+
+    const table = await openTable();
+
+    expect(menuOutline(table)).toEqual([
+      { item: "Setup…" },
+      { heading: "Mat" },
+      { item: "Grass" },
+      { item: "Grass and dirt" },
+      { item: "Forest floor" },
+      { item: "Wasteland" },
+      { item: "Desert" },
+      { item: "Snow" },
+      { item: "Volcanic" },
+      { item: "Show deployment" },
+    ]);
+    expect(menuItem(table, "Show deployment").getAttribute("aria-checked")).toBe("true");
+    const items = [...table.element().querySelectorAll('[role^="menuitem"]')];
+    expect(items.filter(isDisabled)).toEqual([]);
   });
 });

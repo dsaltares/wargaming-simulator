@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
+import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useTableMenu } from "./table-menu.tsx";
 import { ThemeRadioGroup } from "./theme-menu.tsx";
@@ -31,6 +32,8 @@ export type GameMenuProps = GameMenuActions & {
   store: GameStore;
   /** The units distances are shown in, which the "Units" submenu sets. */
   units: UnitsStore;
+  /** Whether the deployment is shown, which the "Table" submenu shows and sets. */
+  showDeployment: ShowDeploymentStore;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {
@@ -44,8 +47,9 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
 
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog
 /** The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units" and "Theme" submenus. */
-export function GameMenu({ onNewGame, onSaveGame, onLoadGame, mac, store, units }: GameMenuProps) {
-  const table = useTableMenu({ store, units });
+export function GameMenu(props: GameMenuProps) {
+  const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment } = props;
+  const table = useTableMenu({ store, units, showDeployment });
   return (
     <>
       <DropdownMenu modal={false}>

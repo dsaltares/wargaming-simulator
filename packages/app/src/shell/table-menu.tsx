@@ -2,6 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import { MatSchema } from "@wargaming/core/model/mat.ts";
 import { type ReactNode, useState } from "react";
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -10,6 +11,8 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { MAT_ORDER, MATS } from "#/logic/mats.ts";
 import { useTable } from "#/renderer/game-store-hooks.ts";
+import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
+import { useShowDeployment } from "#/renderer/show-deployment-store-hooks.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { TableSetupDialog } from "./table-setup-dialog.tsx";
@@ -19,14 +22,16 @@ export type TableMenuProps = {
   store: GameStore;
   /** The units the "Table setup" dialog's sizes are typed in. */
   units: UnitsStore;
+  /** Whether the deployment is shown, which "Show deployment" shows and sets. */
+  showDeployment: ShowDeploymentStore;
 };
 
 /** The "Table" submenu's items, and its "Table setup" dialog, which lives outside the menu. */
 export type TableMenu = { items: ReactNode; dialog: ReactNode };
 
-// req: setup.dialog, mat.menu
-/** The "Table" submenu: "Setup…", which opens the "Table setup" dialog, then the mats. */
-export function useTableMenu({ store, units }: TableMenuProps): TableMenu {
+// req: setup.dialog, mat.menu, deploy.show
+/** The "Table" submenu: "Setup…", which opens the "Table setup" dialog, the mats, then "Show deployment". */
+export function useTableMenu({ store, units, showDeployment }: TableMenuProps): TableMenu {
   const [setupOpen, setSetupOpen] = useState(false);
   const currentUnits = useUnits(units);
   return {
@@ -35,6 +40,8 @@ export function useTableMenu({ store, units }: TableMenuProps): TableMenu {
         <DropdownMenuItem onSelect={() => setSetupOpen(true)}>Setup…</DropdownMenuItem>
         <DropdownMenuSeparator />
         <MatRadioGroup store={store} />
+        <DropdownMenuSeparator />
+        <ShowDeploymentItem showDeployment={showDeployment} />
       </>
     ),
     dialog: (
@@ -43,6 +50,7 @@ export function useTableMenu({ store, units }: TableMenuProps): TableMenu {
         onOpenChange={setSetupOpen}
         store={store}
         units={currentUnits}
+        onDeploymentApplied={() => showDeployment.setShown(true)}
       />
     ),
   };
@@ -74,5 +82,19 @@ export function MatRadioGroup({ store }: MatRadioGroupProps) {
         ))}
       </DropdownMenuRadioGroup>
     </>
+  );
+}
+
+// req: deploy.show
+/** "Show deployment": checked while the deployment's zones, labels and lines are shown. */
+function ShowDeploymentItem({ showDeployment }: { showDeployment: ShowDeploymentStore }) {
+  const shown = useShowDeployment(showDeployment);
+  return (
+    <DropdownMenuCheckboxItem
+      checked={shown}
+      onCheckedChange={(checked) => showDeployment.setShown(checked)}
+    >
+      Show deployment
+    </DropdownMenuCheckboxItem>
   );
 }
