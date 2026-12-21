@@ -1,3 +1,4 @@
+import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -317,15 +318,22 @@ function toastCopyOutcome(outcome: CopyOutcome): void {
   }
 }
 
-// req: clip.menu, clip.copy, clip.cut, clip.paste, clip.place-units, clip.storage-full
+type ClipboardWiring = Pick<
+  WorkspaceProps,
+  "store" | "selection" | "terrain" | "clipboard" | "camera" | "measure"
+>;
+
+// req: clip.place-units
+/** Pastes about `at`, or the camera's focus, saying so when there is no room for the units. */
+function pasteAt(stores: ClipboardWiring, at: PlanePoint | null): void {
+  if (pasteClipboard(stores, at ?? stores.camera.getParams().focus) === "no-room") {
+    toast(PASTE_NO_ROOM_MESSAGE);
+  }
+}
+
+// req: clip.menu, clip.copy, clip.cut, clip.paste, clip.storage-full
 /** The "Clipboard" items: off in measure mode or while a path is drawn; "Paste" goes to the focus. */
-function useClipboardMenu(
-  stores: Pick<
-    WorkspaceProps,
-    "store" | "selection" | "terrain" | "clipboard" | "camera" | "measure"
-  >,
-  measureOn: boolean,
-): ClipboardMenuProps {
+function useClipboardMenu(stores: ClipboardWiring, measureOn: boolean): ClipboardMenuProps {
   const { canCopy, canPaste } = useClipboardState(stores);
   const drawing = useIsDrawing(stores.terrain);
   const off = measureOn || drawing;
@@ -334,11 +342,7 @@ function useClipboardMenu(
     canPaste: canPaste && !off,
     onCut: () => toastCopyOutcome(cutSelected(stores)),
     onCopy: () => toastCopyOutcome(copySelected(stores)),
-    onPaste: () => {
-      if (pasteClipboard(stores, stores.camera.getParams().focus) === "no-room") {
-        toast(PASTE_NO_ROOM_MESSAGE);
-      }
-    },
+    onPaste: () => pasteAt(stores, null),
   };
 }
 
@@ -348,15 +352,13 @@ function useClipboardMenu(
  * disabled; Ctrl+V pastes about the point under the pointer, else the camera's focus.
  */
 function clipboardKeys(
-  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
+  stores: ClipboardWiring,
   { canCopy, canPaste, onCut, onCopy }: ClipboardMenuProps,
 ): Pick<ShellShortcuts, "onCut" | "onCopy" | "onPaste"> {
   return {
     onCut: canCopy ? onCut : undefined,
     onCopy: canCopy ? onCopy : undefined,
-    onPaste: canPaste
-      ? (at) => pasteClipboard(stores, at ?? stores.camera.getParams().focus)
-      : undefined,
+    onPaste: canPaste ? (at) => pasteAt(stores, at) : undefined,
   };
 }
 
