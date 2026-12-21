@@ -2,7 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { memo, useCallback, useSyncExternalStore } from "react";
-import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
+import { CircleGeometry, CylinderGeometry, PlaneGeometry, type Texture } from "three";
 import {
   COVER_COLOUR,
   FOCUS_COLOUR,
@@ -13,6 +13,7 @@ import {
   WOUND_COLOUR,
 } from "./colours.ts";
 import { type CoveredStore, useIsCovered } from "./covered-store.ts";
+import { useFlatTexture } from "./flat-textures.ts";
 import { useHills, useIsWarned, useStand } from "./game-store-hooks.ts";
 import { type GroundPose, groundPose } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
@@ -72,10 +73,10 @@ const PIP_SIDE = new CylinderGeometry(
 
 // req: table.render
 /** A stand's parts in their own colours; the offset keeps the front strip over the base's cap. */
-function standMaterial({ front, onTop }: BaseMaterialProps) {
+function standMaterial({ front, onTop }: BaseMaterialProps, colour = STAND_COLOUR) {
   return (
     <meshStandardMaterial
-      color={front ? STAND_FRONT_COLOUR : STAND_COLOUR}
+      color={front ? STAND_FRONT_COLOUR : colour}
       polygonOffset={onTop}
       polygonOffsetFactor={-1}
       polygonOffsetUnits={-1}
@@ -194,6 +195,28 @@ function WoundPip({ id, wounds, pose }: WoundPipProps) {
   );
 }
 
+// Prototype: a game pack's art for the stand, lying on the base's top with its top edge at the front.
+function Flat({ base, texture }: { base: Base; texture: Texture }) {
+  const { width, depth } = planSize(base);
+  return (
+    <mesh
+      geometry={UNIT_SQUARE}
+      position={[0, STAND_HEIGHT, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      scale={[width, depth, 1]}
+      raycast={NO_RAYCAST}
+      renderOrder={STAND_RENDER_ORDER}
+    >
+      <meshStandardMaterial
+        map={texture}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        polygonOffsetUnits={-2}
+      />
+    </mesh>
+  );
+}
+
 type StandMeshProps = {
   store: GameStore;
   selection: SelectionStore;
@@ -226,6 +249,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
   const isCovered = useIsCovered(covered, id);
   const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
   const hills = useHills(store);
+  const flat = useFlatTexture(stand?.look);
   if (stand === undefined) {
     return null;
   }
@@ -242,11 +266,12 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
         <BaseShape
           base={stand.base}
           look={{
-            material: standMaterial,
+            material: (part) => standMaterial(part, stand.look?.colour),
             frontName: `stand-front:${stand.id}`,
             renderOrder: STAND_RENDER_ORDER,
           }}
         />
+        {flat === undefined ? null : <Flat base={stand.base} texture={flat} />}
       </group>
       <Outline
         id={stand.id}

@@ -18,6 +18,7 @@ import {
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { BASE_PRESETS } from "./base-presets.ts";
+import { baseFieldsFor, NO_TROOP, TroopFields, troopLooks } from "./troop-fields.tsx";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 
 const DEFAULT_PRESET = "Square 25 mm";
@@ -76,6 +77,7 @@ function AddUnitForm({
   onAdd: (unit: UnitSpec) => void;
 }) {
   const [fields, setFields] = useState(initial);
+  const [troop, setTroop] = useState(NO_TROOP);
   const { errors, unit } = readUnitForm(fields, units);
   const props = {
     fields,
@@ -85,7 +87,8 @@ function AddUnitForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (unit !== null) {
-      onAdd(unit);
+      const looks = troopLooks(troop);
+      onAdd(looks === undefined ? unit : { ...unit, looks });
     }
   };
   return (
@@ -94,6 +97,15 @@ function AddUnitForm({
         <DialogTitle>Add unit</DialogTitle>
         <DialogDescription>Its stands go at the centre of the view.</DialogDescription>
       </DialogHeader>
+      <TroopFields
+        value={troop}
+        onChange={(choice, flat) => {
+          if (flat !== undefined && choice.flatId !== troop.flatId) {
+            setFields({ ...fields, ...baseFieldsFor(flat), name: flat.name });
+          }
+          setTroop(choice);
+        }}
+      />
       <TextField field="name" label="Name" props={props} />
       <BaseFields props={props} />
       <TextField field="stands" label="Stands" props={props} />

@@ -5,6 +5,7 @@ import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
 import { PositionSchema, SizeSchema } from "./geometry.ts";
 import { type EntityId, EntityIdSchema } from "./ids.ts";
+import { LookSchema } from "./look.ts";
 import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
@@ -18,6 +19,7 @@ export const StandSchema = z.strictObject({
   position: PositionSchema, // centre of the base
   facing: FacingSchema,
   wounds: WoundsSchema.optional(), // req: token.wounds
+  look: LookSchema.optional(),
 });
 export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default

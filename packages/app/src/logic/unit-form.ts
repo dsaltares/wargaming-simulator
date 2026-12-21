@@ -13,6 +13,7 @@ import {
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Look } from "@wargaming/core/model/look.ts";
 import { staggeredLayout } from "@wargaming/core/model/stagger.ts";
 import type { Face, Formation, Unit } from "@wargaming/core/model/unit.ts";
 import { sub } from "@wargaming/core/model/vector.ts";
@@ -52,6 +53,8 @@ export type UnitSpec = {
   count: number;
   formation: Formation;
   files: number;
+  /** Prototype: the stands' art; the first stand gets `general`'s when there is one. */
+  looks?: { troop: Look; general?: Look };
 };
 
 export type UnitFormResult = { errors: UnitFormErrors; unit: UnitSpec | null };
@@ -536,12 +539,11 @@ export function unitAddArgs(
   newId: () => EntityId,
 ): UnitAdd["args"] {
   const unitId = newId();
-  const stands = positions.map((position) => ({
-    id: newId(),
-    base: unit.base,
-    position,
-    facing: 0,
-  }));
+  const stands = positions.map((position, index) => {
+    const look = index === 0 ? (unit.looks?.general ?? unit.looks?.troop) : unit.looks?.troop;
+    const stand = { id: newId(), base: unit.base, position, facing: 0 };
+    return look === undefined ? stand : { ...stand, look };
+  });
   return {
     unit: {
       id: unitId,
