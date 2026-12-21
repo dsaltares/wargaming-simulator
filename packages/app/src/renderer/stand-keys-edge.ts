@@ -36,7 +36,12 @@ export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOp
         { code: event.code, shift: event.shiftKey },
         turnTarget(selection.getSelection(), store.getState()),
         store.getState(),
-      ) ?? casualtyForKey(event.code, selection.getSelection(), store.getState());
+      ) ??
+      casualtyForKey(
+        { code: event.code, ctrl: event.ctrlKey, meta: event.metaKey },
+        selection.getSelection(),
+        store.getState(),
+      );
     if (command !== null) {
       store.dispatch(command);
     }
