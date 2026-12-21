@@ -110,11 +110,7 @@ function standsById(game: GameState, ids: readonly EntityId[]): Stand[] {
 }
 
 // req: clip.paste
-/**
- * The `table.paste` args for the clipboard pasted about `target` (whole mm): new IDs, free names
- * and objective numbers, units moved aside as a block, pieces and tokens clamped onto the table.
- * "no-room" when no free offset fits the units.
- */
+/** The `table.paste` args for the clipboard about `target`; "no-room" when the units fit nowhere. */
 export function pastePlan(
   game: GameState,
   clipboard: TablePasteArgs,

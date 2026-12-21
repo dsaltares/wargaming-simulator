@@ -85,7 +85,7 @@ const DEFAULT_FILES = 5;
 const REDRESS_FILES = 3;
 const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
 const MIN_DISTANCE = 0.1;
-// req: unit.add-dialog, clip.stands
+// req: clip.stands
 /** The skirmish coherency distances "Add unit" starts from, in whole mm. */
 export const DEFAULT_SKIRMISH_MM = { chain: 25, spread: 229 } as const;
 const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {

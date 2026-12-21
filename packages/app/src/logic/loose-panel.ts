@@ -10,7 +10,6 @@ import { roundedOntoTable } from "./path-draw.ts";
 import type { Selection } from "./selection.ts";
 
 // req: loose.panel-add, clip.numbers
-/** The numbers the game's objectives have. */
 export function objectiveNumbers(game: GameState): Set<number> {
   return new Set(
     (game.looseTokens ?? []).flatMap(({ kind, number }) =>
