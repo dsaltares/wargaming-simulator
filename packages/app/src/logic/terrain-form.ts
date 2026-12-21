@@ -27,7 +27,7 @@ export type TerrainFormSize = AreaSize | { type: "path"; width: number };
 
 export type TerrainFormResult = { errors: TerrainFormErrors; size: TerrainFormSize | null };
 
-type Range = { min: number; max: number };
+export type Range = { min: number; max: number };
 
 const AREA_SIZE_RANGE: Record<Units, Range> = { in: { min: 2, max: 48 }, cm: { min: 5, max: 120 } };
 const HEIGHT_RANGE: Record<Units, Range> = { in: { min: 0.4, max: 6 }, cm: { min: 1, max: 15 } };
@@ -150,7 +150,7 @@ export function changed(before: TerrainFormSize, after: TerrainFormSize): boolea
 }
 
 /** The number with at most one decimal, within the range, that `text` holds. */
-function valueIn(text: string, { min, max }: Range): number | undefined {
+export function valueIn(text: string, { min, max }: Range): number | undefined {
   if (!/^[0-9]+(\.[0-9])?$/.test(text.trim())) {
     return undefined;
   }
