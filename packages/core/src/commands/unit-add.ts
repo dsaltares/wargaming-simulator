@@ -17,9 +17,10 @@ import {
 
 // req: state.unit-commands
 /** Add a unit: the whole unit and its stands, as in the game state. */
+export const UnitAddArgsSchema = z.strictObject({ unit: UnitSchema, stands: z.array(StandSchema) });
 export const UnitAddSchema = z.strictObject({
   type: z.literal("unit.add"),
-  args: z.strictObject({ unit: UnitSchema, stands: z.array(StandSchema) }),
+  args: UnitAddArgsSchema,
 });
 export type UnitAdd = z.infer<typeof UnitAddSchema>;
 
