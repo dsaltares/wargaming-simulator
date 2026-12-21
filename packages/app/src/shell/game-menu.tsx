@@ -34,6 +34,8 @@ export type GameMenuProps = GameMenuActions & {
   units: UnitsStore;
   /** Whether the deployment is shown, which the "Table" submenu shows and sets. */
   showDeployment: ShowDeploymentStore;
+  /** Returns the camera to the initial overview, after a table setup that changes the size. */
+  onResetView: () => void;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {
@@ -48,8 +50,9 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog
 /** The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units" and "Theme" submenus. */
 export function GameMenu(props: GameMenuProps) {
-  const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment } = props;
-  const table = useTableMenu({ store, units, showDeployment });
+  const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment, onResetView } =
+    props;
+  const table = useTableMenu({ store, units, showDeployment, onResetView });
   return (
     <>
       <DropdownMenu modal={false}>

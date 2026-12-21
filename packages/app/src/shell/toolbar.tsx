@@ -127,7 +127,13 @@ export function Toolbar(props: ToolbarProps) {
         aria-label="App toolbar"
         className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
       >
-        <GameMenu {...game} store={store} units={units} showDeployment={props.showDeployment} />
+        <GameMenu
+          {...game}
+          store={store}
+          units={units}
+          showDeployment={props.showDeployment}
+          onResetView={onResetView}
+        />
         <GroupSeparator />
         <HistoryButtons {...props} />
         <GroupSeparator />

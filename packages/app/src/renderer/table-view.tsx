@@ -1,6 +1,6 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
+import { clampFocus, FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
 import type { AppStore } from "#/shell/app-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
@@ -207,6 +207,15 @@ function panelInset(dice: DiceStore, tokens: TokensStore): Inset {
   return { right: open * PANEL_WIDTH };
 }
 
+// req: setup.view, camera.pan-bounds
+/** A resize, undone or redone included, keeps the focus within the new table's limits. */
+function useFocusFollowsTable(store: AppStore, camera: CameraStore): void {
+  const { width, depth } = useTable(store);
+  useEffect(() => {
+    camera.setParams(clampFocus(camera.getParams(), { width, depth }));
+  }, [camera, width, depth]);
+}
+
 // req: camera.initial, camera.edge-pan, drag.move, select.click, measure.mode, measure.exclusive
 // req: measure.ruler, history.keys, camera.drag-pan, camera.drag-pan-cursor
 // The camera edge goes first, so the drag and the measure recast against this frame's pose.
@@ -390,6 +399,7 @@ function GameScene(props: SceneProps) {
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);
+  useFocusFollowsTable(props.store, props.camera);
   const labelEdges = useLabelEdges(props);
   const diceEdges = useDiceEdges(props);
   const edges = useMemo(

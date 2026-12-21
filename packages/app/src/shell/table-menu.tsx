@@ -24,14 +24,17 @@ export type TableMenuProps = {
   units: UnitsStore;
   /** Whether the deployment is shown, which "Show deployment" shows and sets. */
   showDeployment: ShowDeploymentStore;
+  /** Returns the camera to the initial overview, after a setup that changes the size. */
+  onResetView: () => void;
 };
 
 /** The "Table" submenu's items, and its "Table setup" dialog, which lives outside the menu. */
 export type TableMenu = { items: ReactNode; dialog: ReactNode };
 
-// req: setup.dialog, mat.menu, deploy.show
+// req: setup.dialog, mat.menu, deploy.show, setup.view
 /** The "Table" submenu: "Setup…", which opens the "Table setup" dialog, the mats, then "Show deployment". */
-export function useTableMenu({ store, units, showDeployment }: TableMenuProps): TableMenu {
+export function useTableMenu(props: TableMenuProps): TableMenu {
+  const { store, units, showDeployment, onResetView } = props;
   const [setupOpen, setSetupOpen] = useState(false);
   const currentUnits = useUnits(units);
   return {
@@ -51,6 +54,7 @@ export function useTableMenu({ store, units, showDeployment }: TableMenuProps): 
         store={store}
         units={currentUnits}
         onDeploymentApplied={() => showDeployment.setShown(true)}
+        onResize={onResetView}
       />
     ),
   };
