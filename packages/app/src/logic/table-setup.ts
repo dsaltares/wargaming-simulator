@@ -1,3 +1,4 @@
+import { roundPosition } from "@wargaming/core/model/clamp.ts";
 import type {
   Deployment,
   DeploymentLine,
@@ -49,14 +50,8 @@ export type MapGroup = {
 };
 
 // req: deploy.zones-geometry
-export function roundToTenth(mm: number): number {
-  const rounded = Math.round(mm * 10) / 10;
-  return rounded === 0 ? 0 : rounded;
-}
-
-// req: deploy.zones-geometry
 export function inMm(inches: number): number {
-  return roundToTenth(inches * 25.4);
+  return roundPosition(inches * 25.4);
 }
 
 // req: deploy.zones-geometry
@@ -86,7 +81,7 @@ export function poly(name: string, side: ZoneSide, points: readonly PlanePoint[]
   return {
     name,
     side,
-    outline: points.map(({ x, y }) => ({ x: roundToTenth(x), y: roundToTenth(y) })),
+    outline: points.map(({ x, y }) => ({ x: roundPosition(x), y: roundPosition(y) })),
   };
 }
 
@@ -103,7 +98,7 @@ export function gridLines(size: Size, columns: number, rows: number): LineDraft[
 
 function cuts(start: number, length: number, parts: number): number[] {
   return Array.from({ length: parts - 1 }, (_, index) =>
-    roundToTenth(start + (length * (index + 1)) / parts),
+    roundPosition(start + (length * (index + 1)) / parts),
   );
 }
 
@@ -153,8 +148,7 @@ function flankAttack(size: Size): Layout {
 function diagonalMeeting(size: Size): Layout {
   const { x: east, y: north } = edge(size);
   const { width, depth } = size;
-  // The 6" offset from the south-west to north-east diagonal, along y and along x.
-  const along = (6 * 25.4 * Math.sqrt(width * width + depth * depth)) / width;
+  const along = (inMm(6) * Math.sqrt(width * width + depth * depth)) / width;
   const across = (along * width) / depth;
   return zonesOnly(
     poly(ZONE_A, "a", [
