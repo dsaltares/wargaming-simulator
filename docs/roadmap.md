@@ -60,8 +60,11 @@ without them.
 
 - **Reform and casualties** (`reform-casualties`). Reform a unit about its centre, facing any
   quarter, and remove casualties from the rear.
-- **Table setup.** Table size presets, and deployment aids you draw yourself: lines and zones,
-  with their distance from the table edge shown.
+- **Table setup** (`table-setup`). Table size presets and custom sizes, and deployment zones
+  and dividing lines from a built-in catalogue of maps (The Old World, Battle March,
+  Triumph!, grids).
+- **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
+  see their distance from the table edge.
 
 ## Later
 
