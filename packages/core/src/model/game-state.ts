@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BaseSchema, FacingSchema } from "./base.ts";
+import { type Deployment, DeploymentSchema } from "./deployment.ts";
 import { RollSchema } from "./dice.ts";
 import { checkCloseOrder } from "./formation.ts";
 import { PositionSchema, SizeSchema } from "./geometry.ts";
@@ -29,10 +30,11 @@ export const GameStateSchema = z
     units: z.array(UnitSchema),
     rolls: z.array(RollSchema).default([]), // req: dice.state
     looseTokens: LooseTokensSchema.optional(), // req: loose.state
+    deployment: DeploymentSchema.optional(), // req: deploy.state
   })
-  .superRefine(({ terrain, stands, units, looseTokens = [] }, ctx) => {
+  .superRefine(({ terrain, stands, units, looseTokens = [], deployment }, ctx) => {
     const issues = [
-      ...repeatedIds(terrain, stands, units, looseTokens),
+      ...repeatedIds({ terrain, stands, units, looseTokens, deployment }),
       ...membershipIssues(stands, units),
       ...closeOrderIssues(stands, units),
     ];
@@ -47,26 +49,37 @@ export type GameState = z.infer<typeof GameStateSchema>;
 type Issue = { path: (string | number)[]; message: string };
 
 // req: loose.state
+// req: deploy.state
 export function idsInUse(state: GameState): ReadonlySet<EntityId> {
-  const { stands, units, terrain, looseTokens = [] } = state;
-  return new Set([...stands, ...units, ...terrain, ...looseTokens].map(({ id }) => id));
+  const { stands, units, terrain, looseTokens = [], deployment } = state;
+  const { zones = [], lines = [] } = deployment ?? {};
+  return new Set(
+    [...stands, ...units, ...terrain, ...looseTokens, ...zones, ...lines].map(({ id }) => id),
+  );
 }
+
+type IdOwners = {
+  terrain: readonly TerrainPiece[];
+  stands: readonly Stand[];
+  units: readonly Unit[];
+  looseTokens: readonly LooseToken[];
+  deployment: Deployment | undefined;
+};
 
 // req: state.membership
 // req: terrain.piece
 // req: loose.state
-function repeatedIds(
-  terrain: readonly TerrainPiece[],
-  stands: readonly Stand[],
-  units: readonly Unit[],
-  looseTokens: readonly LooseToken[],
-): Issue[] {
+// req: deploy.state
+function repeatedIds({ terrain, stands, units, looseTokens, deployment }: IdOwners): Issue[] {
   const seen = new Set<string>();
+  const { zones = [], lines = [] } = deployment ?? {};
   const entities = [
     ...terrain.map(({ id }, index) => ({ id, path: ["terrain", index, "id"] })),
     ...stands.map(({ id }, index) => ({ id, path: ["stands", index, "id"] })),
     ...units.map(({ id }, index) => ({ id, path: ["units", index, "id"] })),
     ...looseTokens.map(({ id }, index) => ({ id, path: ["looseTokens", index, "id"] })),
+    ...zones.map(({ id }, index) => ({ id, path: ["deployment", "zones", index, "id"] })),
+    ...lines.map(({ id }, index) => ({ id, path: ["deployment", "lines", index, "id"] })),
   ];
   return entities.flatMap(({ id, path }) => {
     const repeated = seen.has(id);
