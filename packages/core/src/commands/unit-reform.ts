@@ -46,10 +46,11 @@ export function apply(state: GameState, args: Args): CommandResult {
     ...state,
     units: state.units.map((other) => (other === unit ? reformed : other)),
   };
-  if (reformed.formation.type === "skirmish" && args.stagger === undefined) {
+  const stands = reformedStands(state, unit, args);
+  if (stands === undefined) {
     return { ok: true, state: next };
   }
-  const placed = placeNewUnit(next, reformed, reformedStands(state, unit, args));
+  const placed = placeNewUnit(next, reformed, stands);
   if (placed === null) {
     return commandError("no-room", "There is no free space on the table for the unit");
   }
@@ -72,21 +73,22 @@ function argsError(args: Args): CommandResult | undefined {
 
 // req: state.reform
 // req: state.reform-skirmish
-/** The unit's stands laid out about its centre before the reform, at the turned facing. */
-function reformedStands(state: GameState, unit: Unit, args: Args): Stand[] {
+/**
+ * The unit's stands laid out about its centre before the reform, at the turned facing;
+ * `undefined` into skirmish without `stagger`, where no stand moves.
+ */
+function reformedStands(state: GameState, unit: Unit, args: Args): Stand[] | undefined {
+  const { formation, stagger } = args;
   const members = unitStands(unit, state.stands);
   const centre = unitCentre(unit, state.stands);
   const facing = (unitFacing(unit, state.stands) + FACE_TURNS[args.face]) % 3600;
-  if (args.formation.type === "close-order") {
-    return closeOrderLayoutAbout(centre, facing, members, args.formation.files);
+  if (formation.type === "close-order") {
+    return closeOrderLayoutAbout(centre, facing, members, formation.files);
   }
-  const positions = staggeredLayout(
-    members,
-    args.stagger ?? 1,
-    args.formation.chain,
-    facing,
-    centre,
-  );
+  if (stagger === undefined) {
+    return undefined;
+  }
+  const positions = staggeredLayout(members, stagger, formation.chain, facing, centre);
   return members.map((stand, i) => ({
     ...stand,
     facing,
