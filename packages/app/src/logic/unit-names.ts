@@ -15,8 +15,28 @@ export function defaultUnitName(state: GameState): string {
 // req: unit.ungroup-action
 /** "<name> 1" to "<name> count", each with `name` cut to fit 40 characters and trimmed. */
 export function ungroupNames(name: string, count: number): string[] {
-  return Array.from({ length: count }, (_, i) => {
-    const suffix = ` ${i + 1}`;
-    return `${name.slice(0, MAX_NAME_LENGTH - suffix.length).trim()}${suffix}`;
-  });
+  return Array.from({ length: count }, (_, i) => numberedName(name, i + 1));
+}
+
+// req: clip.names
+/**
+ * `name` if `taken` lacks it; else "<base> N", the base being `name` without a final space and
+ * number, with N the smallest from 2 up that is free once the base is cut to fit 40 characters.
+ */
+export function pastedName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) {
+    return name;
+  }
+  const base = name.replace(/ \d+$/, "");
+  let n = 2;
+  while (taken.has(numberedName(base, n))) {
+    n += 1;
+  }
+  return numberedName(base, n);
+}
+
+/** "<base> n", with `base` cut at its end, then trimmed, to fit 40 characters. */
+function numberedName(base: string, n: number): string {
+  const suffix = ` ${n}`;
+  return `${base.slice(0, MAX_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
 }

@@ -9,12 +9,19 @@ import {
 import { roundedOntoTable } from "./path-draw.ts";
 import type { Selection } from "./selection.ts";
 
-// req: loose.panel-add
-/** The lowest number from 1 to 99 no objective has, or undefined when all are taken. */
-export function nextObjectiveNumber(game: GameState): number | undefined {
-  const taken = new Set(
-    (game.looseTokens ?? []).filter(({ kind }) => kind === "objective").map(({ number }) => number),
+// req: loose.panel-add, clip.numbers
+/** The numbers the game's objectives have. */
+export function objectiveNumbers(game: GameState): Set<number> {
+  return new Set(
+    (game.looseTokens ?? []).flatMap(({ kind, number }) =>
+      kind === "objective" && number !== undefined ? [number] : [],
+    ),
   );
+}
+
+// req: loose.panel-add, clip.numbers
+/** The lowest number from 1 to 99 not in `taken`, or undefined when all are taken. */
+export function nextObjectiveNumber(taken: ReadonlySet<number>): number | undefined {
   for (let number = 1; number <= MAX_LOOSE_NUMBER; number++) {
     if (!taken.has(number)) {
       return number;
@@ -33,7 +40,7 @@ export function addLooseArgs(
   game: GameState,
 ): { token: LooseToken } {
   const position = roundedOntoTable(focus, table);
-  const number = kind === "objective" ? nextObjectiveNumber(game) : undefined;
+  const number = kind === "objective" ? nextObjectiveNumber(objectiveNumbers(game)) : undefined;
   return { token: number === undefined ? { id, kind, position } : { id, kind, position, number } };
 }
 
