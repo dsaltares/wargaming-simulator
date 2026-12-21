@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { Table } from "@wargaming/core/model/game-state.ts";
 import { nanoid } from "nanoid";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -51,6 +52,8 @@ export type TableSetupDialogProps = {
   units: Units;
   /** Called when "Apply" applies a setup with a deployment. */
   onDeploymentApplied: () => void;
+  /** Returns the camera to the initial overview, after an apply that changes the size. */
+  onResize: () => void;
 };
 
 // req: setup.dialog
@@ -69,8 +72,12 @@ type SetupFormProps = Omit<TableSetupDialogProps, "open" | "onOpenChange"> & {
   onClose: () => void;
 };
 
-// req: setup.dialog-apply, deploy.show
-function SetupForm({ store, units, onDeploymentApplied, onClose }: SetupFormProps) {
+function sameSize(a: Table, b: Table): boolean {
+  return a.width === b.width && a.depth === b.depth;
+}
+
+// req: setup.dialog-apply, deploy.show, setup.view
+function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: SetupFormProps) {
   const [game] = useState(() => store.getState());
   const [form, setForm] = useState(() => initialForm(game, units));
   const [offTable, setOffTable] = useState(false);
@@ -83,12 +90,16 @@ function SetupForm({ store, units, onDeploymentApplied, onClose }: SetupFormProp
     if (!canApply(form, units)) {
       return;
     }
+    const before = store.getState().table;
     const args = setupCommand(form, store.getState(), units, nanoid);
     const result = args === null ? null : store.dispatch({ type: "table.setup", args });
     if (result?.ok && args?.deployment !== undefined) {
       onDeploymentApplied();
     }
     if (result === null || result.ok) {
+      if (!sameSize(before, store.getState().table)) {
+        onResize();
+      }
       onClose();
     } else {
       setOffTable(result.error.code === "off-table");
