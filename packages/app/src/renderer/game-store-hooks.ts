@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { canRedo as historyCanRedo, canUndo as historyCanUndo } from "@wargaming/core/history.ts";
+import type { Deployment } from "@wargaming/core/model/deployment.ts";
 import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -14,6 +15,11 @@ import { isStandWarned } from "#/logic/unit-coherency.ts";
 
 export function useTable(store: GameStore): Table {
   return useSyncExternalStore(store.subscribe, () => store.getState().table);
+}
+
+// req: deploy.render
+export function useDeployment(store: GameStore): Deployment | undefined {
+  return useSyncExternalStore(store.subscribe, () => store.getState().deployment);
 }
 
 const ID_SEPARATOR = " "; // IDs never contain spaces (state.ids)
