@@ -102,7 +102,8 @@ const ZoneMesh = memo(function ZoneView({ zone, look }: { zone: Zone; look: Look
         text={zone.name}
         colour={colour}
         centre={centre}
-        height={groundHeight(look.hills, centre) + BAND_LIFT}
+        lift={BAND_LIFT}
+        hills={look.hills}
         planes={look.planes}
       />
     </>

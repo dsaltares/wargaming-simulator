@@ -144,6 +144,9 @@ describe("deployment on the table", () => {
       const centre = new Box3().setFromObject(label).getCenter(label.position.clone());
       expect(label.userData.shown).toBe("Deployment Zone A");
       expect(deviation([centre.x, -centre.z], [0, 457.2])).toBeLessThanOrEqual(1);
+      // Lying on the ground and depth-tested, so pieces standing on it hide it.
+      expect(new Box3().setFromObject(label).max.y).toBeLessThan(1);
+      expect(material(meshIn(label)).depthTest).toBe(true);
     });
 
     it("[deploy.render#clip] a line past a 1219 × 610 mm table is drawn only up to its edges", async () => {
