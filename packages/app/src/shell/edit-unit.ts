@@ -3,10 +3,10 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import { unitStands } from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import { nanoid } from "nanoid";
 import { casualtiesCommand } from "#/logic/casualties.ts";
-import { unitFormationArgs } from "#/logic/unit-form.ts";
+import { type ReformSpec, unitReformArgs } from "#/logic/unit-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 
@@ -23,16 +23,9 @@ export function renameUnit(store: GameStore, unitId: EntityId, name: string): Co
 }
 
 // req: unit.formation-dialog
-export function setFormation(
-  store: GameStore,
-  unitId: EntityId,
-  formation: Formation,
-  stagger?: number,
-): CommandResult {
-  return store.dispatch({
-    type: "unit.formation",
-    args: unitFormationArgs(unitId, formation, stagger),
-  });
+/** Applies one `unit.reform` of the unit. */
+export function reformUnit(store: GameStore, unitId: EntityId, reform: ReformSpec): CommandResult {
+  return store.dispatch({ type: "unit.reform", args: unitReformArgs(unitId, reform) });
 }
 
 // req: unit.casualty, unit.casualties-dialog

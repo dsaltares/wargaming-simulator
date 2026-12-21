@@ -43,6 +43,14 @@ function bridge() {
   return found;
 }
 
+/** The skirmish unit of `state.coherency#in`: round 25 mm stands at (0, 0), (40, 0) and (80, 0). */
+function chainOfThree(): GameState {
+  return tableWithUnits({
+    unit: unitOf(SKIRMISHERS, [A, B, C], { type: "skirmish", chain: 25, spread: 229 }),
+    stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 40), standAt(C, ROUND_25, 80)],
+  });
+}
+
 const editUnitEnabled = () => toolbarItemEnabled(page, "Edit", "Edit unit");
 
 describe("the Edit unit menu", () => {
@@ -70,6 +78,17 @@ describe("the Edit unit menu", () => {
     });
   }
 
+  async function openReform() {
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Reform…");
+    const dialog = page.getByRole("dialog", { name: "Reform" });
+    await expect.element(dialog).toBeVisible();
+    return dialog;
+  }
+
+  function standPlaces() {
+    return store.getState().stands.map(({ position, facing }) => ({ ...position, facing }));
+  }
+
   it("[unit.edit-menu#disabled] disabled with none, enabled without Ungroup for one, disabled for two", async () => {
     await show(tableWith(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     const [first, second] = store.getState().units.map(({ id }) => id);
@@ -78,8 +97,10 @@ describe("the Edit unit menu", () => {
     selectUnits(first ?? "");
     const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
     expect(
-      ["Rename…", "Formation…", "Ungroup"].map((item) => isDisabled(menuItem(submenu, item))),
-    ).toEqual([false, false, true]);
+      ["Rename…", "Reform…", "Remove a casualty", "Remove casualties…", "Ungroup"].map((item) =>
+        isDisabled(menuItem(submenu, item)),
+      ),
+    ).toEqual([false, false, false, false, true]);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
 
@@ -136,27 +157,30 @@ describe("the Edit unit menu", () => {
     await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
     const applied = recordCommands();
 
-    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
-    const dialog = page.getByRole("dialog", { name: "Formation" });
+    const dialog = await openReform();
     await expect.element(dialog.getByRole("radio", { name: "Close order" })).toBeChecked();
     await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
     await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
-    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
 
     await expect.element(dialog).not.toBeInTheDocument();
     expect(applied).toEqual([
       {
-        type: "unit.formation",
+        type: "unit.reform",
         args: {
           unitId: REGIMENT_UNIT_ID,
           formation: { type: "skirmish", chain: 25, spread: 229 },
+          face: "front",
           stagger: 3,
         },
       },
     ]);
-    const { units, stands } = store.getState();
-    expect(units[0]?.formation).toEqual({ type: "skirmish", chain: 25, spread: 229 });
-    expect(stands.map(({ position, facing }) => ({ ...position, facing }))).toEqual(
+    expect(store.getState().units[0]?.formation).toEqual({
+      type: "skirmish",
+      chain: 25,
+      spread: 229,
+    });
+    expect(standPlaces()).toEqual(
       [
         [-12, -6.7],
         [25, -6.7],
@@ -170,25 +194,24 @@ describe("the Edit unit menu", () => {
   });
 
   it("[unit.formation-dialog#skirmish-stays] changes a skirmish unit's spread without moving a stand", async () => {
-    const game = tableWithUnits({
-      unit: unitOf(SKIRMISHERS, [A, B, C], { type: "skirmish", chain: 25, spread: 229 }),
-      stands: [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 40), standAt(C, ROUND_25, 80)],
-    });
+    const game = chainOfThree();
     await show(game, [SKIRMISHERS]);
     const applied = recordCommands();
 
-    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
-    const dialog = page.getByRole("dialog", { name: "Formation" });
-    await expect.element(dialog.getByLabelText("Spread")).toBeVisible();
-    await expect.element(dialog.getByLabelText("Files")).not.toBeInTheDocument();
+    const dialog = await openReform();
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Redress the stands" }));
     await userEvent.fill(dialog.getByLabelText("Spread"), "10");
-    await userEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
 
     await expect.element(dialog).not.toBeInTheDocument();
     expect(applied).toEqual([
       {
-        type: "unit.formation",
-        args: { unitId: SKIRMISHERS, formation: { type: "skirmish", chain: 25, spread: 254 } },
+        type: "unit.reform",
+        args: {
+          unitId: SKIRMISHERS,
+          formation: { type: "skirmish", chain: 25, spread: 254 },
+          face: "front",
+        },
       },
     ]);
     const { units, stands } = store.getState();
@@ -196,14 +219,141 @@ describe("the Edit unit menu", () => {
     expect(stands).toEqual(game.stands);
   });
 
+  it("[unit.formation-dialog#centre] forms the regiment up in 4 files about its centre", async () => {
+    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
+    const applied = recordCommands();
+
+    const dialog = await openReform();
+    await userEvent.fill(dialog.getByLabelText("Files"), "4");
+    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(applied).toEqual([
+      {
+        type: "unit.reform",
+        args: {
+          unitId: REGIMENT_UNIT_ID,
+          formation: { type: "close-order", files: 4 },
+          face: "front",
+        },
+      },
+    ]);
+    expect(standPlaces()).toEqual(
+      [
+        [-12.5, -12.5],
+        [12.5, -12.5],
+        [37.5, -12.5],
+        [62.5, -12.5],
+        [-12.5, -37.5],
+        [12.5, -37.5],
+        [37.5, -37.5],
+      ].map(([x, y]) => ({ x, y, facing: 0 })),
+    );
+  });
+
+  it("[unit.reform-face#right] faces the regiment right in 3 files", async () => {
+    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
+    const applied = recordCommands();
+
+    const dialog = await openReform();
+    await expect.element(dialog.getByRole("radio", { name: "Front" })).toBeChecked();
+    await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
+    await userEvent.click(dialog.getByRole("radio", { name: "Right" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(applied).toEqual([
+      {
+        type: "unit.reform",
+        args: {
+          unitId: REGIMENT_UNIT_ID,
+          formation: { type: "close-order", files: 3 },
+          face: "right",
+        },
+      },
+    ]);
+    expect(standPlaces()).toEqual(
+      [
+        [50, 0],
+        [50, -25],
+        [50, -50],
+        [25, 0],
+        [25, -25],
+        [25, -50],
+        [0, 0],
+      ].map(([x, y]) => ({ x, y, facing: 900 })),
+    );
+  });
+
+  it("[unit.redress#redress] redresses a skirmish unit in 1 file facing right", async () => {
+    await show(chainOfThree(), [SKIRMISHERS]);
+    const applied = recordCommands();
+
+    const dialog = await openReform();
+    await expect
+      .element(dialog.getByRole("checkbox", { name: "Redress the stands" }))
+      .toBeChecked();
+    await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
+    await userEvent.fill(dialog.getByLabelText("Files"), "1");
+    await userEvent.click(dialog.getByRole("radio", { name: "Right" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(applied).toEqual([
+      {
+        type: "unit.reform",
+        args: {
+          unitId: SKIRMISHERS,
+          formation: { type: "skirmish", chain: 25, spread: 229 },
+          face: "right",
+          stagger: 1,
+        },
+      },
+    ]);
+    expect(standPlaces()).toEqual(
+      [
+        [61.3, 0],
+        [29.3, 18.5],
+        [29.3, -18.5],
+      ].map(([x, y]) => ({ x, y, facing: 900 })),
+    );
+  });
+
+  it("[unit.redress#untick] unticking hides Files and holds Face at a disabled Front", async () => {
+    await show(chainOfThree(), [SKIRMISHERS]);
+
+    const dialog = await openReform();
+    await userEvent.click(dialog.getByRole("radio", { name: "Back" }));
+    await expect.element(dialog.getByRole("radio", { name: "Back" })).toBeChecked();
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Redress the stands" }));
+
+    await expect.element(dialog.getByLabelText("Files")).not.toBeInTheDocument();
+    await expect.element(dialog.getByRole("radio", { name: "Front" })).toBeChecked();
+    for (const face of ["Front", "Left", "Right", "Back"]) {
+      await expect.element(dialog.getByRole("radio", { name: face })).toBeDisabled();
+    }
+    await userEvent.keyboard("{Escape}");
+    expect(bridge().commandCount()).toBe(0);
+  });
+
+  it("[unit.redress#close-order] shows a regiment no Redress checkbox", async () => {
+    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
+
+    const dialog = await openReform();
+    const redress = dialog.getByRole("checkbox", { name: "Redress the stands" });
+    await expect.element(redress).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
+    await expect.element(dialog.getByLabelText("Spread")).toBeVisible();
+    await expect.element(redress).not.toBeInTheDocument();
+  });
+
   it("Files go from 1 to the unit's stand count", async () => {
     await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
 
-    await chooseToolbarItem(page, "Edit", "Edit unit", "Formation…");
-    const dialog = page.getByRole("dialog", { name: "Formation" });
+    const dialog = await openReform();
     await userEvent.fill(dialog.getByLabelText("Files"), "8");
     await expect.element(dialog.getByText("Enter a whole number from 1 to 7.")).toBeVisible();
-    await expect.element(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
+    await expect.element(dialog.getByRole("button", { name: "Reform" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     expect(bridge().commandCount()).toBe(0);
   });

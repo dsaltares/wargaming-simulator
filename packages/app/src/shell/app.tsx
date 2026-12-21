@@ -66,7 +66,7 @@ import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import type { SelectMenuProps } from "./edit-menu.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
-import { removeCasualties, renameUnit, setFormation, standsOf, ungroupUnit } from "./edit-unit.ts";
+import { reformUnit, removeCasualties, renameUnit, standsOf, ungroupUnit } from "./edit-unit.ts";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
 import {
@@ -158,8 +158,8 @@ function useEditUnit(
     unit: measureOn ? null : selected,
     standsOf: (unit) => standsOf(store, unit),
     onRename: (unit, name) => renameUnit(store, unit.id, name),
-    onFormation: (unit, formation, stagger) => {
-      const result = setFormation(store, unit.id, formation, stagger);
+    onReform: (unit, reform) => {
+      const result = reformUnit(store, unit.id, reform);
       if (!result.ok && result.error.code === "no-room") {
         toast(NO_ROOM_MESSAGE);
       }

@@ -1,5 +1,7 @@
-import { Fragment, useId } from "react";
+import type { Face } from "@wargaming/core/model/unit.ts";
+import { Fragment, type ReactNode, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +54,13 @@ const FORMATIONS: readonly Choice<FormationType>[] = [
   { value: "skirmish", label: "Skirmish" },
 ];
 
+const FACES: readonly Choice<Face>[] = [
+  { value: "front", label: "Front" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
+  { value: "back", label: "Back" },
+];
+
 const PRESET_GROUPS = [...new Set(BASE_PRESETS.map(({ group }) => group))];
 
 const CUSTOM_LABEL = "Custom";
@@ -99,11 +108,13 @@ function ChoiceField<T extends string>({
   label,
   choices,
   value,
+  disabled = false,
   onChange,
 }: {
   label: string;
   choices: readonly Choice<T>[];
   value: T;
+  disabled?: boolean;
   onChange: (value: T) => void;
 }) {
   const id = useId();
@@ -112,6 +123,7 @@ function ChoiceField<T extends string>({
       aria-label={label}
       className="flex gap-4"
       value={value}
+      disabled={disabled}
       onValueChange={(chosen) => {
         const found = choices.find((choice) => choice.value === chosen);
         if (found !== undefined) {
@@ -210,7 +222,8 @@ export function BaseFields({ props }: { props: FieldsProps }) {
 /**
  * Formation: "Close order" with Files, or "Skirmish" with Chain and Spread in `units`, and Files
  * too with `layoutSkirmish`. Without `closeOrder`, "Close order" is disabled and the form says
- * why. With `filesDefaults`, choosing a formation resets Files to its default.
+ * why. With `filesDefaults`, choosing a formation resets Files to its default. `skirmishOptions`
+ * show above Skirmish's fields.
  */
 export function FormationFields({
   props,
@@ -218,12 +231,14 @@ export function FormationFields({
   closeOrder = true,
   layoutSkirmish = false,
   filesDefaults,
+  skirmishOptions,
 }: {
   props: FieldsProps<FormationFormFields>;
   units: Units;
   closeOrder?: boolean;
   layoutSkirmish?: boolean;
   filesDefaults?: Readonly<Record<FormationType, string>>;
+  skirmishOptions?: ReactNode;
 }) {
   const { fields, onChange } = props;
   const choices = FORMATIONS.map((choice) =>
@@ -248,11 +263,59 @@ export function FormationFields({
         <TextField field="files" label="Files" props={props} />
       ) : (
         <>
+          {skirmishOptions}
           {layoutSkirmish ? <TextField field="files" label="Files" props={props} /> : null}
           <TextField field="chain" label="Chain" suffix={units} props={props} />
           <TextField field="spread" label="Spread" suffix={units} props={props} />
         </>
       )}
     </>
+  );
+}
+
+// req: unit.reform-face
+/** Face: "Front", "Left", "Right" or "Back", disabled while it is held at "Front". */
+export function FaceField({
+  face,
+  disabled,
+  onChange,
+}: {
+  face: Face;
+  disabled: boolean;
+  onChange: (face: Face) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <span className="font-medium text-sm leading-none">Face</span>
+      <ChoiceField
+        label="Face"
+        choices={FACES}
+        value={face}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+// req: unit.redress
+/** The "Redress the stands" checkbox. */
+export function RedressField({
+  redress,
+  onChange,
+}: {
+  redress: boolean;
+  onChange: (redress: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <Label htmlFor={id} className="font-normal">
+      <Checkbox
+        id={id}
+        checked={redress}
+        onCheckedChange={(checked) => onChange(checked === true)}
+      />
+      Redress the stands
+    </Label>
   );
 }
