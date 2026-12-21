@@ -1,4 +1,5 @@
-export type GameShortcut = "undo" | "redo" | "save" | "load" | "select-all";
+export type GameShortcut =
+  "undo" | "redo" | "save" | "load" | "select-all" | "cut" | "copy" | "paste";
 
 export type GameKey = { key: string; ctrl: boolean; meta: boolean; shift: boolean };
 
@@ -8,9 +9,12 @@ const SHORTCUTS: ReadonlyMap<string, GameShortcut> = new Map([
   ["s", "save"],
   ["o", "load"],
   ["a", "select-all"],
+  ["x", "cut"],
+  ["c", "copy"],
+  ["v", "paste"],
 ]);
 
-// req: history.keys, select.all-keys
+// req: history.keys, select.all-keys, clip.keys
 /** The game shortcut a key press makes: Cmd on macOS, Ctrl elsewhere, by the character typed. */
 export function gameShortcut(
   { key, ctrl, meta, shift }: GameKey,

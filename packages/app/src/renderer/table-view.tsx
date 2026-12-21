@@ -1,5 +1,6 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import type { Camera, Scene } from "three";
 import { clampFocus, FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
 import type { AppStore } from "#/shell/app-store.ts";
@@ -30,6 +31,8 @@ import type { MeasureStore } from "./measure-store.ts";
 import { MoveFeedbackMesh, WheelFeedbackMesh } from "./move-feedback-mesh.tsx";
 import { attachMoveLabel, attachWheelLabel, MoveLabel, WheelLabel } from "./move-label.tsx";
 import { PathDrawMesh } from "./path-draw-mesh.tsx";
+import { createPicker } from "./picker.ts";
+import { attachPointerPoint } from "./pointer-point.ts";
 import {
   ROTATE_HANDLE_NAME,
   RotateHandle,
@@ -109,7 +112,7 @@ type SceneProps = {
 type GameKeysContext = {
   /** The platform name, as the browser reports it: it picks Ctrl or Cmd for the game keys. */
   platform: string;
-  /** The shell's current save, load and select-all actions. */
+  /** The shell's current save, load, select-all and clipboard actions. */
   actions: RefObject<ShellShortcuts>;
 };
 
@@ -136,6 +139,8 @@ type TableViewProps = Omit<
 type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "terrain" | "keys"> & {
   /** Whether a drag or turn is in progress. */
   busy: () => boolean;
+  /** The view whose pointer Ctrl+V pastes at. */
+  view: { canvas: HTMLCanvasElement; camera: Camera; scene: Scene };
 };
 
 // req: measure.exclusive, terrain-mode.exclusive
@@ -144,9 +149,14 @@ function standToolsOn({ measure, terrain }: Pick<SceneProps, "measure" | "terrai
   return () => measure.getMeasure().tool === null && !terrain.getTerrain().mode;
 }
 
-// req: measure.exclusive, history.keys, select.all-keys, terrain-mode.toggle, rotate.keys
+// req: measure.exclusive, history.keys, select.all-keys, terrain-mode.toggle, rotate.keys, clip.keys
 /** The keyboard edges; returns the function that removes them. */
-function attachKeys({ store, selection, measure, terrain, keys, busy }: KeysOptions) {
+function attachKeys({ store, selection, measure, terrain, keys, busy, view }: KeysOptions) {
+  // req: clip.place
+  const pointer = attachPointerPoint(
+    view.canvas,
+    createPicker(view.canvas, view.camera, view.scene),
+  );
   const enabled = standToolsOn({ measure, terrain });
   // Listening before the drag edge, it sees an Escape while the drag that Escape cancels is
   // still in progress, and leaves the selection alone.
@@ -160,9 +170,11 @@ function attachKeys({ store, selection, measure, terrain, keys, busy }: KeysOpti
     busy,
     measureOn: () => measure.getMeasure().tool !== null,
     actions: () => keys.actions.current,
+    pointerAt: pointer.tableAt,
   });
   return () => {
     removeGameKeys();
+    pointer.dispose();
     removeTerrainKeys();
     removeMeasureKeys();
     removeStandKeys();
@@ -250,7 +262,7 @@ function useInputEdges({
     const view = { canvas, camera, scene, invalidate, spaceHeld, edgeDrag: cameraEdge.edgeDrag };
     let edgesBusy = () => false;
     const busy = () => edgesBusy();
-    const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy });
+    const removeKeys = attachKeys({ store, selection, measure, terrain, keys, busy, view });
     // req: measure.exclusive, terrain-mode.exclusive
     const enabled = standToolsOn({ measure, terrain });
     const dragEdge = attachDragInput({
@@ -451,12 +463,15 @@ export function TableView({
   onSave,
   onLoad,
   onSelectAll,
+  onCut,
+  onCopy,
+  onPaste,
   prefersReducedMotion,
   ...props
 }: TableViewProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const actions = useRef<ShellShortcuts>({});
-  actions.current = { onSave, onLoad, onSelectAll };
+  actions.current = { onSave, onLoad, onSelectAll, onCut, onCopy, onPaste };
   const [keys] = useState(() => ({ platform: platform ?? browserPlatform(), actions }));
   const unitLabelRef = useRef<HTMLDivElement>(null);
   const looseLabelRef = useRef<HTMLDivElement>(null);
