@@ -24,6 +24,7 @@ import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { AddMenu } from "./add-menu.tsx";
 import type { NewTerrain } from "./add-terrain.ts";
+import type { ClipboardMenuProps } from "./clipboard.ts";
 import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
 import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
@@ -36,6 +37,8 @@ type ToolbarProps = {
   game: GameMenuActions;
   /** The game whose table the "Game" menu's "Table" submenu sets up. */
   store: GameStore;
+  /** What the "Edit" menu's "Clipboard" items do, and when they are enabled. */
+  clipboard: ClipboardMenuProps;
   /** What the "Edit" menu's "Select" items do, and when they are enabled. */
   select: SelectMenuProps;
   /** Returns the camera to the initial overview. */
@@ -157,7 +160,7 @@ export function Toolbar(props: ToolbarProps) {
 }
 
 // req: unit.add-dialog, unit.group-dialog, delete.selected, unit.edit-menu, select.menu
-// req: gallery.open, terrain-edit.dialog
+// req: gallery.open, terrain-edit.dialog, clip.menu
 function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
   const { terrainMode, currentUnits } = props;
   return (
@@ -171,6 +174,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
         units={currentUnits}
       />
       <EditMenu
+        clipboard={props.clipboard}
         select={props.select}
         group={{
           enabled: props.canGroup,

@@ -13,6 +13,7 @@ import {
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
+import type { ClipboardMenuProps } from "./clipboard.ts";
 import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import {
   EditUnitDialogs,
@@ -46,6 +47,8 @@ export type GroupControls = {
 };
 
 export type EditMenuProps = {
+  /** What the "Clipboard" section's items do, and when they are enabled. */
+  clipboard: ClipboardMenuProps;
   /** What the "Select" section's items do, and when they are enabled. */
   select: SelectMenuProps;
   group: GroupControls;
@@ -67,7 +70,7 @@ function isUnitDialog(dialog: OpenDialog | null): dialog is UnitDialog {
 }
 
 // req: shell.toolbar-menus, shell.toolbar-names
-/** The "Edit" toolbar menu: the "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
+/** The "Edit" toolbar menu: the "Clipboard", "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
 export function EditMenu(props: EditMenuProps) {
   const { group, editUnit, editTerrain, units } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
@@ -109,9 +112,32 @@ export function EditMenu(props: EditMenuProps) {
   );
 }
 
+// req: clip.menu
+function ClipboardItems({ clipboard, mac }: { clipboard: ClipboardMenuProps; mac: boolean }) {
+  return (
+    <>
+      <DropdownMenuLabel>Clipboard</DropdownMenuLabel>
+      <DropdownMenuItem disabled={!clipboard.canCopy} onSelect={clipboard.onCut}>
+        Cut
+        <DropdownMenuShortcut>{shortcutHint("cut", mac)}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!clipboard.canCopy} onSelect={clipboard.onCopy}>
+        Copy
+        <DropdownMenuShortcut>{shortcutHint("copy", mac)}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!clipboard.canPaste} onSelect={clipboard.onPaste}>
+        Paste
+        <DropdownMenuShortcut>{shortcutHint("paste", mac)}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+    </>
+  );
+}
+
 // req: select.menu, terrain-select.all, unit.group-dialog, unit.edit-menu, terrain-edit.dialog
 // req: delete.selected
 function EditMenuItems({
+  clipboard,
   select,
   group,
   editUnit,
@@ -122,6 +148,7 @@ function EditMenuItems({
 }: EditMenuProps & { onOpenDialog: (dialog: OpenDialog) => void }) {
   return (
     <>
+      <ClipboardItems clipboard={clipboard} mac={select.mac} />
       <DropdownMenuLabel>Select</DropdownMenuLabel>
       <DropdownMenuItem disabled={!select.canSelectAll} onSelect={select.onSelectAll}>
         Select all

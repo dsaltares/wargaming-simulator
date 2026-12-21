@@ -10,7 +10,10 @@ export type ShortcutAction =
   | "load"
   | "select-all"
   | "deselect-all"
-  | "remove-casualty";
+  | "remove-casualty"
+  | "cut"
+  | "copy"
+  | "paste";
 
 const HINTS: Record<ShortcutAction, { other: string; mac: string }> = {
   undo: { other: "Ctrl+Z", mac: "⌘Z" },
@@ -24,9 +27,12 @@ const HINTS: Record<ShortcutAction, { other: string; mac: string }> = {
   "select-all": { other: "Ctrl+A", mac: "⌘A" },
   "deselect-all": { other: "Esc", mac: "Esc" },
   "remove-casualty": { other: "X", mac: "X" },
+  cut: { other: "Ctrl+X", mac: "⌘X" },
+  copy: { other: "Ctrl+C", mac: "⌘C" },
+  paste: { other: "Ctrl+V", mac: "⌘V" },
 };
 
-// req: shell.toolbar-icons, file.menu, select.menu, unit.casualty
+// req: shell.toolbar-icons, file.menu, select.menu, unit.casualty, clip.menu
 /** The shortcut an action's tooltip or menu item shows, as macOS or other platforms write it. */
 export function shortcutHint(action: ShortcutAction, mac: boolean): string {
   const hint = HINTS[action];

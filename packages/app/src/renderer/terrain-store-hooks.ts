@@ -38,3 +38,10 @@ export function useOnlySelectedPiece(terrain: TerrainStore): EntityId | null {
   }, [terrain]);
   return useSyncExternalStore(terrain.subscribe, select);
 }
+
+// req: clip.menu
+/** Whether a path is being drawn. */
+export function useIsDrawing(terrain: TerrainStore): boolean {
+  const select = useCallback(() => terrain.getTerrain().drawing !== null, [terrain]);
+  return useSyncExternalStore(terrain.subscribe, select);
+}

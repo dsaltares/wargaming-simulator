@@ -17,7 +17,14 @@ function page() {
     return <ThumbnailView kind={thumbnail} />;
   }
   const { store, message } = storeFromAutosave(window.localStorage);
-  return <App store={store} autosave={window.localStorage} restoreMessage={message} />;
+  return (
+    <App
+      store={store}
+      autosave={window.localStorage}
+      clipboard={window.localStorage}
+      restoreMessage={message}
+    />
+  );
 }
 
 createRoot(container).render(<StrictMode>{page()}</StrictMode>);

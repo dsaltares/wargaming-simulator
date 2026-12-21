@@ -9,6 +9,12 @@ import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import {
+  type ClipboardStorage,
+  type ClipboardStore,
+  createClipboardStore,
+  memoryStorage,
+} from "#/renderer/clipboard-store.ts";
 import { createDiceStore, type DiceStore, useDiceOpen } from "#/renderer/dice-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
@@ -54,6 +60,7 @@ import {
 } from "#/renderer/terrain-store.ts";
 import {
   useHasPieceSelection,
+  useIsDrawing,
   useOnlySelectedPiece,
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
@@ -65,6 +72,13 @@ import { addTerrainAtFocus } from "./add-terrain.ts";
 import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import { type AutosaveStorage, attachAutosave } from "./autosave.ts";
+import {
+  type ClipboardMenuProps,
+  copySelected,
+  cutSelected,
+  pasteClipboard,
+  useClipboardState,
+} from "./clipboard.ts";
 import { attachDiceDismiss } from "./dice-dismiss.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
@@ -107,6 +121,8 @@ type AppProps = {
   platform?: string;
   /** Downloads, the file picker and the clock; the browser's own when omitted. Tests pass fakes. */
   files?: GameFiles;
+  /** Where the clipboard is kept; an empty one living as long as the page when omitted. */
+  clipboard?: ClipboardStorage;
   /** Where every change is autosaved; no autosave when omitted, as in browser tests. */
   autosave?: AutosaveStorage;
   /** Shown once on mount: why the autosaved game wasn't restored. */
@@ -133,6 +149,7 @@ type WorkspaceProps = {
   drag: DragStore;
   dice: DiceStore;
   tokens: TokensStore;
+  clipboard: ClipboardStore;
   platform: string;
   files: GameFiles;
   prefersReducedMotion?: () => boolean;
@@ -291,6 +308,47 @@ function useEditTerrain({
   };
 }
 
+// req: clip.menu, clip.copy, clip.cut, clip.paste
+/** The "Clipboard" items: off in measure mode or while a path is drawn; "Paste" goes to the focus. */
+function useClipboardMenu(
+  stores: Pick<WorkspaceProps, "store" | "selection" | "terrain" | "clipboard" | "camera">,
+  measureOn: boolean,
+): ClipboardMenuProps {
+  const { canCopy, canPaste } = useClipboardState(stores);
+  const drawing = useIsDrawing(stores.terrain);
+  const off = measureOn || drawing;
+  return {
+    canCopy: canCopy && !off,
+    canPaste: canPaste && !off,
+    onCut: () => cutSelected(stores),
+    onCopy: () => copySelected(stores),
+    onPaste: () => pasteClipboard(stores, stores.camera.getParams().focus),
+  };
+}
+
+type EditMenuWiring = {
+  clipboard: ClipboardMenuProps;
+  select: SelectMenuProps;
+  canDelete: boolean;
+  onDelete: () => void;
+};
+
+// req: clip.menu, select.menu, delete.selected
+/** What the "Edit" menu's "Clipboard" and "Select" sections and "Delete" do. */
+function useEditMenu(
+  props: WorkspaceProps,
+  terrainOn: boolean,
+  measureOn: boolean,
+): EditMenuWiring {
+  const { store, selection, terrain, platform } = props;
+  const selectionStores = { store, selection, terrain, platform };
+  return {
+    clipboard: useClipboardMenu(props, measureOn),
+    select: useSelectMenu(selectionStores, terrainOn),
+    ...useDelete(selectionStores, terrainOn, measureOn),
+  };
+}
+
 type PanelToggles = {
   diceOpen: boolean;
   onToggleDice: () => void;
@@ -370,15 +428,13 @@ function Workspace(props: WorkspaceProps) {
   const history = useHistory(store);
   const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files, platform);
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
-  const selectionStores = { store, selection, terrain, platform };
-  const selectMenu = useSelectMenu(selectionStores, terrainMode.on);
-  const { canDelete, onDelete } = useDelete(selectionStores, terrainMode.on, tool !== null);
+  const edit = useEditMenu(props, terrainMode.on, tool !== null);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar
         game={gameMenu.game}
         store={store}
-        select={selectMenu}
+        {...edit}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         onAddUnit={(unit) => {
@@ -389,8 +445,6 @@ function Workspace(props: WorkspaceProps) {
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
         editUnit={editUnit}
-        canDelete={canDelete}
-        onDelete={onDelete}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}
@@ -422,7 +476,7 @@ function Workspace(props: WorkspaceProps) {
             onSave={gameMenu.onSave}
             onLoad={gameMenu.onLoad}
             // req: select.all-keys
-            onSelectAll={selectMenu.onSelectAll}
+            onSelectAll={edit.select.onSelectAll}
           />
         </ViewLandmark>
         <SidePanels {...props} panels={panels} />
@@ -467,6 +521,7 @@ export function App(props: AppProps) {
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [tokens] = useState(createTokensStore);
+  const [clipboard] = useState(() => createClipboardStore(props.clipboard ?? memoryStorage()));
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [terrainModels] = useState(() =>
@@ -492,8 +547,8 @@ export function App(props: AppProps) {
   // req: token.panel-narrow
   useEffect(() => attachPanelWidthRule(dice, tokens, window).dispose, [dice, tokens]);
   useEffect(
-    () => installTestBridge({ store, camera, selection, measure, terrain, drag, dice }),
-    [store, camera, selection, measure, terrain, drag, dice],
+    () => installTestBridge({ store, camera, selection, measure, terrain, drag, dice, clipboard }),
+    [store, camera, selection, measure, terrain, drag, dice, clipboard],
   );
   return (
     <ThemeProvider>
@@ -513,6 +568,7 @@ export function App(props: AppProps) {
               drag={drag}
               dice={dice}
               tokens={tokens}
+              clipboard={clipboard}
               platform={platform}
               files={props.files ?? BROWSER_FILES}
               prefersReducedMotion={props.prefersReducedMotion}
