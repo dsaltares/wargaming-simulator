@@ -11,15 +11,18 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
-  formationFilesDefaults,
-  formationFormDefaults,
-  laysOutSkirmish,
+  faceLocked,
   MIXED_BASES_MESSAGE,
   NAME_ERROR,
-  readFormationForm,
+  readReformForm,
   readRenameForm,
-  unitFormationArgs,
+  redressShown,
+  reformFilesDefaults,
+  reformFormDefaults,
+  reformStaggers,
+  unitReformArgs,
   withFormation,
+  withReformChanges,
 } from "#/logic/unit-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -27,8 +30,10 @@ import { standsOf, ungroupUnit } from "#/shell/edit-unit.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_32: Base = { shape: "round", diameter: 32 };
+const ROUND_25: Base = { shape: "round", diameter: 25 };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
+const C = "stand-C-0000000000000";
 const SPEARMEN = "SpearmenXXXXXXXXXXXXX";
 
 function recordingStore(store: GameStore, commands: Command[]): GameStore {
@@ -107,78 +112,187 @@ describe("rename form", () => {
   });
 });
 
-describe("formation form", () => {
-  it("[unit.formation-dialog#skirmish] a close-order regiment switched to skirmish staggers in its 3 files", () => {
-    const state = regimentOfSeven();
-    const unit = state.units[0];
-    if (unit === undefined) {
-      throw new Error("No unit");
-    }
-    const stands = state.stands;
-    const fields = formationFormDefaults(unit, stands, "in");
-    const skirmish = withFormation(fields, "skirmish", formationFilesDefaults(unit, stands));
+/** The skirmish unit of `state.coherency#in`: round 25 mm stands at (0, 0), (40, 0) and (80, 0). */
+function chainOfThree() {
+  const unit = unitOf(SPEARMEN, [A, B, C], { type: "skirmish", chain: 25, spread: 229 });
+  const stands = [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 40), standAt(C, ROUND_25, 80)];
+  return { unit, stands };
+}
 
-    expect(laysOutSkirmish(unit)).toBe(true);
-    expect(skirmish).toEqual({ formation: "skirmish", files: "3", chain: "1", spread: "9" });
-    expect(readFormationForm(skirmish, stands, "in", true)).toEqual({
+function regiment() {
+  const state = regimentOfSeven();
+  const unit = state.units[0];
+  if (unit === undefined) {
+    throw new Error("No unit");
+  }
+  return { unit, stands: state.stands };
+}
+
+describe("reform form", () => {
+  it("[unit.formation-dialog#skirmish] a close-order regiment switched to skirmish staggers in its 3 files", () => {
+    const { unit, stands } = regiment();
+    const fields = reformFormDefaults(unit, stands, "in");
+    const skirmish = withReformChanges(
+      unit,
+      fields,
+      withFormation(fields, "skirmish", reformFilesDefaults(unit, stands)),
+    );
+
+    expect(reformStaggers(unit, skirmish)).toBe(true);
+    expect(redressShown(unit, skirmish)).toBe(false);
+    expect(skirmish).toMatchObject({ formation: "skirmish", files: "3", chain: "1", spread: "9" });
+    expect(readReformForm(unit, skirmish, stands, "in")).toEqual({
       errors: {},
-      formation: { type: "skirmish", chain: 25, spread: 229 },
-      stagger: 3,
+      reform: {
+        formation: { type: "skirmish", chain: 25, spread: 229 },
+        face: "front",
+        stagger: 3,
+      },
     });
     expect(
-      unitFormationArgs(REGIMENT_UNIT_ID, { type: "skirmish", chain: 25, spread: 229 }, 3),
+      unitReformArgs(REGIMENT_UNIT_ID, {
+        formation: { type: "skirmish", chain: 25, spread: 229 },
+        face: "front",
+        stagger: 3,
+      }),
     ).toEqual({
       unitId: REGIMENT_UNIT_ID,
       formation: { type: "skirmish", chain: 25, spread: 229 },
+      face: "front",
       stagger: 3,
+    });
+  });
+
+  it("[unit.formation-dialog#centre] opens facing Front and reads 4 files", () => {
+    const { unit, stands } = regiment();
+    const fields = reformFormDefaults(unit, stands, "in");
+
+    expect(fields).toMatchObject({ formation: "close-order", files: "3", face: "front" });
+    expect(readReformForm(unit, { ...fields, files: "4" }, stands, "in")).toEqual({
+      errors: {},
+      reform: { formation: { type: "close-order", files: 4 }, face: "front" },
+    });
+  });
+
+  it("[unit.reform-face#right] sends the chosen face", () => {
+    const { unit, stands } = regiment();
+    const fields = withReformChanges(unit, reformFormDefaults(unit, stands, "in"), {
+      face: "right",
+    });
+
+    expect(faceLocked(unit, fields)).toBe(false);
+    expect(readReformForm(unit, fields, stands, "in").reform).toEqual({
+      formation: { type: "close-order", files: 3 },
+      face: "right",
     });
   });
 
   it("limits a close-order unit's skirmish Files from 1 to its stand count", () => {
-    const { stands } = regimentOfSeven();
-    const fields = { formation: "skirmish", files: "8", chain: "1", spread: "9" } as const;
-    expect(readFormationForm(fields, stands, "in", true)).toEqual({
+    const { unit, stands } = regiment();
+    const fields = {
+      ...reformFormDefaults(unit, stands, "in"),
+      formation: "skirmish",
+      files: "8",
+    } as const;
+    expect(readReformForm(unit, fields, stands, "in")).toEqual({
       errors: { files: "Enter a whole number from 1 to 7." },
-      formation: null,
+      reform: null,
     });
   });
 
-  it("[unit.formation-dialog#skirmish-stays] a skirmish unit's new spread sends no stagger", () => {
-    const unit = unitOf(SPEARMEN, [A, B], { type: "skirmish", chain: 25, spread: 229 });
-    const stands = [standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)];
-    const fields = { ...formationFormDefaults(unit, stands, "in"), spread: "10" };
+  it("[unit.redress#redress] a skirmish unit opens redressing in 3 files and sends them as stagger", () => {
+    const { unit, stands } = chainOfThree();
+    const fields = reformFormDefaults(unit, stands, "in");
 
-    expect(laysOutSkirmish(unit)).toBe(false);
-    expect(readFormationForm(fields, stands, "in", false)).toEqual({
-      errors: {},
-      formation: { type: "skirmish", chain: 25, spread: 254 },
+    expect(fields).toMatchObject({
+      formation: "skirmish",
+      files: "3",
+      redress: true,
+      face: "front",
     });
-    expect(
-      unitFormationArgs(SPEARMEN, { type: "skirmish", chain: 25, spread: 254 }),
-    ).not.toHaveProperty("stagger");
+    expect(redressShown(unit, fields)).toBe(true);
+    expect(reformStaggers(unit, fields)).toBe(true);
+    const chosen = withReformChanges(unit, fields, { files: "1", face: "right" });
+    expect(readReformForm(unit, chosen, stands, "in").reform).toEqual({
+      formation: { type: "skirmish", chain: 25, spread: 229 },
+      face: "right",
+      stagger: 1,
+    });
+  });
+
+  it("redresses in no more files than the unit has stands", () => {
+    const unit = unitOf(SPEARMEN, [A, B], { type: "skirmish", chain: 25, spread: 229 });
+    const stands = [standAt(A, ROUND_25, 0), standAt(B, ROUND_25, 40)];
+    expect(reformFormDefaults(unit, stands, "in").files).toBe("2");
+  });
+
+  it("[unit.redress#untick] unticking forces Face to Front, locks it and stops staggering", () => {
+    const { unit, stands } = chainOfThree();
+    const back = withReformChanges(unit, reformFormDefaults(unit, stands, "in"), { face: "back" });
+
+    const unticked = withReformChanges(unit, back, { redress: false });
+
+    expect(unticked.face).toBe("front");
+    expect(faceLocked(unit, unticked)).toBe(true);
+    expect(reformStaggers(unit, unticked)).toBe(false);
+    expect(withReformChanges(unit, unticked, { face: "left" }).face).toBe("front");
+  });
+
+  it("[unit.redress#close-order] a regiment never shows the checkbox", () => {
+    const { unit, stands } = regiment();
+    const fields = reformFormDefaults(unit, stands, "in");
+    expect(redressShown(unit, fields)).toBe(false);
+    expect(redressShown(unit, { ...fields, formation: "skirmish" })).toBe(false);
+  });
+
+  it("a skirmish unit choosing close order may face any way, and shows no checkbox", () => {
+    const { unit, stands } = chainOfThree();
+    const unticked = withReformChanges(unit, reformFormDefaults(unit, stands, "in"), {
+      redress: false,
+    });
+    const closeOrder = withReformChanges(unit, unticked, { formation: "close-order" });
+    expect(redressShown(unit, closeOrder)).toBe(false);
+    expect(faceLocked(unit, closeOrder)).toBe(false);
+    const left = withReformChanges(unit, closeOrder, { face: "left" });
+    expect(withReformChanges(unit, left, { formation: "skirmish" }).face).toBe("front");
+  });
+
+  it("[unit.formation-dialog#skirmish-stays] a skirmish unit's new spread, unredressed, sends no stagger", () => {
+    const { unit, stands } = chainOfThree();
+    const fields = withReformChanges(unit, reformFormDefaults(unit, stands, "in"), {
+      redress: false,
+      spread: "10",
+    });
+
+    expect(readReformForm(unit, fields, stands, "in")).toEqual({
+      errors: {},
+      reform: { formation: { type: "skirmish", chain: 25, spread: 254 }, face: "front" },
+    });
   });
 
   it("starts a skirmish unit from its chain and spread in the chosen units", () => {
     const unit = unitOf(SPEARMEN, [A, B], { type: "skirmish", chain: 51, spread: 152 });
     const stands = [standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)];
-    expect(formationFormDefaults(unit, stands, "in")).toEqual({
+    expect(reformFormDefaults(unit, stands, "in")).toEqual({
       formation: "skirmish",
       files: "2",
       chain: "2",
       spread: "6",
+      face: "front",
+      redress: true,
     });
-    expect(formationFormDefaults(unit, stands, "cm")).toMatchObject({
+    expect(reformFormDefaults(unit, stands, "cm")).toMatchObject({
       chain: "5.1",
       spread: "15.2",
     });
   });
 
   it("allows Files from 1 to the number of stands", () => {
-    const state = regimentOfSeven();
-    const fields = { formation: "close-order", files: "8", chain: "1", spread: "9" } as const;
-    expect(readFormationForm(fields, state.stands, "in")).toEqual({
+    const { unit, stands } = regiment();
+    const fields = { ...reformFormDefaults(unit, stands, "in"), files: "8" };
+    expect(readReformForm(unit, fields, stands, "in")).toEqual({
       errors: { files: "Enter a whole number from 1 to 7." },
-      formation: null,
+      reform: null,
     });
   });
 
@@ -188,23 +302,27 @@ describe("formation form", () => {
       standAt(B, { shape: "rect", width: 20, depth: 20 }, 100),
       standAt("stand-M-0000000000000", { shape: "rect", width: 40, depth: 40 }, 200),
     ];
-    const fields = { formation: "close-order", files: "5", chain: "1", spread: "9" } as const;
-    expect(readFormationForm(fields, stands, "in")).toEqual({
-      errors: { files: "Enter a whole number from 2 to 4." },
-      formation: null,
-    });
-    expect(readFormationForm({ ...fields, files: "2" }, stands, "in").formation).toEqual({
+    const unit = unitOf(SPEARMEN, [A, B, "stand-M-0000000000000"], {
       type: "close-order",
-      files: 2,
+      files: 5,
     });
+    const fields = reformFormDefaults(unit, stands, "in");
+    expect(readReformForm(unit, fields, stands, "in")).toEqual({
+      errors: { files: "Enter a whole number from 2 to 4." },
+      reform: null,
+    });
+    expect(readReformForm(unit, { ...fields, files: "2" }, stands, "in").reform?.formation).toEqual(
+      { type: "close-order", files: 2 },
+    );
   });
 
   it("mixed bases can't take close order", () => {
     const stands = [standAt(A, SQUARE_25, 0), standAt(B, ROUND_32, 100)];
-    const fields = { formation: "close-order", files: "2", chain: "1", spread: "9" } as const;
-    expect(readFormationForm(fields, stands, "in")).toEqual({
+    const unit = unitOf(SPEARMEN, [A, B], { type: "close-order", files: 2 });
+    const fields = reformFormDefaults(unit, stands, "in");
+    expect(readReformForm(unit, fields, stands, "in")).toEqual({
       errors: { formation: MIXED_BASES_MESSAGE },
-      formation: null,
+      reform: null,
     });
   });
 

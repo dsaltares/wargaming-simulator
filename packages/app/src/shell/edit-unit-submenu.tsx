@@ -1,5 +1,5 @@
 import type { Stand } from "@wargaming/core/model/game-state.ts";
-import type { Formation, Unit } from "@wargaming/core/model/unit.ts";
+import type { Unit } from "@wargaming/core/model/unit.ts";
 import {
   DropdownMenuItem,
   DropdownMenuShortcut,
@@ -8,19 +8,20 @@ import {
   DropdownMenuSubTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
+import type { ReformSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { CasualtiesDialog } from "./casualties-dialog.tsx";
-import { FormationDialog, type UnitToEdit } from "./formation-dialog.tsx";
+import { ReformDialog, type UnitToEdit } from "./reform-dialog.tsx";
 import { RenameUnitDialog } from "./rename-unit-dialog.tsx";
 
 export type EditUnitSubmenuProps = {
   /** The one selected unit outside measure mode; the submenu is disabled without one. */
   unit: Unit | null;
-  /** The unit's stands, in its order, read when "Formation…" opens. */
+  /** The unit's stands, in its order, read when "Reform…" opens. */
   standsOf: (unit: Unit) => readonly Stand[];
   onRename: (unit: Unit, name: string) => void;
-  /** Called with the new formation, and `stagger` when it lays the stands out in skirmish. */
-  onFormation: (unit: Unit, formation: Formation, stagger?: number) => void;
+  /** Called with the reform the "Reform" dialog describes. */
+  onReform: (unit: Unit, reform: ReformSpec) => void;
   /** Removes the unit's last `count` stands. */
   onCasualties: (unit: Unit, count: number) => void;
   onUngroup: (unit: Unit) => void;
@@ -29,11 +30,11 @@ export type EditUnitSubmenuProps = {
 /** The "Edit unit" dialog that is open, and the unit it edits. */
 export type UnitDialog =
   | { kind: "rename"; unit: Unit }
-  | ({ kind: "formation" } & UnitToEdit)
+  | ({ kind: "reform" } & UnitToEdit)
   | { kind: "casualties"; unit: Unit };
 
 // req: unit.edit-menu, unit.casualty, unit.casualties-dialog
-/** The "Edit unit" submenu: "Rename…", "Formation…", the casualty items and "Ungroup". */
+/** The "Edit unit" submenu: "Rename…", "Reform…", the casualty items and "Ungroup". */
 export function EditUnitSubmenu({
   unit,
   standsOf,
@@ -55,9 +56,9 @@ export function EditUnitSubmenu({
             Rename…
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={() => onOpenDialog({ kind: "formation", unit, stands: standsOf(unit) })}
+            onSelect={() => onOpenDialog({ kind: "reform", unit, stands: standsOf(unit) })}
           >
-            Formation…
+            Reform…
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onCasualties(unit, 1)}>
             Remove a casualty
@@ -82,9 +83,9 @@ export function EditUnitDialogs({
   units,
   onClose,
   onRename,
-  onFormation,
+  onReform,
   onCasualties,
-}: Pick<EditUnitSubmenuProps, "onRename" | "onFormation" | "onCasualties"> & {
+}: Pick<EditUnitSubmenuProps, "onRename" | "onReform" | "onCasualties"> & {
   dialog: UnitDialog | null;
   /** The units Chain and Spread are typed in. */
   units: Units;
@@ -97,11 +98,11 @@ export function EditUnitDialogs({
         onClose={onClose}
         onRename={onRename}
       />
-      <FormationDialog
-        editing={dialog?.kind === "formation" ? dialog : null}
+      <ReformDialog
+        editing={dialog?.kind === "reform" ? dialog : null}
         units={units}
         onClose={onClose}
-        onApply={onFormation}
+        onReform={onReform}
       />
       <CasualtiesDialog
         unit={dialog?.kind === "casualties" ? dialog.unit : null}

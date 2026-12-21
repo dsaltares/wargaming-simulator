@@ -173,7 +173,7 @@ describe("the toolbar menus", () => {
     const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
     expect(menuLabels(submenu)).toEqual([
       "Rename…",
-      "Formation…",
+      "Reform…",
       "Remove a casualty",
       "Remove casualties…",
       "Ungroup",

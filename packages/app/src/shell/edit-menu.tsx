@@ -102,7 +102,7 @@ export function EditMenu(props: EditMenuProps) {
         units={units}
         onClose={close}
         onRename={editUnit.onRename}
-        onFormation={editUnit.onFormation}
+        onReform={editUnit.onReform}
         onCasualties={editUnit.onCasualties}
       />
     </>
