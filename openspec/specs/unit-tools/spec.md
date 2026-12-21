@@ -357,7 +357,7 @@ disabled, and no `stagger` is sent. The checkbox is shown in no other case.
 `stands.remove` naming the last stand in the selected unit's `standIds`. The unit stays
 selected while it has stands. The menu item shows the hint "X". The key does nothing unless
 exactly one unit is selected, nor while a menu or dialog is open, a drag, turn or box is in
-progress, or measure or terrain mode is on.
+progress, measure or terrain mode is on, or Ctrl or Cmd is held (`clip.keys`).
 
 #### Scenario: [unit.casualty#menu] The rear stand goes
 - **GIVEN** the 7-stand regiment of `state.close-order#layout`, selected
@@ -379,7 +379,8 @@ progress, or measure or terrain mode is on.
 
 #### Scenario: [unit.casualty#ignored] X with no single unit, or measuring
 - **GIVEN** the default view of a game with two one-stand units, both selected
-- **WHEN** X is pressed; then one unit is selected, measure mode is turned on and X is pressed
+- **WHEN** X is pressed; then one unit is selected, measure mode is turned on and X is pressed;
+  then measure mode is turned off and X is pressed with Cmd held, on Windows
 - **THEN** no command is applied
 
 ### Requirement: [unit.casualties-dialog] Removing several casualties
