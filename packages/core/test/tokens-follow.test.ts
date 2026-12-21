@@ -95,6 +95,7 @@ const COMMANDS: Command[] = [
   { type: "dice.roll", args: { dice: [{ kind: "d6", face: 3 }], target: 4, seed: 1 } },
   { type: "dice.reroll", args: { which: "failed", faces: [5], seed: 2 } },
   { type: "table.set-mat", args: { mat: "grass" } },
+  { type: "table.setup", args: { width: 1829, depth: 1219 } },
   { type: "terrain.add", args: { piece: wood(NEW_UNIT) } },
   { type: "terrain.move", args: { terrainIds: [WOOD], by: { x: 10, y: 0 } } },
   { type: "terrain.rotate", args: { terrainId: WOOD, facing: 900 } },

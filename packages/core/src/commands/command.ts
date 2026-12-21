@@ -11,6 +11,7 @@ import { StandSetWoundsSchema } from "./stand-set-wounds.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";
 import { TableSetMatSchema } from "./table-set-mat.ts";
+import { TableSetupSchema } from "./table-setup.ts";
 import { TerrainAddSchema } from "./terrain-add.ts";
 import { TerrainMoveSchema } from "./terrain-move.ts";
 import { TerrainRemoveSchema } from "./terrain-remove.ts";
@@ -53,6 +54,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   DiceRollSchema,
   DiceRerollSchema,
   TableSetMatSchema,
+  TableSetupSchema,
   TerrainAddSchema,
   TerrainMoveSchema,
   TerrainRotateSchema,
