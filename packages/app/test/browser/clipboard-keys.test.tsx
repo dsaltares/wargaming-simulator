@@ -218,19 +218,22 @@ describe("Ctrl+X, Ctrl+C and Ctrl+V", () => {
     expect(applied).toEqual([]);
   });
 
-  it("[clip.keys#text] Ctrl+C with a roll log line selected copies the text, not the unit", async () => {
+  it("[clip.keys#text] Ctrl+C and Ctrl+X with a roll log line selected leave the text to the browser", async () => {
     const game = createNewGame();
-    await show(game, { selected: unitsSelected(game.units[0]?.id ?? "") });
+    const { applied } = await show(game, { selected: unitsSelected(game.units[0]?.id ?? "") });
     await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Dice" }));
     const dice = page.getByRole("complementary", { name: "Dice" });
     await userEvent.click(dice.getByRole("button", { name: "Roll", exact: true }));
     const line = dice.getByRole("list", { name: "Roll log" }).getByRole("listitem").first();
     document.getSelection()?.selectAllChildren(line.element());
 
-    const event = press("c");
+    const copy = press("c");
+    const cut = press("x");
 
-    expect(event.defaultPrevented).toBe(false);
+    expect(copy.defaultPrevented).toBe(false);
+    expect(cut.defaultPrevented).toBe(false);
     expect(bridge().getClipboard()).toBeNull();
+    expect(applied.map(({ type }) => type)).toEqual(["dice.roll"]);
   });
 });
 
