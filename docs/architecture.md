@@ -13,7 +13,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
-[reform and casualties] (RC).
+[reform and casualties] (RC), [table setup] (TS).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -38,6 +38,7 @@ itself is in [add-software-factory] and
 [block moves]: ../openspec/changes/archive/2026-12-18-block-moves/design.md
 [loose tokens]: ../openspec/changes/archive/2026-12-18-loose-tokens/design.md
 [reform and casualties]: ../openspec/changes/archive/2026-12-21-reform-casualties/design.md
+[table setup]: ../openspec/changes/archive/2026-12-21-table-setup/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -80,22 +81,22 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Core (`packages/core`)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
-  mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`; `terrain` and `rolls` default to `[]` and
+  mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
-  always writes them; an ID is unique across stands, units, terrain pieces and loose tokens,
+  always writes them; an ID is unique across stands, units, terrain pieces, loose tokens and deployment zones and lines,
   and `idsInUse(state)` is the one list every adding command checks against),
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
   `stand-move`, `stand-rotate`, `stands-move`, `stands-remove`, `unit-add`, `units-move`,
   `unit-rotate`, `units-wheel`, `units-turn`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-reform`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
-  `dice-reroll`, `table-set-mat`, `terrain-add`, `terrain-move`, `terrain-rotate`,
+  `dice-reroll`, `table-set-mat`, `table-setup`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
   `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
   `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`).
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2)
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -146,6 +147,20 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - Coverage is computed, never stored: `looseFootprint(token)` is a circle of radius 20, and
     `coveringTokens(state, stand)` / `coveredStandIds(state)` use `footprintsOverlap` (touching
     doesn't count) after a bounding-circle reject. In core so an AI or rules engine can use it.
+- **Table size and deployment.** (TS §1, §2)
+  - `model/deployment.ts`: `ZONE_SIDES` (`a`, `b`, `neutral`), `ZoneSchema` (`{ id, name, side,
+    outline }`, 3–200 tenth-mm points, no two consecutive equal, wrap-around included; the name
+    1–40 once trimmed, stored as given), `DeploymentLineSchema` (`{ id, from, to }`) and
+    `DeploymentSchema` (`{ zones, lines }`, at most 100 each, not both empty). `deployment` is
+    **absent, never `undefined`**, when empty (`withDeployment` deletes the key), as with
+    `looseTokens`. The state holds geometry only, never a catalogue map ID, so a drawn zone and a
+    catalogue one look the same.
+  - `table.setup { width, depth, deployment? }` sets the size and the deployment in one undo
+    step. Sizes are `TableLengthSchema` (`model/table-size.ts`, whole mm 300–3600), used by the
+    command only: the state's `table` keeps `> 0`, so no old file fails to load. It refuses
+    (`off-table`) when a stand (`onTableLimits`), a terrain piece's centre or a loose token's
+    centre would leave the new table, and checks new IDs against `idsInUse` minus the current
+    deployment's own, so "Keep current" passes. Pieces are never clamped.
 - **Dice.** `model/dice.ts`: `DieKindSchema` (`d6`, `d3`, `artillery`, `scatter`) and a
   `DICE` table per kind (name, six face labels, `value(face)`), so a die is data. `DieSchema`
   is one integer `face` per die (and a `heading` for Scatter); `RollSchema` is 1–50 dice, an
@@ -332,6 +347,29 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     table) in the view left of an inset of covered pixels, `lookAtTray` frames the tray
     beside the open panels (`PANEL_WIDTH` each, from the dice and tokens stores), and
     `clampFocus`'s south limit reaches the tray's far edge.
+- **Table setup in the app.** (TS §3, §4, §6, §7)
+  - `logic/table-setup.ts`: `SIZE_PRESETS` (6 × 4, 4 × 4, 3 × 3, 3 × 2 and 2 × 2 ft, Battle
+    March 44 × 30", Triumph! 960 × 640 mm), `MAP_GROUPS` (The Old World, Battle March,
+    Triumph!, Grids; a group may set a preset size) of `MapDef`s `{ id, name, mirrorable,
+    layout(size) }` returning ID-less drafts built with `rect`, `poly`, `inMm` (inches × 25.4 to
+    0.1 mm) and `gridLines`, `mirror` (x → −x, −0 normalised), `withIds` and `SIDE_COLOURS`
+    (theme-independent). Close Encounter's arc is a literal table of 19 points, so peers never
+    depend on an engine's trig. A map is data, the shape a game pack will supply later.
+  - `logic/table-setup-form.ts`: the dialog's pure form model (`initialForm`, `reduceForm` with
+    the size-follows-map and mirror rules, `fieldErrors` parsing in the chosen units as
+    `terrain-form.ts` does, and `setupCommand`, which returns `table.setup` args or `null` when
+    nothing changed).
+  - `shell/table-setup-dialog.tsx`: Size and Deployment `Select`s (grouped by catalogue
+    group, plus "Keep current" and "None"), Width and Depth `Input`s, a Mirror `Checkbox`
+    (`components/ui/checkbox.tsx`, vendored from shadcn/ui) and "Apply", which dispatches one
+    `table.setup` and shows an `off-table` refusal inline. `table-menu.tsx` owns its open state.
+  - The view follows the size: an apply that changes it calls `requestReset` (the Home
+    overview of the new table), and `useFocusFollowsTable` in `table-view.tsx` re-runs
+    `clampFocus` whenever the table's size changes, undo and redo included. The tray is already
+    derived from the size.
+  - `logic/show-deployment.ts` (`readShowDeployment`: anything but JSON `false` means on) and
+    `renderer/show-deployment-store.ts` hold "Show deployment" in
+    `localStorage["wargaming.show-deployment"]`; applying a deployment turns it on.
 - **Terrain in the app.** (TER §4–§7)
   - `logic/terrain-catalog.ts`: per kind its name, theme order, thumbnail URL and model recipe
     (CC0 parts `{ file, offset, turn, scale }`, or a builder from `terrain-builders.ts`: ruined
@@ -530,6 +568,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `loose-label.tsx` (`data-testid="loose-label"`) shows the hovered token's name, such as
     "Objective 2". `stand-mesh.tsx` draws a `stand-covered:<id>` outline in `COVER_COLOUR`,
     joined to `DRAWN_PARTS`, for each covered stand.
+- **Deployment on screen.** (TS §5) `renderer/deployment-layer.tsx` draws one
+  `deploy-zone:<id>` group per zone and one `deploy-line:<id>` per line while "Show deployment"
+  is on. Zone fills are `refine(polygonMesh(outline))` draped at `groundHeight + 0.2` mm (under
+  flat terrain at `+ 0.5`) in the side colour at opacity 0.25, without depth writes; edges are a
+  1 mm half-width draped `pathMesh` in the opaque side colour; lines are white. The name
+  (`deploy-label:<id>`) is a canvas texture on a refined, draped rectangle at the polygon's area
+  centroid (`logic/polygon-centroid.ts`), depth-tested with `alphaTest`, so hills carry it and
+  pieces standing on it hide it. All clip to the edge planes, and none is pickable: presses fall
+  through to the table. Drawing labels with `depthTest false` was rejected: it painted names
+  over pieces.
 - **The table and its mat.** `table-mesh.tsx` draws one box with six materials: the top face
   (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
@@ -550,8 +598,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     lifted to `groundHeight + 0.5 + 0.05 × index` mm, so they drape over hills and keep their
     order without z-fighting. Scatter (`scatter-geometry.ts`) is one `InstancedMesh` per item
     model per piece.
-  - Whatever hangs over an edge is cut off: `localClippingEnabled`, with four shared `Plane`s
-    at the table's edges on every terrain material.
+  - Whatever hangs over an edge is cut off: `localClippingEnabled`, with four `Plane`s at the
+    table's edges from `useEdgePlanes(table)` (`renderer/edge-planes.ts`), shared by every
+    terrain and deployment material and moved when the table is resized. (TS §5)
   - Models: `model-cache.ts` (`createModelCache(load)`, like `mat-textures.ts`, keyed by kind;
     failed loads stay failed) loads each recipe's parts with `GLTFLoader` (`model-loader.ts`),
     and `model-fit.ts` scales the assembly evenly to fit the footprint. Until a model loads, or
@@ -591,7 +640,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     Rename and Formation dialogs open from the "Edit unit" submenu's state; all render outside
     the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
   - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", then the "Table"
-    (`table-menu.tsx`), "Units" (`units-menu.tsx`) and "Theme" (`theme-menu.tsx`) submenus,
+    (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, the Mat radio group and the
+    "Show deployment" checkbox item), "Units" (`units-menu.tsx`) and "Theme" (`theme-menu.tsx`) submenus,
     whose radio groups those files export. Choosing a different mat dispatches
     `table.set-mat`; the current one dispatches nothing. `game-actions.ts` holds `newGame`,
     `saveGame`, `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx`
@@ -641,7 +691,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
     toggle is saved in `localStorage["wargaming.snap"]` (`logic/snap-choice.ts`: anything but
-    JSON `false` means on). (WS §4; SOT §7, §7a; MEA §5; SNP §4)
+    JSON `false` means on), and "Show deployment" in `localStorage["wargaming.show-deployment"]`.
+    (WS §4; SOT §7, §7a; MEA §5; SNP §4; TS §7)
   - **Autosave is opt-in.** `autosave.ts`: `main.tsx` restores
     `localStorage["wargaming.game"]` (`storeFromAutosave`; missing → new game, unreadable →
     new game and a message) and passes `autosave: window.localStorage` to `App`, which then
