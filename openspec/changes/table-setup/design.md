@@ -124,10 +124,12 @@ dialogs. What this change touches:
   - Zone edge: `pathMesh` of the closed outline with half-width 1 mm, draped, opaque side
     colour.
   - Lines: `pathMesh([from, to], 1)`, draped, white, clipped by the same planes.
-  - Label (`deploy-label:<id>`): a canvas texture of the name on a flat quad at the polygon's
-    area centroid (shoelace formula, `logic/polygon-centroid.ts`), cap height 25 mm, laid on
-    the ground and facing up, its baseline along +x. Drawn after the zones, with
-    `depthTest false`, so hills never hide it.
+  - Label (`deploy-label:<id>`): a canvas texture of the name on a rectangle centred at the
+    polygon's area centroid (shoelace formula, `logic/polygon-centroid.ts`), cap height 25 mm,
+    facing up, its baseline along +x. The rectangle is `refine`d and draped like the edges,
+    with UVs from each vertex's plan position in the rectangle, so a hill carries it. It is
+    depth-tested with the edges' polygon offset and `alphaTest`, so terrain pieces, tokens
+    and stands standing on it hide it, as they hide the zones.
   - No pick proxy: the picker never sees these objects, so presses fall through to the table
     (`deploy.render#not-picked`).
 - Colours live in `logic/table-setup.ts` as `SIDE_COLOURS`, theme-independent like the mats.
@@ -158,6 +160,9 @@ dialogs. What this change touches:
 - **Transparent zones and terrain.** Zones sit 0.3 mm under flat terrain and write no depth,
   so draw order between them is stable. They can still blend oddly under a semi-transparent
   terrain piece, which no current piece is.
+- **A piece can cover a zone's name.** Labels lie under terrain, tokens and stands like the
+  zones, so a wood or token on a zone's centroid hides part of its name. Drawing the label
+  over everything (`depthTest false`) was rejected: it painted the name over the pieces.
 
 ## How to run it
 
