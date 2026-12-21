@@ -62,6 +62,10 @@ export type EditMenuProps = {
 
 type OpenDialog = { kind: "group" } | { kind: "edit-terrain" } | UnitDialog;
 
+function isUnitDialog(dialog: OpenDialog | null): dialog is UnitDialog {
+  return dialog !== null && dialog.kind !== "group" && dialog.kind !== "edit-terrain";
+}
+
 // req: shell.toolbar-menus, shell.toolbar-names
 /** The "Edit" toolbar menu: the "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
 export function EditMenu(props: EditMenuProps) {
@@ -94,11 +98,12 @@ export function EditMenu(props: EditMenuProps) {
         units={units}
       />
       <EditUnitDialogs
-        dialog={dialog?.kind === "rename" || dialog?.kind === "formation" ? dialog : null}
+        dialog={isUnitDialog(dialog) ? dialog : null}
         units={units}
         onClose={close}
         onRename={editUnit.onRename}
         onFormation={editUnit.onFormation}
+        onCasualties={editUnit.onCasualties}
       />
     </>
   );
@@ -131,7 +136,7 @@ function EditMenuItems({
       <DropdownMenuItem disabled={!group.enabled} onSelect={() => onOpenDialog({ kind: "group" })}>
         Group
       </DropdownMenuItem>
-      <EditUnitSubmenu {...editUnit} onOpenDialog={onOpenDialog} />
+      <EditUnitSubmenu {...editUnit} mac={select.mac} onOpenDialog={onOpenDialog} />
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Terrain</DropdownMenuLabel>
       <DropdownMenuItem

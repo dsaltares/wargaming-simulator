@@ -171,7 +171,13 @@ describe("the toolbar menus", () => {
     await userEvent.keyboard("{Escape}");
     selectTheUnit();
     const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
-    expect(menuLabels(submenu)).toEqual(["Rename…", "Formation…", "Ungroup"]);
+    expect(menuLabels(submenu)).toEqual([
+      "Rename…",
+      "Formation…",
+      "Remove a casualty",
+      "Remove casualties…",
+      "Ungroup",
+    ]);
   });
 });
 
