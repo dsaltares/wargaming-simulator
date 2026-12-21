@@ -39,6 +39,8 @@ export type SelectionEvent =
   | { type: "addedLoose"; looseId: EntityId }
   /** A unit was ungrouped: its new units are all that's selected. */
   | { type: "ungrouped"; unitIds: readonly EntityId[] }
+  /** A paste: the pasted units or loose tokens are all that's selected. */
+  | { type: "pasted"; selection: Selection }
   /** "Select all": every unit of the game, in `state.units` order. */
   | { type: "all"; unitIds: readonly EntityId[] }
   /** The game state changed: these are the units, stands and loose tokens it still has. */
@@ -74,6 +76,9 @@ export function reduceSelection(selection: Selection, event: SelectionEvent): Se
     case "ungrouped":
       // req: unit.ungroup-action
       return { kind: "units", ids: [...event.unitIds] };
+    case "pasted":
+      // req: clip.paste
+      return { kind: event.selection.kind, ids: [...event.selection.ids] };
     case "all":
       // req: select.menu
       return { kind: "units", ids: [...event.unitIds] };

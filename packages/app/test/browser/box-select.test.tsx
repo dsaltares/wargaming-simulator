@@ -15,6 +15,7 @@ import { render } from "vitest-browser-react";
 import type { CameraParams } from "#/logic/camera.ts";
 import type { Selection } from "#/logic/selection.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
+import { createClipboardStore, memoryStorage } from "#/renderer/clipboard-store.ts";
 import { createDiceStore } from "#/renderer/dice-store.ts";
 import { createDragStore } from "#/renderer/drag-store.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
@@ -237,7 +238,17 @@ describe("the selection box", () => {
     const drag = createDragStore();
     const dice = createDiceStore();
     const terrain = createTerrainStore();
-    removeBridge = installTestBridge({ store, camera, selection, measure, terrain, drag, dice });
+    const clipboard = createClipboardStore(memoryStorage());
+    removeBridge = installTestBridge({
+      store,
+      camera,
+      selection,
+      measure,
+      terrain,
+      drag,
+      dice,
+      clipboard,
+    });
     await render(
       <div style={{ width: 1280, height: 720 }}>
         <MatTexturesProvider matTextures={createMatTextures(loadFakeTexture)}>

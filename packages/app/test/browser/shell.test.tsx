@@ -16,6 +16,9 @@ import {
 } from "./toolbar.ts";
 
 const EDIT_ITEMS = [
+  "Cut",
+  "Copy",
+  "Paste",
   "Select all",
   "Deselect all",
   "Group",
@@ -152,11 +155,15 @@ describe("the toolbar menus", () => {
     expect(menuLabels(menu)).toEqual(["Add unit", "Add terrain"]);
   });
 
-  it("[shell.toolbar-menus#edit] Edit reads the Select, Unit and Terrain sections, then Delete; Edit unit opens its submenu", async () => {
+  it("[shell.toolbar-menus#edit] Edit reads the Clipboard, Select, Unit and Terrain sections, then Delete; Edit unit opens its submenu", async () => {
     const { selectTheUnit } = await show();
     const menu = await openToolbarMenu(page, "Edit");
 
     expect(menuOutline(menu)).toEqual([
+      { heading: "Clipboard" },
+      { item: "Cut" },
+      { item: "Copy" },
+      { item: "Paste" },
       { heading: "Select" },
       { item: "Select all" },
       { item: "Deselect all" },
@@ -182,7 +189,7 @@ describe("the toolbar menus", () => {
 });
 
 describe("toolbar names and rules", () => {
-  it("[shell.toolbar-names#disabled] with nothing selected only Select all is enabled; with the unit, Edit unit and Delete too", async () => {
+  it("[shell.toolbar-names#disabled] with nothing selected only Select all is enabled; with the unit, Cut, Copy, Edit unit and Delete too", async () => {
     const { selectTheUnit } = await show();
     const enabled = (menu: Awaited<ReturnType<typeof openToolbarMenu>>) =>
       EDIT_ITEMS.filter((item) => !isDisabled(menuItem(menu, item)));
@@ -192,6 +199,8 @@ describe("toolbar names and rules", () => {
 
     selectTheUnit();
     expect(enabled(await openToolbarMenu(page, "Edit"))).toEqual([
+      "Cut",
+      "Copy",
       "Select all",
       "Deselect all",
       "Edit unit",

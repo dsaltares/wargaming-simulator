@@ -1,4 +1,5 @@
 import type { Command, CommandType } from "@wargaming/core/commands/command.ts";
+import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
@@ -23,6 +24,7 @@ import { type MoveFeedback, moveFeedback } from "#/logic/move-feedback.ts";
 import type { Selection } from "#/logic/selection.ts";
 import type { WheelFeedback } from "#/logic/wheel-feedback.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
+import type { ClipboardStore } from "#/renderer/clipboard-store.ts";
 import { dieIndex } from "#/renderer/dice-poses.ts";
 import type { DiceStore } from "#/renderer/dice-store.ts";
 import { DICE_GROUP_NAME } from "#/renderer/die-mesh.tsx";
@@ -90,6 +92,8 @@ export type TestBridge = {
    * number it shows, its bottom centre's height and its up direction in core axes.
    */
   getLooseDiscs(): BridgeLooseDisc[];
+  /** What the clipboard holds, or null when it is empty. */
+  getClipboard(): TablePasteArgs | null;
 };
 
 export type BridgeLooseDisc = {
@@ -126,6 +130,7 @@ export type BridgeStores = {
   terrain: TerrainStore;
   drag: DragStore;
   dice: DiceStore;
+  clipboard: ClipboardStore;
 };
 
 export type BridgeMeasurement = {
@@ -151,6 +156,7 @@ export function installTestBridge({
   terrain,
   drag,
   dice,
+  clipboard,
 }: BridgeStores): () => void {
   let count = 0;
   let lastType: CommandType | null = null;
@@ -192,6 +198,8 @@ export function installTestBridge({
     getGroundHeight: (x, y) => groundHeight(store.getState().terrain, { x, y }),
     getTokenDiscs: drawnTokenDiscs,
     getLooseDiscs: () => drawnLooseDiscs(store.getState()),
+    // req: clip.storage
+    getClipboard: clipboard.get,
   };
   window.__wargaming = bridge;
   return () => {
