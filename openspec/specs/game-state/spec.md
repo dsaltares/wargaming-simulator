@@ -23,8 +23,8 @@ The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`,
 sizes above 0, `mat` a mat ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, a list
 of `{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), `base` as
 `state.bases` says, `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
-`rolls` (`dice.state`); and an optional `looseTokens` (`loose.state`). Breaking a rule fails
-decoding with `invalid-shape` at the offending field's path.
+`rolls` (`dice.state`); and optional fields (`loose.state`, `deploy.state`). Breaking a rule
+fails decoding with `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -85,11 +85,11 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
 A command SHALL be an object of exactly two fields: `type`, a string `<entity>.<verb>`, and
-`args`, an object whose exact shape `type` fixes. The stand commands are exactly
+`args`, whose exact shape `type` fixes. The stand commands are exactly
 `stand.move` `{ standId, to: { x, y } }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{
-standIds, by: { x, y } }` and `stands.remove` `{ standIds }`. The rest are the unit
-(`state.unit-commands`), dice (`dice.commands`), mat (`state.set-mat`), terrain, token
-(`token.commands`) and loose (`loose.commands`) ones.
+standIds, by: { x, y } }` and `stands.remove` `{ standIds }`. The rest are unit
+(`state.unit-commands`), dice (`dice.commands`), table (`state.set-mat`, `setup.command`),
+terrain, token (`token.commands`) and loose (`loose.commands`) ones.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
