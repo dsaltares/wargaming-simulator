@@ -15,6 +15,7 @@ import {
   storeFromAutosave,
 } from "#/shell/autosave.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
+import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
@@ -132,7 +133,7 @@ describe("the autosave", () => {
     await chooseToolbarItem(page, "Game", "Save game");
     expect(autosaved(storage).saved).toBe(1);
 
-    await chooseToolbarItem(page, "Game", "New game");
+    await startNewGame(page);
     const { file, saved } = autosaved(storage);
     expect(file.commands).toEqual([]);
     expect(file.step).toBe(0);

@@ -9,6 +9,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
+import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, openToolbarMenu, toolbarItemEnabled } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
@@ -132,7 +133,7 @@ describe("terrain mode", () => {
   it("New game and Add unit turn terrain mode off", async () => {
     await show();
     await turnOn();
-    await chooseToolbarItem(page, "Game", "New game");
+    await startNewGame(page);
     await expect.poll(() => bridge().getTerrainMode()).toBe(false);
 
     await turnOn();

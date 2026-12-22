@@ -23,6 +23,7 @@ import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
+import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, isDisabled, menuItem, openToolbarMenu } from "./toolbar.ts";
 
@@ -229,7 +230,7 @@ describe("the clipboard in this browser", () => {
     const { store } = await show(game, unitsSelected(SPEARMEN_UNIT));
     await choose("Copy");
 
-    await chooseToolbarItem(page, "Game", "New game");
+    await startNewGame(page);
     await choose("Paste");
 
     expect(store.getState().units.map(({ name }) => name)).toEqual(["Unit 1", "Spearmen"]);

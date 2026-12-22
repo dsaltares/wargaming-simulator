@@ -1,10 +1,14 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { nanoid } from "nanoid";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import "#/index.css";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import { isMac } from "#/logic/platform.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
@@ -100,6 +104,7 @@ import {
 } from "./game-actions.ts";
 import type { GameMenuActions } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
+import { NewGameDialog } from "./new-game-dialog.tsx";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
@@ -199,6 +204,9 @@ function useEditUnit(
 
 type GameMenuWiring = {
   game: GameMenuActions;
+  newGameOpen: boolean;
+  setNewGameOpen: (open: boolean) => void;
+  onCreate: (game: GameId) => void;
   onSave: () => void;
   onLoad: () => void;
   /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
@@ -207,10 +215,28 @@ type GameMenuWiring = {
   onCancel: () => void;
 };
 
-// req: file.menu, file.save, file.load, file.new-game, file.unsaved
-/** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard dialog they may open. */
-function useGameMenu(stores: GameActionStores, files: GameFiles, platform: string): GameMenuWiring {
+// req: pack.new-dialog, pack.new-game, file.new-game, deploy.show
+/** Starts a new game of `game`, showing its deployment when it has one. */
+function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStore, game: GameId) {
+  const initial = newGameFor(PACKS[game], nanoid);
+  newGame(stores, initial);
+  if (initial.deployment !== undefined) {
+    showDeployment.setShown(true);
+  }
+}
+
+// req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog
+/** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open. */
+function useGameMenu(
+  stores: GameActionStores,
+  {
+    files,
+    platform,
+    showDeployment,
+  }: Pick<WorkspaceProps, "files" | "platform" | "showDeployment">,
+): GameMenuWiring {
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [newGameOpen, setNewGameOpen] = useState(false);
   const askDiscard = (action: () => void) => setPending(() => action);
   const onSave = () => saveGame(stores.store, files);
   // After "Discard" the picker opens from the dialog's click handler: a user activation.
@@ -218,11 +244,14 @@ function useGameMenu(stores: GameActionStores, files: GameFiles, platform: strin
     requestReplace(stores.store, () => void loadGame(stores, files, toast), askDiscard);
   return {
     game: {
-      onNewGame: () => requestReplace(stores.store, () => newGame(stores), askDiscard),
+      onNewGame: () => requestReplace(stores.store, () => setNewGameOpen(true), askDiscard),
       onSaveGame: onSave,
       onLoadGame: onLoad,
       mac: isMac(platform),
     },
+    newGameOpen,
+    setNewGameOpen,
+    onCreate: (game) => createGame(stores, showDeployment, game),
     onSave,
     onLoad,
     pending,
@@ -456,13 +485,12 @@ function addUnitOrWarn(
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
-  const { platform, files } = props;
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
-  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, files, platform);
+  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, props);
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const edit = useEditMenu(props, terrainMode.on, tool !== null);
   return (
@@ -507,7 +535,7 @@ function Workspace(props: WorkspaceProps) {
             units={units}
             snap={snap}
             showDeployment={props.showDeployment}
-            platform={platform}
+            platform={props.platform}
             prefersReducedMotion={props.prefersReducedMotion}
             onSave={gameMenu.onSave}
             onLoad={gameMenu.onLoad}
@@ -522,6 +550,12 @@ function Workspace(props: WorkspaceProps) {
         open={gameMenu.pending !== null}
         onDiscard={gameMenu.onDiscard}
         onCancel={gameMenu.onCancel}
+      />
+      <NewGameDialog
+        open={gameMenu.newGameOpen}
+        onOpenChange={gameMenu.setNewGameOpen}
+        getState={store.getState}
+        onCreate={gameMenu.onCreate}
       />
       <Toaster />
     </div>
