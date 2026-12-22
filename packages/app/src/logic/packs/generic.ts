@@ -38,4 +38,5 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   ],
   customBase: true,
   troops: [],
+  camps: [],
 };
