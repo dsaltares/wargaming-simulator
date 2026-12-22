@@ -36,6 +36,8 @@ export const TERRAIN_CATEGORY_COLOURS: Record<Category, string> = {
   building: "#a0522d",
   road: "#9c8a6c",
 };
+// req: pack.crest
+export const CREST_COLOUR = "#2b2118";
 // req: terrain.looks
 export const TERRAIN_BASE_COLOURS = {
   forestFloor: "#3f4a2a",

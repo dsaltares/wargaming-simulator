@@ -53,8 +53,9 @@ function modelRectangle(kind: TerrainPiece["kind"]): PlanePoint[] {
   ];
 }
 
+// req: terrain.footprint
 /** Local (x across the facing, y along it) to table coordinates, as a stand's base turns. */
-function placer({ position, facing }: TerrainPiece): (local: PlanePoint) => PlanePoint {
+export function placer({ position, facing }: TerrainPiece): (local: PlanePoint) => PlanePoint {
   const cos = cosF(facing);
   const sin = sinF(facing);
   return ({ x, y }) => ({
