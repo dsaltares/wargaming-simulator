@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StandSetGeneralSchema } from "#/triumph/stand-set-general.ts";
 import { DiceRerollSchema } from "./dice-reroll.ts";
 import { DiceRollSchema } from "./dice-roll.ts";
 import { LooseAddSchema } from "./loose-add.ts";
@@ -7,7 +8,6 @@ import { LooseRemoveSchema } from "./loose-remove.ts";
 import { LooseSetNumberSchema } from "./loose-set-number.ts";
 import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
-import { StandSetGeneralSchema } from "./stand-set-general.ts";
 import { StandSetWoundsSchema } from "./stand-set-wounds.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";

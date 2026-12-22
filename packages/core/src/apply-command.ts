@@ -8,7 +8,6 @@ import * as looseRemove from "./commands/loose-remove.ts";
 import * as looseSetNumber from "./commands/loose-set-number.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
-import * as standSetGeneral from "./commands/stand-set-general.ts";
 import * as standSetWounds from "./commands/stand-set-wounds.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
@@ -35,6 +34,7 @@ import * as unitsRemove from "./commands/units-remove.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
+import * as standSetGeneral from "./triumph/stand-set-general.ts";
 
 type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}` }>;
 

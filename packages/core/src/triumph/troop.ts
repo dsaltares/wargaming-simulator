@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Stand } from "./game-state.ts";
+import type { Stand } from "#/model/game-state.ts";
 
 // req: troop.types
 export const TROOP_TYPE_IDS = [

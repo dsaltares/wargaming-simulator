@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TroopSchema } from "#/triumph/troop.ts";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { type Deployment, DeploymentSchema } from "./deployment.ts";
 import { RollSchema } from "./dice.ts";
@@ -9,7 +10,6 @@ import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { WoundsSchema } from "./tokens.ts";
-import { TroopSchema } from "./troop.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
 
 // req: state.model

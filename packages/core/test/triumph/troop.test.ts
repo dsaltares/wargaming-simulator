@@ -4,8 +4,8 @@ import { decodeJson, encodeJson } from "#/codec.ts";
 import { CommandSchema } from "#/commands/command.ts";
 import { createGameStore } from "#/game-store.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
-import { TROOP_TYPE_IDS, type Troop } from "#/model/troop.ts";
-import { newGame, okState, rejectedCode, standAt, unitOf } from "./fixtures.ts";
+import { TROOP_TYPE_IDS, type Troop } from "#/triumph/troop.ts";
+import { newGame, okState, rejectedCode, standAt, unitOf } from "#test/fixtures.ts";
 
 const DEFAULT_GAME_JSON =
   '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}';

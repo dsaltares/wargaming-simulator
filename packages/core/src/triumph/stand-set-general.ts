@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { type CommandResult, commandError } from "#/commands/command-result.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
-import { withGeneral } from "#/model/troop.ts";
-import { type CommandResult, commandError } from "./command-result.ts";
+import { withGeneral } from "#/triumph/troop.ts";
 
 // req: troop.command
 export const StandSetGeneralSchema = z.strictObject({

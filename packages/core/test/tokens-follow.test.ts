@@ -5,7 +5,7 @@ import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { withToken, withWounds } from "#/model/tokens.ts";
-import { TROOP_TYPE_IDS, type Troop } from "#/model/troop.ts";
+import { TROOP_TYPE_IDS, type Troop } from "#/triumph/troop.ts";
 import {
   LONE_SKIRMISH,
   okState,
