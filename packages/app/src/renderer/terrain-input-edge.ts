@@ -20,6 +20,7 @@ import { pieceTurns } from "./piece-turns.ts";
 import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import { TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
+import type { SnapStore } from "./snap-store.ts";
 import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
 import { addDrawnPoint, finishDrawing, selectPieces, type TerrainStore } from "./terrain-store.ts";
@@ -32,6 +33,8 @@ export type TerrainInputOptions = {
   store: GameStore;
   terrain: TerrainStore;
   hover: HoverStore;
+  /** Whether snapping is on: read at each move, as the "Snap" toggle sets it. */
+  snap: SnapStore;
   invalidate: () => void;
   /** Whether Space is held: a left press then pans the view, so it picks nothing. */
   spaceHeld: () => boolean;
@@ -221,13 +224,13 @@ function createDragController(
     invalidate();
     return result;
   };
-  // req: terrain-drag.move, camera.edge-pan
+  // req: terrain-drag.move, terrain-drag.edge, camera.edge-pan
   // Each frame too, so the pieces stay under the pointer while edge panning moves the camera.
   const follow = () => {
     const at = pointer === null || state.kind !== "dragging" ? null : picker.tableAt(pointer);
     if (at !== null && (followed === null || at.x !== followed.x || at.y !== followed.y)) {
       followed = at;
-      reduce({ type: "move", point: at });
+      reduce({ type: "move", point: at, snap: options.snap.getSnap() });
     }
   };
   // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.

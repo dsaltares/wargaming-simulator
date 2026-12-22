@@ -199,4 +199,31 @@ describe("dragging terrain", () => {
     expect(seen).toEqual(["grab", "grabbing", "default"]);
     expect(bridge().commandCount()).toBe(1);
   });
+
+  it("[terrain-drag.edge#off] the drag reads the Snap toggle: on, a marsh on the left edge stays on it; off, it leaves it", async () => {
+    localStorage.removeItem("wargaming.snap");
+    const size = { type: "area", outline: "half-oval", width: 240, depth: 100 } as const;
+    const piece: TerrainPiece = {
+      id: A,
+      kind: "marsh",
+      position: { x: -430, y: 0 },
+      facing: 900,
+      size,
+    };
+    const table = { width: 960, depth: 640, mat: "grass" } as const;
+    await show({ ...withTerrain(piece), game: "triumph", table });
+
+    await pressAndMoveTo({ x: -430, y: 0 }, { x: -422, y: 60 });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await expect.poll(() => bridge().commandCount()).toBe(1);
+    expect(store.getState().terrain[0]?.position.x).toBe(-430);
+
+    await userEvent.click(
+      page.getByRole("toolbar").getByRole("button", { name: "Snap", exact: true }),
+    );
+    await pressAndMoveTo({ x: -430, y: 60 }, { x: -422, y: 120 });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await expect.poll(() => bridge().commandCount()).toBe(2);
+    expect(Math.abs((store.getState().terrain[0]?.position.x ?? 0) + 422)).toBeLessThanOrEqual(1);
+  });
 });

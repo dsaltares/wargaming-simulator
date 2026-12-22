@@ -276,9 +276,9 @@ function useInputEdges({
       enabled,
       selectionBox: () => selectionBoxRef.current,
     });
-    // req: terrain-drag.move
+    // req: terrain-drag.move, terrain-drag.edge
     // After the keys, so they see a drag that Escape cancels as still in progress.
-    const terrainEdge = attachTerrainInput({ ...view, store, terrain, hover });
+    const terrainEdge = attachTerrainInput({ ...view, store, terrain, hover, snap });
     edgesBusy = () => dragEdge.busy() || terrainEdge.busy();
     const unsubscribeModes = onModeChange({ measure, terrain }, dragEdge.refresh);
     const measureEdge = attachMeasureInput({ ...view, measure, getTable });

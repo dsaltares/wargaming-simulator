@@ -1,6 +1,6 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
@@ -42,8 +42,8 @@ function press(pieceId: string, shift = false): TerrainDragEvent {
   return { type: "press", pieceId, point: { x: 3, y: 4 }, shift };
 }
 
-function moveTo(x: number, y: number): TerrainDragEvent {
-  return { type: "move", point: { x: x + 3, y: y + 4 } };
+function moveTo(x: number, y: number, snap = true): TerrainDragEvent {
+  return { type: "move", point: { x: x + 3, y: y + 4 }, snap };
 }
 
 describe("reduceTerrainDrag", () => {
@@ -61,7 +61,10 @@ describe("reduceTerrainDrag", () => {
   });
 
   it("[terrain-drag.move#two] the offset is rounded to whole mm from the grab point", () => {
-    const [, moved] = run([press(A), { type: "move", point: { x: 103.4, y: 53.6 } }], [A]);
+    const [, moved] = run(
+      [press(A), { type: "move", point: { x: 103.4, y: 53.6 }, snap: true }],
+      [A],
+    );
 
     expect(moved?.state).toMatchObject({ kind: "dragging", offset: { x: 100, y: 50 } });
   });
@@ -143,5 +146,94 @@ describe("reduceTerrainDrag", () => {
     state = reduceTerrainDrag(state, moveTo(10, 0), without, [A]).state;
 
     expect(state).toBe(IDLE_TERRAIN_DRAG);
+  });
+});
+
+const TRIUMPH_TABLE = { width: 960, depth: 640, mat: "grass" } as const;
+
+function marsh(
+  id: string,
+  position: { x: number; y: number },
+  facing: number,
+  outline: AreaSize["outline"] = "half-oval",
+): TerrainPiece {
+  const size = { type: "area", outline, width: 240, depth: 100 } as const;
+  return { id, kind: "marsh", position, facing, size };
+}
+
+function triumph(...terrain: TerrainPiece[]): GameState {
+  return { ...tableWith(), game: "triumph", table: TRIUMPH_TABLE, terrain };
+}
+
+/** The `terrain.move` offset a press on the first piece, moves by the offsets and a release give. */
+function dragBy(state: GameState, offsets: [number, number][], snap = true) {
+  const ids = state.terrain.map(({ id }) => id);
+  const moves = offsets.map(([x, y]) => moveTo(x, y, snap));
+  const [first] = ids;
+  const command = run([press(first ?? A), ...moves, { type: "release" }], ids, state).at(
+    -1,
+  )?.command;
+  return command?.type === "terrain.move" ? command.args.by : undefined;
+}
+
+describe("reduceTerrainDrag on a table edge", () => {
+  const onLeftEdge = () => triumph(marsh(A, { x: -430, y: 0 }, 900));
+
+  it("[terrain-drag.edge#snap] dragged by (8, 60), then by (11, 0), it moves by (0, 60), then by (11, 0)", () => {
+    const state = onLeftEdge();
+    const first = dragBy(state, [[8, 60]]);
+    expect(first).toEqual({ x: 0, y: 60 });
+
+    const moved = applyCommand(state, {
+      type: "terrain.move",
+      args: { terrainIds: [A], by: first ?? { x: 0, y: 0 } },
+    });
+    expect(moved.ok && dragBy(moved.state, [[11, 0]])).toEqual({ x: 11, y: 0 });
+  });
+
+  it("[terrain-drag.edge#snap] the preview stays on the edge along it and leaves it past 10 mm", () => {
+    const results = run(
+      [press(A), moveTo(10, 30), moveTo(-10, 90), moveTo(11, 120), moveTo(-11, 150)],
+      [A],
+      onLeftEdge(),
+    );
+
+    expect(results.slice(1).map(({ state }) => state.kind === "dragging" && state.offset)).toEqual([
+      { x: 0, y: 30 },
+      { x: 0, y: 90 },
+      { x: 11, y: 120 },
+      { x: -11, y: 150 },
+    ]);
+  });
+
+  it("[terrain-drag.edge#snap] a piece dragged back to within 10 mm of its edge snaps onto it", () => {
+    const off = triumph(marsh(A, { x: -415, y: 0 }, 900));
+
+    expect(dragBy(off, [[-5, 20]])).toEqual({ x: -15, y: 20 });
+  });
+
+  it("[terrain-drag.edge#snap] the near, far and right edges snap on their own axis", () => {
+    expect(dragBy(triumph(marsh(A, { x: 0, y: -262 }, 0)), [[40, 0]])).toEqual({ x: 40, y: -8 });
+    expect(dragBy(triumph(marsh(A, { x: 0, y: 262 }, 1800)), [[40, 0]])).toEqual({ x: 40, y: 8 });
+    expect(dragBy(triumph(marsh(A, { x: 422, y: 0 }, 2700)), [[0, 40]])).toEqual({ x: 8, y: 40 });
+  });
+
+  it("[terrain-drag.edge#snap] a dragged edge piece that lands on its line applies nothing", () => {
+    expect(dragBy(onLeftEdge(), [[6, 0]])).toBeUndefined();
+  });
+
+  it("[terrain-drag.edge#off] with snapping off it moves by (8, 60)", () => {
+    expect(dragBy(onLeftEdge(), [[8, 60]], false)).toEqual({ x: 8, y: 60 });
+  });
+
+  it("[terrain-drag.edge#off] pieces without a flat side, at another facing, or dragged together move as before", () => {
+    const oval = triumph(marsh(A, { x: -430, y: 0 }, 900, "oval"));
+    const turned = triumph(marsh(A, { x: -430, y: 0 }, 450));
+    const facingFar = triumph(marsh(A, { x: -430, y: 0 }, 1800));
+    const together = triumph(marsh(A, { x: -430, y: 0 }, 900), house(B, 0));
+
+    for (const state of [oval, turned, facingFar, together]) {
+      expect(dragBy(state, [[8, 60]])).toEqual({ x: 8, y: 60 });
+    }
   });
 });
