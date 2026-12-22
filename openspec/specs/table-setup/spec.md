@@ -140,7 +140,7 @@ The maps SHALL be in four groups, in this order, each map with a name: "The Old 
 1829 × 1219): Open Battle, Flank Attack, Meeting Engagement, Mountain Pass, Break Point,
 Command and Control; "Battle March" (table 1118 × 762): Pitched Battle, Close Encounter,
 Opposed Flanks, Meeting Engagement, Mountain Pass, Outflank; "Triumph!" (table 960 × 640):
-Terrain boxes; "Grids" (no table size): Halves, Thirds, Quarters, 3 × 2, 3 × 3.
+Terrain boxes, Deployment zones; "Grids" (no table size): Halves, Thirds, Quarters, 3 × 2, 3 × 3.
 
 #### Scenario: [deploy.catalog#groups] Groups, maps and mirroring
 - **WHEN** the catalogue is listed
@@ -210,7 +210,7 @@ and every point rounded to 0.1 mm.
 A map's lines SHALL run across the whole table they are laid out on, from edge to edge: lines
 at a fixed x first, west to east, each from (x, −D/2) to (x, D/2), then lines at a fixed y,
 south to north, each from (−W/2, y) to (W/2, y), every value rounded to 0.1 mm. Grids are laid
-out on the size chosen with them; the other maps have no lines.
+out on the size chosen with them; maps outside "Triumph!" and "Grids" have no lines.
 
 #### Scenario: [deploy.lines-geometry#triumph] Triumph! terrain boxes
 - **WHEN** Terrain boxes is laid out
@@ -377,3 +377,16 @@ table's limits (`camera.pan-bounds`). The dice tray follows the south edge (`dic
   undone, with the camera panned to focus (900, 0)
 - **WHEN** redo is done
 - **THEN** the focus is at (305, 0)
+
+### Requirement: [deploy.triumph-zones] Triumph! deployment zones
+"Deployment zones" SHALL be, on the 960 × 640 mm table, two zones 8 MU (160 mm) deep along the
+north and south edges, across the table's full width, and the three lines of "Terrain boxes",
+whose lines x = ±160 also bound the centre third.
+
+#### Scenario: [deploy.triumph-zones#layout] The zones and lines
+- **WHEN** Deployment zones is laid out
+- **THEN** its zones are "Deployment Zone A" side `a`, (−480, 160), (480, 160), (480, 320),
+  (−480, 320), then "Deployment Zone B" side `b`, (−480, −320), (480, −320), (480, −160),
+  (−480, −160)
+- **AND** its lines run from (−160, −320) to (−160, 320), from (160, −320) to (160, 320), and
+  from (−480, 0) to (480, 0), in that order
