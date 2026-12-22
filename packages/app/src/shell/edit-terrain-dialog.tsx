@@ -15,12 +15,13 @@ import {
   changed,
   editedSize,
   readTerrainForm,
+  type TerrainFormErrors,
   type TerrainFormFields,
   type TerrainFormSize,
   terrainFormFields,
 } from "#/logic/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
-import { AreaFields, PathFields } from "./terrain-form-fields.tsx";
+import { AreaFields, CoastFields, PathFields } from "./terrain-form-fields.tsx";
 
 /** An area or a path: the pieces "Edit terrain" resizes. */
 export type EditablePiece = TerrainPiece & { size: AreaSize | PathSize };
@@ -69,9 +70,29 @@ export function EditTerrainDialog({
   );
 }
 
-function formSize(piece: EditablePiece): TerrainFormSize {
-  return piece.size.type === "path" ? { type: "path", width: piece.size.width } : piece.size;
+function formSize({ size }: EditablePiece): TerrainFormSize {
+  if (size.type === "path") {
+    return { type: "path", width: size.width };
+  }
+  return size.outline === "shore" ? { type: "coast", depth: size.depth } : size;
 }
+
+// req: terrain-edit.dialog
+/** The whole new size; a coast keeps its outline and width, and core keeps its flat side in place. */
+function toResize({ size }: EditablePiece, edited: TerrainFormSize): Resize {
+  if (edited.type !== "coast") {
+    return edited;
+  }
+  return size.type === "area"
+    ? { ...size, depth: edited.depth }
+    : { type: "path", width: size.width };
+}
+
+const DESCRIPTIONS: Record<TerrainFormFields["type"], string> = {
+  area: "Change its outline and size.",
+  path: "Change its width.",
+  coast: "Change its depth.",
+};
 
 type EditFormProps = {
   piece: EditablePiece;
@@ -90,7 +111,7 @@ function EditForm({ piece, units, onSave }: EditFormProps) {
     event.preventDefault();
     if (size !== null) {
       const after = editedSize(before, shown, fields, size);
-      onSave(changed(before, after) ? after : null);
+      onSave(changed(before, after) ? toResize(piece, after) : null);
     }
   };
   const onChange = (changes: Partial<TerrainFormFields>) =>
@@ -99,15 +120,9 @@ function EditForm({ piece, units, onSave }: EditFormProps) {
     <form className="grid gap-4" onSubmit={submit}>
       <DialogHeader>
         <DialogTitle>Edit terrain</DialogTitle>
-        <DialogDescription>
-          {fields.type === "area" ? "Change its outline and size." : "Change its width."}
-        </DialogDescription>
+        <DialogDescription>{DESCRIPTIONS[fields.type]}</DialogDescription>
       </DialogHeader>
-      {fields.type === "area" ? (
-        <AreaFields props={{ fields, errors, units, onChange }} />
-      ) : (
-        <PathFields props={{ fields, errors, units, onChange }} />
-      )}
+      <EditFields props={{ fields, errors, units, onChange }} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
@@ -120,4 +135,23 @@ function EditForm({ piece, units, onSave }: EditFormProps) {
       </DialogFooter>
     </form>
   );
+}
+
+type EditFieldsProps = {
+  fields: TerrainFormFields;
+  errors: TerrainFormErrors;
+  units: Units;
+  onChange: (changes: Partial<TerrainFormFields>) => void;
+};
+
+// req: terrain-edit.dialog
+function EditFields({ props: { fields, ...rest } }: { props: EditFieldsProps }) {
+  switch (fields.type) {
+    case "area":
+      return <AreaFields props={{ fields, ...rest }} />;
+    case "path":
+      return <PathFields props={{ fields, ...rest }} />;
+    case "coast":
+      return <CoastFields props={{ fields, ...rest }} />;
+  }
 }

@@ -1,4 +1,5 @@
 import type { AreaSize } from "@wargaming/core/model/terrain.ts";
+import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import {
   type Outline,
   TERRAIN_KINDS,
@@ -18,12 +19,16 @@ export type AreaFormFields = {
 /** A path's Width field as typed. */
 export type PathFormFields = { type: "path"; width: string };
 
-export type TerrainFormFields = AreaFormFields | PathFormFields;
+/** A coast's Depth field as typed; its width is its table edge's length. */
+export type CoastFormFields = { type: "coast"; depth: string };
+
+export type TerrainFormFields = AreaFormFields | PathFormFields | CoastFormFields;
 export type TerrainFormField = "width" | "depth" | "height";
 export type TerrainFormErrors = Partial<Record<TerrainFormField, string>>;
 
-/** The size a terrain form describes, in whole mm: an area's, or a path's width. */
-export type TerrainFormSize = AreaSize | { type: "path"; width: number };
+/** The size a terrain form describes, in whole mm: an area's, a path's width, or a coast's depth. */
+export type TerrainFormSize =
+  AreaSize | { type: "path"; width: number } | { type: "coast"; depth: number };
 
 export type TerrainFormResult = { errors: TerrainFormErrors; size: TerrainFormSize | null };
 
@@ -46,6 +51,25 @@ const PATH_WIDTH_RANGE: Record<Units, Range> = {
   mu: { min: 0.5, max: 15 },
 };
 
+// req: gallery.coast, pack.terrain-ranges
+const COAST_DEPTH_RANGE: Record<Units, Range> = {
+  in: { min: 0.8, max: 12 },
+  cm: { min: 2, max: 30 },
+  mu: { min: 1.5, max: 3 },
+};
+
+// req: gallery.coast
+/** The edges a coast's Edge field offers in a Generic game, the first one chosen. */
+export const COAST_EDGES: readonly TableEdge[] = ["left", "right", "far", "near"];
+
+// req: gallery.coast
+export const EDGE_NAMES: Record<TableEdge, string> = {
+  left: "Left",
+  right: "Right",
+  far: "Far",
+  near: "Near",
+};
+
 const UNIT_LABEL: Record<Units, string> = { in: "in.", cm: "cm.", mu: "MU." };
 
 // req: terrain-form.validation
@@ -63,23 +87,32 @@ export function pathWidthError(units: Units): string {
   return `Enter a width from ${rangeText(PATH_WIDTH_RANGE[units], units)}`;
 }
 
+// req: gallery.coast, pack.terrain-ranges
+export function coastDepthError(units: Units): string {
+  return `Enter a depth from ${rangeText(COAST_DEPTH_RANGE[units], units)}`;
+}
+
 function rangeText({ min, max }: Range, units: Units): string {
   return `${min} to ${max} ${UNIT_LABEL[units]}`;
 }
 
 // req: gallery.area
 // req: gallery.path
+// req: gallery.coast
 /** The fields filled with the kind's default size, or null for a model, which has none. */
 export function terrainFormDefaults(kind: TerrainKind, units: Units): TerrainFormFields | null {
   const definition = TERRAIN_KINDS[kind];
   if (definition.type === "model") {
     return null;
   }
-  const size: TerrainFormSize =
-    definition.type === "area"
-      ? { type: "area", ...definition.size }
-      : { type: "path", width: definition.size.width };
-  return terrainFormFields(size, units);
+  if (definition.type === "path") {
+    return terrainFormFields({ type: "path", width: definition.size.width }, units);
+  }
+  const { outline, depth } = definition.size;
+  return terrainFormFields(
+    outline === "shore" ? { type: "coast", depth } : { type: "area", ...definition.size },
+    units,
+  );
 }
 
 // req: gallery.area
@@ -90,6 +123,9 @@ export function terrainFormFields(size: TerrainFormSize, units: Units): TerrainF
   const text = (mm: number) => toTenths(mm, units).toFixed(1);
   if (size.type === "path") {
     return { type: "path", width: text(size.width) };
+  }
+  if (size.type === "coast") {
+    return { type: "coast", depth: text(size.depth) };
   }
   const fields: AreaFormFields = {
     type: "area",
@@ -103,7 +139,22 @@ export function terrainFormFields(size: TerrainFormSize, units: Units): TerrainF
 // req: terrain-form.validation
 /** The size the fields describe in whole mm, or the message of each bad field. */
 export function readTerrainForm(fields: TerrainFormFields, units: Units): TerrainFormResult {
-  return fields.type === "path" ? readPathForm(fields, units) : readAreaForm(fields, units);
+  switch (fields.type) {
+    case "path":
+      return readPathForm(fields, units);
+    case "coast":
+      return readCoastForm(fields, units);
+    case "area":
+      return readAreaForm(fields, units);
+  }
+}
+
+function readCoastForm(fields: CoastFormFields, units: Units): TerrainFormResult {
+  const depth = valueIn(fields.depth, COAST_DEPTH_RANGE[units]);
+  if (depth === undefined) {
+    return { errors: { depth: coastDepthError(units) }, size: null };
+  }
+  return { errors: {}, size: { type: "coast", depth: toWholeMm(depth, units) } };
 }
 
 function readPathForm(fields: PathFormFields, units: Units): TerrainFormResult {
@@ -148,15 +199,21 @@ export function canConfirm(result: TerrainFormResult): boolean {
 // req: terrain-edit.dialog
 /** Whether "Save" has a change to apply: any value of the size differs. */
 export function changed(before: TerrainFormSize, after: TerrainFormSize): boolean {
-  if (before.type === "path" || after.type === "path") {
-    return before.type !== after.type || before.width !== after.width;
-  }
+  const afterValues = sizeValues(after);
   return (
-    before.outline !== after.outline ||
-    before.width !== after.width ||
-    before.depth !== after.depth ||
-    before.height !== after.height
+    before.type !== after.type || sizeValues(before).some((value, i) => value !== afterValues[i])
   );
+}
+
+function sizeValues(size: TerrainFormSize): (string | number | undefined)[] {
+  switch (size.type) {
+    case "path":
+      return [size.width];
+    case "coast":
+      return [size.depth];
+    case "area":
+      return [size.outline, size.width, size.depth, size.height];
+  }
 }
 
 /** The number with at most one decimal, within the range, that `text` holds. */
@@ -183,8 +240,9 @@ export function editedSize(
   after: TerrainFormSize,
 ): TerrainFormSize {
   const kept = (field: TerrainFormField) => fieldText(shown, field) === fieldText(fields, field);
-  if (before.type === "path" || after.type === "path") {
-    return before.type === after.type && kept("width") ? before : after;
+  if (before.type !== "area" || after.type !== "area") {
+    const field = before.type === "path" ? "width" : "depth";
+    return before.type === after.type && kept(field) ? before : after;
   }
   const height = kept("height") ? before.height : after.height;
   return {
@@ -196,8 +254,12 @@ export function editedSize(
 }
 
 function fieldText(fields: TerrainFormFields, field: TerrainFormField): string | undefined {
-  if (fields.type === "area") {
-    return fields[field];
+  switch (fields.type) {
+    case "area":
+      return fields[field];
+    case "path":
+      return field === "width" ? fields.width : undefined;
+    case "coast":
+      return field === "depth" ? fields.depth : undefined;
   }
-  return field === "width" ? fields.width : undefined;
 }

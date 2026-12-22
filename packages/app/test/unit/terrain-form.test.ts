@@ -160,3 +160,46 @@ describe("terrain form changes", () => {
     });
   });
 });
+
+describe("a coast's form", () => {
+  const Coast = { type: "coast", depth: 40 } as const;
+
+  it("[gallery.coast] fills Depth with the kind's default and reads it in whole mm", () => {
+    expect(terrainFormDefaults("coast", "in")).toEqual({ type: "coast", depth: "2.0" });
+    expect(readTerrainForm({ type: "coast", depth: "4" }, "in")).toEqual({
+      errors: {},
+      size: { type: "coast", depth: 102 },
+    });
+  });
+
+  it("[gallery.coast#far] a Depth out of range shows the message in inches, centimetres and MU", () => {
+    const cases = [
+      ["in", "0.7", "Enter a depth from 0.8 to 12 in."],
+      ["in", "12.1", "Enter a depth from 0.8 to 12 in."],
+      ["cm", "1.9", "Enter a depth from 2 to 30 cm."],
+      ["cm", "30.1", "Enter a depth from 2 to 30 cm."],
+      ["mu", "1.4", "Enter a depth from 1.5 to 3 MU."],
+      ["mu", "3.1", "Enter a depth from 1.5 to 3 MU."],
+    ] as const;
+    for (const [units, depth, message] of cases) {
+      const result = readTerrainForm({ type: "coast", depth }, units);
+      expect(result.errors).toEqual({ depth: message });
+      expect(canConfirm(result)).toBe(false);
+    }
+    expect(readTerrainForm({ type: "coast", depth: "3" }, "mu").size).toEqual({
+      type: "coast",
+      depth: 60,
+    });
+  });
+
+  it("[terrain-edit.dialog#coast] shows a coast's depth alone, and only a new depth is a change", () => {
+    expect(terrainFormFields(Coast, "mu")).toEqual({ type: "coast", depth: "2.0" });
+    expect(changed(Coast, Coast)).toBe(false);
+    expect(changed(Coast, { type: "coast", depth: 60 })).toBe(true);
+    const before = { type: "coast", depth: 52 } as const;
+    const shown = terrainFormFields(before, "in");
+    const read = readTerrainForm(shown, "in").size ?? before;
+    expect(read).toEqual({ type: "coast", depth: 51 });
+    expect(editedSize(before, shown, shown, read)).toEqual(before);
+  });
+});
