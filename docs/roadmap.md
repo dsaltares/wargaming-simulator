@@ -48,17 +48,20 @@ generic tabletop. You install nothing, and it's played on desktop.
 ## Now: Triumph! as the first game pack
 
 Regiment and block moves, reforms, casualties and table setup are in, so the sandbox can take
-its first real game. Four changes are left, in this order; the first three can run in parallel.
+its first real game. Five changes are left. Camps and terrain can run in parallel; the terrain wizard
+needs terrain, players and factions wait for camps, and setup comes last.
 
 - **Triumph! camps** (`triumph-camps`). The four kinds of camp as one-stand units, with a size and
   the mod's art.
 - **Players and factions** (`players-and-factions`). Two players, each with a colour and a
   faction. Every unit belongs to a player. The repo holds only what setup needs of each army
   list: name, dates, ratings and home topography.
-- **Triumph! terrain** (`triumph-terrain`). The missing types, small and large sizes, and edge
+- **Triumph! terrain** (`triumph-terrain`). Every terrain type, the legal sizes, and edge
   pieces.
-- **Triumph! setup** (`triumph-setup`). The new game wizard: roll-offs, topography, choosing or
-  auto-picking terrain, terrain cards, placing camps and deployment order.
+- **Triumph! terrain wizard** (`triumph-terrain-wizard`). The dice for topography, tactical
+  advantage and terrain, choosing or auto-picking the pieces, and terrain cards to place them by.
+- **Triumph! setup** (`triumph-setup`). The new game wizard: factions, which fill in the terrain
+  wizard's ratings, then placing camps and the deployment order.
 
 ## Next: finish the solo sandbox
 
