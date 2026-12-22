@@ -2,6 +2,7 @@ import { BaseSchema } from "@wargaming/core/model/base.ts";
 import { DieKindSchema } from "@wargaming/core/model/dice.ts";
 import { GAME_IDS } from "@wargaming/core/model/game-id.ts";
 import { TerrainKindSchema } from "@wargaming/core/model/terrain-kinds.ts";
+import { TroopTypeSchema } from "@wargaming/core/triumph/troop.ts";
 import { z } from "zod";
 import { MAP_GROUPS, SIZE_PRESETS, type SizePresetId } from "#/logic/table-setup.ts";
 
@@ -42,6 +43,7 @@ export const PackSchema = z.strictObject({
   dice: z.array(DieKindSchema),
   terrain: z.array(TerrainKindSchema),
   bases: z.array(BasePresetSchema),
+  troops: z.array(TroopTypeSchema),
   customBase: z.boolean(),
 });
 

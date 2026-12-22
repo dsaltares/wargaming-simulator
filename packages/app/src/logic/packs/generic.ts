@@ -37,4 +37,5 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
     { group: "Oval", label: "Oval 105 × 70 mm", base: { shape: "oval", width: 70, depth: 105 } },
   ],
   customBase: true,
+  troops: [],
 };
