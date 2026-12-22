@@ -24,6 +24,7 @@ import { faceCounts, logLine } from "#/logic/dice-summary.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { type DiceStore, useDiceControls } from "#/renderer/dice-store.ts";
 import { useRolls } from "#/renderer/game-store-hooks.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 
 type DicePanelProps = {
   store: GameStore;
@@ -199,11 +200,12 @@ function RollLog({ rolls }: { rolls: readonly Roll[] }) {
   );
 }
 
-// req: dice.panel, dice.controls, dice.look
+// req: dice.panel, dice.controls, dice.look, pack.dice
 /** The right-hand panel: the roll controls, the latest roll with its rerolls, and the roll log. */
 export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
   const controls = useDiceControls(dice);
   const rolls = useRolls(store);
+  const { dice: packKinds } = usePack(store);
   const roll = () =>
     store.dispatch({
       type: "dice.roll",
@@ -215,7 +217,7 @@ export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
       className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4 shadow-lg"
     >
       <div className="grid gap-2">
-        {CONTROL_KINDS.map((kind) => (
+        {CONTROL_KINDS.filter((kind) => packKinds.includes(kind)).map((kind) => (
           <DieCount key={kind} kind={kind} controls={controls} dice={dice} />
         ))}
       </div>

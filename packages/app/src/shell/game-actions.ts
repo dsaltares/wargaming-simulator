@@ -1,10 +1,12 @@
 import { encodeGameFile, type ReadError, readGameFile } from "@wargaming/core/game-file.ts";
 import type { GameStore, Replayed } from "@wargaming/core/game-store.ts";
 import { isUnsaved, startHistory } from "@wargaming/core/history.ts";
+import { gameOf } from "@wargaming/core/model/game-id.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { gameFileName } from "#/logic/game-file-name.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
+import type { DiceStore } from "#/renderer/dice-store.ts";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
@@ -17,13 +19,21 @@ export type GameActionStores = {
   selection: SelectionStore;
   measure: MeasureStore;
   terrain: TerrainStore;
+  dice: DiceStore;
 };
 
-// req: file.new-game, terrain-mode.switch
-/** Swaps in the replayed game, then resets the camera, the selection, measure and terrain modes. */
+// req: file.new-game, terrain-mode.switch, pack.dice
+/**
+ * Swaps in the replayed game, then resets the camera, the selection, measure and terrain modes,
+ * and the dice controls when the pack changes.
+ */
 export function replaceGame(stores: GameActionStores, replayed: Replayed): void {
-  const { store, camera, selection, measure } = stores;
+  const { store, camera, selection, measure, dice } = stores;
+  const before = gameOf(store.getState());
   store.load(replayed);
+  if (gameOf(store.getState()) !== before) {
+    dice.dispatch({ type: "reset" });
+  }
   camera.requestReset();
   selection.dispatch({ type: "cleared" });
   measure.dispatch({ type: "off" });
