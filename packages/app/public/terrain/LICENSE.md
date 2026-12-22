@@ -77,6 +77,9 @@ buildings use the pack's red variants. Every pack and model is CC0 1.0
 - `kenney-nature-kit/tree_detailed.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/tree_fat.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/tree_oak.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/tree_palm.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/tree_palmBend.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/tree_palmTall.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/tree_pineDefaultA.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/tree_pineRoundA.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/tree_pineTallA.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0

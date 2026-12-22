@@ -12,9 +12,11 @@ import {
   DECIDUOUS_TREES,
   facingAlong,
   fnv1a,
+  HOUSES,
   LILIES,
   MUSHROOMS,
   mulberry32,
+  PALMS,
   POOL_ASPECT,
   REEDS,
   ROCK_MASSES,
@@ -22,6 +24,7 @@ import {
   STONES,
   scatter,
 } from "#/logic/terrain-scatter.ts";
+import { oasisPool } from "#/logic/terrain-water.ts";
 
 const WOOD_ID = "W00dXq8_Pw3rTz-k7Ld5A";
 
@@ -188,6 +191,8 @@ const NEW_KINDS: [TerrainKind, number | undefined][] = [
   ["wooded-hill", 38],
   ["marsh", undefined],
   ["dunes", undefined],
+  ["oasis", undefined],
+  ["village", undefined],
 ];
 
 function shapedPiece(kind: TerrainKind, outline: (typeof SHAPES)[number], height?: number) {
@@ -295,6 +300,77 @@ describe("terrain scatter of the Triumph! kinds", () => {
       expectScalesWithin(mounds, 5, 12);
     },
   );
+});
+
+describe("terrain scatter of oases and villages", () => {
+  it.each(SHAPES)(
+    "[terrain.looks#kinds] an oasis as a %s has one palm per 2,000 mm², 40–70 mm, out of its pool",
+    (shape) => {
+      const oasis = shapedPiece("oasis", shape);
+      const pool = oasisPool(oasis.size as AreaSize);
+      const palms = scatter(oasis);
+      expect(palms).toHaveLength(Math.floor(outlineArea(oasis) / 2000));
+      expect(ofItems(palms, PALMS)).toHaveLength(palms.length);
+      expectScalesWithin(palms, 40, 70);
+      for (const palm of palms) {
+        expect(insetDistance(oasis, palm)).toBeGreaterThanOrEqual(10);
+        expect(insidePolygon(pool, palm), `palm at ${palm.x}, ${palm.y}`).toBe(false);
+      }
+    },
+  );
+
+  it.each([
+    ["rounded-rect", 254, 203],
+    ["oval", 254, 203],
+    ["half-oval", 254, 127],
+  ] as const)(
+    "[terrain.looks#kinds] a village as a %s has one house per 4,000 mm², 30–40 mm wide, 45 mm apart and 20 mm inside",
+    (outline, width, depth) => {
+      const village = areaPiece("village", { outline, width, depth });
+      const houses = scatter(village);
+      expect(houses).toHaveLength(Math.floor(outlineArea(village) / 4000));
+      expect(ofItems(houses, HOUSES)).toHaveLength(houses.length);
+      expectScalesWithin(houses, 30, 40);
+      for (const [i, house] of houses.entries()) {
+        expect(insetDistance(village, house)).toBeGreaterThanOrEqual(20);
+        for (const other of houses.slice(i + 1)) {
+          expect(distance(house, other)).toBeGreaterThanOrEqual(45);
+        }
+      }
+    },
+  );
+
+  it.each([
+    ["oval", 80, 80],
+    ["rounded-rect", 80, 80],
+  ] as const)(
+    "[terrain.looks#kinds] the smallest village as a %s has a house",
+    (outline, width, depth) => {
+      const village = areaPiece("village", { outline, width, depth });
+      const houses = scatter(village);
+      expect(houses).toHaveLength(1);
+      expect(insetDistance(village, houses[0] as ScatterItem)).toBeGreaterThanOrEqual(20);
+    },
+  );
+
+  it("[terrain.looks#kinds] an edge village of 120 × 40 mm has its house at its centre", () => {
+    const houses = scatter(areaPiece("village", { outline: "half-oval", width: 120, depth: 40 }));
+    expect(houses).toHaveLength(1);
+    expect(houses[0]).toMatchObject({ x: 0, y: 0 });
+    expectScalesWithin(houses, 30, 40);
+  });
+
+  it("[terrain.looks#kinds] a village keeps the houses that fit when not all do", () => {
+    const village = areaPiece("village", { outline: "half-oval", width: 80, depth: 200 });
+    const houses = scatter(village);
+    expect(Math.floor(outlineArea(village) / 4000)).toBe(3);
+    expect(houses).toHaveLength(2);
+    for (const [i, house] of houses.entries()) {
+      for (const other of houses.slice(i + 1)) {
+        expect(distance(house, other)).toBeGreaterThanOrEqual(45);
+      }
+    }
+  });
 });
 
 describe("terrain scatter per kind", () => {

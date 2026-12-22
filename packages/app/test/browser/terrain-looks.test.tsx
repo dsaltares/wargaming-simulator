@@ -1,5 +1,7 @@
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { edgePose } from "@wargaming/core/model/terrain-edge.ts";
+import { insidePolygon } from "@wargaming/core/model/terrain-footprint.ts";
 import {
   TERRAIN_KIND_IDS,
   TERRAIN_KINDS,
@@ -26,14 +28,17 @@ import {
   CONIFER_TREES,
   CROPS,
   DECIDUOUS_TREES,
+  HOUSES,
   LILIES,
   MUSHROOMS,
+  PALMS,
   PIPE_SUPPORT,
   polygonArea,
   REEDS,
   ROCK_MASSES,
   STONES,
 } from "#/logic/terrain-scatter.ts";
+import { oasisPool } from "#/logic/terrain-water.ts";
 import { TERRAIN_BASE_COLOURS } from "#/renderer/colours.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import {
@@ -370,6 +375,76 @@ async function expectMarsh(marsh: TerrainPiece, index: number) {
   }
 }
 
+function areaOf(
+  kind: TerrainKind,
+  position: { x: number; y: number },
+  outline: "oval" | "rounded-rect" | "half-oval" | "shore",
+  [width, depth]: [number, number],
+  facing = 0,
+): TerrainPiece {
+  const id = `${kind.slice(0, 6)}${outline.slice(0, 4)}${width}${depth}`.padEnd(21, "x");
+  return { id, kind, position, facing, size: { type: "area", outline, width, depth } };
+}
+
+const TABLE = tableWith().table;
+const COAST_SIZE: [number, number] = [600, 80];
+const COAST = areaOf(
+  "coast",
+  edgePose(TABLE, "near", { depth: COAST_SIZE[1] }, 0).position,
+  "shore",
+  COAST_SIZE,
+);
+const OASES = [
+  areaOf("oasis", { x: -650, y: 300 }, "oval", [203, 152]),
+  areaOf("oasis", { x: -350, y: 300 }, "half-oval", [254, 127]),
+];
+const VILLAGES = [
+  areaOf("village", { x: 0, y: 300 }, "rounded-rect", [254, 203]),
+  areaOf("village", { x: 250, y: 300 }, "oval", [80, 80]),
+  areaOf("village", { x: 450, y: 300 }, "half-oval", [120, 40]),
+];
+
+function baseColour(group: Object3D): string {
+  const surface = group.getObjectByName(SURFACE_NAME) as Mesh;
+  return `#${(surface.material as MeshStandardMaterial).color.getHexString()}`;
+}
+
+async function expectOasis(oasis: TerrainPiece) {
+  const group = await pieceGroup(oasis);
+  const size = oasis.size as { width: number; depth: number } & TerrainPiece["size"];
+  expect(baseColour(group)).toBe(TERRAIN_BASE_COLOURS.sand);
+  expect(drawnSpan(group, WATER_NAME).x, "pool").toBeCloseTo(size.width * 0.45, 0);
+  const palms = expectStanding(oasis, PALMS, "palms");
+  expectWithin(
+    palms.map(({ size: drawnSize }) => drawnSize.y),
+    40,
+    70,
+    "palm heights",
+  );
+  const pool = oasisPool(oasis.size as Parameters<typeof oasisPool>[0]);
+  for (const { x, y } of palms) {
+    const local = { x: x - oasis.position.x, y: y - oasis.position.y };
+    expect(insidePolygon(pool, local), `a palm at ${x}, ${y} out of the pool`).toBe(false);
+  }
+}
+
+async function expectVillage(village: TerrainPiece) {
+  const group = await pieceGroup(village);
+  expect(baseColour(group)).toBe(TERRAIN_BASE_COLOURS.packedEarth);
+  const houses = expectStanding(village, HOUSES, "houses");
+  expectWithin(
+    houses.map(({ size }) => Math.max(size.x, size.z)),
+    30,
+    40,
+    "house widths",
+  );
+  for (const [i, house] of houses.entries()) {
+    for (const other of houses.slice(i + 1)) {
+      expect(Math.hypot(house.x - other.x, house.y - other.y)).toBeGreaterThanOrEqual(45);
+    }
+  }
+}
+
 describe("what each kind looks like", () => {
   beforeEach(async () => {
     await resetTheme();
@@ -523,5 +598,29 @@ describe("what each kind looks like", () => {
       expect(base.color.getHexString()).toBe(TERRAIN_BASE_COLOURS.sand.slice(1));
       expectWithin(heights(group, ["dune"]), 5, 12, "dune heights");
     }
+  });
+  it("[terrain.looks#kinds] oases, villages and a coast on the table's edge", async () => {
+    await drawn(
+      [...OASES, ...VILLAGES, COAST],
+      () =>
+        OASES.every((each) => itemCount(each, PALMS) === countPer(each, 2000)) &&
+        VILLAGES.every((each) => itemCount(each, HOUSES) === countPer(each, 4000)),
+    );
+
+    for (const oasis of OASES) {
+      await expectOasis(oasis);
+    }
+    for (const village of VILLAGES) {
+      await expectVillage(village);
+    }
+    const coast = await pieceGroup(COAST);
+    expect(baseColour(coast)).toBe(TERRAIN_BASE_COLOURS.sand);
+    const sand = bounds(coast.getObjectByName(SURFACE_NAME) as Object3D);
+    const water = bounds(coast.getObjectByName(WATER_NAME) as Object3D);
+    expect(water.min.x, "water to the left end").toBeCloseTo(sand.min.x, 3);
+    expect(water.max.x, "water to the right end").toBeCloseTo(sand.max.x, 3);
+    expect(water.max.z, "water to the table's edge").toBeCloseTo(sand.max.z, 3);
+    expect(sand.max.z, "the flat side on the edge").toBeGreaterThanOrEqual(TABLE.depth / 2);
+    expect(water.min.z - sand.min.z, "a sand bank along the shore").toBeGreaterThan(4);
   });
 });

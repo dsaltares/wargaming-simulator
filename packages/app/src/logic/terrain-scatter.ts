@@ -5,8 +5,9 @@ import { distanceToLine, insidePolygon } from "@wargaming/core/model/terrain-foo
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { outlinePolygon } from "@wargaming/core/model/terrain-outline.ts";
 import { cosF, sinF } from "@wargaming/core/model/trig.ts";
+import { oasisPool } from "./terrain-water.ts";
 
-// Kenney Nature Kit and Space Kit file names, without their extension.
+// Kenney Nature Kit, Space Kit and KayKit file names, without their extension.
 export const DECIDUOUS_TREES = ["tree_default", "tree_oak", "tree_detailed", "tree_fat"] as const;
 export const CONIFER_TREES = [
   "tree_cone",
@@ -26,6 +27,8 @@ export const CROPS = ["crops_wheatStageB", "crops_cornStageB", "crops_leafsStage
 export const PIPE_SUPPORT = "pipe_supportHigh";
 export const REEDS = ["grass_large", "grass"] as const;
 export const LILIES = ["lily_large", "lily_small"] as const;
+export const PALMS = ["tree_palm", "tree_palmTall", "tree_palmBend"] as const;
+export const HOUSES = ["building_home_A_red", "building_home_B_red"] as const;
 
 export const SCATTER_MODEL_ITEMS = [
   ...DECIDUOUS_TREES,
@@ -37,6 +40,8 @@ export const SCATTER_MODEL_ITEMS = [
   PIPE_SUPPORT,
   ...REEDS,
   ...LILIES,
+  ...PALMS,
+  ...HOUSES,
 ] as const;
 /** Items built from shapes rather than loaded; a fence's rails item is both its rails. */
 export const PROCEDURAL_ITEMS = [
@@ -54,7 +59,7 @@ export type ScatterItemId =
 
 /**
  * An item at the piece's facing 0, as an offset from its position. `scale` is its size in mm:
- * the height of an upright item, the width of a stone, the length of a segment. `turn` is a
+ * the height of an upright item, the width of a stone or a house, the length of a segment. `turn` is a
  * facing in tenths of a degree; a segment runs along it.
  */
 export type ScatterItem = {
@@ -81,6 +86,8 @@ const LILY_CHANCE = 0.5;
 const MARSH_INSET = 18;
 /** A pool's width across its length; `scale` is its length. */
 export const POOL_ASPECT = 0.75;
+const VILLAGE_INSET = 20;
+const HOUSE_SPACING = 45;
 
 /** FNV-1a, 32 bits, over the UTF-16 code units. */
 export function fnv1a(text: string): number {
@@ -128,6 +135,8 @@ const AREA_SCATTERS: Partial<Record<TerrainKind, AreaScatter>> = {
   "wooded-hill": (size, random) => scatterInside(size, random, 2500, tree),
   marsh: marsh,
   dunes: (size, random) => scatterInside(size, random, 2000, dune),
+  oasis: (size, random) => scatterInside(size, random, 2000, palm, outOfPool(size)),
+  village: village,
 };
 
 // req: terrain.looks
@@ -180,12 +189,20 @@ function dune(random: Random): Look {
   return { item: "dune", scale: between(random, 5, 12) };
 }
 
+function palm(random: Random): Look {
+  return { item: pick(random, PALMS), scale: between(random, 40, 70) };
+}
+
+function house(random: Random): Look {
+  return { item: pick(random, HOUSES), scale: between(random, 30, 40) };
+}
+
 type Inset = (point: PlanePoint) => boolean;
 
-/** Whether a point lies inside the outline and at least `INSET` from its edge. */
-function insetOf(outline: readonly PlanePoint[]): Inset {
+/** Whether a point lies inside the outline and at least `inset` mm from its edge. */
+function insetOf(outline: readonly PlanePoint[], inset = INSET): Inset {
   const closed = [...outline, outline[0] as PlanePoint];
-  return (point) => insidePolygon(outline, point) && distanceToLine(closed, point) >= INSET;
+  return (point) => insidePolygon(outline, point) && distanceToLine(closed, point) >= inset;
 }
 
 /** Shoelace area of a closed polygon. */
@@ -255,14 +272,21 @@ function lilyOn(pool: ScatterItem, random: Random): ScatterItem {
   };
 }
 
-function samplePoints(inset: Inset, size: AreaSize, count: number, random: Random) {
+// req: terrain.looks
+/**
+ * Up to `count` points where `inset` holds, each at least `apart` mm from the others; those
+ * found when the attempts run out.
+ */
+function samplePoints(inset: Inset, size: AreaSize, count: number, random: Random, apart = 0) {
   const points: PlanePoint[] = [];
+  const free = (point: PlanePoint) =>
+    points.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= apart);
   for (let attempt = 0; attempt < count * MAX_ATTEMPTS_PER_ITEM; attempt++) {
     const point = {
       x: between(random, -size.width / 2, size.width / 2),
       y: between(random, -size.depth / 2, size.depth / 2),
     };
-    if (inset(point)) {
+    if (inset(point) && free(point)) {
       points.push(point);
     }
     if (points.length === count) {
@@ -270,6 +294,27 @@ function samplePoints(inset: Inset, size: AreaSize, count: number, random: Rando
     }
   }
   return points;
+}
+
+// req: terrain.looks
+/** Whether a point lies outside the oasis's pool. */
+function outOfPool(size: AreaSize): Inset {
+  const pool = oasisPool(size);
+  return (point) => !insidePolygon(pool, point);
+}
+
+// req: terrain.looks
+/**
+ * One house per 4,000 mm² (at least 1), `HOUSE_SPACING` apart and `VILLAGE_INSET` inside; those
+ * that fit, or one at the centre when none does.
+ */
+function village(size: AreaSize, random: Random): ScatterItem[] {
+  const outline = outlinePolygon(size);
+  const count = Math.max(1, Math.floor(polygonArea(outline) / 4000));
+  const inset = insetOf(outline, VILLAGE_INSET);
+  const found = samplePoints(inset, size, count, random, HOUSE_SPACING);
+  const points = found.length > 0 ? found : [{ x: 0, y: 0 }];
+  return points.map((point) => ({ ...house(random), ...point, turn: randomTurn(random) }));
 }
 
 // req: terrain.looks

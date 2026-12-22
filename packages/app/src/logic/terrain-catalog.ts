@@ -10,7 +10,7 @@ import {
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
-import { PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
+import { HOUSES, PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
 import { triumphTerrain } from "./triumph/terrain.ts";
 
 export type TerrainKindInfo = {
@@ -225,11 +225,17 @@ export type ScatterModelItem = (typeof SCATTER_MODEL_ITEMS)[number];
 // req: terrain.looks
 /** The file of each scattered item that is loaded rather than built. */
 export const SCATTER_ITEM_FILES = Object.fromEntries(
-  SCATTER_MODEL_ITEMS.map((item) => [
-    item,
-    item === PIPE_SUPPORT ? `${SPACE}/${item}.glb` : `${NATURE}/${item}.glb`,
-  ]),
+  SCATTER_MODEL_ITEMS.map((item) => [item, scatterItemFile(item)]),
 ) as Record<ScatterModelItem, string>;
+
+function scatterItemFile(item: ScatterModelItem): string {
+  if (item === PIPE_SUPPORT) {
+    return `${SPACE}/${item}.glb`;
+  }
+  return (HOUSES as readonly string[]).includes(item)
+    ? `${MEDIEVAL}/${item}.gltf`
+    : `${NATURE}/${item}.glb`;
+}
 
 // req: pack.terrain, terrain-label.hover
 /** The kind's name and category as the game shows them: Triumph!'s own name and type for its kinds. */

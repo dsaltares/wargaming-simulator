@@ -1,7 +1,7 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import { areaPolygon, terrainFootprint } from "@wargaming/core/model/terrain-footprint.ts";
+import { areaPolygon, placer, terrainFootprint } from "@wargaming/core/model/terrain-footprint.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { useEffect, useMemo } from "react";
 import {
@@ -14,6 +14,7 @@ import {
   type Plane,
 } from "three";
 import { type ScatterItem, type ScatterItemId, scatter } from "#/logic/terrain-scatter.ts";
+import { BANK, coastWater, oasisPool } from "#/logic/terrain-water.ts";
 import { TERRAIN_BASE_COLOURS } from "#/renderer/colours.ts";
 import { drapedGeometry, type PlanMesh, pathMesh, polygonMesh, refine } from "./drape-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
@@ -36,7 +37,6 @@ export const SURFACE_LIFT = 0.5;
 export const DRAWING_ORDER_STEP = 0.05;
 /** Water lies over its own banks but under the next piece's surface. */
 const WATER_LIFT = DRAWING_ORDER_STEP / 2;
-const BANK = 5;
 
 type BaseLook = { colour: string; water?: boolean };
 
@@ -47,11 +47,11 @@ const BASE_LOOKS: Partial<Record<TerrainKind, BaseLook>> = {
   rough: { colour: TERRAIN_BASE_COLOURS.darkEarth },
   marsh: { colour: TERRAIN_BASE_COLOURS.marshMud },
   dunes: { colour: TERRAIN_BASE_COLOURS.sand },
-  oasis: { colour: TERRAIN_BASE_COLOURS.sand },
+  oasis: { colour: TERRAIN_BASE_COLOURS.sand, water: true },
   village: { colour: TERRAIN_BASE_COLOURS.packedEarth },
   rocks: { colour: TERRAIN_BASE_COLOURS.darkEarth },
   pond: { colour: TERRAIN_BASE_COLOURS.bank, water: true },
-  coast: { colour: TERRAIN_BASE_COLOURS.bank, water: true },
+  coast: { colour: TERRAIN_BASE_COLOURS.sand, water: true },
   "mushroom-grove": { colour: TERRAIN_BASE_COLOURS.moss },
   river: { colour: TERRAIN_BASE_COLOURS.bank, water: true },
   road: { colour: TERRAIN_BASE_COLOURS.packedEarth },
@@ -75,6 +75,19 @@ function footprintMesh(piece: TerrainPiece, inset: number): PlanMesh {
   return { points: [], triangles: [] };
 }
 
+// req: terrain.looks
+/** Where the piece's water lies: an oasis's pool, a coast up to its flat side, else `BANK` inside. */
+function waterMesh(piece: TerrainPiece): PlanMesh {
+  const { size } = piece;
+  if (size.type === "area" && piece.kind === "oasis") {
+    return polygonMesh(oasisPool(size).map(placer(piece)));
+  }
+  if (size.type === "area" && piece.kind === "coast") {
+    return polygonMesh(coastWater(size).map(placer(piece)));
+  }
+  return footprintMesh(piece, BANK);
+}
+
 // req: terrain.drape
 /** The base, and the water over it, each point lifted over the ground by drawing order. */
 function surfaceLayers(piece: TerrainPiece, index: number, hills: readonly TerrainPiece[]) {
@@ -83,16 +96,13 @@ function surfaceLayers(piece: TerrainPiece, index: number, hills: readonly Terra
     return [];
   }
   const lift = SURFACE_LIFT + DRAWING_ORDER_STEP * index;
-  const draped = (inset: number, extra: number) =>
-    drapedGeometry(
-      refine(footprintMesh(piece, inset)),
-      (point: PlanePoint) => groundHeight(hills, point) + lift + extra,
-    );
+  const draped = (mesh: PlanMesh, extra: number) =>
+    drapedGeometry(refine(mesh), (point: PlanePoint) => groundHeight(hills, point) + lift + extra);
   const base = { name: SURFACE_NAME, colour: look.colour, order: 2 * index };
-  const layers: Layer[] = [{ ...base, geometry: draped(0, 0) }];
+  const layers: Layer[] = [{ ...base, geometry: draped(footprintMesh(piece, 0), 0) }];
   if (look.water === true) {
     const water = { name: WATER_NAME, colour: TERRAIN_BASE_COLOURS.water, order: 2 * index + 1 };
-    layers.push({ ...water, geometry: draped(BANK, WATER_LIFT) });
+    layers.push({ ...water, geometry: draped(waterMesh(piece), WATER_LIFT) });
   }
   return layers;
 }
