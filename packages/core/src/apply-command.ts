@@ -34,6 +34,7 @@ import * as unitsRemove from "./commands/units-remove.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
+import * as standSetGeneral from "./triumph/stand-set-general.ts";
 
 type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}` }>;
 
@@ -84,6 +85,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return looseSetNumber.apply(state, command.args);
     case "loose.remove":
       return looseRemove.apply(state, command.args);
+    case "stand.set-general":
+      return standSetGeneral.apply(state, command.args);
     default:
       return applyUnitCommand(state, command);
   }

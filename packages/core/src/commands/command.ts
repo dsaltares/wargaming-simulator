@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StandSetGeneralSchema } from "#/triumph/stand-set-general.ts";
 import { DiceRerollSchema } from "./dice-reroll.ts";
 import { DiceRollSchema } from "./dice-roll.ts";
 import { LooseAddSchema } from "./loose-add.ts";
@@ -69,6 +70,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   LooseMoveSchema,
   LooseSetNumberSchema,
   LooseRemoveSchema,
+  StandSetGeneralSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

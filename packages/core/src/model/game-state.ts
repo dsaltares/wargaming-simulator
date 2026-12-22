@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TroopSchema } from "#/triumph/troop.ts";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { type Deployment, DeploymentSchema } from "./deployment.ts";
 import { RollSchema } from "./dice.ts";
@@ -18,6 +19,7 @@ export const StandSchema = z.strictObject({
   position: PositionSchema, // centre of the base
   facing: FacingSchema,
   wounds: WoundsSchema.optional(), // req: token.wounds
+  troop: TroopSchema.optional(), // req: troop.state
 });
 export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default

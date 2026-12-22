@@ -1,4 +1,5 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
@@ -10,6 +11,7 @@ import {
   NEW_GAME_STAND_ID,
   NEW_GAME_UNIT_ID,
   newGame,
+  okState,
   REGIMENT_STAND_IDS,
   regimentOfSeven,
   standAt,
@@ -233,6 +235,42 @@ describe("copying single stands", () => {
       standIds: [id("New2")],
     });
     expect(pasted?.stands).toEqual([{ ...s2, id: id("New2"), position: { x: 0, y: 300 } }]);
+  });
+});
+
+/** A Triumph! game whose unit "Knights" has a 40 × 30 mm general's stand at (0, 0). */
+function knightsGeneral(): GameState {
+  const stand: Stand = {
+    ...standAt(id("Knight"), { shape: "rect", width: 40, depth: 30 }, 0),
+    troop: { type: "knights", general: true },
+  };
+  const unit = unitOf(id("Knights"), [stand.id], undefined, "Knights");
+  return {
+    ...tableWithUnits({ unit, stands: [stand] }),
+    table: { width: 960, depth: 640, mat: "grass" },
+    game: "triumph",
+  };
+}
+
+describe("copying troops", () => {
+  it("[troop.follow#paste] a moved and turned general pastes as a general named Knights 2", () => {
+    const moves: Command[] = [
+      { type: "units.move", args: { unitIds: [id("Knights")], by: { x: 100, y: 0 } } },
+      { type: "unit.rotate", args: { unitId: id("Knights"), facing: 900 } },
+    ];
+    const game = moves.reduce(
+      (state, command) => okState(applyCommand(state, command)),
+      knightsGeneral(),
+    );
+    const plan = planned(game, copied(game, units([id("Knights")])), 0, 200);
+    const pasted = okState(applyCommand(game, { type: "table.paste", args: plan }));
+
+    expect(pasted.stands.map(({ troop }) => troop)).toEqual([
+      { type: "knights", general: true },
+      { type: "knights", general: true },
+    ]);
+    expect(pasted.stands[0]).toMatchObject({ position: { x: 100, y: 0 }, facing: 900 });
+    expect(pasted.units.map(({ name }) => name)).toEqual(["Knights", "Knights 2"]);
   });
 });
 

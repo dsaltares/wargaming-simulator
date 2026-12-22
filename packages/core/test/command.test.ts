@@ -113,6 +113,7 @@ describe("command model", () => {
       | "loose.move"
       | "loose.set-number"
       | "loose.remove"
+      | "stand.set-general"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;
