@@ -44,30 +44,13 @@ generic tabletop. You install nothing, and it's played on desktop.
   this repo, in a private one, and the server loads them at runtime; the app shows their text
   inline when one is installed and falls back to links when not.
 
-## Now
+## Now: finish the solo sandbox
 
-- **Block moves** (`block-moves`). Several selected units that face the same way move, wheel
-  and turn as one block. Shift keeps a drag straight forward, back or sideways, whichever is
-  closer to the pointer, and a rotate handle and Q/E turn the block about its centre.
-- **Loose tokens** (`loose-tokens`). Objective and other markers that sit on the table on their
-  own, and area tokens that outline the stands under them.
+The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves,
+reforms, casualties and table setup are in; deployment drawing is the last piece.
 
-## Next: finish the solo sandbox
-
-The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves
-are part of it, because The Old World, Warhammer Armies Project and Triumph! can't be played
-without them.
-
-- **Reform and casualties** (`reform-casualties`). Reform a unit about its centre, facing any
-  quarter, and remove casualties from the rear.
-- **Table setup** (`table-setup`). Table size presets and custom sizes, and deployment zones
-  and dividing lines from a built-in catalogue of maps (The Old World, Battle March,
-  Triumph!, grids).
 - **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
   see their distance from the table edge.
-- **Copy and paste** (`copy-paste`). Cut, copy and paste units, stands, loose tokens and
-  terrain from the Edit menu or Ctrl+X, C and V, pasted under the pointer and kept in this
-  browser so they carry between games.
 
 ## Later
 
@@ -160,3 +143,8 @@ without them.
 - Wheeling feedback (`wheeling-feedback`, #302)
 - Toolbar redesign (`toolbar-redesign`, #315)
 - Contact snapping (`contact-snapping`, #324)
+- Loose tokens (`loose-tokens`, #350)
+- Block moves (`block-moves`, #363)
+- Reform and casualties (`reform-casualties`, #382)
+- Table setup (`table-setup`, #390)
+- Copy and paste (`copy-paste`, #411)
