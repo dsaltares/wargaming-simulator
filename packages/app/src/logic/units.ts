@@ -3,11 +3,15 @@ import { z } from "zod";
 
 // req: measure.units-storage
 export const UNITS_STORAGE_KEY = "wargaming.units";
-export const UnitsSchema = z.enum(["in", "cm"]);
-export type Units = z.infer<typeof UnitsSchema>;
+export const UnitsChoice = z.enum(["in", "cm"]);
+/** The units a player can choose and store: inches or centimetres. */
+export type UnitsChoice = z.infer<typeof UnitsChoice>;
+// req: pack.units
+/** The units distances are shown in: the player's choice, or MU where the pack fixes it. */
+export type Units = UnitsChoice | "mu";
 
-const MM_PER_UNIT: Record<Units, number> = { in: 25.4, cm: 10 };
-const SUFFIX: Record<Units, string> = { in: '"', cm: " cm" };
+const MM_PER_UNIT: Record<Units, number> = { in: 25.4, cm: 10, mu: 20 };
+const SUFFIX: Record<Units, string> = { in: '"', cm: " cm", mu: " MU" };
 
 // req: wheel.snap
 /** The length of one unit, in mm. */
@@ -34,19 +38,19 @@ export function formatDistance(mm: number, units: Units): string {
 
 // req: measure.units-storage
 /** The saved units; a missing, unreadable or unrecognised value means inches. */
-export function loadUnits(getStorage: () => Pick<Storage, "getItem">): Units {
+export function loadUnits(getStorage: () => Pick<Storage, "getItem">): UnitsChoice {
   const text = readItem(getStorage);
   if (text === null) {
     return "in";
   }
-  const result = decodeJson(UnitsSchema, text);
+  const result = decodeJson(UnitsChoice, text);
   return result.ok ? result.value : "in";
 }
 
 // req: measure.units-storage
-export function saveUnits(getStorage: () => Pick<Storage, "setItem">, units: Units): void {
+export function saveUnits(getStorage: () => Pick<Storage, "setItem">, units: UnitsChoice): void {
   try {
-    getStorage().setItem(UNITS_STORAGE_KEY, encodeJson(UnitsSchema, units));
+    getStorage().setItem(UNITS_STORAGE_KEY, encodeJson(UnitsChoice, units));
   } catch {
     // Storage can be full or disabled; the choice still applies for this visit.
   }

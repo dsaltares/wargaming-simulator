@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useTableMenu } from "./table-menu.tsx";
@@ -47,12 +48,16 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog
-/** The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units" and "Theme" submenus. */
+// req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden
+/**
+ * The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units"
+ * and "Theme" submenus; "Units" is left out where the pack fixes the units.
+ */
 export function GameMenu(props: GameMenuProps) {
   const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment, onResetView } =
     props;
   const table = useTableMenu({ store, units, showDeployment, onResetView });
+  const choosesUnits = usePack(store).units === "choice";
   return (
     <>
       <DropdownMenu modal={false}>
@@ -70,9 +75,11 @@ export function GameMenu(props: GameMenuProps) {
             <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <Submenu label="Table">{table.items}</Submenu>
-          <Submenu label="Units">
-            <UnitsRadioGroup units={units} />
-          </Submenu>
+          {choosesUnits && (
+            <Submenu label="Units">
+              <UnitsRadioGroup units={units} />
+            </Submenu>
+          )}
           <Submenu label="Theme">
             <ThemeRadioGroup />
           </Submenu>

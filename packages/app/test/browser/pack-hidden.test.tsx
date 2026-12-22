@@ -57,6 +57,14 @@ describe("what a Triumph! game hides", () => {
 
   const over = (point: TablePoint) => pixelOf(view, point);
 
+  it("[pack.hidden#game-menu] the Game menu has no Units submenu", async () => {
+    await show(triumphGame());
+
+    const menu = await openToolbarMenu(page, "Game");
+    expect(menuLabels(menu)).toEqual(["New game", "Save game", "Load game…", "Table", "Theme"]);
+    await userEvent.keyboard("{Escape}");
+  });
+
   it("[pack.hidden#edit-menu] the Edit menu has no Group, and Edit unit holds only Rename…", async () => {
     const game = triumphGame();
     await show(game, { kind: "units", ids: [unitId(game)] });

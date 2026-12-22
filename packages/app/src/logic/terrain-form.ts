@@ -29,14 +29,24 @@ export type TerrainFormResult = { errors: TerrainFormErrors; size: TerrainFormSi
 
 export type Range = { min: number; max: number };
 
-const AREA_SIZE_RANGE: Record<Units, Range> = { in: { min: 2, max: 48 }, cm: { min: 5, max: 120 } };
-const HEIGHT_RANGE: Record<Units, Range> = { in: { min: 0.4, max: 6 }, cm: { min: 1, max: 15 } };
+// req: pack.terrain-ranges
+const AREA_SIZE_RANGE: Record<Units, Range> = {
+  in: { min: 2, max: 48 },
+  cm: { min: 5, max: 120 },
+  mu: { min: 2.5, max: 60 },
+};
+const HEIGHT_RANGE: Record<Units, Range> = {
+  in: { min: 0.4, max: 6 },
+  cm: { min: 1, max: 15 },
+  mu: { min: 0.5, max: 7.5 },
+};
 const PATH_WIDTH_RANGE: Record<Units, Range> = {
   in: { min: 0.4, max: 12 },
   cm: { min: 1, max: 30 },
+  mu: { min: 0.5, max: 15 },
 };
 
-const UNIT_LABEL: Record<Units, string> = { in: "in.", cm: "cm." };
+const UNIT_LABEL: Record<Units, string> = { in: "in.", cm: "cm.", mu: "MU." };
 
 // req: terrain-form.validation
 export function areaSizeError(units: Units): string {

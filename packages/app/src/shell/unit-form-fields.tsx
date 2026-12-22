@@ -25,7 +25,7 @@ import {
   type UnitFormFields,
   withFormation,
 } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 
 /** What every group of fields gets: the fields, their errors and a way to change them. */
 export type FieldsProps<F extends FormationFormFields = UnitFormFields> = {
@@ -260,7 +260,7 @@ export function FormationFields({
   skirmishOptions,
 }: {
   props: FieldsProps<FormationFormFields>;
-  units: Units;
+  units: UnitsChoice;
   closeOrder?: boolean;
   layoutSkirmish?: boolean;
   filesDefaults?: Readonly<Record<FormationType, string>>;

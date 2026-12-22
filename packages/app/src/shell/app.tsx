@@ -590,7 +590,7 @@ export function App(props: AppProps) {
   const [store] = useState(() => props.store ?? createAppStore(createNewGame()));
   const [camera] = useState(() => props.camera ?? createCameraStore());
   const [selection] = useState(() => props.selection ?? createSelectionStore());
-  const [units] = useState(() => props.units ?? createUnitsStore());
+  const [units] = useState(() => props.units ?? createUnitsStore(store));
   const [snap] = useState(() => props.snap ?? createSnapStore());
   const [showDeployment] = useState(() => props.showDeployment ?? createShowDeploymentStore());
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));

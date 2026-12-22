@@ -17,7 +17,7 @@ import {
   groupFormDefaults,
   readGroupForm,
 } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { FormationFields, TextField } from "./unit-form-fields.tsx";
 
 type GroupDialogProps = {
@@ -28,7 +28,7 @@ type GroupDialogProps = {
   /** The stands the selection covers, read when the dialog opens. */
   selectedStands: () => readonly Stand[];
   /** The units Chain and Spread are typed in. */
-  units: Units;
+  units: UnitsChoice;
   /** Called with the new unit's name and formation once "Group" closes the dialog. */
   onGroup: (group: GroupSpec) => void;
 };

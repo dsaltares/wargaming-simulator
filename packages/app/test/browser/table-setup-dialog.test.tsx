@@ -5,26 +5,16 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { MAP_GROUPS, withIds } from "#/logic/table-setup.ts";
-import type { Units } from "#/logic/units.ts";
-import { createUnitsStore } from "#/renderer/units-store.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
+import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 const OFF_TABLE = "Some pieces would be off the table. Move them first.";
-
-function unitsStore(units: Units) {
-  let saved: string | null = `"${units}"`;
-  return createUnitsStore(() => ({
-    getItem: () => saved,
-    setItem: (_key, value) => {
-      saved = value;
-    },
-  }));
-}
 
 function openBattle(game: GameState): GameState {
   const map = MAP_GROUPS[0]?.maps.find((each) => each.id === "tow-open-battle");
@@ -61,10 +51,10 @@ describe("the Table setup dialog", () => {
   let store: AppStore;
   let applied: Command[];
 
-  async function show(units: Units = "in", game: GameState = createNewGame()) {
+  async function show(units: UnitsChoice = "in", game: GameState = createNewGame()) {
     await resetTheme();
     store = createAppStore(game);
-    await render(<App store={store} units={unitsStore(units)} />);
+    await render(<App store={store} units={storedUnits(store, units)} />);
     await mountedCamera();
     applied = [];
     store.onApplied((command) => applied.push(command));

@@ -4,11 +4,11 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
-import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
+import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const TRIUMPH_BASES = ["40 × 15 mm", "40 × 20 mm", "40 × 30 mm", "40 × 40 mm"];
@@ -21,16 +21,6 @@ function bridge() {
   return found;
 }
 
-function unitsStore() {
-  let saved: string | null = '"in"';
-  return createUnitsStore(() => ({
-    getItem: () => saved,
-    setItem: (_key, value) => {
-      saved = value;
-    },
-  }));
-}
-
 const dialog = () => page.getByRole("dialog", { name: "Add unit" });
 const field = (label: string) => dialog().getByLabelText(label);
 
@@ -40,7 +30,7 @@ describe("the Add unit dialog in Triumph!", () => {
   async function showTriumph() {
     await resetTheme();
     store = createAppStore(newGameFor(PACKS.triumph, nanoid));
-    await render(<App store={store} units={unitsStore()} />);
+    await render(<App store={store} units={storedUnits(store)} />);
     await mountedCamera();
     await chooseToolbarItem(page, "Add", "Add unit");
     await expect.element(dialog()).toBeVisible();

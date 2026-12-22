@@ -4,27 +4,17 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { THUMBNAIL_SIZE } from "#/logic/terrain-thumbnail.ts";
-import type { Units } from "#/logic/units.ts";
-import { createUnitsStore } from "#/renderer/units-store.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
+import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const FANTASY = ["wizard-tower", "standing-stones", "ruined-temple", "mushroom-grove", "crystals"];
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
-
-function unitsStore(units: Units) {
-  let saved: string | null = `"${units}"`;
-  return createUnitsStore(() => ({
-    getItem: () => saved,
-    setItem: (_key, value) => {
-      saved = value;
-    },
-  }));
-}
 
 const dialog = () => page.getByRole("dialog", { name: "Add terrain" });
 const tile = (kind: string) => dialog().getByTestId(`terrain-tile:${kind}`);
@@ -35,10 +25,10 @@ describe("the Add terrain gallery", () => {
   let store: AppStore;
   let applied: unknown[];
 
-  async function show(units: Units = "in", game: GameState = createNewGame()) {
+  async function show(units: UnitsChoice = "in", game: GameState = createNewGame()) {
     await resetTheme();
     store = createAppStore(game);
-    await render(<App store={store} units={unitsStore(units)} />);
+    await render(<App store={store} units={storedUnits(store, units)} />);
     await mountedCamera();
     applied = [];
     store.onApplied((command) => applied.push(command));

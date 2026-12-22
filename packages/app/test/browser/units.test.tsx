@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { UNITS_STORAGE_KEY, type Units } from "#/logic/units.ts";
+import { UNITS_STORAGE_KEY, type UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { menuItem, openToolbarMenu } from "./toolbar.ts";
 
-const LABELS: Record<Units, string> = { in: "Inches", cm: "Centimetres" };
+const LABELS: Record<UnitsChoice, string> = { in: "Inches", cm: "Centimetres" };
 
-async function openUnitsItem(units: Units): Promise<HTMLElement> {
+async function openUnitsItem(units: UnitsChoice): Promise<HTMLElement> {
   return menuItem(await openToolbarMenu(page, "Game", "Units"), LABELS[units]);
 }
 
-async function chooseUnits(units: Units): Promise<void> {
+async function chooseUnits(units: UnitsChoice): Promise<void> {
   await userEvent.click(await openUnitsItem(units));
 }
 

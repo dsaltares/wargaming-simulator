@@ -19,7 +19,7 @@ import {
   type UnitSpec,
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 
 const DEFAULT_PRESETS: Partial<Record<GameId, string>> = { generic: "Square 25 mm" };
@@ -30,7 +30,7 @@ type AddUnitDialogProps = {
   /** The name the Name field starts with when the dialog opens. */
   defaultName: () => string;
   /** The units Chain and Spread are typed in. */
-  units: Units;
+  units: UnitsChoice;
   /** The game's pack: its bases, and whether units have formations. */
   pack: Pack;
   /** Called with the unit once "Add" closes the dialog. */
@@ -138,7 +138,7 @@ function AddStandForm({ initial, pack, onAdd }: FormProps) {
   );
 }
 
-function AddUnitForm({ initial, units, pack, onAdd }: FormProps & { units: Units }) {
+function AddUnitForm({ initial, units, pack, onAdd }: FormProps & { units: UnitsChoice }) {
   const { fields, onChange } = useUnitForm(initial);
   const { errors, unit } = readUnitForm(fields, units);
   const props = { fields, errors, onChange };

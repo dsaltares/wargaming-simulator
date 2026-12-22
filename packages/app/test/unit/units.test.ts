@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatDistance, loadUnits, saveUnits, UNITS_STORAGE_KEY } from "#/logic/units.ts";
+import { PACKS } from "#/logic/packs/index.ts";
+import { formatDistance, loadUnits, saveUnits, UNITS_STORAGE_KEY, unitMm } from "#/logic/units.ts";
 
 function storageWith(text: string | null): () => Pick<Storage, "getItem"> {
   return () => ({ getItem: (key) => (key === UNITS_STORAGE_KEY ? text : null) });
@@ -10,7 +11,7 @@ const blocked = (): Storage => {
 };
 
 describe("formatDistance", () => {
-  it("[measure.format#values] formats 0, 89, 304.8 and 1000 mm in inches and centimetres", () => {
+  it("[measure.format#values] formats 0, 89, 304.8 and 1000 mm in inches, centimetres and MU", () => {
     const mm = [0, 89, 304.8, 1000];
     expect(mm.map((d) => formatDistance(d, "in"))).toEqual(['0.0"', '3.5"', '12.0"', '39.4"']);
     expect(mm.map((d) => formatDistance(d, "cm"))).toEqual([
@@ -19,6 +20,17 @@ describe("formatDistance", () => {
       "30.5 cm",
       "100.0 cm",
     ]);
+    expect(mm.map((d) => formatDistance(d, "mu"))).toEqual([
+      "0.0 MU",
+      "4.5 MU",
+      "15.2 MU",
+      "50.0 MU",
+    ]);
+  });
+
+  it("MU is the Triumph! pack's unit: 20 mm, read as MU", () => {
+    expect(PACKS.triumph.units).toEqual({ name: "MU", mm: unitMm("mu") });
+    expect(formatDistance(20, "mu")).toBe("1.0 MU");
   });
 });
 

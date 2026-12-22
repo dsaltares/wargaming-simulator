@@ -5,12 +5,12 @@ import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { Units } from "#/logic/units.ts";
-import { createUnitsStore } from "#/renderer/units-store.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
+import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
@@ -41,16 +41,6 @@ function bridge() {
     throw new Error("No test bridge");
   }
   return found;
-}
-
-function unitsStore(units: Units) {
-  let saved: string | null = `"${units}"`;
-  return createUnitsStore(() => ({
-    getItem: () => saved,
-    setItem: (_key, value) => {
-      saved = value;
-    },
-  }));
 }
 
 function addedStands(before: GameState, after: GameState): Stand[] {
@@ -92,10 +82,10 @@ async function addUnit(
 describe("the Add unit dialog", () => {
   let store: AppStore;
 
-  async function show(game: GameState = createNewGame(), units: Units = "in") {
+  async function show(game: GameState = createNewGame(), units: UnitsChoice = "in") {
     await resetTheme();
     store = createAppStore(game);
-    await render(<App store={store} units={unitsStore(units)} />);
+    await render(<App store={store} units={storedUnits(store, units)} />);
     await mountedCamera();
   }
 

@@ -16,13 +16,13 @@ import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import type { Tool } from "#/logic/measure.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
-import { useUnits } from "#/renderer/units-store-hooks.ts";
+import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
 import { AddMenu } from "./add-menu.tsx";
 import type { NewTerrain } from "./add-terrain.ts";
 import type { ClipboardMenuProps } from "./clipboard.ts";
@@ -124,6 +124,7 @@ function GroupSeparator() {
 export function Toolbar(props: ToolbarProps) {
   const { game, store, onResetView, units } = props;
   const currentUnits = useUnits(units);
+  const unitsChoice = useUnitsChoice(units);
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS} disableHoverableContent>
       <div
@@ -141,7 +142,7 @@ export function Toolbar(props: ToolbarProps) {
         <GroupSeparator />
         <HistoryButtons {...props} />
         <GroupSeparator />
-        <ToolbarMenus {...props} currentUnits={currentUnits} />
+        <ToolbarMenus {...props} currentUnits={currentUnits} unitsChoice={unitsChoice} />
         <GroupSeparator />
         <ToolButtons {...props} />
         <GroupSeparator />
@@ -162,8 +163,8 @@ export function Toolbar(props: ToolbarProps) {
 
 // req: unit.add-dialog, unit.group-dialog, delete.selected, unit.edit-menu, select.menu
 // req: gallery.open, terrain-edit.dialog, clip.menu, pack.hidden
-function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
-  const { terrainMode, currentUnits } = props;
+function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: UnitsChoice }) {
+  const { terrainMode, currentUnits, unitsChoice } = props;
   const pack = usePack(props.store);
   const { formations } = pack;
   return (
@@ -175,6 +176,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
         onAddTerrain={terrainMode.onAdd}
         onDrawTerrain={terrainMode.onDraw}
         units={currentUnits}
+        unitsChoice={unitsChoice}
         pack={pack}
       />
       <EditMenu
@@ -191,6 +193,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
         canDelete={props.canDelete}
         onDelete={props.onDelete}
         units={currentUnits}
+        unitsChoice={unitsChoice}
         formations={formations}
       />
     </>
