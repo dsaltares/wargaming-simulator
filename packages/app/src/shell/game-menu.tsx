@@ -57,7 +57,7 @@ export function GameMenu(props: GameMenuProps) {
   const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment, onResetView } =
     props;
   const table = useTableMenu({ store, units, showDeployment, onResetView });
-  const unitsChoice = usePack(store).units === "choice";
+  const choosesUnits = usePack(store).units === "choice";
   return (
     <>
       <DropdownMenu modal={false}>
@@ -75,7 +75,7 @@ export function GameMenu(props: GameMenuProps) {
             <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <Submenu label="Table">{table.items}</Submenu>
-          {unitsChoice && (
+          {choosesUnits && (
             <Submenu label="Units">
               <UnitsRadioGroup units={units} />
             </Submenu>
