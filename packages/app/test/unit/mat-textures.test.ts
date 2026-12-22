@@ -1,6 +1,7 @@
 import { Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { createMatTextures, type LoadTexture } from "#/renderer/mat-textures.ts";
+import { createMatTextures } from "#/renderer/mat-textures.ts";
+import type { LoadTexture } from "#/renderer/texture-cache.ts";
 
 type Pending = { url: string; resolve: (texture: Texture) => void; reject: (error: Error) => void };
 

@@ -71,6 +71,8 @@ import {
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
 import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
+import { TroopTexturesProvider } from "#/renderer/triumph/troop-texture-context.tsx";
+import { createTroopTextures, type TroopTextures } from "#/renderer/triumph/troop-textures.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { ThemeProvider } from "#/theme/theme-provider.tsx";
@@ -151,6 +153,8 @@ type AppProps = {
   random?: RandomSource;
   /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
   matTextures?: MatTextures;
+  /** The page's troop art cache; one loading from `public/triumph/` when omitted. Tests pass fakes. */
+  troopTextures?: TroopTextures;
   /** Loads a terrain model or scattered item; from `public/terrain/models/` when omitted. */
   terrainModels?: LoadModel;
 };
@@ -636,6 +640,7 @@ export function App(props: AppProps) {
   const [clipboard] = useState(() => browserClipboard(props.clipboard));
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
+  const [troopTextures] = useState(() => props.troopTextures ?? createTroopTextures());
   const [terrainModels] = useState(() =>
     createModelCache(props.terrainModels ?? createTerrainModelLoader()),
   );
@@ -665,31 +670,33 @@ export function App(props: AppProps) {
   return (
     <ThemeProvider>
       <MatTexturesProvider matTextures={matTextures}>
-        <TerrainModelsProvider terrainModels={terrainModels}>
-          <title>Wargaming Simulator</title>
-          {webgl ? (
-            <Workspace
-              store={store}
-              camera={camera}
-              selection={selection}
-              units={units}
-              snap={snap}
-              showDeployment={showDeployment}
-              measure={measure}
-              terrain={terrain}
-              drag={drag}
-              dice={dice}
-              tokens={tokens}
-              clipboard={clipboard}
-              platform={platform}
-              files={props.files ?? BROWSER_FILES}
-              prefersReducedMotion={props.prefersReducedMotion}
-              random={random}
-            />
-          ) : (
-            <WebglMissing />
-          )}
-        </TerrainModelsProvider>
+        <TroopTexturesProvider troopTextures={troopTextures}>
+          <TerrainModelsProvider terrainModels={terrainModels}>
+            <title>Wargaming Simulator</title>
+            {webgl ? (
+              <Workspace
+                store={store}
+                camera={camera}
+                selection={selection}
+                units={units}
+                snap={snap}
+                showDeployment={showDeployment}
+                measure={measure}
+                terrain={terrain}
+                drag={drag}
+                dice={dice}
+                tokens={tokens}
+                clipboard={clipboard}
+                platform={platform}
+                files={props.files ?? BROWSER_FILES}
+                prefersReducedMotion={props.prefersReducedMotion}
+                random={random}
+              />
+            ) : (
+              <WebglMissing />
+            )}
+          </TerrainModelsProvider>
+        </TroopTexturesProvider>
       </MatTexturesProvider>
     </ThemeProvider>
   );
