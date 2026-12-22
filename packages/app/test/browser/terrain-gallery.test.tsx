@@ -37,6 +37,11 @@ const tile = (kind: string) => dialog().getByTestId(`terrain-tile:${kind}`);
 const field = (label: string) => dialog().getByLabelText(label);
 const dialogButton = (name: string) => dialog().getByRole("button", { name, exact: true });
 
+async function chooseOption(label: string, option: string) {
+  await userEvent.click(field(label));
+  await userEvent.click(page.getByRole("option", { name: option, exact: true }));
+}
+
 /** The meshes drawn for the piece with some size, besides its pick proxy and placeholder. */
 function drawnMeshes(id: string): number {
   let count = 0;
@@ -135,6 +140,88 @@ describe("the Add terrain gallery", () => {
       height: 38,
     });
     expect(bridge().getTerrainSelection()).toEqual([hill?.id]);
+  });
+
+  it("[gallery.area] Half oval is the Outline's sixth option, and a half oval hill lies on the nearest edge", async () => {
+    await show("in");
+    focusOn(-500, 550);
+    await openGallery();
+    await userEvent.click(tile("hill"));
+
+    await userEvent.click(field("Outline"));
+    const options = page.getByRole("option").elements();
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Oval",
+      "Rounded rectangle",
+      "Irregular 1",
+      "Irregular 2",
+      "Irregular 3",
+      "Half oval",
+    ]);
+    await userEvent.click(page.getByRole("option", { name: "Half oval", exact: true }));
+    await userEvent.click(dialogButton("Add"));
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(applied).toHaveLength(1);
+    const [hill] = store.getState().terrain;
+    expect(hill).toMatchObject({
+      position: { x: -500, y: 508 },
+      facing: 1800,
+      size: { type: "area", outline: "half-oval", width: 305, depth: 203, height: 38 },
+    });
+    expect(bridge().getTerrainSelection()).toEqual([hill?.id]);
+  });
+
+  it("[gallery.coast#far] a coast on the far edge with a Depth of 4 in is 1829 × 102 mm at (0, 559) facing 1800", async () => {
+    await show("in");
+    focusOn(300, -200);
+    await openGallery();
+    await userEvent.click(tile("coast"));
+
+    await expect.element(field("Edge")).toHaveTextContent("Left");
+    await expect.element(field("Depth")).toHaveValue("2.0");
+    await chooseOption("Edge", "Far");
+    await userEvent.fill(field("Depth"), "0.7");
+    await expect.element(dialog().getByText("Enter a depth from 0.8 to 12 in.")).toBeVisible();
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await userEvent.fill(field("Depth"), "4");
+    await userEvent.click(dialogButton("Add"));
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    const [coast] = store.getState().terrain;
+    expect(applied).toEqual([{ type: "terrain.add", args: { piece: coast } }]);
+    expect(coast).toEqual({
+      id: expect.stringMatching(NEW_ID),
+      kind: "coast",
+      position: { x: 0, y: 559 },
+      facing: 1800,
+      size: { type: "area", outline: "shore", width: 1829, depth: 102 },
+    });
+    expect(bridge().getTerrainSelection()).toEqual([coast?.id]);
+  });
+
+  it("[gallery.coast] Edge offers Left, Right, Far and Near; a bad Depth in cm disables Add; a Left coast is as long as the edge", async () => {
+    await show("cm");
+    await openGallery();
+    await userEvent.click(tile("coast"));
+
+    await userEvent.click(field("Edge"));
+    const options = page.getByRole("option").elements();
+    expect(options.map((option) => option.textContent)).toEqual(["Left", "Right", "Far", "Near"]);
+    await userEvent.click(page.getByRole("option", { name: "Left", exact: true }));
+    await userEvent.fill(field("Depth"), "30.1");
+    await expect.element(dialog().getByText("Enter a depth from 2 to 30 cm.")).toBeVisible();
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await userEvent.fill(field("Depth"), "6");
+    await userEvent.click(dialogButton("Add"));
+
+    await expect
+      .poll(() => store.getState().terrain[0])
+      .toMatchObject({
+        position: { x: -885, y: 0 },
+        facing: 900,
+        size: { type: "area", outline: "shore", width: 1219, depth: 60 },
+      });
   });
 
   it("[gallery.open#tabs] Add terrain turns terrain mode on, and the Fantasy tab shows its tiles with names, categories and thumbnails", async () => {

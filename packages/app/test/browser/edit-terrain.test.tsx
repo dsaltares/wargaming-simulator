@@ -1,9 +1,12 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
@@ -17,6 +20,7 @@ import { mountedCamera } from "./view-helpers.ts";
 const HILL = "HiLLAAq8_Pw3rTz-k7Ld5";
 const RIVER = "RiVeRAq8_Pw3rTz-k7Ld5";
 const HOUSE = "HouSEAq8_Pw3rTz-k7Ld5";
+const COAST = "CoaSTAq8_Pw3rTz-k7Ld5";
 
 const PIECES: Record<string, TerrainPiece> = {
   [HILL]: {
@@ -47,10 +51,22 @@ const PIECES: Record<string, TerrainPiece> = {
     facing: 0,
     size: { type: "model" },
   },
+  [COAST]: {
+    id: COAST,
+    kind: "coast",
+    position: { x: -460, y: 0 },
+    facing: 900,
+    size: { type: "area", outline: "shore", width: 640, depth: 40 },
+  },
 } as Record<string, TerrainPiece>;
 
 function withPieces(...ids: string[]): GameState {
   return { ...createNewGame(), terrain: ids.map((id) => PIECES[id] as TerrainPiece) };
+}
+
+function triumphWith(...ids: string[]): GameState {
+  const game = newGameFor(PACKS.triumph, nanoid);
+  return { ...game, terrain: ids.map((id) => PIECES[id] as TerrainPiece) };
 }
 
 const toolbarButton = (name: string) =>
@@ -178,5 +194,48 @@ describe("the Edit terrain dialog", () => {
       args: { terrainId: RIVER, size: { type: "path", width: 150 } },
     });
     expect(piece(RIVER)?.size).toEqual({ ...PIECES[RIVER]?.size, width: 150 });
+  });
+
+  it("[terrain-edit.dialog#coast] a coast shows only Depth, 2.0 MU, and a Depth of 3 makes it 640 × 60 mm at (-450, 0)", async () => {
+    await show(triumphWith(COAST));
+    await selectAllInTerrainMode();
+    await openEdit();
+
+    const inputs = dialog().getByRole("textbox").elements();
+    expect(inputs).toHaveLength(1);
+    expect(dialog().getByRole("combobox").elements()).toHaveLength(0);
+    await expect.element(field("Depth")).toHaveValue("2.0");
+    await userEvent.fill(field("Depth"), "3.1");
+    await expect.element(dialog().getByText("Enter a depth from 1.5 to 3 MU.")).toBeVisible();
+    await expect.element(dialogButton("Save")).toBeDisabled();
+    await userEvent.fill(field("Depth"), "3");
+    await userEvent.click(dialogButton("Save"));
+
+    await expect.poll(() => applied).toHaveLength(1);
+    expect(applied[0]).toEqual({
+      type: "terrain.resize",
+      args: {
+        terrainId: COAST,
+        size: { type: "area", outline: "shore", width: 640, depth: 60 },
+      },
+    });
+    expect(piece(COAST)).toEqual({
+      ...PIECES[COAST],
+      position: { x: -450, y: 0 },
+      size: { type: "area", outline: "shore", width: 640, depth: 60 },
+    });
+  });
+
+  it("[terrain-edit.dialog] Save on a coast without a change applies nothing", async () => {
+    await show(withPieces(COAST), "cm");
+    await selectAllInTerrainMode();
+    await openEdit();
+
+    await expect.element(field("Depth")).toHaveValue("4.0");
+    await userEvent.click(dialogButton("Save"));
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(applied).toEqual([]);
+    expect(piece(COAST)).toEqual(PIECES[COAST]);
   });
 });

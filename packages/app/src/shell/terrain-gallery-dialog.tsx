@@ -1,3 +1,4 @@
+import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import { categoryOf, type TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { type FormEvent, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -20,6 +21,7 @@ import {
 } from "#/logic/terrain-catalog.ts";
 import {
   type AreaFormFields,
+  type CoastFormFields,
   type PathFormFields,
   readTerrainForm,
   type TerrainFormFields,
@@ -27,7 +29,7 @@ import {
 } from "#/logic/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { NewTerrain } from "./add-terrain.ts";
-import { AreaFields, PathFields } from "./terrain-form-fields.tsx";
+import { AreaFields, CoastFields, EdgeField, PathFields } from "./terrain-form-fields.tsx";
 
 type TerrainGalleryDialogProps = {
   open: boolean;
@@ -36,6 +38,8 @@ type TerrainGalleryDialogProps = {
   units: Units;
   /** The kinds the game's pack offers. */
   kinds: readonly TerrainKind[];
+  /** The edges a coast's Edge field offers, the first one chosen. */
+  coastEdges: readonly TableEdge[];
   /** Called with the chosen piece once the dialog closes. */
   onAdd: (piece: NewTerrain) => void;
   /** Called with the chosen path kind and its width in mm once the dialog closes. */
@@ -43,6 +47,7 @@ type TerrainGalleryDialogProps = {
 };
 
 type GalleryChoice = {
+  coastEdges: readonly TableEdge[];
   onAdd: (piece: NewTerrain) => void;
   onDraw: (kind: TerrainKind, width: number) => void;
 };
@@ -54,6 +59,7 @@ export function TerrainGalleryDialog({
   onOpenChange,
   units,
   kinds,
+  coastEdges,
   onAdd,
   onDraw,
 }: TerrainGalleryDialogProps) {
@@ -68,7 +74,11 @@ export function TerrainGalleryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
-        <Gallery units={units} tabs={galleryTabs(kinds)} choice={{ onAdd: add, onDraw: draw }} />
+        <Gallery
+          units={units}
+          tabs={galleryTabs(kinds)}
+          choice={{ coastEdges, onAdd: add, onDraw: draw }}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -98,23 +108,46 @@ function Gallery({
   if (chosen === null) {
     return <Tiles tabs={tabs} onChoose={choose} />;
   }
-  const { kind, fields } = chosen;
-  const onBack = () => setChosen(null);
-  return fields.type === "area" ? (
-    <AreaPanel
-      initial={fields}
-      units={units}
-      onBack={onBack}
-      onAdd={(size) => choice.onAdd({ kind, size })}
-    />
-  ) : (
-    <PathPanel
-      initial={fields}
-      units={units}
-      onBack={onBack}
-      onDraw={(width) => choice.onDraw(kind, width)}
-    />
+  return (
+    <FieldsPanel chosen={chosen} units={units} choice={choice} onBack={() => setChosen(null)} />
   );
+}
+
+function FieldsPanel({
+  chosen: { kind, fields },
+  units,
+  choice,
+  onBack,
+}: {
+  chosen: Chosen;
+  units: Units;
+  choice: GalleryChoice;
+  onBack: () => void;
+}) {
+  const onAdd = (size: NewTerrain["size"]) => choice.onAdd({ kind, size });
+  switch (fields.type) {
+    case "area":
+      return <AreaPanel initial={fields} units={units} onBack={onBack} onAdd={onAdd} />;
+    case "coast":
+      return (
+        <CoastPanel
+          initial={fields}
+          edges={choice.coastEdges}
+          units={units}
+          onBack={onBack}
+          onAdd={onAdd}
+        />
+      );
+    case "path":
+      return (
+        <PathPanel
+          initial={fields}
+          units={units}
+          onBack={onBack}
+          onDraw={(width) => choice.onDraw(kind, width)}
+        />
+      );
+  }
 }
 
 // req: gallery.open, pack.terrain
@@ -207,6 +240,56 @@ function AreaPanel({
         <DialogDescription>Choose its outline and size.</DialogDescription>
       </DialogHeader>
       <AreaFields
+        props={{
+          fields,
+          errors,
+          units,
+          onChange: (changes) => setFields({ ...fields, ...changes }),
+        }}
+      />
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onBack}>
+          Back
+        </Button>
+        <Button type="submit" disabled={size === null}>
+          Add
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+// req: gallery.coast, pack.terrain-ranges
+function CoastPanel({
+  initial,
+  edges,
+  units,
+  onBack,
+  onAdd,
+}: {
+  initial: CoastFormFields;
+  edges: readonly TableEdge[];
+  units: Units;
+  onBack: () => void;
+  onAdd: (size: NewTerrain["size"]) => void;
+}) {
+  const [fields, setFields] = useState(initial);
+  const [edge, setEdge] = useState(edges[0] ?? "left");
+  const { errors, size } = readTerrainForm(fields, units);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (size !== null && size.type === "coast") {
+      onAdd({ type: "coast", edge, depth: size.depth });
+    }
+  };
+  return (
+    <form className="grid gap-4" onSubmit={submit}>
+      <DialogHeader>
+        <DialogTitle>Add terrain</DialogTitle>
+        <DialogDescription>Choose the table edge it runs along and its depth.</DialogDescription>
+      </DialogHeader>
+      <EdgeField edge={edge} edges={edges} onChange={setEdge} />
+      <CoastFields
         props={{
           fields,
           errors,
