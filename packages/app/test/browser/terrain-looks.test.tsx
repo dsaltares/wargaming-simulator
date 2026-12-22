@@ -75,12 +75,16 @@ function pieceOf(kind: TerrainKind, x: number, y: number): TerrainPiece {
   return { ...base, size: { type: "path", width: size.width, points } };
 }
 
-// The hill stands alone, so every other piece lies on the table's flat top.
+const isHill = (kind: TerrainKind) => TERRAIN_KINDS[kind].category === "hill";
+// The hills stand apart, so every other piece lies on the table's flat top.
+const HILLS = KINDS_OF("area")
+  .filter(isHill)
+  .map((kind, i) => pieceOf(kind, -600 + 450 * i, -400));
 const AREAS = [
-  pieceOf("hill", -700, 400),
+  ...HILLS,
   ...KINDS_OF("area")
-    .filter((kind) => kind !== "hill")
-    .map((kind, i) => pieceOf(kind, -300 + 220 * i, 400)),
+    .filter((kind) => !isHill(kind))
+    .map((kind, i) => pieceOf(kind, -650 + 260 * (i % 6), i < 6 ? 350 : 50)),
 ];
 const PATHS = KINDS_OF("path").map((kind, i) =>
   pieceOf(kind, -450 + 450 * (i % 3), i < 3 ? 0 : 200),
@@ -203,18 +207,24 @@ function itemCount(each: TerrainPiece, items: readonly string[]): number {
 }
 
 async function expectHill(hill: TerrainPiece): Promise<void> {
+  if (hill.size.type !== "area") {
+    throw new Error(`${hill.kind} is not an area`);
+  }
+  const { width, depth, height = 0 } = hill.size;
   const mesh = (await pieceGroup(hill)).children.find(
     (child) => child instanceof Mesh && !child.name.startsWith(TERRAIN_PICK_PREFIX),
   ) as Mesh;
   const box = bounds(mesh);
-  expect(box.max.y).toBeCloseTo(38, 1);
-  expect(box.min.y).toBeCloseTo(0, 1);
-  expect(box.max.x - box.min.x).toBeCloseTo(305, 0);
-  expect(box.max.z - box.min.z).toBeCloseTo(203, 0);
+  expect(box.max.y, hill.kind).toBeCloseTo(height, 1);
+  expect(box.min.y, hill.kind).toBeCloseTo(0, 1);
+  expect(box.max.x - box.min.x, hill.kind).toBeCloseTo(width, 0);
+  expect(box.max.z - box.min.z, hill.kind).toBeCloseTo(depth, 0);
   const position = mesh.geometry.getAttribute("position");
   const top = Array.from({ length: position.count }, (_, i) => position.getY(i));
-  expect(top.filter((h) => Math.abs(h - 38) < 1e-6).length, "flat top").toBeGreaterThan(100);
-  expect(top.filter((h) => h > 0.5 && h < 37.5).length, "sloped sides").toBeGreaterThan(100);
+  expect(top.filter((h) => Math.abs(h - height) < 1e-6).length, "flat top").toBeGreaterThan(100);
+  expect(top.filter((h) => h > 0.5 && h < height - 0.5).length, "sloped sides").toBeGreaterThan(
+    100,
+  );
   const table = getScene()?.getObjectByName("table") as Mesh;
   const tableTop = (table.material as MeshStandardMaterial[])[2] as MeshStandardMaterial;
   const hillMaterial = mesh.material as MeshStandardMaterial;
@@ -276,8 +286,10 @@ describe("what each kind looks like", () => {
         itemCount(pieceOfKind(AREAS, "field"), CROPS) > 0,
     );
 
-    await expectHill(pieceOfKind(AREAS, "hill"));
-    for (const each of AREAS.filter(({ kind }) => kind !== "hill")) {
+    for (const hill of HILLS) {
+      await expectHill(hill);
+    }
+    for (const each of AREAS.filter(({ kind }) => !isHill(kind))) {
       expect((await pieceGroup(each)).getObjectByName(SURFACE_NAME), each.kind).toBeDefined();
     }
     const woodGroup = await pieceGroup(wood);

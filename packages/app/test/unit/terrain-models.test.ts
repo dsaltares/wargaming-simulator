@@ -16,7 +16,7 @@ const LICENCE = new URL("../../public/terrain/LICENSE.md", import.meta.url);
 const BUDGET_BYTES = 8 * 1024 * 1024;
 
 const MODEL_KINDS = TERRAIN_KIND_IDS.filter((kind) => TERRAIN_KINDS[kind].type === "model");
-const BUILDERS = ["ruined-temple", "standing-stones", "comms-tower", "containers"];
+const BUILDERS = ["ruined-temple", "standing-stones", "comms-tower", "containers", "ford"];
 
 function committedFiles(): string[] {
   return readdirSync(MODELS_DIR, { recursive: true, encoding: "utf8" }).filter((path) =>
@@ -65,7 +65,7 @@ describe("the model recipes", () => {
     expect(Object.keys(MODEL_RECIPES).toSorted()).toEqual(MODEL_KINDS.toSorted());
   });
 
-  it("[terrain.render] names a builder for the four kinds built from shapes", () => {
+  it("[terrain.render] names a builder for the five kinds built from shapes", () => {
     for (const kind of BUILDERS) {
       expect(MODEL_RECIPES[kind as keyof typeof MODEL_RECIPES]).toEqual({ builder: kind });
     }
@@ -102,6 +102,10 @@ describe("the model recipes", () => {
       "kenney-nature-kit/bridge_side_wood.glb",
       "kenney-nature-kit/bridge_side_wood.glb",
     ]);
+  });
+
+  it("[terrain.render] builds the small bridge like the short one, from files already committed", () => {
+    expect(MODEL_RECIPES["bridge-small"]).toEqual(bridge(0));
   });
 
   it("[terrain.looks] loads every scattered item that isn't built from shapes from its kit", () => {

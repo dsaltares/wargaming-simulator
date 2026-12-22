@@ -4,6 +4,8 @@ import { TerrainPieceSchema, type TerrainSize } from "#/model/terrain.ts";
 import {
   CATEGORIES,
   categoryOf,
+  hasFlatSide,
+  OUTLINES,
   TERRAIN_KINDS,
   type TerrainKindDefinition,
   THEMES,
@@ -110,8 +112,8 @@ describe("terrain sizes", () => {
   });
 
   it.each([
-    ["an area width of 49", replaced(HILL_JSON, '"width":305', '"width":49'), "size.width"],
-    ["an area depth of 1221", replaced(HILL_JSON, '"depth":203', '"depth":1221'), "size.depth"],
+    ["an area width of 19", replaced(HILL_JSON, '"width":305', '"width":19'), "size.width"],
+    ["an area depth of 3601", replaced(HILL_JSON, '"depth":203', '"depth":3601'), "size.depth"],
     ["a hill height of 153", replaced(HILL_JSON, '"height":38', '"height":153'), "size.height"],
     ["a path width of 9", replaced(RIVER_JSON, '"width":102', '"width":9'), "size.width"],
     [
@@ -129,8 +131,8 @@ describe("terrain sizes", () => {
   });
 
   it.each([
-    ["an area width of 50", replaced(HILL_JSON, '"width":305', '"width":50')],
-    ["an area depth of 1220", replaced(HILL_JSON, '"depth":203', '"depth":1220')],
+    ["an area width of 20", replaced(HILL_JSON, '"width":305', '"width":20')],
+    ["an area depth of 3600", replaced(HILL_JSON, '"depth":203', '"depth":3600')],
     ["a hill height of 152", replaced(HILL_JSON, '"height":38', '"height":152')],
     ["a path width of 305", replaced(RIVER_JSON, '"width":102', '"width":305')],
     ["a path whose 1st and 3rd points are equal", replaced(RIVER_JSON, '"y":-20', '"y":-100')],
@@ -138,10 +140,40 @@ describe("terrain sizes", () => {
     expect(decodeJson(TerrainPieceSchema, text).ok).toBe(true);
   });
 
+  it("[terrain.size#hill-height] asks a height of steep and wooded hills, which are hills", () => {
+    const steep = piece("steep-hill", '{"type":"area","outline":"oval","width":254,"depth":203}');
+    const wooded = piece(
+      "wooded-hill",
+      '{"type":"area","outline":"oval","width":254,"depth":203,"height":38}',
+    );
+    expect(decodeError(steep)).toEqual(invalidShapeAt("size.height"));
+    expect(decodeJson(TerrainPieceSchema, wooded).ok).toBe(true);
+  });
+
   it("rejects a path with 101 points at size.points", () => {
     const points = Array.from({ length: 101 }, (_, x) => `{"x":${x},"y":0}`).join(",");
     const text = piece("road", `{"type":"path","width":51,"points":[${points}]}`);
     expect(decodeError(text)?.path).toBe("size.points");
+  });
+});
+
+describe("outlines with a flat side", () => {
+  it("[terrain.flat-side#kinds] rejects a marsh that is a shore and a coast that is an oval at size.outline", () => {
+    const marsh = piece("marsh", '{"type":"area","outline":"shore","width":254,"depth":203}');
+    const coast = piece("coast", '{"type":"area","outline":"oval","width":640,"depth":60}');
+    expect(decodeError(marsh)).toEqual(invalidShapeAt("size.outline"));
+    expect(decodeError(coast)).toEqual(invalidShapeAt("size.outline"));
+  });
+
+  it("[terrain.flat-side] accepts a coast that is a shore and a marsh that is a half oval", () => {
+    const coast = piece("coast", '{"type":"area","outline":"shore","width":640,"depth":60}');
+    const marsh = piece("marsh", '{"type":"area","outline":"half-oval","width":240,"depth":100}');
+    expect(decodeJson(TerrainPieceSchema, coast).ok).toBe(true);
+    expect(decodeJson(TerrainPieceSchema, marsh).ok).toBe(true);
+  });
+
+  it("[terrain.flat-side] says which outlines have a flat side", () => {
+    expect(OUTLINES.filter(hasFlatSide)).toEqual(["half-oval", "shore"]);
   });
 });
 
@@ -175,9 +207,9 @@ describe("terrain kinds", () => {
     }
   });
 
-  it("holds 33 kinds, grouped by theme in theme order", () => {
+  it("[terrain.catalog] holds 42 kinds, grouped by theme in theme order", () => {
     const themes = Object.values(TERRAIN_KINDS).map(({ theme }) => theme);
-    expect(themes).toHaveLength(33);
+    expect(themes).toHaveLength(42);
     expect(themes.map((theme) => THEMES.indexOf(theme))).toEqual(
       themes.map((theme) => THEMES.indexOf(theme)).toSorted((a, b) => a - b),
     );

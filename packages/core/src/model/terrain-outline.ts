@@ -3,7 +3,7 @@ import type { Outline } from "./terrain-kinds.ts";
 import { cosF, sinF } from "./trig.ts";
 
 export type OutlineSize = { outline: Outline; width: number; depth: number };
-type Blob = Exclude<Outline, "oval" | "rounded-rect">;
+type Blob = Exclude<Outline, "oval" | "rounded-rect" | "half-oval" | "shore">;
 
 // req: terrain.outline
 export const BLOB_FACTORS: Record<Blob, readonly number[]> = {
@@ -15,6 +15,11 @@ export const BLOB_FACTORS: Record<Blob, readonly number[]> = {
 const DEGREE = 10;
 const CORNER_RADIUS = 0.2;
 const BLOB_ROUNDS = 3;
+const SHORE_WAVE_LENGTH = 160;
+const SHORE_DIP = 1 / 8;
+/** Samples per wave of the shore: every 10°, so crests and troughs are among them. */
+const SHORE_STEPS = 36;
+const FULL_TURN = 3600;
 
 // req: terrain.outline
 /** The outline at facing 0, centred on the origin, counter-clockwise from +x. */
@@ -24,6 +29,10 @@ export function outlinePolygon(size: OutlineSize): PlanePoint[] {
       return oval(size.width / 2, size.depth / 2);
     case "rounded-rect":
       return roundedRect(size.width / 2, size.depth / 2);
+    case "half-oval":
+      return halfOval(size.width / 2, size.depth);
+    case "shore":
+      return shore(size.width, size.depth);
     default:
       return blob(BLOB_FACTORS[size.outline], size.width / 2, size.depth / 2);
   }
@@ -53,6 +62,29 @@ function roundedRect(a: number, b: number): PlanePoint[] {
       return { x: centre.x + p.x, y: centre.y + p.y };
     }),
   );
+}
+
+// req: terrain.flat-side
+/** The upper half of the ellipse of semi-axes a and b centred on the flat side's middle. */
+function halfOval(a: number, b: number): PlanePoint[] {
+  return Array.from({ length: 181 }, (_, degree) => {
+    const p = onEllipse(degree, a, b);
+    return { x: p.x, y: p.y - b / 2 };
+  });
+}
+
+// req: terrain.flat-side
+/** The flat side, then the wavy front from right to left, sampled where `cosF` has the angle. */
+function shore(width: number, depth: number): PlanePoint[] {
+  const waves = Math.max(1, Math.round(width / SHORE_WAVE_LENGTH));
+  const samples = waves * SHORE_STEPS;
+  const front = Array.from({ length: samples + 1 }, (_, i) => {
+    const step = samples - i;
+    const facing = ((FULL_TURN * step) / SHORE_STEPS) % FULL_TURN;
+    const dip = depth * SHORE_DIP * (1 - cosF(facing));
+    return { x: width * (step / samples - 1 / 2), y: depth / 2 - dip };
+  });
+  return [{ x: -width / 2, y: -depth / 2 }, { x: width / 2, y: -depth / 2 }, ...front];
 }
 
 function blob(factors: readonly number[], a: number, b: number): PlanePoint[] {

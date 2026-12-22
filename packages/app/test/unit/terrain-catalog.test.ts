@@ -22,6 +22,9 @@ function sizeText({ type, size }: TerrainKindDefinition): string {
   if (type === "model") {
     return `${size.width} × ${size.depth}`;
   }
+  if (size.outline === "shore") {
+    return `shore, depth ${size.depth}`;
+  }
   const height = size.height === undefined ? "" : `, height ${size.height}`;
   return `${size.outline} ${size.width} × ${size.depth}${height}`;
 }
@@ -35,15 +38,22 @@ function listed(theme: Theme): string[] {
 }
 
 describe("the terrain catalogue", () => {
-  it("[terrain.catalog#nature] lists Nature's 15 kinds in order", () => {
+  it("[terrain.catalog#nature] lists Nature's 24 kinds in order", () => {
     expect(THEME_NAMES.nature).toBe("Nature");
     expect(listed("nature")).toEqual([
       'hill "Hill", area, hill, oval 305 × 203, height 38',
+      'steep-hill "Steep hill", area, hill, oval 254 × 203, height 51',
+      'wooded-hill "Wooded hill", area, hill, oval 254 × 203, height 38',
       'wood "Wood", area, wood, oval 254 × 203',
       'field "Field", area, field, rounded-rect 254 × 152',
       'rough "Rough ground", area, rough, blob-1 203 × 152',
+      'marsh "Marsh", area, rough, blob-1 254 × 203',
+      'dunes "Dunes", area, rough, blob-3 254 × 203',
+      'oasis "Oasis", area, water, oval 203 × 152',
+      'village "Village", area, building, rounded-rect 254 × 203',
       'rocks "Rocky outcrop", area, impassable, blob-2 152 × 127',
       'pond "Pond", area, water, oval 203 × 152',
+      'coast "Coast", area, water, shore, depth 51',
       'river "River", path, water, width 102',
       'road "Road", path, road, width 51',
       'fence "Wooden fence", path, obstacle, width 13',
@@ -51,6 +61,8 @@ describe("the terrain catalogue", () => {
       'stone-wall "Stone wall", path, obstacle, width 18',
       'bridge-short "Short bridge", model, road, 64 × 127',
       'bridge-long "Long bridge", model, road, 64 × 229',
+      'bridge-small "Small bridge", model, road, 20 × 60',
+      'ford "Ford", model, road, 20 × 60',
       'house "House", model, building, 152 × 102',
       'barn "Barn", model, building, 203 × 127',
     ]);
@@ -92,7 +104,7 @@ describe("the terrain catalogue", () => {
     ]);
   });
 
-  it("[terrain.catalog] orders the themes Nature, Medieval, Fantasy, Futuristic, covering all 33 kinds", () => {
+  it("[terrain.catalog] orders the themes Nature, Medieval, Fantasy, Futuristic, covering all 42 kinds", () => {
     expect(THEME_ORDER.map((theme) => THEME_NAMES[theme])).toEqual([
       "Nature",
       "Medieval",
@@ -100,6 +112,7 @@ describe("the terrain catalogue", () => {
       "Futuristic",
     ]);
     expect(THEME_ORDER.flatMap((theme) => THEME_KINDS[theme])).toEqual(Object.keys(TERRAIN_KINDS));
+    expect(Object.keys(TERRAIN_KINDS)).toHaveLength(42);
   });
 
   it("[terrain.catalog] gives each kind a thumbnail named after it", () => {

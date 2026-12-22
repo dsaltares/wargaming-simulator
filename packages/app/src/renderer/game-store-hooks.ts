@@ -6,6 +6,7 @@ import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { categoryOf } from "@wargaming/core/model/terrain-kinds.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { isStandWarned } from "#/logic/unit-coherency.ts";
@@ -68,7 +69,7 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
 export function useHills(store: GameStore): readonly TerrainPiece[] {
   const last = useRef(NO_HILLS);
   const select = useCallback(() => {
-    const hills = store.getState().terrain.filter(({ kind }) => kind === "hill");
+    const hills = store.getState().terrain.filter(({ kind }) => categoryOf(kind) === "hill");
     if (!sameItems(hills, last.current)) {
       last.current = hills;
     }

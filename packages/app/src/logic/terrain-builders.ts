@@ -1,7 +1,8 @@
 import { cosF, sinF } from "@wargaming/core/model/trig.ts";
 import { type ModelPart, NATURE, type ProceduralBuilder, part, SPACE } from "./terrain-catalog.ts";
 
-export type BlockMaterial = "stone" | "steel" | "container-red" | "container-blue";
+export type BlockMaterial =
+  "stone" | "steel" | "container-red" | "container-blue" | "gravel" | "ford-stone";
 
 /**
  * A box of a built model at facing 0, in the model's own units: `centre` across (x) and along
@@ -139,10 +140,31 @@ export function containers(): BuiltModel {
   };
 }
 
+// A ford's bed is 1 × 3 units, the ratio of its 20 × 60 mm footprint.
+const FORD_BED = { width: 1, depth: 3, height: 0.04 };
+const FORD_STONE = { width: 0.28, depth: 0.24, height: 0.08 };
+const FORD_STONE_ROWS = 6;
+const FORD_STONE_SWAY = 0.2;
+
+// req: terrain.looks
+/** A shallow crossing: a gravel bed along the facing with a zigzag of flat stones on it. */
+export function ford(): BuiltModel {
+  const rowStep = FORD_BED.depth / FORD_STONE_ROWS;
+  const stones = Array.from({ length: FORD_STONE_ROWS }, (_, row) => {
+    const y = (row + 0.5) * rowStep - FORD_BED.depth / 2;
+    const x = row % 2 === 0 ? -FORD_STONE_SWAY : FORD_STONE_SWAY;
+    const { width, depth, height } = FORD_STONE;
+    return block("ford-stone", [x, y, FORD_BED.height], [width, depth, height]);
+  });
+  const { width, depth, height } = FORD_BED;
+  return { blocks: [block("gravel", [0, 0, 0], [width, depth, height]), ...stones], parts: [] };
+}
+
 // req: terrain.looks
 export const MODEL_BUILDERS: Record<ProceduralBuilder, () => BuiltModel> = {
   "ruined-temple": ruinedTemple,
   "standing-stones": standingStones,
   "comms-tower": commsTower,
   containers,
+  ford,
 };

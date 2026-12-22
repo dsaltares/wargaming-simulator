@@ -195,12 +195,13 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
     return null;
   }
   const kind = TERRAIN_KINDS[piece.kind];
+  const isHill = kind.category === "hill";
   return (
     <>
       <group name={`${TERRAIN_PREFIX}${piece.id}`}>
-        {piece.kind === "hill" && <HillMesh piece={piece} look={look} />}
+        {isHill && <HillMesh piece={piece} look={look} />}
         {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
-        {kind.type !== "model" && piece.kind !== "hill" && (
+        {kind.type !== "model" && !isHill && (
           <FlatPieceMesh store={store} piece={piece} index={index} look={look} />
         )}
         <PiecePick store={store} piece={piece} index={index} />

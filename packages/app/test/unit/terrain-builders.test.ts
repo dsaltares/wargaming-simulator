@@ -3,6 +3,7 @@ import {
   type Block,
   commsTower,
   containers,
+  ford,
   MODEL_BUILDERS,
   ruinedTemple,
   standingStones,
@@ -68,10 +69,27 @@ describe("the procedural model builders", () => {
     }
   });
 
-  it("[terrain.looks] names a builder for each of the four procedural kinds", () => {
+  it("[terrain.looks] builds a ford from shapes: a bed three times as long as wide, stones on it", () => {
+    const { parts, blocks } = ford();
+    const [bed, ...stones] = blocks;
+
+    expect(parts).toEqual([]);
+    expect(bed?.material).toBe("gravel");
+    expect(bed?.size.depth).toBeCloseTo(3 * (bed?.size.width ?? 0), 9);
+    expect(stones.length).toBeGreaterThan(3);
+    for (const stone of stones) {
+      expect(stone.material).toBe("ford-stone");
+      expect(stone.lift).toBeCloseTo(top(bed as Block), 9);
+      expect(Math.abs(stone.centre.x) + stone.size.width / 2).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(stone.centre.y) + stone.size.depth / 2).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  it("[terrain.looks] names a builder for each of the five procedural kinds", () => {
     expect(Object.keys(MODEL_BUILDERS).toSorted()).toEqual([
       "comms-tower",
       "containers",
+      "ford",
       "ruined-temple",
       "standing-stones",
     ]);
