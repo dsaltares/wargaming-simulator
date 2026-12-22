@@ -9,3 +9,12 @@ vi.mock(import("#/renderer/mat-textures.ts"), async (importOriginal) => {
     createMatTextures: (load = loadFakeTexture) => actual.createMatTextures(load),
   };
 });
+
+// Likewise for the troop art of an App without its own `troopTextures`.
+vi.mock(import("#/renderer/triumph/troop-textures.ts"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    createTroopTextures: (load = loadFakeTexture) => actual.createTroopTextures(load),
+  };
+});

@@ -1,7 +1,7 @@
 import { DataTexture, type Texture } from "three";
-import type { LoadTexture } from "#/renderer/mat-textures.ts";
+import type { LoadTexture } from "#/renderer/texture-cache.ts";
 
-/** A 1 × 1 white texture, ready at once: browser tests never fetch the real mats. */
+/** A 1 × 1 white texture, ready at once: browser tests never fetch the real mats or troop art. */
 export function fakeTexture(): Texture {
   const texture = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   texture.needsUpdate = true;

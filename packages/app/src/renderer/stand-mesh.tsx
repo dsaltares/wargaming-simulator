@@ -22,6 +22,7 @@ import { useIsSelected } from "./selection-store-hooks.ts";
 import { type BaseMaterialProps, BaseShape, planSize, STAND_HEIGHT } from "./stand-base.tsx";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { type TokensStore, useIsFocused } from "./tokens-store.ts";
+import { ART_PREFIX, TroopArt } from "./triumph/troop-art.tsx";
 import { woundsTexture } from "./wound-pip-art.ts";
 
 // req: table.render
@@ -49,6 +50,7 @@ export const DRAWN_PARTS: readonly { prefix: string; lift: number }[] = [
   { prefix: FOCUS_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: COVERED_PREFIX, lift: HIGHLIGHT_HEIGHT },
   { prefix: WOUNDS_PREFIX, lift: STAND_HEIGHT },
+  { prefix: ART_PREFIX, lift: STAND_HEIGHT },
 ];
 // req: unit.coherency-warning
 const WARNING_MARGIN = 3.5;
@@ -210,7 +212,7 @@ function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
 }
 
 // req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips
-// req: token.panel-focus, loose.cover-outline
+// req: token.panel-focus, loose.cover-outline, troop.art
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the ground, turned to its
  * facing and tilted to the ground. It subscribes to its own slice of the state and to the hills,
@@ -231,6 +233,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
   }
   const pose = groundPose(hills, stand.position, stand.facing);
   const outlinePose = groundPose(hills, stand.position, stand.facing, HIGHLIGHT_HEIGHT);
+  const topPose = groundPose(hills, stand.position, stand.facing, STAND_HEIGHT);
   return (
     <>
       <group
@@ -275,12 +278,11 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
       {isCovered ? (
         <Outline id={stand.id} base={stand.base} pose={outlinePose} visible style={COVERED} />
       ) : null}
+      {stand.troop === undefined ? null : (
+        <TroopArt id={stand.id} troop={stand.troop} base={stand.base} pose={topPose} />
+      )}
       {stand.wounds === undefined ? null : (
-        <WoundPip
-          id={stand.id}
-          wounds={stand.wounds}
-          pose={groundPose(hills, stand.position, stand.facing, STAND_HEIGHT)}
-        />
+        <WoundPip id={stand.id} wounds={stand.wounds} pose={topPose} />
       )}
     </>
   );
