@@ -60,6 +60,28 @@ const PIECES: Record<string, TerrainPiece> = {
   },
 } as Record<string, TerrainPiece>;
 
+function wood(id: string, x: number, width: number, depth: number): TerrainPiece {
+  return {
+    id,
+    kind: "wood",
+    position: { x, y: 0 },
+    facing: 0,
+    size: { type: "area", outline: "oval", width, depth },
+  };
+}
+
+const POND: TerrainPiece = {
+  id: "PoNDAq8_Pw3rTz-k7Ld5x",
+  kind: "pond",
+  position: { x: 0, y: 0 },
+  facing: 0,
+  size: { type: "area", outline: "oval", width: 200, depth: 150 },
+};
+
+function triumphWithPieces(...terrain: TerrainPiece[]): GameState {
+  return { ...newGameFor(PACKS.triumph, nanoid), terrain };
+}
+
 function withPieces(...ids: string[]): GameState {
   return { ...createNewGame(), terrain: ids.map((id) => PIECES[id] as TerrainPiece) };
 }
@@ -255,5 +277,71 @@ describe("the Edit terrain dialog", () => {
     await expect.element(dialog()).not.toBeInTheDocument();
     expect(applied).toEqual([]);
     expect(piece(COAST)).toEqual(PIECES[COAST]);
+  });
+
+  const Sizes = [
+    { width: 140, depth: 120, size: "Small", messages: [] },
+    { width: 200, depth: 160, size: "Large", messages: [] },
+    {
+      width: 305,
+      depth: 203,
+      size: "Large",
+      messages: ["Enter a width from 6 to 12 MU.", "Enter a depth from 6 to 8 MU."],
+    },
+  ];
+  for (const { width, depth, size, messages } of Sizes) {
+    it(`[pack.terrain-edit#sizes] an oval wood of ${width} × ${depth} mm reads ${size}${messages.length > 0 ? ", shows its messages and disables Save" : ""}`, async () => {
+      await show(triumphWithPieces(wood("WooDAAq8_Pw3rTz-k7Ld5", 0, width, depth)));
+      await selectAllInTerrainMode();
+      await openEdit();
+
+      await expect.element(field("Size")).toHaveTextContent(size);
+      await expect.element(field("Shape")).toHaveTextContent("Ordinary");
+      await expect.element(field("Outline")).toHaveTextContent("Oval");
+      for (const text of messages) {
+        await expect.element(dialog().getByText(text, { exact: true })).toBeVisible();
+      }
+      if (messages.length > 0) {
+        await expect.element(dialogButton("Save")).toBeDisabled();
+      } else {
+        await expect.element(dialogButton("Save")).toBeEnabled();
+      }
+    });
+  }
+
+  it("[pack.terrain-edit] Save without a change applies nothing, and a Large Edge choice resizes the wood to a half oval", async () => {
+    const only = wood("WooDAAq8_Pw3rTz-k7Ld5", 0, 141, 119);
+    await show(triumphWithPieces(only));
+    await selectAllInTerrainMode();
+    await openEdit();
+    await userEvent.click(dialogButton("Save"));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(applied).toEqual([]);
+
+    await openEdit();
+    await userEvent.click(field("Shape"));
+    await userEvent.click(page.getByRole("option", { name: "Edge", exact: true }));
+    await expect.element(field("Depth")).toHaveValue("3.0");
+    await expect.element(field("Outline")).not.toBeInTheDocument();
+    await userEvent.click(dialogButton("Save"));
+
+    await expect.poll(() => applied).toHaveLength(1);
+    expect(piece(only.id)?.size).toEqual({
+      type: "area",
+      outline: "half-oval",
+      width: 180,
+      depth: 60,
+    });
+  });
+
+  it("[pack.terrain] a pond in a Triumph! game is edited with today's fields", async () => {
+    await show(triumphWithPieces(POND));
+    await selectAllInTerrainMode();
+    await openEdit();
+
+    await expect.element(field("Outline")).toHaveTextContent("Oval");
+    await expect.element(field("Width")).toHaveValue("10.0");
+    expect(dialog().getByLabelText("Size").elements()).toHaveLength(0);
+    expect(dialog().getByLabelText("Shape").elements()).toHaveLength(0);
   });
 });

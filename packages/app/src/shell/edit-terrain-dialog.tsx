@@ -22,8 +22,10 @@ import {
   terrainFormFields,
   terrainLimits,
 } from "#/logic/terrain-form.ts";
+import { triumphAreaFields, usesTriumphAreaForm } from "#/logic/triumph/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { AreaFields, CoastFields, PathFields } from "./terrain-form-fields.tsx";
+import { TriumphAreaEditForm } from "./triumph/terrain-form.tsx";
 
 /** An area or a path: the pieces "Edit terrain" resizes. */
 export type EditablePiece = TerrainPiece & { size: AreaSize | PathSize };
@@ -58,7 +60,7 @@ export function EditTerrainDialog({
     <Dialog open={open && piece !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         {piece === null ? null : (
-          <EditForm
+          <PieceForm
             key={piece.id}
             piece={piece}
             units={units}
@@ -74,6 +76,23 @@ export function EditTerrainDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+// req: terrain-edit.dialog, pack.terrain-edit
+/** Triumph!'s fields for the areas it offers, else today's. */
+function PieceForm(props: EditFormProps) {
+  const { piece, gameId, onSave } = props;
+  if (piece.size.type === "area" && usesTriumphAreaForm(gameId, piece.kind)) {
+    const before = piece.size;
+    return (
+      <TriumphAreaEditForm
+        before={before}
+        shown={triumphAreaFields(piece.kind, before)}
+        onSave={onSave}
+      />
+    );
+  }
+  return <EditForm {...props} />;
 }
 
 function formSize({ size }: EditablePiece): TerrainFormSize {

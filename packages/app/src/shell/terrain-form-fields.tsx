@@ -45,14 +45,16 @@ export type CoastFieldsProps = {
   onChange: (changes: Partial<CoastFormFields>) => void;
 };
 
-type SizeFieldProps = {
+export type SizeFieldProps = {
   fields: Partial<Record<TerrainFormField, string>>;
   errors: TerrainFormErrors;
   units: Units;
   onChange: (changes: Partial<Record<TerrainFormField, string>>) => void;
 };
 
-function SizeField({
+// req: gallery.area
+/** One number of a terrain form in the chosen units, with its message. */
+export function SizeField({
   field,
   label,
   props: { fields, errors, units, onChange },
@@ -97,17 +99,27 @@ const OFFERED_OUTLINES: readonly Outline[] = [
   "half-oval",
 ];
 
-function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps }) {
+// req: gallery.area
+/** The Outline field, offering `outlines`. */
+export function OutlineField({
+  outline,
+  outlines,
+  onChange,
+}: {
+  outline: Outline;
+  outlines: readonly Outline[];
+  onChange: (outline: Outline) => void;
+}) {
   const id = useId();
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>Outline</Label>
       <Select
-        value={fields.outline}
+        value={outline}
         onValueChange={(chosen) => {
-          const outline = OFFERED_OUTLINES.find((value) => value === chosen);
-          if (outline !== undefined) {
-            onChange({ outline });
+          const found = outlines.find((value) => value === chosen);
+          if (found !== undefined) {
+            onChange(found);
           }
         }}
       >
@@ -115,9 +127,9 @@ function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps 
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {OFFERED_OUTLINES.map((outline) => (
-            <SelectItem key={outline} value={outline}>
-              {OUTLINE_NAMES[outline]}
+          {outlines.map((value) => (
+            <SelectItem key={value} value={value}>
+              {OUTLINE_NAMES[value]}
             </SelectItem>
           ))}
         </SelectContent>
@@ -131,7 +143,11 @@ function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps 
 export function AreaFields({ props }: { props: AreaFieldsProps }) {
   return (
     <>
-      <OutlineField props={props} />
+      <OutlineField
+        outline={props.fields.outline}
+        outlines={OFFERED_OUTLINES}
+        onChange={(outline) => props.onChange({ outline })}
+      />
       <SizeField field="width" label="Width" props={props} />
       <SizeField field="depth" label="Depth" props={props} />
       {props.fields.height === undefined ? null : (
