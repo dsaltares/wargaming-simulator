@@ -15,7 +15,7 @@ import {
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import type { Tool } from "#/logic/measure.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
-import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
+import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
@@ -50,7 +50,7 @@ type ToolbarProps = {
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
-  onAddTroops: (troops: TroopSpec) => void;
+  onAddTroops: (adds: TroopOrCamp) => void;
   /** Whether the selection covers at least two stands outside measure mode. */
   canGroup: boolean;
   /** The stands the selection covers, in selection order. */

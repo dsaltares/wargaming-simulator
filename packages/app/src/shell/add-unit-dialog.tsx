@@ -14,7 +14,7 @@ import type { Pack } from "#/logic/packs/pack.ts";
 import {
   readTroopForm,
   type TroopFormFields,
-  type TroopSpec,
+  type TroopOrCamp,
   troopFormDefaults,
 } from "#/logic/triumph/troop-form.ts";
 import {
@@ -41,8 +41,8 @@ type AddUnitDialogProps = {
   pack: Pack;
   /** Called with the unit once "Add" closes the dialog. */
   onAdd: (unit: UnitSpec) => void;
-  /** Called with the troops once "Add" closes the dialog, in a pack with troop types. */
-  onAddTroops: (troops: TroopSpec) => void;
+  /** Called with the troops or the camp once "Add" closes the dialog, in a pack with troop types. */
+  onAddTroops: (adds: TroopOrCamp) => void;
 };
 
 // req: unit.add-dialog, pack.add-unit
@@ -141,17 +141,18 @@ function AddUnitFormShell<T>({
   );
 }
 
-// req: pack.add-unit
-function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (troops: TroopSpec) => void }) {
+// req: pack.add-unit, camp.fields
+function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (adds: TroopOrCamp) => void }) {
   const [fields, setFields] = useState(() => troopFormDefaults(pack.troops));
-  const { error, troops } = readTroopForm(fields);
+  const { errors, adds } = readTroopForm(fields);
   return (
-    <AddUnitFormShell value={troops} onAdd={onAdd}>
+    <AddUnitFormShell value={adds} onAdd={onAdd}>
       <TroopFields
         fields={fields}
-        error={error}
+        errors={errors}
         onChange={(changes: Partial<TroopFormFields>) => setFields({ ...fields, ...changes })}
         troops={pack.troops}
+        camps={pack.camps}
       />
     </AddUnitFormShell>
   );

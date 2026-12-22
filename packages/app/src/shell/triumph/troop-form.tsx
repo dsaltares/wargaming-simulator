@@ -1,3 +1,4 @@
+import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import type { TroopTypeId } from "@wargaming/core/triumph/troop.ts";
 import { useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -11,18 +12,25 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { previewTroop, type TroopFormFields, troopArtAlt } from "#/logic/triumph/troop-form.ts";
-import { TROOPS, type TroopGroup, troopArtUrl } from "#/logic/triumph/troops.ts";
+import { CAMPS } from "#/logic/triumph/camps.ts";
+import {
+  choiceName,
+  previewArt,
+  type TroopFormErrors,
+  type TroopFormFields,
+} from "#/logic/triumph/troop-form.ts";
+import { TROOPS, type TroopGroup } from "#/logic/triumph/troops.ts";
 import { STAND_COLOUR } from "#/renderer/colours.ts";
 import { TextField } from "#/shell/unit-form-fields.tsx";
 
 type TroopFieldsProps = {
   fields: TroopFormFields;
-  /** The Stands error, if any. */
-  error: string | undefined;
+  errors: TroopFormErrors;
   onChange: (changes: Partial<TroopFormFields>) => void;
   /** The pack's troop types, in order. */
   troops: readonly TroopTypeId[];
+  /** The pack's camps, in order. */
+  camps: readonly CampKindId[];
 };
 
 /** The types in runs of one group each. */
@@ -41,8 +49,8 @@ function groupRuns(troops: readonly TroopTypeId[]): { group: TroopGroup; types: 
 }
 
 // req: pack.add-unit
-/** Troop type: the pack's types under their groups' names. */
-function TroopTypePicker({ fields, onChange, troops }: TroopFieldsProps) {
+/** Troop type: the pack's types under their groups' names, then its camps under "Camps". */
+function TroopTypePicker({ fields, onChange, troops, camps }: TroopFieldsProps) {
   const id = useId();
   return (
     <div className="grid gap-2">
@@ -50,7 +58,7 @@ function TroopTypePicker({ fields, onChange, troops }: TroopFieldsProps) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button id={id} type="button" variant="outline" className="justify-start">
-            {TROOPS[fields.type].name}
+            {choiceName(fields.choice)}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
@@ -58,15 +66,33 @@ function TroopTypePicker({ fields, onChange, troops }: TroopFieldsProps) {
             <DropdownMenuGroup key={group}>
               <DropdownMenuLabel>{group}</DropdownMenuLabel>
               {types.map((type) => (
-                <DropdownMenuItem key={type} onSelect={() => onChange({ type })}>
+                <DropdownMenuItem
+                  key={type}
+                  onSelect={() => onChange({ choice: { kind: "troop", type } })}
+                >
                   {TROOPS[type].name}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
           ))}
+          <CampGroup camps={camps} onChange={onChange} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+// req: pack.add-unit
+function CampGroup({ camps, onChange }: Pick<TroopFieldsProps, "camps" | "onChange">) {
+  return camps.length === 0 ? null : (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Camps</DropdownMenuLabel>
+      {camps.map((camp) => (
+        <DropdownMenuItem key={camp} onSelect={() => onChange({ choice: { kind: "camp", camp } })}>
+          {CAMPS[camp].name}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
   );
 }
 
@@ -85,34 +111,49 @@ function GeneralField({ fields, onChange }: TroopFieldsProps) {
   );
 }
 
-// req: troop.preview
+// req: troop.preview, camp.preview
 function TroopPreview({ fields }: TroopFieldsProps) {
-  const troop = previewTroop(fields);
+  const { src, alt } = previewArt(fields);
   return (
     <img
-      src={troopArtUrl(troop)}
-      alt={troopArtAlt(troop)}
+      src={src}
+      alt={alt}
       className="mx-auto h-24 w-auto rounded-sm"
       style={{ backgroundColor: STAND_COLOUR }}
     />
   );
 }
 
-// req: pack.add-unit, troop.preview
-/** The Triumph! "Add unit" fields: Troop type, Stands, "First stand is the general" and the preview. */
-export function TroopFields(props: TroopFieldsProps) {
-  const { fields, error, onChange } = props;
-  const standsProps = {
-    fields: { stands: fields.stands },
-    errors: error === undefined ? {} : { stands: error },
-    onChange: (changes: { stands?: string }) =>
-      changes.stands === undefined || onChange({ stands: changes.stands }),
+/** The text fields' props for the fields the form shares with `TextField`. */
+function textProps({ fields, errors, onChange }: TroopFieldsProps) {
+  return {
+    fields: { stands: fields.stands, width: fields.width, depth: fields.depth },
+    errors,
+    onChange: (changes: Partial<Record<"stands" | "width" | "depth", string>>) => onChange(changes),
   };
+}
+
+// req: pack.add-unit, camp.fields, troop.preview, camp.preview
+/**
+ * The Triumph! "Add unit" fields: Troop type; Stands and "First stand is the general" for a troop,
+ * or Width and Depth for a camp; and the preview.
+ */
+export function TroopFields(props: TroopFieldsProps) {
+  const text = textProps(props);
   return (
     <>
       <TroopTypePicker {...props} />
-      <TextField field="stands" label="Stands" props={standsProps} />
-      <GeneralField {...props} />
+      {props.fields.choice.kind === "troop" ? (
+        <>
+          <TextField field="stands" label="Stands" props={text} />
+          <GeneralField {...props} />
+        </>
+      ) : (
+        <>
+          <TextField field="width" label="Width" suffix="MU" props={text} />
+          <TextField field="depth" label="Depth" suffix="MU" props={text} />
+        </>
+      )}
       <TroopPreview {...props} />
     </>
   );
