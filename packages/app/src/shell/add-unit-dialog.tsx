@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import { PACKS } from "#/logic/packs/index.ts";
 import {
   NEW_UNIT_FILES,
   readUnitForm,
@@ -17,7 +18,6 @@ import {
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
-import { BASE_PRESETS } from "./base-presets.ts";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 
 const DEFAULT_PRESET = "Square 25 mm";
@@ -34,7 +34,7 @@ type AddUnitDialogProps = {
 };
 
 function defaultBase() {
-  const preset = BASE_PRESETS.find(({ label }) => label === DEFAULT_PRESET);
+  const preset = PACKS.generic.bases.find(({ label }) => label === DEFAULT_PRESET);
   if (preset === undefined) {
     throw new Error("No base presets");
   }

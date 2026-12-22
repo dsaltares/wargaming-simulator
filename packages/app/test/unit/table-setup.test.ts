@@ -119,7 +119,7 @@ describe("the deployment catalogue", () => {
           "Outflank",
         ],
       ],
-      ["Triumph!", { width: 960, depth: 640 }, ["Terrain boxes"]],
+      ["Triumph!", { width: 960, depth: 640 }, ["Terrain boxes", "Deployment zones"]],
       ["Grids", undefined, ["Halves", "Thirds", "Quarters", "3 × 2", "3 × 3"]],
     ]);
   });
@@ -152,7 +152,7 @@ describe("the deployment catalogue", () => {
         return layouts.map((each) => withIds(each, newId));
       }),
     );
-    expect(deployments).toHaveLength(23);
+    expect(deployments).toHaveLength(24);
     for (const { zones, lines } of deployments) {
       expect(zones.length + lines.length).toBeGreaterThan(0);
       expect(zones.map((each) => ZoneSchema.parse(each))).toEqual(zones);
@@ -317,6 +317,26 @@ describe("line layouts", () => {
   it("[deploy.lines-geometry#triumph] lays out Terrain boxes as three lines", () => {
     expect(layOut("Triumph!", "Terrain boxes")).toEqual({
       zones: [],
+      lines: [xLine(-160, 320), xLine(160, 320), yLine(0, 480)],
+    });
+  });
+
+  it("[deploy.triumph-zones#layout] lays out Deployment zones as two strips and three lines", () => {
+    expect(layOut("Triumph!", "Deployment zones")).toEqual({
+      zones: [
+        zone("Deployment Zone A", "a", [
+          [-480, 160],
+          [480, 160],
+          [480, 320],
+          [-480, 320],
+        ]),
+        zone("Deployment Zone B", "b", [
+          [-480, -320],
+          [480, -320],
+          [480, -160],
+          [-480, -160],
+        ]),
+      ],
       lines: [xLine(-160, 320), xLine(160, 320), yLine(0, 480)],
     });
   });

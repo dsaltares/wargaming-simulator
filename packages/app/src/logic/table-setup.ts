@@ -259,6 +259,19 @@ function closeEncounter(size: Size): Layout {
   );
 }
 
+// req: deploy.triumph-zones
+function triumphZones(size: Size): Layout {
+  const { x: east, y: north } = edge(size);
+  const depth = 160;
+  return {
+    zones: [
+      rect(ZONE_A, "a", -east, east, north - depth, north),
+      rect(ZONE_B, "b", -east, east, -north, -north + depth),
+    ],
+    lines: gridLines(size, 3, 2),
+  };
+}
+
 function map(id: string, name: string, layout: (size: Size) => Layout, mirrorable = false): MapDef {
   return { id, name, mirrorable, layout };
 }
@@ -300,6 +313,7 @@ export const MAP_GROUPS: readonly MapGroup[] = [
         zones: [],
         lines: gridLines(size, 3, 2),
       })),
+      map("triumph-zones", "Deployment zones", triumphZones),
     ],
   },
   {
