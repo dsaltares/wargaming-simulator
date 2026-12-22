@@ -1,5 +1,6 @@
+import { TROOP_TYPE_IDS } from "@wargaming/core/triumph/troop.ts";
 import type { z } from "zod";
-import type { PackSchema } from "./pack.ts";
+import type { PackSchema } from "#/logic/packs/pack.ts";
 
 // req: pack.data
 export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
@@ -20,4 +21,5 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
     { label: "40 × 40 mm", base: { shape: "rect", width: 40, depth: 40 } },
   ],
   customBase: false,
+  troops: [...TROOP_TYPE_IDS],
 };

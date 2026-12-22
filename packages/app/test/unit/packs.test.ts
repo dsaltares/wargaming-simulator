@@ -34,6 +34,16 @@ describe("packs", () => {
     expect(decoded.ok ? undefined : decoded.error).toMatchObject({ code: "invalid-shape", path });
   });
 
+  it("[pack.data#unknown-troop] refuses an unknown troop type at its path", () => {
+    const troops = ["ninjas", ...PACKS.triumph.troops.slice(1)];
+    const text = encodeJson(z.unknown(), { ...PACKS.triumph, troops });
+    const decoded = decodeJson(PackSchema, text);
+    expect(decoded.ok ? undefined : decoded.error).toMatchObject({
+      code: "invalid-shape",
+      path: "troops.0",
+    });
+  });
+
   it("[pack.data#valid] gives the Generic pack every size, map group, die and terrain kind", () => {
     expect(PACKS.generic.sizes).toHaveLength(7);
     expect(PACKS.generic.mapGroups).toEqual(["the-old-world", "battle-march", "triumph", "grids"]);
