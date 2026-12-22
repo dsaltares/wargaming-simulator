@@ -11,6 +11,7 @@ import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { isMac } from "#/logic/platform.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
+import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
@@ -117,6 +118,7 @@ import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
+import { addTroopsAtFocus } from "./triumph/add-troops.ts";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
@@ -489,6 +491,34 @@ function addUnitOrWarn(
   }
 }
 
+// req: troop.add, troop.add-place
+function addTroopsOrWarn(
+  stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
+  troops: TroopSpec,
+): void {
+  if (!addTroopsAtFocus(stores, troops)) {
+    toast(NO_ROOM_MESSAGE);
+  }
+}
+
+// req: unit.add-place, troop.add
+/** What "Add" in the "Add unit" dialog does: leaves terrain mode, then adds the unit or the troops. */
+function addUnitActions(
+  stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
+  leaveTerrainMode: () => void,
+) {
+  return {
+    onAddUnit: (unit: UnitSpec) => {
+      leaveTerrainMode();
+      addUnitOrWarn(stores, unit);
+    },
+    onAddTroops: (troops: TroopSpec) => {
+      leaveTerrainMode();
+      addTroopsOrWarn(stores, troops);
+    },
+  };
+}
+
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
@@ -509,10 +539,7 @@ function Workspace(props: WorkspaceProps) {
         {...edit}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
-        onAddUnit={(unit) => {
-          terrainMode.leave();
-          addUnitOrWarn({ store, camera, selection }, unit);
-        }}
+        {...addUnitActions({ store, camera, selection }, terrainMode.leave)}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}

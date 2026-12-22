@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   NEW_UNIT_FILES,
   newUnitLayout,
-  readStandForm,
   readUnitForm,
   type UnitFormFields,
   type UnitSpec,
@@ -310,30 +309,6 @@ describe("unit.add args", () => {
         { id: ids[1], base: SQUARE_25, position: { x: 0, y: 0 }, facing: 0 },
         { id: ids[2], base: SQUARE_25, position: { x: 25, y: 0 }, facing: 0 },
       ],
-    });
-  });
-});
-
-describe("the stand form", () => {
-  const Rect4030: Base = { shape: "rect", width: 40, depth: 30 };
-
-  it("[pack.add-unit#add] Name and Base make one skirmish stand with chain 25 and spread 229", () => {
-    expect(readStandForm(form({ name: " Unit 1 ", base: Rect4030, stands: "" }))).toEqual({
-      errors: {},
-      unit: {
-        name: "Unit 1",
-        base: Rect4030,
-        count: 1,
-        formation: { type: "skirmish", chain: 25, spread: 229 },
-        files: 1,
-      },
-    });
-  });
-
-  it("[unit.form-validation#invalid] an empty name gives no stand", () => {
-    expect(readStandForm(form({ name: "" }))).toMatchObject({
-      errors: { name: "Enter a name of 1 to 40 characters." },
-      unit: null,
     });
   });
 });

@@ -1,0 +1,158 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
+import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
+import { describe, expect, it } from "vitest";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
+import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { addTroopsAtFocus } from "#/shell/triumph/add-troops.ts";
+
+const SKIRMISH = { type: "skirmish", chain: 25, spread: 229 };
+const SPEAR_BASE = { shape: "rect", width: 40, depth: 15 } as const;
+
+function counter(prefix: string): () => EntityId {
+  let next = 0;
+  return () => `${prefix}${String(next++).padStart(21 - prefix.length, "0")}`;
+}
+
+function triumphGame(): GameState {
+  return newGameFor(PACKS.triumph, counter("old"));
+}
+
+/** A Triumph! game holding the stands, each alone in a unit named as given. */
+function triumphWith(...units: { name: string; stand: GameState["stands"][number] }[]) {
+  const game = triumphGame();
+  return {
+    ...game,
+    stands: units.map(({ stand }) => stand),
+    units: units.map(({ name, stand }, i) =>
+      unitOf(`U${String(i).padStart(20, "0")}`, [stand.id], undefined, name),
+    ),
+  };
+}
+
+function setUp(game: GameState, focus = { x: 0, y: 0 }) {
+  const store = createGameStore(game);
+  const commands: Command[] = [];
+  const recording: GameStore = {
+    ...store,
+    dispatch(command) {
+      commands.push(command);
+      return store.dispatch(command);
+    },
+  };
+  const camera = createCameraStore({ focus, distance: 1000, yaw: 0, pitch: 20 });
+  const selection = createSelectionStore();
+  const add = (troops: TroopSpec) =>
+    addTroopsAtFocus({ store: recording, camera, selection }, troops, counter("new"));
+  return { store, commands, selection, add };
+}
+
+const positionsOf = (state: GameState) =>
+  state.stands.map(({ position, facing }) => ({ ...position, facing }));
+
+describe("adding troops", () => {
+  it("[pack.add-unit#add] adds one Knights stand at the focus, the only selection", () => {
+    const { store, commands, selection, add } = setUp(triumphGame(), { x: 0, y: -200 });
+    expect(add({ type: "knights", count: 1, general: false })).toBe(true);
+
+    expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
+    const { units, stands } = store.getState();
+    expect(units).toEqual([
+      { id: units[0]?.id, name: "Knights", formation: SKIRMISH, standIds: [stands[0]?.id] },
+    ]);
+    expect(stands).toEqual([
+      {
+        id: stands[0]?.id,
+        base: { shape: "rect", width: 40, depth: 30 },
+        position: { x: 0, y: -200 },
+        facing: 0,
+        troop: { type: "knights" },
+      },
+    ]);
+    expect(selection.getSelection()).toEqual({ kind: "units", ids: [units[0]?.id] });
+  });
+
+  it("[troop.add#row] adds four Spear in one paste, the first the general, all selected; one undo removes them", () => {
+    const before = triumphGame();
+    const { store, commands, selection, add } = setUp(before, { x: 0, y: -200 });
+    add({ type: "spear", count: 4, general: true });
+
+    expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
+    const { units, stands } = store.getState();
+    expect(units.map(({ name }) => name)).toEqual(["Spear", "Spear 2", "Spear 3", "Spear 4"]);
+    for (const unit of units) {
+      expect(unit.formation).toEqual(SKIRMISH);
+      expect(unit.standIds).toHaveLength(1);
+    }
+    expect(units.map(({ standIds }) => standIds[0])).toEqual(stands.map(({ id }) => id));
+    expect(stands.map(({ base }) => base)).toEqual(Array(4).fill(SPEAR_BASE));
+    expect(stands.map(({ troop }) => troop)).toEqual([
+      { type: "spear", general: true },
+      { type: "spear" },
+      { type: "spear" },
+      { type: "spear" },
+    ]);
+    const ids = [...units.map(({ id }) => id), ...stands.map(({ id }) => id)];
+    expect(new Set(ids).size).toBe(8);
+    for (const id of ids) {
+      expect(id).toMatch(/^new[0-9]{18}$/);
+    }
+    expect(selection.getSelection()).toEqual({ kind: "units", ids: units.map(({ id }) => id) });
+
+    store.undo();
+    expect(store.getState().units).toEqual([]);
+    expect(store.getState()).toEqual(before);
+  });
+
+  it('[troop.add#names] names three Spear "Spear", "Spear 3" and "Spear 4" beside "Spear 2"', () => {
+    const game = triumphWith({ name: "Spear 2", stand: standAt("S".repeat(21), SPEAR_BASE, 300) });
+    const { store, add } = setUp(game);
+    add({ type: "spear", count: 3, general: false });
+
+    expect(store.getState().units.map(({ name }) => name)).toEqual([
+      "Spear 2",
+      "Spear",
+      "Spear 3",
+      "Spear 4",
+    ]);
+  });
+
+  it("[troop.add-place#row] centres four Spear on the focus rounded to whole mm, facing 0", () => {
+    const { store, add } = setUp(triumphGame(), { x: 0.4, y: -200 });
+    add({ type: "spear", count: 4, general: false });
+
+    expect(positionsOf(store.getState())).toEqual([
+      { x: -60, y: -200, facing: 0 },
+      { x: -20, y: -200, facing: 0 },
+      { x: 20, y: -200, facing: 0 },
+      { x: 60, y: -200, facing: 0 },
+    ]);
+  });
+
+  it("[troop.add-place#aside] moves two Knights aside as a block from a stand at the focus", () => {
+    const game = triumphWith({ name: "Spear", stand: standAt("S".repeat(21), SPEAR_BASE, 0) });
+    const { store, add } = setUp(game);
+    add({ type: "knights", count: 2, general: false });
+
+    expect(positionsOf(store.getState()).slice(1)).toEqual([
+      { x: -20, y: -25, facing: 0 },
+      { x: 20, y: -25, facing: 0 },
+    ]);
+  });
+
+  it("[troop.add-place#no-room] applies nothing when a stand fills the table", () => {
+    const filler = standAt("S".repeat(21), { shape: "rect", width: 960, depth: 640 }, 0);
+    const game = triumphWith({ name: "Filler", stand: filler });
+    const { store, commands, selection, add } = setUp(game);
+
+    expect(add({ type: "archers", count: 1, general: false })).toBe(false);
+    expect(commands).toEqual([]);
+    expect(store.getState()).toEqual(game);
+    expect(selection.getSelection()).toEqual(createSelectionStore().getSelection());
+  });
+});
