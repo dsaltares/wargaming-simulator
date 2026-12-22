@@ -15,7 +15,8 @@ import { chooseToolbarItem } from "./toolbar.ts";
 import { storedUnits } from "./units-helpers.ts";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
-const SIZE_ERROR = "Enter a size from 2.5 to 60 MU.";
+const ACROSS_ERROR =
+  "Irregular outlines are narrower than their width and depth. This one must be at least 4 MU across.";
 const HEIGHT_ERROR = "Enter a height from 0.5 to 7.5 MU.";
 const STREAM_ERROR = "Enter a width from 1 to 2 MU.";
 const ROAD_ERROR = "Enter a width from 0.5 to 1 MU.";
@@ -52,6 +53,12 @@ describe("terrain in Triumph!", () => {
     } else {
       await expect.element(message(error)).toBeVisible();
     }
+  }
+
+  async function choose(label: string, option: string) {
+    await userEvent.click(field(label));
+    await userEvent.click(page.getByRole("option", { name: option, exact: true }));
+    await expect.element(field(label)).toHaveTextContent(option);
   }
 
   async function clickAt(...points: TablePoint[]) {
@@ -121,21 +128,14 @@ describe("terrain in Triumph!", () => {
     ]);
   });
 
-  it("[pack.terrain-ranges#hill] the Gentle hill fields read MU, bad sizes show the MU messages, and Add adds the hill in mm", async () => {
+  it("[pack.terrain-ranges#hill] the Gentle hill's Height starts at 1.0 MU, 0.4 shows its message, and Add with 2 adds a hill 40 mm tall", async () => {
     await show(triumphGame());
     await openGallery();
     await userEvent.click(tile("hill"));
 
-    await expect.element(field("Width")).toHaveValue("15.3");
-    await expect.element(field("Depth")).toHaveValue("10.2");
-    await expect.element(field("Height")).toHaveValue("1.9");
-    await fillAndExpect("Width", "2.4", SIZE_ERROR);
-    await expect.element(dialogButton("Add")).toBeDisabled();
-    await fillAndExpect("Width", "60.1", SIZE_ERROR);
-    await fillAndExpect("Width", "12", null);
-    await expect.element(message(SIZE_ERROR)).not.toBeInTheDocument();
-    await fillAndExpect("Depth", "8", null);
+    await expect.element(field("Height")).toHaveValue("1.0");
     await fillAndExpect("Height", "0.4", HEIGHT_ERROR);
+    await expect.element(dialogButton("Add")).toBeDisabled();
     await fillAndExpect("Height", "2", null);
     await expect.element(message(HEIGHT_ERROR)).not.toBeInTheDocument();
     await userEvent.click(dialogButton("Add"));
@@ -143,7 +143,104 @@ describe("terrain in Triumph!", () => {
     await expect.element(dialog()).not.toBeInTheDocument();
     const [hill] = store.getState().terrain;
     expect(hill?.kind).toBe("hill");
-    expect(hill?.size).toMatchObject({ type: "area", width: 240, depth: 160, height: 40 });
+    expect(hill?.size).toMatchObject({ type: "area", height: 40 });
+  });
+
+  it("[pack.terrain-sizes#ranges] Woods show each Size and Shape's width and depth messages and disable Add", async () => {
+    await show(triumphGame());
+    await openGallery();
+    await userEvent.click(tile("wood"));
+
+    await fillAndExpect("Width", "8.1", "Enter a width from 4 to 8 MU.");
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await choose("Size", "Large");
+    await fillAndExpect("Depth", "5.9", "Enter a depth from 6 to 8 MU.");
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await choose("Size", "Small");
+    await choose("Shape", "Edge");
+    await fillAndExpect("Width", "5.9", "Enter a width from 6 to 12 MU.");
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await choose("Size", "Large");
+    await fillAndExpect("Depth", "6.1", "Enter a depth from 3 to 6 MU.");
+    await expect.element(dialogButton("Add")).toBeDisabled();
+  });
+
+  it("[pack.terrain-across#blob] a Small Irregular 1 marsh is wide enough at 7 × 6, too narrow at 4 × 4, and an oval at 4 × 4 is not", async () => {
+    await show(triumphGame());
+    await openGallery();
+    await userEvent.click(tile("marsh"));
+
+    await expect.element(field("Outline")).toHaveTextContent("Irregular 1");
+    await fillAndExpect("Width", "7", null);
+    await fillAndExpect("Depth", "6", null);
+    await expect.element(message(ACROSS_ERROR)).not.toBeInTheDocument();
+    await expect.element(dialogButton("Add")).toBeEnabled();
+    await userEvent.fill(field("Width"), "4");
+    await fillAndExpect("Depth", "4", ACROSS_ERROR);
+    await expect.element(dialogButton("Add")).toBeDisabled();
+    await choose("Outline", "Oval");
+    await expect.element(message(ACROSS_ERROR)).not.toBeInTheDocument();
+    await expect.element(dialogButton("Add")).toBeEnabled();
+  });
+
+  it("[pack.terrain-fields#edge] a Large Edge steep hill reads its starting fields and is added on the near edge", async () => {
+    await show(triumphGame());
+    bridge().setCamera({ ...bridge().getCamera(), focus: { x: 0, y: 200 } });
+    await openGallery();
+    await userEvent.click(tile("steep-hill"));
+
+    await expect.element(field("Size")).toHaveTextContent("Small");
+    await expect.element(field("Shape")).toHaveTextContent("Ordinary");
+    await expect.element(field("Outline")).toHaveTextContent("Oval");
+    await expect.element(field("Width")).toHaveValue("7.0");
+    await expect.element(field("Depth")).toHaveValue("6.0");
+    await expect.element(field("Height")).toHaveValue("1.5");
+    await choose("Size", "Large");
+    await expect.element(field("Width")).toHaveValue("12.0");
+    await expect.element(field("Depth")).toHaveValue("8.0");
+    await choose("Shape", "Edge");
+    await expect.element(field("Width")).toHaveValue("12.0");
+    await expect.element(field("Depth")).toHaveValue("5.0");
+    await expect.element(field("Outline")).not.toBeInTheDocument();
+    await userEvent.click(dialogButton("Add"));
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect
+      .poll(() => store.getState().terrain[0])
+      .toMatchObject({
+        kind: "steep-hill",
+        position: { x: 0, y: 270 },
+        facing: 1800,
+        size: { type: "area", outline: "half-oval", width: 240, depth: 100, height: 30 },
+      });
+  });
+
+  it("[pack.terrain-fields] every area Triumph! offers opens Small, Ordinary, at 7.0 × 6.0, with no message", async () => {
+    await show(triumphGame());
+    await openGallery();
+    for (const kind of [
+      "hill",
+      "wooded-hill",
+      "wood",
+      "field",
+      "rough",
+      "dunes",
+      "oasis",
+      "village",
+    ]) {
+      await userEvent.click(tile(kind));
+      await expect.element(field("Size")).toHaveTextContent("Small");
+      await expect.element(field("Shape")).toHaveTextContent("Ordinary");
+      await expect.element(field("Width")).toHaveValue("7.0");
+      await expect.element(field("Depth")).toHaveValue("6.0");
+      await expect.element(dialogButton("Add")).toBeEnabled();
+      const invalid = dialog()
+        .getByRole("textbox")
+        .elements()
+        .filter((input) => input.getAttribute("aria-invalid") === "true");
+      expect(invalid).toEqual([]);
+      await userEvent.click(dialogButton("Back"));
+    }
   });
 
   it("[pack.terrain-ranges#river] the Stream starts at 1.5 MU, bad widths show its message, and Draw with 2 draws a river 40 mm wide", async () => {

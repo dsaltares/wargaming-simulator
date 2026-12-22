@@ -31,9 +31,15 @@ import {
   terrainFormDefaults,
   terrainLimits,
 } from "#/logic/terrain-form.ts";
+import {
+  type TriumphAreaFields,
+  triumphAreaDefaults,
+  usesTriumphAreaForm,
+} from "#/logic/triumph/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { NewTerrain } from "./add-terrain.ts";
 import { AreaFields, CoastFields, EdgeField, PathFields } from "./terrain-form-fields.tsx";
+import { TriumphAreaPanel } from "./triumph/terrain-form.tsx";
 
 type TerrainGalleryDialogProps = {
   open: boolean;
@@ -91,7 +97,9 @@ export function TerrainGalleryDialog({
 /** The units the fields are typed in and the limits they are checked against. */
 type PanelForm = { units: Units; limits: TerrainLimits };
 
-type Chosen = { kind: TerrainKind; fields: TerrainFormFields };
+type Chosen =
+  | { kind: TerrainKind; fields: TerrainFormFields }
+  | { kind: TerrainKind; triumphArea: TriumphAreaFields };
 
 function Gallery({
   units,
@@ -103,8 +111,12 @@ function Gallery({
   choice: GalleryChoice;
 }) {
   const [chosen, setChosen] = useState<Chosen | null>(null);
-  // req: gallery.place, gallery.area, gallery.path
+  // req: gallery.place, gallery.area, gallery.path, pack.terrain-fields
   const choose = (tile: TerrainKind) => {
+    if (usesTriumphAreaForm(choice.gameId, tile)) {
+      setChosen({ kind: tile, triumphArea: triumphAreaDefaults(tile) });
+      return;
+    }
     const defaults = terrainFormDefaults(tile, units, choice.gameId);
     if (defaults === null) {
       choice.onAdd({ kind: tile, size: { type: "model" } });
@@ -121,7 +133,7 @@ function Gallery({
 }
 
 function FieldsPanel({
-  chosen: { kind, fields },
+  chosen,
   units,
   choice,
   onBack,
@@ -131,7 +143,12 @@ function FieldsPanel({
   choice: GalleryChoice;
   onBack: () => void;
 }) {
+  const { kind } = chosen;
   const onAdd = (size: NewTerrain["size"]) => choice.onAdd({ kind, size });
+  if ("triumphArea" in chosen) {
+    return <TriumphAreaPanel initial={chosen.triumphArea} onBack={onBack} onAdd={onAdd} />;
+  }
+  const { fields } = chosen;
   const form = { units, limits: terrainLimits(choice.gameId, kind, units) };
   switch (fields.type) {
     case "area":
