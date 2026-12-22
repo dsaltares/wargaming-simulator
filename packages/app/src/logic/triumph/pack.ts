@@ -1,3 +1,4 @@
+import { CAMP_KIND_IDS } from "@wargaming/core/triumph/camp.ts";
 import { TROOP_TYPE_IDS } from "@wargaming/core/triumph/troop.ts";
 import type { z } from "zod";
 import type { PackSchema } from "#/logic/packs/pack.ts";
@@ -17,4 +18,5 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   bases: [],
   customBase: false,
   troops: [...TROOP_TYPE_IDS],
+  camps: [...CAMP_KIND_IDS],
 };

@@ -3,6 +3,8 @@
 Each file was cropped from the flats texture of the Triumph! mod for Tabletop Simulator and
 re-encoded as a WebP at quality 85, keeping its transparency: `<type ID>.webp` is the type's
 stand and `<type ID>-general.webp` its general's, with the yellow border.
+`camps/` holds the camps' art, cropped from the same texture in the same way:
+`camps/<camp ID>.webp` is that kind of camp.
 
 - The mod: https://steamcommunity.com/sharedfiles/filedetails/?id=2399678013
 - Its repository: https://github.com/ArkeinGuardia/Triumph_TTS, under the MIT licence below

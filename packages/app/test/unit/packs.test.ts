@@ -44,6 +44,16 @@ describe("packs", () => {
     });
   });
 
+  it("[pack.data#unknown-camp] refuses an unknown camp at its path", () => {
+    const camps = ["castle", ...PACKS.triumph.camps.slice(1)];
+    const text = encodeJson(z.unknown(), { ...PACKS.triumph, camps });
+    const decoded = decodeJson(PackSchema, text);
+    expect(decoded.ok ? undefined : decoded.error).toMatchObject({
+      code: "invalid-shape",
+      path: "camps.0",
+    });
+  });
+
   it("[pack.data#valid] gives the Generic pack every size, map group, die and terrain kind", () => {
     expect(PACKS.generic.sizes).toHaveLength(7);
     expect(PACKS.generic.mapGroups).toEqual(["the-old-world", "battle-march", "triumph", "grids"]);
