@@ -3,10 +3,12 @@ import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
 import { type Command, CommandSchema } from "#/commands/command.ts";
 import type { Resize } from "#/commands/terrain-resize.ts";
+import { createGameStore } from "#/game-store.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { clampTableOffset, tableMoveRange } from "#/model/table-offset.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { terrainFootprint } from "#/model/terrain-footprint.ts";
+import { createEmptyGame } from "#/new-game.ts";
 import { NEW_GAME_STAND_ID, newGame, okState, rejectedCode } from "./fixtures.ts";
 
 const A = "TerrainAXXXXXXXXXXXXX";
@@ -254,6 +256,84 @@ describe("terrain.resize", () => {
     expect(
       rejectedCode(s0, resize(W, { type: "area", outline: "shore", width: 640, depth: 60 })),
     ).toBe("invalid-size");
+  });
+});
+
+describe("terrain.resize-flat", () => {
+  const TriumphTable = { width: 960, depth: 640, mat: "grass" } as const;
+
+  function edgeWood(x: number, y: number, facing: number, depth = 60): TerrainPiece {
+    return {
+      id: W,
+      kind: "wood",
+      position: { x, y },
+      facing,
+      size: { type: "area", outline: "half-oval", width: 180, depth },
+    };
+  }
+
+  function triumphWith(...terrain: TerrainPiece[]): GameState {
+    return { ...createEmptyGame({ game: "triumph", table: TriumphTable }), terrain };
+  }
+
+  it("[terrain.resize-flat#deeper] keeps a deeper edge wood's flat side on the left edge", () => {
+    const s0 = triumphWith(edgeWood(-450, 0, 900));
+    const size: Resize = { type: "area", outline: "half-oval", width: 240, depth: 100 };
+
+    const s1 = okState(applyCommand(s0, resize(W, size)));
+
+    expect(pieceIn(s1, W)).toEqual({ ...edgeWood(-430, 0, 900), size });
+  });
+
+  it("[terrain.resize-flat#rounder] leaves a half oval made an oval where it was", () => {
+    const s0 = triumphWith(edgeWood(-450, 0, 900));
+    const size: Resize = { type: "area", outline: "oval", width: 140, depth: 120 };
+
+    const s1 = okState(applyCommand(s0, resize(W, size)));
+
+    expect(pieceIn(s1, W)?.position).toEqual({ x: -450, y: 0 });
+  });
+
+  it("[terrain.resize-flat] moves along any facing, rounding each coordinate", () => {
+    const s0 = triumphWith(edgeWood(0, 0, 450));
+    const size: Resize = { type: "area", outline: "half-oval", width: 180, depth: 90 };
+
+    const s1 = okState(applyCommand(s0, resize(W, size)));
+
+    expect(pieceIn(s1, W)?.position).toEqual({ x: 11, y: 11 });
+  });
+
+  it("[terrain.resize-flat] moves a shallower coast back to its edge", () => {
+    const coast: TerrainPiece = {
+      id: W,
+      kind: "coast",
+      position: { x: 0, y: 270 },
+      facing: 1800,
+      size: { type: "area", outline: "shore", width: 960, depth: 100 },
+    };
+    const size: Resize = { type: "area", outline: "shore", width: 960, depth: 40 };
+
+    const s1 = okState(applyCommand(triumphWith(coast), resize(W, size)));
+
+    expect(pieceIn(s1, W)?.position).toEqual({ x: 0, y: 300 });
+  });
+
+  it("[terrain.resize-flat] keeps the moved piece's position on the table", () => {
+    const s0 = triumphWith(edgeWood(470, 0, 900, 20));
+    const size: Resize = { type: "area", outline: "half-oval", width: 180, depth: 100 };
+
+    const s1 = okState(applyCommand(s0, resize(W, size)));
+
+    expect(pieceIn(s1, W)?.position).toEqual({ x: 480, y: 0 });
+  });
+
+  it("[terrain.resize-flat] is undone with the size and the position", () => {
+    const store = createGameStore(triumphWith(edgeWood(-450, 0, 900)));
+
+    store.dispatch(resize(W, { type: "area", outline: "half-oval", width: 240, depth: 100 }));
+    store.undo();
+
+    expect(pieceIn(store.getState(), W)).toEqual(edgeWood(-450, 0, 900));
   });
 });
 
