@@ -22,6 +22,7 @@ import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createLooseDragController, type LooseDragController } from "./loose-drag-controller.ts";
+import { packOf } from "./pack-hooks.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
@@ -353,6 +354,8 @@ type Gestures = {
   click: ClickWatcher;
   enabled: () => boolean;
   spaceHeld: () => boolean;
+  /** Whether the game's pack has formations, read at each press: Alt picks stands only then. */
+  formations: () => boolean;
 };
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
@@ -379,16 +382,16 @@ function startGesture(
 
 // req: drag.move, drag.alt, drag.empty-table, camera.orbit, select.click, select.toggle
 // req: rotate.drag, wheel.swing, select.box
-// req: measure.exclusive
+// req: measure.exclusive, pack.alt
 /** A left press goes to the handles first, then to the stands, then to the selection. */
 function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, event: PointerEvent) {
-  const { rotate, wheel, click, enabled, spaceHeld } = gestures;
+  const { rotate, wheel, click, enabled, spaceHeld, formations } = gestures;
   if (!isLeftPress(event, spaceHeld) || !enabled()) {
     click.forget();
     return;
   }
   const point = pointIn(canvas, event);
-  const modifiers = { shift: event.shiftKey, alt: event.altKey };
+  const modifiers = { shift: event.shiftKey, alt: event.altKey && formations() };
   const started = startGesture(gestures, picker, point, modifiers);
   if (rotate.busy() || wheel.busy()) {
     click.forget();
@@ -528,6 +531,24 @@ function listenToHover(
   ];
 }
 
+// req: drag.cursor, rotate.drag, wheel.swing
+/** What the rotate and wheel controllers share: the cursor they show while grabbing or hovering. */
+function turningOptions(options: DragInputOptions, picker: Picker, box: BoxController) {
+  const { canvas, enabled } = options;
+  return {
+    ...options,
+    picker,
+    grabbing: () => {
+      showCursor(canvas, "grabbing");
+    },
+    hover: (point: ScreenPoint | null) => {
+      if (enabled()) {
+        showCursor(canvas, hoverCursor(picker, point, box.active()));
+      }
+    },
+  };
+}
+
 // req: drag.move, drag.cursor, drag.empty-table, camera.orbit, camera.edge-pan, select.click
 // req: rotate.handle, rotate.drag, measure.exclusive, unit.label, select.box, wheel.handles
 // req: wheel.swing, wheel.snap, wheel.release, camera.drag-pan, loose.drag
@@ -542,18 +563,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     boxing: box.active,
     looseDragging: loose.busy,
   });
-  const turning = {
-    ...options,
-    picker,
-    grabbing: () => {
-      showCursor(canvas, "grabbing");
-    },
-    hover: (point: ScreenPoint | null) => {
-      if (enabled()) {
-        showCursor(canvas, hoverCursor(picker, point, box.active()));
-      }
-    },
-  };
+  const turning = turningOptions(options, picker, box);
   const dragging = () => drag.busy() || loose.busy() || box.busy();
   // req: rotate.handle
   // A wheel in progress hides the rotate handle; `wheel` is only read once a frame is drawn.
@@ -570,7 +580,8 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
   });
   const click = createClickWatcher(picker, options.store, selection);
   drag.hover();
-  const gestures = { drag, loose, rotate, wheel, box, click, enabled, spaceHeld };
+  const formations = () => packOf(options.store).formations;
+  const gestures = { drag, loose, rotate, wheel, box, click, enabled, spaceHeld, formations };
   const busy = () => dragging() || rotate.busy() || wheel.busy();
   const edgeDrag = createEdgeDragSync(dragging, options.edgeDrag);
   // Pressing, releasing or selecting can show or hide the handle: draw a frame to place it.

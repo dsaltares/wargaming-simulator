@@ -33,46 +33,65 @@ export type UnitDialog =
   | ({ kind: "reform" } & UnitToEdit)
   | { kind: "casualties"; unit: Unit };
 
-// req: unit.edit-menu, unit.casualty, unit.casualties-dialog
-/** The "Edit unit" submenu: "Rename…", "Reform…", the casualty items and "Ungroup". */
-export function EditUnitSubmenu({
-  unit,
-  standsOf,
-  onCasualties,
-  onUngroup,
-  mac,
-  onOpenDialog,
-}: Pick<EditUnitSubmenuProps, "unit" | "standsOf" | "onCasualties" | "onUngroup"> & {
+type FormationItemsProps = Pick<EditUnitSubmenuProps, "standsOf" | "onCasualties" | "onUngroup"> & {
+  unit: Unit;
   /** Whether the platform is macOS, for the shortcut hints. */
   mac: boolean;
   onOpenDialog: (dialog: UnitDialog) => void;
+};
+
+// req: unit.edit-menu, unit.casualty, pack.hidden
+/** The "Edit unit" submenu: "Rename…", then, when the pack has formations, "Reform…", the casualty items and "Ungroup". */
+export function EditUnitSubmenu({
+  unit,
+  formations,
+  ...items
+}: Omit<FormationItemsProps, "unit"> & {
+  unit: Unit | null;
+  formations: boolean;
 }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={unit === null}>Edit unit</DropdownMenuSubTrigger>
       {unit === null ? null : (
         <DropdownMenuSubContent>
-          <DropdownMenuItem onSelect={() => onOpenDialog({ kind: "rename", unit })}>
+          <DropdownMenuItem onSelect={() => items.onOpenDialog({ kind: "rename", unit })}>
             Rename…
           </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => onOpenDialog({ kind: "reform", unit, stands: standsOf(unit) })}
-          >
-            Reform…
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onCasualties(unit, 1)}>
-            Remove a casualty
-            <DropdownMenuShortcut>{shortcutHint("remove-casualty", mac)}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onOpenDialog({ kind: "casualties", unit })}>
-            Remove casualties…
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={unit.standIds.length < 2} onSelect={() => onUngroup(unit)}>
-            Ungroup
-          </DropdownMenuItem>
+          {formations && <FormationItems {...items} unit={unit} />}
         </DropdownMenuSubContent>
       )}
     </DropdownMenuSub>
+  );
+}
+
+// req: unit.edit-menu, unit.casualty, unit.casualties-dialog
+function FormationItems({
+  unit,
+  standsOf,
+  onCasualties,
+  onUngroup,
+  mac,
+  onOpenDialog,
+}: FormationItemsProps) {
+  return (
+    <>
+      <DropdownMenuItem
+        onSelect={() => onOpenDialog({ kind: "reform", unit, stands: standsOf(unit) })}
+      >
+        Reform…
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => onCasualties(unit, 1)}>
+        Remove a casualty
+        <DropdownMenuShortcut>{shortcutHint("remove-casualty", mac)}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => onOpenDialog({ kind: "casualties", unit })}>
+        Remove casualties…
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={unit.standIds.length < 2} onSelect={() => onUngroup(unit)}>
+        Ungroup
+      </DropdownMenuItem>
+    </>
   );
 }
 

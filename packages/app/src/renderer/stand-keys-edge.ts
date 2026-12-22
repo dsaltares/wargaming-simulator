@@ -4,6 +4,7 @@ import { isDeleteKey } from "#/logic/delete-selected.ts";
 import { turnTarget } from "#/logic/selection.ts";
 import { turnForKey } from "#/logic/turn-keys.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
+import { packOf } from "./pack-hooks.ts";
 import { deleteSelected, type SelectionStore } from "./selection-store.ts";
 
 export type StandKeysOptions = {
@@ -15,7 +16,20 @@ export type StandKeysOptions = {
   enabled: () => boolean;
 };
 
-// req: select.click, rotate.keys, delete.selected, measure.exclusive, unit.casualty
+// req: unit.casualty, pack.hidden
+/** The casualty command for X, which does nothing in a pack without formations. */
+function casualtyCommand(event: KeyboardEvent, store: GameStore, selection: SelectionStore) {
+  if (!packOf(store).formations) {
+    return null;
+  }
+  return casualtyForKey(
+    { code: event.code, ctrl: event.ctrlKey, meta: event.metaKey },
+    selection.getSelection(),
+    store.getState(),
+  );
+}
+
+// req: select.click, rotate.keys, delete.selected, measure.exclusive, unit.casualty, pack.hidden
 /** Keys that act on the selected stands; returns the function that removes the listener. */
 export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -36,12 +50,7 @@ export function attachStandKeys({ store, selection, busy, enabled }: StandKeysOp
         { code: event.code, shift: event.shiftKey },
         turnTarget(selection.getSelection(), store.getState()),
         store.getState(),
-      ) ??
-      casualtyForKey(
-        { code: event.code, ctrl: event.ctrlKey, meta: event.metaKey },
-        selection.getSelection(),
-        store.getState(),
-      );
+      ) ?? casualtyCommand(event, store, selection);
     if (command !== null) {
       store.dispatch(command);
     }
