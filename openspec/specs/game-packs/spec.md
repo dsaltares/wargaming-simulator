@@ -20,9 +20,9 @@ scenarios take place in a Generic game.
 ### Requirement: [pack.data] A pack is data
 A pack SHALL be plain data that a schema checks: its ID, name, units (chosen by the player, or
 a fixed name and length in mm), table size presets, whether custom sizes are allowed, map
-groups, dice kinds, terrain kinds, bases, troop types, and whether it has formations. Unknown
-fields, and IDs that aren't in the app's catalogues of sizes, maps, dice, terrain or troops,
-are refused with `invalid-shape` at the offending path.
+groups, dice kinds, terrain kinds, bases, troop types, camps, and whether it has
+formations. Unknown fields, and IDs that aren't in the app's catalogues, are refused with
+`invalid-shape` at the offending path.
 
 #### Scenario: [pack.data#valid] Both packs are valid
 - **WHEN** the two packs are encoded as JSON and decoded again
@@ -41,6 +41,14 @@ are refused with `invalid-shape` at the offending path.
 #### Scenario: [pack.data#unknown-troop] An unknown troop type
 - **WHEN** the Triumph! pack's JSON is decoded with its first troop type replaced by `ninjas`
 - **THEN** it fails with the error code `invalid-shape` and the path `troops.0`
+
+#### Scenario: [pack.data#camps] Each pack's camps
+- **WHEN** the two packs' camps are read
+- **THEN** Generic has none, and Triumph! has the four IDs of `camp.kinds#list`, in order
+
+#### Scenario: [pack.data#unknown-camp] An unknown camp
+- **WHEN** the Triumph! pack's JSON is decoded with its first camp replaced by `castle`
+- **THEN** it fails with the error code `invalid-shape` and the path `camps.0`
 
 ### Requirement: [pack.state] The game state names its pack
 A Triumph! game's state SHALL have the field `game`, exactly `"triumph"`, after every other
@@ -196,18 +204,20 @@ stands: each does what it does without Alt, so only units are selected and moved
 
 ### Requirement: [pack.add-unit] Adding a unit in Triumph!
 In a Triumph! game the "Add unit" dialog SHALL hold only Troop type, a list of the pack's troop
-types under their groups' names, starting at "Archers"; Stands, starting at 1; the checkbox
-"First stand is the general", unchecked; and the preview of `troop.preview`. Stands that isn't a
-whole number from 1 to 24 shows "Enter a whole number from 1 to 24." and disables "Add". "Add"
-adds the troops (`troop.add`); "Cancel" or Escape adds nothing.
+types by group, then its camps, starting at "Archers"; Stands, starting at 1; the checkbox
+"First stand is the general", unchecked; and `troop.preview`. A camp has `camp.fields` instead.
+Stands that isn't a whole number from 1 to 24 shows "Enter a whole number from 1 to 24." and
+disables "Add". "Add" does `troop.add` or `camp.add`; "Cancel" or Escape adds nothing.
 
 #### Scenario: [pack.add-unit#fields] The dialog's fields
 - **GIVEN** a new Triumph! game
 - **WHEN** "Add unit" is chosen
 - **THEN** the dialog shows Troop type "Archers", Stands 1 and "First stand is the general"
-  unchecked, and has no Name, Base, Formation, Files, Chain or Spread field
+  unchecked, and has no Name, Base, Formation, Files, Chain, Spread, Width
+  or Depth field
 - **AND** Troop type offers the 26 names of `troop.types#list`, in order, under the headings "Open
-  order foot", "Close order foot", "Open order mounted" and "Close order mounted"
+  order foot", "Close order foot", "Open order mounted" and "Close order mounted",
+  and then the 4 names of `camp.kinds#list`, in order, under the heading "Camps"
 
 #### Scenario: [pack.add-unit#add] Adding a stand
 - **GIVEN** a new Triumph! game with the camera's focus at (0, -200)

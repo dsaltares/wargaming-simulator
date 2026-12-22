@@ -19,12 +19,12 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 - **THEN** they are (-914.5, -609.5), (914.5, -609.5), (914.5, 609.5) and (-914.5, 609.5)
 
 ### Requirement: [state.model] The game state has a fixed shape
-The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`,
-sizes above 0, `mat` an ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, each
-`{ id, base, position: { x, y }, facing, wounds?, troop? }` (`state.bases`, `token.wounds`,
-`troop.state`), `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
-`rolls` (`dice.state`); and optionally `loose.state`, `deploy.state` and `pack.state`.
-Breaking a rule fails with `invalid-shape` at the offending path.
+The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`, sizes above
+0, `mat` as in `mat.catalog`; `terrain` (`terrain.piece`); `stands`, each
+`{ id, base, position: { x, y }, facing, wounds?, troop?, camp? }` (`state.bases`,
+`token.wounds`, `troop.state`, `camp.state`), `facing` 0–3599 tenths of a degree; `units`
+(`state.unit-shape`); `rolls` (`dice.state`); optionally `loose.state`, `deploy.state`,
+`pack.state`. All else fails with `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
