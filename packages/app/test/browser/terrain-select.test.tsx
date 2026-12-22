@@ -20,6 +20,8 @@ const R = "RoADxxq8_Pw3rTz-k7Ld5";
 const W = "WooDxxq8_Pw3rTz-k7Ld5";
 const H = "HouSExq8_Pw3rTz-k7Ld5";
 const T = "ToWERxq8_Pw3rTz-k7Ld5";
+const HILL = "HiLLxxq8_Pw3rTz-k7Ld5";
+const POND = "PoNDxxq8_Pw3rTz-k7Ld5";
 
 function piece(
   id: string,
@@ -260,6 +262,32 @@ describe("picking terrain", () => {
     await expect.poll(terrainLabel).toBe("Watchtower · Building");
     await pointAt({ x: -500, y: 300 });
     await expect.poll(terrainLabel).toBeNull();
+  });
+
+  it("[pack.terrain#label] in a Triumph! game the label reads Gentle hill · Open over a hill, then Pond · Water over a pond", async () => {
+    const hill = piece(
+      HILL,
+      "hill",
+      { x: -200, y: 0 },
+      {
+        size: { type: "area", outline: "oval", width: 160, depth: 120, height: 20 },
+      },
+    );
+    const pond = piece(
+      POND,
+      "pond",
+      { x: 200, y: 0 },
+      {
+        size: { type: "area", outline: "oval", width: 160, depth: 120 },
+      },
+    );
+    await show({ ...withTerrain(tableWith(), hill, pond), game: "triumph" });
+    await turnOn();
+
+    await pointAt({ x: -200, y: 0 });
+    await expect.poll(terrainLabel).toBe("Gentle hill · Open");
+    await pointAt({ x: 200, y: 0 });
+    await expect.poll(terrainLabel).toBe("Pond · Water");
   });
 
   it("[terrain-label.hover#watchtower] the label hides when terrain mode is turned off", async () => {

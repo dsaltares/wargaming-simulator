@@ -64,7 +64,6 @@ const COAST_DEPTH_RANGE: Record<Units, Range> = {
 /** The edges a coast's Edge field offers in a Generic game, the first one chosen. */
 export const COAST_EDGES: readonly TableEdge[] = ["left", "right", "far", "near"];
 
-// req: gallery.coast
 // req: gallery.coast, pack.terrain-ranges
 /** The edges a coast's Edge field offers in the game, the first one chosen. */
 export function coastEdges(gameId: GameId): readonly TableEdge[] {
