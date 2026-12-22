@@ -170,7 +170,7 @@ A stand with a `troop` SHALL be drawn with its type's art, or its type's general
 general, flat on top of its base, named `stand-art:<stand ID>`. The art spans the base's width
 and depth with its top edge at the stand's front, and moves and turns with the stand, previews
 included. The base's colour and front marker show through where the art is transparent. A stand
-without a `troop` has no art.
+with neither a `troop` nor a `camp` (`camp.art`) has none.
 
 #### Scenario: [troop.art#place] A turned stand's art
 - **GIVEN** a Triumph! game with a stand of the troop `{ type: "knights" }` and a 40 × 30 mm base
