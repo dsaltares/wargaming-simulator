@@ -44,10 +44,24 @@ generic tabletop. You install nothing, and it's played on desktop.
   this repo, in a private one, and the server loads them at runtime; the app shows their text
   inline when one is installed and falls back to links when not.
 
-## Now: finish the solo sandbox
+## Now: Triumph! as the first game pack
 
-The MVP: a solo game of any of the first systems, played by hand. Regiment and block moves,
-reforms, casualties and table setup are in; deployment drawing is the last piece.
+Regiment and block moves, reforms, casualties and table setup are in, so the sandbox can take
+its first real game. Five changes, in this order; the middle three can run in parallel.
+
+- **Game packs** (`game-packs`). Choose Generic or Triumph! when creating a game. The pack
+  decides the units, table, maps, dice, terrain and which tools show.
+- **Triumph! troops** (`triumph-troops`). The 26 troop types with their bases, the flats from
+  the Tabletop Simulator mod (MIT, with credits) and generals.
+- **Players and factions** (`players-and-factions`). Two players, each with a colour and a
+  faction. Every unit belongs to a player. The repo holds only what setup needs of each army
+  list: name, dates, ratings and home topography.
+- **Triumph! terrain** (`triumph-terrain`). The missing types, small and large sizes, and edge
+  pieces.
+- **Triumph! setup** (`triumph-setup`). The new game wizard: roll-offs, topography, choosing or
+  auto-picking terrain, terrain cards, camps and deployment order.
+
+## Next: finish the solo sandbox
 
 - **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
   see their distance from the table edge.
@@ -55,14 +69,12 @@ reforms, casualties and table setup are in; deployment drawing is the last piece
 ## Later
 
 **Game packs**
-- The pack format: its data schema, loading and validating packs at runtime, and choosing a
-  game (and edition) when creating a game. Each later engine strategy (dice, line of sight,
+- Loading and validating packs at runtime, and choosing an edition when creating a game. Each later engine strategy (dice, line of sight,
   turns, terrain setup) adds the pack fields that select and tune it.
 - Content packs: loading private packs from the server's disk, layered over the public pack
   of the same game.
-- The first packs, one change each: OPR (Age of Fantasy, including Regiments, and Grimdark
-  Future), The Old World, Warhammer Armies Project, Triumph!.
-- Sides: who owns which units, and the army each side brings.
+- The next packs, one change each: OPR (Age of Fantasy, including Regiments, and Grimdark
+  Future), The Old World, Warhammer Armies Project.
 - Deployment types per game, each with its mat size and its deployment aids placed for you:
   The Old World's pitched battle, close encounter and the rest, Triumph!'s, OPR's.
 - Dice per game: The Old World and Warhammer Armies Project add D3, the Scatter die and the
