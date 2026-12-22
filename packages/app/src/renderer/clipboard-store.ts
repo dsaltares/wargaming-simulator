@@ -1,5 +1,4 @@
-import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
-import { encodeClipboard, readClipboard } from "#/logic/clipboard.ts";
+import { type ClipboardContents, encodeClipboard, readClipboard } from "#/logic/clipboard.ts";
 
 export const CLIPBOARD_KEY = "wargaming.clipboard";
 
@@ -11,10 +10,10 @@ export type StorageEvents = Pick<Window, "addEventListener" | "removeEventListen
 
 /** The copies "Paste" adds, kept in the browser's storage so they outlive the page. */
 export type ClipboardStore = {
-  /** What was copied last, or null with an empty clipboard. */
-  get(): TablePasteArgs | null;
-  /** Replaces the clipboard with `paste` and stores it; false, changing nothing, when storing fails. */
-  set(paste: TablePasteArgs): boolean;
+  /** What was copied last, and in which pack, or null with an empty clipboard. */
+  get(): ClipboardContents | null;
+  /** Replaces the clipboard with `contents` and stores it; false, changing nothing, when storing fails. */
+  set(contents: ClipboardContents): boolean;
   /** Called when the clipboard changes, here or in another tab; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 };
@@ -30,16 +29,16 @@ export function memoryStorage(): ClipboardStorage {
   };
 }
 
-function tryStore(storage: ClipboardStorage, paste: TablePasteArgs): boolean {
+function tryStore(storage: ClipboardStorage, contents: ClipboardContents): boolean {
   try {
-    storage.setItem(CLIPBOARD_KEY, encodeClipboard(paste));
+    storage.setItem(CLIPBOARD_KEY, encodeClipboard(contents));
     return true;
   } catch {
     return false;
   }
 }
 
-// req: clip.storage, clip.storage-full
+// req: clip.storage, clip.storage-full, pack.clipboard
 export function createClipboardStore(
   storage: ClipboardStorage,
   events?: StorageEvents,
@@ -60,11 +59,11 @@ export function createClipboardStore(
   };
   return {
     get: () => clipboard,
-    set(paste) {
-      if (!tryStore(storage, paste)) {
+    set(contents) {
+      if (!tryStore(storage, contents)) {
         return false;
       }
-      clipboard = paste;
+      clipboard = contents;
       notify();
       return true;
     },

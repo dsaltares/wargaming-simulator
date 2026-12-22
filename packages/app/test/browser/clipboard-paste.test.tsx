@@ -60,7 +60,7 @@ const unitsSelected = (...ids: string[]): Selection => ({ kind: "units", ids });
 /** Storage already holding `paste` as the clipboard. */
 function holding(paste: TablePasteArgs): ClipboardStorage {
   const storage = memoryStorage();
-  storage.setItem(CLIPBOARD_KEY, encodeClipboard(paste));
+  storage.setItem(CLIPBOARD_KEY, encodeClipboard({ game: "generic", paste }));
   return storage;
 }
 

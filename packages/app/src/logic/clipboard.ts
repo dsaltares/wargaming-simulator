@@ -1,6 +1,7 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { type TablePasteArgs, TablePasteArgsSchema } from "@wargaming/core/commands/table-paste.ts";
 import { roundMm, roundPosition } from "@wargaming/core/model/clamp.ts";
+import { type GameId, gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -18,26 +19,48 @@ import { pastedName } from "./unit-names.ts";
 
 type PastedUnit = TablePasteArgs["units"][number];
 
-// req: clip.storage
+// req: clip.storage, pack.clipboard
 export const ClipboardSchema = z.strictObject({
   format: z.literal("wargaming-clipboard"),
   version: z.literal(1),
+  game: z.literal("triumph").optional(),
   paste: TablePasteArgsSchema,
 });
 
-// req: clip.storage
-/** The copies stored in `text`; null when it is missing, not JSON or of another shape. */
-export function readClipboard(text: string | null): TablePasteArgs | null {
+// req: pack.clipboard
+/** The copies on the clipboard and the pack of the game they were copied in. */
+export type ClipboardContents = { game: GameId; paste: TablePasteArgs };
+
+// req: clip.storage, pack.clipboard
+/** The clipboard stored in `text`; null when it is missing, not JSON or of another shape. */
+export function readClipboard(text: string | null): ClipboardContents | null {
   if (text === null) {
     return null;
   }
   const decoded = decodeJson(ClipboardSchema, text);
-  return decoded.ok ? decoded.value.paste : null;
+  if (!decoded.ok) {
+    return null;
+  }
+  const { game = "generic", paste } = decoded.value;
+  return { game, paste };
 }
 
-// req: clip.storage
-export function encodeClipboard(paste: TablePasteArgs): string {
-  return encodeJson(ClipboardSchema, { format: "wargaming-clipboard", version: 1, paste });
+// req: clip.storage, pack.clipboard
+export function encodeClipboard({ game, paste }: ClipboardContents): string {
+  const format = "wargaming-clipboard";
+  return encodeJson(
+    ClipboardSchema,
+    game === "generic" ? { format, version: 1, paste } : { format, version: 1, game, paste },
+  );
+}
+
+// req: pack.clipboard
+/** The copies `game` may paste: none when the clipboard is empty or from another pack. */
+export function usableClipboard(
+  clipboard: ClipboardContents | null,
+  game: GameState,
+): TablePasteArgs | null {
+  return clipboard !== null && clipboard.game === gameOf(game) ? clipboard.paste : null;
 }
 
 // req: clip.copy
