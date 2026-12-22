@@ -50,15 +50,15 @@ generic tabletop. You install nothing, and it's played on desktop.
 Regiment and block moves, reforms, casualties and table setup are in, so the sandbox can take
 its first real game. Four changes are left, in this order; the first three can run in parallel.
 
-- **Triumph! troops** (`triumph-troops`). The 26 troop types with their bases, the flats from
-  the Tabletop Simulator mod (MIT, with credits) and generals.
+- **Triumph! camps** (`triumph-camps`). The four kinds of camp as one-stand units, with a size and
+  the mod's art.
 - **Players and factions** (`players-and-factions`). Two players, each with a colour and a
   faction. Every unit belongs to a player. The repo holds only what setup needs of each army
   list: name, dates, ratings and home topography.
 - **Triumph! terrain** (`triumph-terrain`). The missing types, small and large sizes, and edge
   pieces.
 - **Triumph! setup** (`triumph-setup`). The new game wizard: roll-offs, topography, choosing or
-  auto-picking terrain, terrain cards, camps and deployment order.
+  auto-picking terrain, terrain cards, placing camps and deployment order.
 
 ## Next: finish the solo sandbox
 
@@ -160,3 +160,4 @@ its first real game. Four changes are left, in this order; the first three can r
 - Table setup (`table-setup`, #390)
 - Copy and paste (`copy-paste`, #411)
 - Game packs: Generic and Triumph! (`game-packs`, #427)
+- Triumph! troops: types, generals and art (`triumph-troops`, #450)
