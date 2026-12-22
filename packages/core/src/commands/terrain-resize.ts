@@ -1,13 +1,18 @@
 import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
+import type { Point } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
+import { clampTableOffset } from "#/model/table-offset.ts";
 import {
   type AreaSize,
   AreaSizeSchema,
   type PathSize,
   PathSizeSchema,
+  type TerrainPiece,
   TerrainPieceSchema,
 } from "#/model/terrain.ts";
+import { hasFlatSide } from "#/model/terrain-kinds.ts";
+import { cosF, sinF } from "#/model/trig.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 import { findPiece, isFailure } from "./terrain-checks.ts";
 
@@ -41,7 +46,8 @@ export function apply(state: GameState, args: TerrainResize["args"]): CommandRes
   if (size === undefined) {
     return commandError("invalid-size", `A ${piece.kind} needs a size of type ${piece.size.type}`);
   }
-  const resized = TerrainPieceSchema.safeParse({ ...piece, size });
+  const position = keepFlatSide(state, piece, size);
+  const resized = TerrainPieceSchema.safeParse({ ...piece, position, size });
   if (!resized.success) {
     return commandError("invalid-size", z.prettifyError(resized.error));
   }
@@ -59,4 +65,19 @@ function newSize(current: AreaSize | PathSize, size: Resize): AreaSize | PathSiz
     return current.type === "area" ? size : undefined;
   }
   return current.type === "path" ? { ...current, width: size.width } : undefined;
+}
+
+// req: terrain.resize-flat
+function keepFlatSide(state: GameState, piece: TerrainPiece, size: AreaSize | PathSize): Point {
+  const { position, facing } = piece;
+  if (piece.size.type !== "area" || size.type !== "area") {
+    return position;
+  }
+  if (!hasFlatSide(piece.size.outline) || !hasFlatSide(size.outline)) {
+    return position;
+  }
+  const half = (size.depth - piece.size.depth) / 2;
+  const shift = { x: Math.round(half * sinF(facing)), y: Math.round(half * cosF(facing)) };
+  const by = clampTableOffset(state.table, [position], shift);
+  return { x: position.x + by.x, y: position.y + by.y };
 }
