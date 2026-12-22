@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CampSchema } from "#/triumph/camp.ts";
 import { TroopSchema } from "#/triumph/troop.ts";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { type Deployment, DeploymentSchema } from "./deployment.ts";
@@ -13,14 +14,21 @@ import { WoundsSchema } from "./tokens.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
 
 // req: state.model
-export const StandSchema = z.strictObject({
-  id: EntityIdSchema,
-  base: BaseSchema,
-  position: PositionSchema, // centre of the base
-  facing: FacingSchema,
-  wounds: WoundsSchema.optional(), // req: token.wounds
-  troop: TroopSchema.optional(), // req: troop.state
-});
+export const StandSchema = z
+  .strictObject({
+    id: EntityIdSchema,
+    base: BaseSchema,
+    position: PositionSchema, // centre of the base
+    facing: FacingSchema,
+    wounds: WoundsSchema.optional(), // req: token.wounds
+    troop: TroopSchema.optional(), // req: troop.state
+    camp: CampSchema.optional(), // req: camp.state
+  })
+  // req: camp.state
+  .refine(({ troop, camp }) => troop === undefined || camp === undefined, {
+    path: ["camp"],
+    message: "A stand can't have both a troop and a camp",
+  });
 export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default
 });
