@@ -14,6 +14,7 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
+import { PACKS } from "#/logic/packs/index.ts";
 import {
   type CustomShape,
   type FormationFormFields,
@@ -25,7 +26,6 @@ import {
   withFormation,
 } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
-import { BASE_PRESETS } from "./base-presets.ts";
 
 /** What every group of fields gets: the fields, their errors and a way to change them. */
 export type FieldsProps<F extends FormationFormFields = UnitFormFields> = {
@@ -61,7 +61,9 @@ const FACES: readonly Choice<Face>[] = [
   { value: "back", label: "Back" },
 ];
 
-const PRESET_GROUPS = [...new Set(BASE_PRESETS.map(({ group }) => group))];
+const PRESET_GROUPS = [
+  ...new Set(PACKS.generic.bases.flatMap(({ group }) => (group === undefined ? [] : [group]))),
+];
 
 const CUSTOM_LABEL = "Custom";
 
@@ -147,7 +149,7 @@ function ChoiceField<T extends string>({
 
 // req: unit.bases
 function baseLabel(base: UnitFormFields["base"]): string {
-  return BASE_PRESETS.find((preset) => preset.base === base)?.label ?? CUSTOM_LABEL;
+  return PACKS.generic.bases.find((preset) => preset.base === base)?.label ?? CUSTOM_LABEL;
 }
 
 // req: unit.bases
@@ -168,14 +170,16 @@ function BasePicker({ props: { fields, onChange } }: { props: FieldsProps }) {
             <Fragment key={group}>
               <DropdownMenuLabel>{group}</DropdownMenuLabel>
               <DropdownMenuGroup>
-                {BASE_PRESETS.filter((preset) => preset.group === group).map((preset) => (
-                  <DropdownMenuItem
-                    key={preset.label}
-                    onSelect={() => onChange({ base: preset.base })}
-                  >
-                    {preset.label}
-                  </DropdownMenuItem>
-                ))}
+                {PACKS.generic.bases
+                  .filter((preset) => preset.group === group)
+                  .map((preset) => (
+                    <DropdownMenuItem
+                      key={preset.label}
+                      onSelect={() => onChange({ base: preset.base })}
+                    >
+                      {preset.label}
+                    </DropdownMenuItem>
+                  ))}
               </DropdownMenuGroup>
             </Fragment>
           ))}

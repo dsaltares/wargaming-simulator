@@ -685,7 +685,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
   - `add-menu.tsx` ("Add"): "Add unit" (`add-unit-dialog.tsx`, fields in
-    `unit-form-fields.tsx`, presets in `base-presets.ts`, placement in `add-unit.ts`) and "Add
+    `unit-form-fields.tsx`, presets in the pack (`logic/packs/`), placement in `add-unit.ts`) and "Add
     terrain" (`terrain-gallery-dialog.tsx`: one `Tabs` tab per theme and a thumbnail tile per
     kind; a model goes straight onto the table at the view's centre, an area asks for an
     outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path

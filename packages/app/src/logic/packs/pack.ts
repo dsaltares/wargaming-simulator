@@ -1,0 +1,49 @@
+import { BaseSchema } from "@wargaming/core/model/base.ts";
+import { DieKindSchema } from "@wargaming/core/model/dice.ts";
+import { GAME_IDS } from "@wargaming/core/model/game-id.ts";
+import { TerrainKindSchema } from "@wargaming/core/model/terrain-kinds.ts";
+import { z } from "zod";
+import { MAP_GROUPS, SIZE_PRESETS, type SizePresetId } from "#/logic/table-setup.ts";
+
+type Ids<T extends string> = [T, ...T[]];
+
+const SizePresetIdSchema = z.enum(SIZE_PRESETS.map(({ id }) => id) as Ids<SizePresetId>);
+const MapGroupIdSchema = z.enum(MAP_GROUPS.map(({ id }) => id) as Ids<string>);
+const MapIdSchema = z.enum(
+  MAP_GROUPS.flatMap(({ maps }) => maps.map(({ id }) => id)) as Ids<string>,
+);
+
+const PackUnitsSchema = z.union([
+  z.literal("choice"),
+  z.strictObject({ name: z.string().min(1), mm: z.number().positive() }),
+]);
+
+const NewGameSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("sandbox") }),
+  z.strictObject({ type: z.literal("empty"), size: SizePresetIdSchema, map: MapIdSchema }),
+]);
+
+const BasePresetSchema = z.strictObject({
+  label: z.string().min(1),
+  group: z.enum(["Square", "Rectangle", "Round", "Oval"]).optional(),
+  base: BaseSchema,
+});
+
+// req: pack.data
+export const PackSchema = z.strictObject({
+  id: z.enum(GAME_IDS),
+  name: z.string().min(1),
+  units: PackUnitsSchema,
+  formations: z.boolean(),
+  newGame: NewGameSchema,
+  sizes: z.array(SizePresetIdSchema),
+  customSize: z.boolean(),
+  mapGroups: z.array(MapGroupIdSchema),
+  dice: z.array(DieKindSchema),
+  terrain: z.array(TerrainKindSchema),
+  bases: z.array(BasePresetSchema),
+  customBase: z.boolean(),
+});
+
+export type Pack = z.output<typeof PackSchema>;
+export type BasePreset = Pack["bases"][number];
