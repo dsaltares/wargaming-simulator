@@ -1,5 +1,5 @@
 import type { Face } from "@wargaming/core/model/unit.ts";
-import { Fragment, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -14,7 +14,7 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
-import { PACKS } from "#/logic/packs/index.ts";
+import type { BasePreset, Pack } from "#/logic/packs/pack.ts";
 import {
   type CustomShape,
   type FormationFormFields,
@@ -59,10 +59,6 @@ const FACES: readonly Choice<Face>[] = [
   { value: "left", label: "Left" },
   { value: "right", label: "Right" },
   { value: "back", label: "Back" },
-];
-
-const PRESET_GROUPS = [
-  ...new Set(PACKS.generic.bases.flatMap(({ group }) => (group === undefined ? [] : [group]))),
 ];
 
 const CUSTOM_LABEL = "Custom";
@@ -147,14 +143,50 @@ function ChoiceField<T extends string>({
   );
 }
 
-// req: unit.bases
-function baseLabel(base: UnitFormFields["base"]): string {
-  return PACKS.generic.bases.find((preset) => preset.base === base)?.label ?? CUSTOM_LABEL;
+// req: unit.bases, pack.add-unit
+function baseLabel(bases: readonly BasePreset[], base: UnitFormFields["base"]): string {
+  return bases.find((preset) => preset.base === base)?.label ?? CUSTOM_LABEL;
 }
 
-// req: unit.bases
-/** The Base picker: the presets under a heading per shape, then "Custom". */
-function BasePicker({ props: { fields, onChange } }: { props: FieldsProps }) {
+/** The pack's presets in runs: each run of one heading, or of none. */
+function presetRuns(bases: readonly BasePreset[]): BasePreset[][] {
+  const runs: BasePreset[][] = [];
+  for (const preset of bases) {
+    const last = runs.at(-1);
+    if (last !== undefined && last[0]?.group === preset.group) {
+      last.push(preset);
+    } else {
+      runs.push([preset]);
+    }
+  }
+  return runs;
+}
+
+function PresetItems({
+  presets,
+  onChange,
+}: {
+  presets: readonly BasePreset[];
+  onChange: FieldsProps["onChange"];
+}) {
+  const group = presets[0]?.group;
+  return (
+    <>
+      {group === undefined ? null : <DropdownMenuLabel>{group}</DropdownMenuLabel>}
+      <DropdownMenuGroup>
+        {presets.map((preset) => (
+          <DropdownMenuItem key={preset.label} onSelect={() => onChange({ base: preset.base })}>
+            {preset.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </>
+  );
+}
+
+// req: unit.bases, pack.add-unit
+/** The Base picker: the pack's presets, under a heading where they have one, then "Custom" if the pack allows it. */
+function BasePicker({ props: { fields, onChange }, pack }: { props: FieldsProps; pack: Pack }) {
   const id = useId();
   return (
     <div className="grid gap-2">
@@ -162,31 +194,21 @@ function BasePicker({ props: { fields, onChange } }: { props: FieldsProps }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button id={id} type="button" variant="outline" className="justify-start">
-            {baseLabel(fields.base)}
+            {baseLabel(pack.bases, fields.base)}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {PRESET_GROUPS.map((group) => (
-            <Fragment key={group}>
-              <DropdownMenuLabel>{group}</DropdownMenuLabel>
-              <DropdownMenuGroup>
-                {PACKS.generic.bases
-                  .filter((preset) => preset.group === group)
-                  .map((preset) => (
-                    <DropdownMenuItem
-                      key={preset.label}
-                      onSelect={() => onChange({ base: preset.base })}
-                    >
-                      {preset.label}
-                    </DropdownMenuItem>
-                  ))}
-              </DropdownMenuGroup>
-            </Fragment>
+          {presetRuns(pack.bases).map((presets) => (
+            <PresetItems key={presets[0]?.label} presets={presets} onChange={onChange} />
           ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => onChange({ base: "custom" })}>
-            {CUSTOM_LABEL}
-          </DropdownMenuItem>
+          {pack.customBase ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onChange({ base: "custom" })}>
+                {CUSTOM_LABEL}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -195,14 +217,14 @@ function BasePicker({ props: { fields, onChange } }: { props: FieldsProps }) {
 
 // req: unit.add-dialog
 /** The Base field: a preset, or "Custom" with a shape and its sizes in whole mm. */
-export function BaseFields({ props }: { props: FieldsProps }) {
+export function BaseFields({ props, pack }: { props: FieldsProps; pack: Pack }) {
   const { fields, onChange } = props;
   if (fields.base !== "custom") {
-    return <BasePicker props={props} />;
+    return <BasePicker props={props} pack={pack} />;
   }
   return (
     <>
-      <BasePicker props={props} />
+      <BasePicker props={props} pack={pack} />
       <ChoiceField
         label="Shape"
         choices={SHAPES}

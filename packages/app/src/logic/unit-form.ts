@@ -226,6 +226,25 @@ export function readUnitForm(fields: UnitFormFields, units: Units): UnitFormResu
   };
 }
 
+// req: pack.add-unit
+/** The "Add unit" form of a pack without formations: Name and Base make one skirmish stand. */
+export function readStandForm(fields: UnitFormFields): UnitFormResult {
+  const errors = withoutUndefined({ name: nameError(fields.name), ...baseErrors(fields) });
+  if (Object.keys(errors).length > 0) {
+    return { errors, unit: null };
+  }
+  return {
+    errors,
+    unit: {
+      name: fields.name.trim(),
+      base: baseOf(fields),
+      count: 1,
+      formation: { type: "skirmish", ...DEFAULT_SKIRMISH_MM },
+      files: 1,
+    },
+  };
+}
+
 // req: unit.form-validation
 function baseErrors(fields: UnitFormFields): UnitFormErrors {
   if (fields.base !== "custom") {
