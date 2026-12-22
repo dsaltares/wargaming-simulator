@@ -18,6 +18,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  HOUSES,
   LILIES,
   POOL_ASPECT,
   PROCEDURAL_ITEMS,
@@ -42,8 +43,8 @@ const SEGMENTS: ReadonlySet<ScatterItemId> = new Set([
   "stone-wall",
   "pipeline-pipes",
 ]);
-/** Items whose `scale` is their width: stones and lilies. */
-const ACROSS_ITEMS: ReadonlySet<ScatterItemId> = new Set([...STONES, ...LILIES]);
+/** Items whose `scale` is their width: stones, lilies and houses. */
+const ACROSS_ITEMS: ReadonlySet<ScatterItemId> = new Set([...STONES, ...LILIES, ...HOUSES]);
 // req: terrain.looks
 /** Items that lie on a marsh's pools rather than on the ground. */
 const FLOATING_ITEMS: ReadonlySet<ScatterItemId> = new Set(["marsh-pool", ...LILIES]);
@@ -51,7 +52,7 @@ const FLOATING_ITEMS: ReadonlySet<ScatterItemId> = new Set(["marsh-pool", ...LIL
 // would spread far past the outline, so a rock mass is squeezed to be no wider than it is tall.
 const ROCK_MASS_ITEMS: ReadonlySet<ScatterItemId> = new Set(ROCK_MASSES);
 
-/** The model's sizes that its `scale` sets: a stone's or lily's width; else its height, and a rock mass's width too. */
+/** The model's sizes that its `scale` sets: a stone's, lily's or house's width; else its height, and a rock mass's width too. */
 function measured(item: ScatterItemId, size: Vector3): Vector3 {
   const across = Math.max(size.x, size.z);
   if (ACROSS_ITEMS.has(item)) {
