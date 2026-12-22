@@ -4,7 +4,7 @@
 
 The clipboard copies, cuts and pastes what is selected (units, stands, loose tokens or terrain
 pieces), from the "Edit" menu or the keyboard, and keeps it in this browser so it can be pasted
-into any game.
+into any game with the same pack.
 
 ## Requirements
 
