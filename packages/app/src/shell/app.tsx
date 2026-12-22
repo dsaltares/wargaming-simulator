@@ -11,7 +11,7 @@ import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { isMac } from "#/logic/platform.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
-import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
+import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
@@ -495,12 +495,12 @@ function addUnitOrWarn(
   }
 }
 
-// req: troop.add, troop.add-place
+// req: troop.add, troop.add-place, camp.add-place
 function addTroopsOrWarn(
   stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
-  troops: TroopSpec,
+  adds: TroopOrCamp,
 ): void {
-  if (!addTroopsAtFocus(stores, troops)) {
+  if (!addTroopsAtFocus(stores, adds)) {
     toast(NO_ROOM_MESSAGE);
   }
 }
@@ -516,9 +516,9 @@ function addUnitActions(
       leaveTerrainMode();
       addUnitOrWarn(stores, unit);
     },
-    onAddTroops: (troops: TroopSpec) => {
+    onAddTroops: (adds: TroopOrCamp) => {
       leaveTerrainMode();
-      addTroopsOrWarn(stores, troops);
+      addTroopsOrWarn(stores, adds);
     },
   };
 }

@@ -6,6 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
+import { campArtUrl } from "#/logic/triumph/camps.ts";
 import { troopArtUrl } from "#/logic/triumph/troops.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -17,6 +18,8 @@ import { mountedCamera } from "./view-helpers.ts";
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 const STANDS_ERROR = "Enter a whole number from 1 to 24.";
 const NO_ROOM = "No free space on the table for this unit.";
+const WIDTH_ERROR = "Enter a width from 4 to 16 MU.";
+const DEPTH_ERROR = "Enter a depth from 1 to 4 MU.";
 
 const TROOP_MENU = [
   "Open order foot",
@@ -49,6 +52,11 @@ const TROOP_MENU = [
   "Close order mounted",
   "Cataphracts",
   "Elephants",
+  "Camps",
+  "Camp",
+  "Fortified Camp",
+  "Pack Trains (camels)",
+  "Pack Trains (donkeys)",
 ];
 
 function bridge() {
@@ -86,12 +94,14 @@ describe("the Add unit dialog in Triumph!", () => {
     await userEvent.click(page.getByRole("menuitem", { name, exact: true }));
   }
 
-  async function typeStands(count: string) {
-    await userEvent.clear(field("Stands"));
-    if (count !== "") {
-      await userEvent.type(field("Stands"), count);
+  async function typeIn(label: string, text: string) {
+    await userEvent.clear(field(label));
+    if (text !== "") {
+      await userEvent.type(field(label), text);
     }
   }
+
+  const typeStands = (count: string) => typeIn("Stands", count);
 
   it("[pack.add-unit#fields] shows Troop type Archers, Stands 1 and the general unchecked, and no unit fields", async () => {
     await showTriumph();
@@ -99,13 +109,13 @@ describe("the Add unit dialog in Triumph!", () => {
     await expect.element(field("Troop type")).toHaveTextContent("Archers");
     await expect.element(field("Stands")).toHaveValue("1");
     await expect.element(general()).not.toBeChecked();
-    for (const label of ["Name", "Base", "Files", "Chain", "Spread"]) {
+    for (const label of ["Name", "Base", "Files", "Chain", "Spread", "Width", "Depth"]) {
       await expect.element(field(label)).not.toBeInTheDocument();
     }
     await expect.element(dialog().getByRole("radiogroup")).not.toBeInTheDocument();
   });
 
-  it("[pack.add-unit#fields] offers the 26 types in order under the four group headings", async () => {
+  it("[pack.add-unit#fields] offers the 26 types under the four group headings, then the 4 camps under Camps", async () => {
     await showTriumph();
     await userEvent.click(field("Troop type"));
 
@@ -221,5 +231,104 @@ describe("the Add unit dialog in Triumph!", () => {
     await expect.element(page.getByText(NO_ROOM)).toBeVisible();
     expect(bridge().commandCount()).toBe(0);
     expect(store.getState().units).toHaveLength(1);
+  });
+
+  it("[camp.fields#swap] a camp shows Width and Depth in place of Stands, which keeps its text", async () => {
+    await showTriumph();
+    await typeStands("30");
+    await chooseType("Fortified Camp");
+
+    await expect.element(field("Width")).toHaveValue("4.0");
+    await expect.element(field("Depth")).toHaveValue("2.0");
+    await expect.element(field("Stands")).not.toBeInTheDocument();
+    await expect.element(general()).not.toBeInTheDocument();
+    await expect.element(addButton()).toBeEnabled();
+
+    await chooseType("Spear");
+    await expect.element(field("Stands")).toHaveValue("30");
+    await expect.element(dialog().getByText(STANDS_ERROR)).toBeVisible();
+    await expect.element(field("Width")).not.toBeInTheDocument();
+    await expect.element(field("Depth")).not.toBeInTheDocument();
+    await expect.element(addButton()).toBeDisabled();
+  });
+
+  it("[camp.fields#ranges] widths and depths out of range show their messages and disable Add", async () => {
+    await showTriumph();
+    await chooseType("Camp");
+
+    for (const width of ["3.9", "16.1", "5.25"]) {
+      await typeIn("Width", width);
+      await expect.element(dialog().getByText(WIDTH_ERROR)).toBeVisible();
+      await expect.element(addButton()).toBeDisabled();
+    }
+    await typeIn("Width", "16");
+    await expect.element(dialog().getByText(WIDTH_ERROR)).not.toBeInTheDocument();
+    await expect.element(addButton()).toBeEnabled();
+    for (const depth of ["0.9", "4.1"]) {
+      await typeIn("Depth", depth);
+      await expect.element(dialog().getByText(DEPTH_ERROR)).toBeVisible();
+      await expect.element(addButton()).toBeDisabled();
+    }
+    await typeIn("Depth", "1");
+    await expect.element(dialog().getByText(DEPTH_ERROR)).not.toBeInTheDocument();
+    await expect.element(addButton()).toBeEnabled();
+  });
+
+  it("[camp.add#sized] Add puts one 7.5 × 2 MU Fortified Camp at the focus in one paste, selected", async () => {
+    await showTriumph();
+    bridge().setCamera({ ...bridge().getCamera(), focus: { x: 0, y: -300 } });
+    await chooseType("Fortified Camp");
+    await typeIn("Width", "7.5");
+    await typeIn("Depth", "2");
+    await userEvent.click(addButton());
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(bridge().commandCount()).toBe(1);
+    expect(bridge().lastCommandType()).toBe("table.paste");
+    const { units, stands } = store.getState();
+    expect(units).toMatchObject([
+      { name: "Fortified Camp", formation: { type: "skirmish", chain: 25, spread: 229 } },
+    ]);
+    expect(stands).toEqual([
+      {
+        id: expect.stringMatching(NEW_ID),
+        base: { shape: "rect", width: 150, depth: 40 },
+        position: { x: 0, y: -300 },
+        facing: 0,
+        camp: "fortified-camp",
+      },
+    ]);
+    expect(bridge().getSelection()).toEqual({ kind: "units", ids: [units[0]?.id] });
+  });
+
+  it("[camp.add-place#no-room] a full table shows the message and applies no command", async () => {
+    const game = newGameFor(PACKS.triumph, nanoid);
+    const filler = standAt("stand-A-0000000000000", { shape: "rect", width: 960, depth: 640 }, 0);
+    await showTriumph({
+      ...game,
+      stands: [filler],
+      units: [unitOf("unit-A-00000000000000", [filler.id], undefined, "Filler")],
+    });
+    await chooseType("Camp");
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByText(NO_ROOM)).toBeVisible();
+    expect(bridge().commandCount()).toBe(0);
+    expect(store.getState().units).toHaveLength(1);
+  });
+
+  it("[camp.preview#follows] the preview shows the camp's art, then the general's", async () => {
+    await showTriumph();
+    await userEvent.click(general());
+    await chooseType("Pack Trains (camels)");
+
+    await expect.element(preview()).toHaveAttribute("alt", "Pack Trains (camels)");
+    await expect.element(preview()).toHaveAttribute("src", campArtUrl("pack-camels"));
+    expect(getComputedStyle(preview().element()).backgroundColor).toBe("rgb(138, 143, 152)");
+    await chooseType("Knights");
+    await expect.element(preview()).toHaveAttribute("alt", "Knights, general");
+    await expect
+      .element(preview())
+      .toHaveAttribute("src", troopArtUrl({ type: "knights", general: true }));
   });
 });

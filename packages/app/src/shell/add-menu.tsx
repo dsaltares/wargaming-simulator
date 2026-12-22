@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
-import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
+import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { NewTerrain } from "./add-terrain.ts";
@@ -22,7 +22,7 @@ export type AddMenuProps = {
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
-  onAddTroops: (troops: TroopSpec) => void;
+  onAddTroops: (adds: TroopOrCamp) => void;
   /** Turns terrain mode on; "Add terrain" calls it as the gallery opens. */
   enterTerrainMode: () => void;
   /** Adds the piece the "Add terrain" gallery describes. */

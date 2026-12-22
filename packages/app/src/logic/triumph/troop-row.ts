@@ -5,7 +5,7 @@ import { DEFAULT_SKIRMISH_MM } from "#/logic/unit-form.ts";
 import type { TroopSpec } from "./troop-form.ts";
 import { TROOPS, troopBase } from "./troops.ts";
 
-function placeholderId(kind: "unit" | "stand", index: number): EntityId {
+export function placeholderId(kind: "unit" | "stand", index: number): EntityId {
   return `row-${kind}-${index}`.padEnd(21, "X");
 }
 
