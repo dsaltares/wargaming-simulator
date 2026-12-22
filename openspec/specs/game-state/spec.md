@@ -84,12 +84,12 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 - **AND** its ID matches `^[A-Za-z0-9_-]{21}$` and differs from the stand's
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
-A command SHALL be an object of exactly two fields: `type`, a string `<entity>.<verb>`, and
-`args`, whose exact shape `type` fixes. The stand commands are exactly
-`stand.move` `{ standId, to: { x, y } }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{
-standIds, by: { x, y } }` and `stands.remove` `{ standIds }`. The rest are unit
-(`state.unit-commands`), dice (`dice.commands`), table (`state.set-mat`, `setup.command`),
-terrain, token (`token.commands`) and loose (`loose.commands`) ones.
+A command SHALL be exactly two fields: `type`, a string `<entity>.<verb>`, and `args`, shaped
+exactly by `type`. The stand commands are exactly `stand.move` `{ standId, to: { x, y }
+}`, `stand.rotate` `{ standId, facing }`, `stands.move` `{ standIds, by: { x, y } }` and
+`stands.remove` `{ standIds }`. The rest are unit (`state.unit-commands`), dice
+(`dice.commands`), table (`state.set-mat`, `setup.command`, `clip.command`), terrain, token
+(`token.commands`) and loose (`loose.commands`) ones.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON

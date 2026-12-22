@@ -161,9 +161,9 @@ open or a drag or turn is in progress. In terrain mode they delete terrain
 ### Requirement: [shell.toolbar-menus] What the toolbar menus hold
 The "Game" menu SHALL hold "New game", "Save game" and "Load game…" (`file.menu`), then the
 submenus "Table" (`mat.menu`), "Units" (`measure.units`) and "Theme" (`theme.choice`). The
-"Add" menu holds "Add unit" and "Add terrain". The "Edit" menu holds a section headed "Select"
-(`select.menu`), one headed "Unit" with "Group" and the "Edit unit" submenu, one headed
-"Terrain" with "Edit terrain", and then "Delete". The three menus are enabled at all times.
+"Add" menu holds "Add unit" and "Add terrain". The "Edit" menu holds sections headed
+"Clipboard" (`clip.menu`), "Select" (`select.menu`), "Unit" with "Group" and the "Edit unit"
+submenu, and "Terrain" with "Edit terrain", and then "Delete". The three menus are enabled at all times.
 
 #### Scenario: [shell.toolbar-menus#game] The Game menu
 - **GIVEN** a new game
@@ -179,8 +179,8 @@ submenus "Table" (`mat.menu`), "Units" (`measure.units`) and "Theme" (`theme.cho
 #### Scenario: [shell.toolbar-menus#edit] The Edit menu
 - **GIVEN** a new game
 - **WHEN** the "Edit" menu is opened
-- **THEN** it reads, from top to bottom, the heading "Select", "Select all", "Deselect all",
-  the heading "Unit", "Group", "Edit unit", the heading "Terrain", "Edit terrain" and "Delete"
+- **THEN** it reads, from top to bottom, the heading "Clipboard", "Cut", "Copy", "Paste", the
+  heading "Select", "Select all", "Deselect all", the heading "Unit", "Group", "Edit unit", the heading "Terrain", "Edit terrain" and "Delete"
 - **AND** "Edit unit" opens a submenu holding "Rename…", "Reform…", "Remove a
   casualty", "Remove casualties…" and "Ungroup"
 
@@ -192,12 +192,12 @@ disabled item shows disabled in its menu and does nothing. Choosing an item clos
 and an item that opens a dialog opens it as its button did.
 
 #### Scenario: [shell.toolbar-names#disabled] Disabled items in the Edit menu
-- **GIVEN** a new game with nothing selected
+- **GIVEN** a new game with nothing selected and an empty clipboard
 - **WHEN** the "Edit" menu is opened
-- **THEN** "Select all" is enabled, and "Deselect all", "Group", "Edit unit", "Edit terrain"
-  and "Delete" are disabled
-- **AND** after the unit is selected and the menu is opened again, "Edit unit" and "Delete" are
-  enabled and "Group" is still disabled
+- **THEN** "Select all" is enabled, and "Cut", "Copy", "Paste", "Deselect all", "Group", "Edit
+  unit", "Edit terrain" and "Delete" are disabled
+- **AND** after the unit is selected and the menu is opened again, "Cut", "Copy", "Edit unit"
+  and "Delete" are enabled and "Paste" and "Group" are still disabled
 
 #### Scenario: [shell.toolbar-names#dialog] An item opens its dialog
 - **GIVEN** a new game

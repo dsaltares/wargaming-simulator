@@ -13,7 +13,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
-[reform and casualties] (RC), [table setup] (TS).
+[reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -39,6 +39,7 @@ itself is in [add-software-factory] and
 [loose tokens]: ../openspec/changes/archive/2026-12-18-loose-tokens/design.md
 [reform and casualties]: ../openspec/changes/archive/2026-12-21-reform-casualties/design.md
 [table setup]: ../openspec/changes/archive/2026-12-21-table-setup/design.md
+[copy and paste]: ../openspec/changes/archive/2026-12-21-copy-paste/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -93,10 +94,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `dice-reroll`, `table-set-mat`, `table-setup`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
   `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
-  `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`).
+  `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`), and `table-paste`
+  (lists of `unit.add` args, terrain pieces and loose tokens, at least one non-empty; `apply`
+  folds the `apply` of `unit-add`, `terrain-add` and `loose-add` over them in that order and
+  returns the first error, so a paste is one command and one undo step and does no placement).
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1)
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -300,7 +304,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
   `turn-keys.ts`, `token-catalog.ts`, `token-row.ts`, `token-panel.ts`,
-  `move-feedback.ts`, `snap-choice.ts`, `delete-selected.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
+  `move-feedback.ts`, `snap-choice.ts`, `delete-selected.ts`, `clipboard.ts`, `unit-form.ts` (the form model shared by the unit dialogs),
   `casualties.ts` (`casualtyIds`, `casualtyForKey`, `casualtiesForm`: casualties are `stands.remove`),
   `unit-names.ts`, `unit-coherency.ts`, `unit-label.ts`, `theme.ts`, `measure.ts`
   (`reduceMeasure`, `resolveRuler`), `units.ts` (`formatDistance`, saved units),
@@ -329,6 +333,24 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     runs it for `drag-input-edge.ts`.
   - `logic/loose-panel.ts`: `nextObjectiveNumber` (lowest free 1–99), `addLooseArgs` (at the
     view's centre, rounded, clamped, numbered) and the Number row model.
+- **Clipboard in the app.** (CP §2–§7)
+  - `logic/clipboard.ts`: `ClipboardSchema` (`{ format: "wargaming-clipboard", version: 1,
+    paste }`, the paste being `table.paste` args stored as copied, old IDs and positions
+    included), `readClipboard` (never throws; anything unreadable is an empty clipboard),
+    `encodeClipboard`, `copySelection` (units in game order; Alt-selected stands as one
+    skirmish unit with the first stand's unit's name and coherency, or the "Add unit" skirmish
+    defaults when that unit is in close order; loose tokens; or, in terrain mode, pieces) and
+    `pastePlan(game, clipboard, target, newId)`: a whole-mm offset from the centre of the
+    clipboard's stand, piece and token positions to the target, `findFreeOffset` for the units
+    as one block (`"no-room"` when it fails), `clampTableOffset` for pieces and tokens, new IDs
+    everywhere, `pastedName` (`logic/unit-names.ts`: "Spearmen" → "Spearmen 2", at most 40
+    characters) and the lowest free objective numbers.
+  - The shell's `pasteClipboard(target)` switches terrain mode to match what is pasted,
+    dispatches one `table.paste` and selects the copies; `cutSelection()` stores the copy and
+    then dispatches the remove "Delete" uses. The menu item pastes at the camera's focus,
+    Ctrl+V at `renderer/pointer-point.ts`'s last table point under the pointer (forgotten on
+    `pointerleave`), falling back to the focus. The system clipboard was rejected: reading it
+    from a menu item prompts for permission.
  (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
@@ -476,13 +498,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (LT §6, §7)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove`,
     `stands.remove` or `loose.remove`), X (a casualty from the one selected unit, by
-    `event.code`) and Escape. (UAF §6; LT §10; RC §3)
+    `event.code`, ignored while Ctrl or Meta is held so Ctrl+X only cuts) and Escape. (UAF §6;
+    LT §10; RC §3; CP §5)
   - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
     Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
-    redo off macOS, S save, O load, A select all. It prevents the browser's own action. Undo
+    redo off macOS, S save, O load, A select all, X cut, C copy, V paste. It prevents the
+    browser's own action. Cut, copy and paste are off in measure mode; the shell passes no
+    handler when the item is disabled, and none for cut and copy while text on the page is
+    selected, so the browser keeps the key then. Undo
     and redo are off in measure mode and while `busy()`; save, load and select all are not
     affected by measure mode. `onSave`, `onLoad` and `onSelectAll` come from the shell
-    through `TableView`. (UR §4; BOX §7)
+    through `TableView`. (UR §4; BOX §7; CP §5)
   - `dice-animation-edge.ts` (`attachDiceAnimation`) starts a tumble clock per die on
     `onApplied` of `dice.roll` (only the rerolled dice for `dice.reroll`), and drops every
     clock on any other notification (undo, redo, load), so those show dice at rest. Reduced
@@ -520,7 +546,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
   (`{ mode, selection, drawing }`, pruning pieces that leave the game; read through
   `terrain-store-hooks.ts`), and `tokens-store.ts` (the Tokens panel's `open` and `focus`,
-  the stand whose wound row is hovered, cleared when the panel closes; not saved). A measurement keeps its anchors (a point or a stand), not its ends, and is
+  the stand whose wound row is hovered, cleared when the panel closes; not saved), and
+  `clipboard-store.ts` (`createClipboardStore(storage, window)`: `get`, `set`, `subscribe`
+  over `localStorage["wargaming.clipboard"]`, re-read on the window's `storage` event so a
+  copy in another tab enables "Paste"; a failed write keeps the old clipboard, shows a toast
+  and stops a Cut before its remove). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -660,7 +690,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     kind; a model goes straight onto the table at the view's centre, an area asks for an
     outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path
     asks for a width, then the player clicks its points). (TER §5; TBR §4)
-  - `edit-menu.tsx` ("Edit"): the "Select" section ("Select all", "Deselect all", with
+  - `edit-menu.tsx` ("Edit"): the "Clipboard" section ("Cut", "Copy", "Paste", with shortcut
+    hints; Cut and Copy need something `copySelection` can copy, Paste a non-empty clipboard,
+    and all three are off in measure mode or while a path is drawn), the "Select" section ("Select all", "Deselect all", with
     shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
     submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, "Reform…" with
     `reform-dialog.tsx` (Face and Redress), "Remove a casualty", "Remove casualties…" with
@@ -668,7 +700,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     "Delete", which deletes the selected pieces in terrain mode and the selected loose
     tokens (`loose.remove`) otherwise. The unit dialogs share
     `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
-    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3)
+    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3; CP §6)
   - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
     and the panels in an `absolute inset-y-0 right-0` column, so the canvas never resizes.
     `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a
@@ -691,8 +723,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `index.html` applies it before first paint. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
     toggle is saved in `localStorage["wargaming.snap"]` (`logic/snap-choice.ts`: anything but
-    JSON `false` means on), and "Show deployment" in `localStorage["wargaming.show-deployment"]`.
-    (WS §4; SOT §7, §7a; MEA §5; SNP §4; TS §7)
+    JSON `false` means on), "Show deployment" in `localStorage["wargaming.show-deployment"]`,
+    and the clipboard in `localStorage["wargaming.clipboard"]`, so it survives a reload, "New
+    game" and "Load game…". `App` takes the `Storage` for the clipboard, as for autosave.
+    (WS §4; SOT §7, §7a; MEA §5; SNP §4; TS §7; CP §2)
   - **Autosave is opt-in.** `autosave.ts`: `main.tsx` restores
     `localStorage["wargaming.game"]` (`storeFromAutosave`; missing → new game, unreadable →
     new game and a message) and passes `autosave: window.localStorage` to `App`, which then
@@ -707,9 +741,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `getDicePoses` (each die's pose and opacity), `getDiceControls`, `getTerrainMode`,
   `getTerrainSelection`, `getPathDraw`, `getGroundHeight(x, y)` and `getTokenDiscs` (each
   disc's unit, kind, table position and shown count), `getLooseDiscs` (each loose disc's ID,
-  kind, position, diameter, shown number and pose). The random source is
+  kind, position, diameter, shown number and pose), `getClipboard` (the stored paste or null). The random source is
   deliberately not settable through it. (WS §4; SOT §8; MEA §7; UAF §5; MOV §5; UR §8; BOX §6;
-  DICE §8; TER §8; TOK §9; LT §11)
+  DICE §8; TER §8; TOK §9; LT §11; CP §7)
 
 ## Server (`packages/server`)
 
