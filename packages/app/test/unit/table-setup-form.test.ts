@@ -1,13 +1,17 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { MAP_GROUPS, mirror, withIds } from "#/logic/table-setup.ts";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
+import { MAP_GROUPS, mirror, SIZE_PRESETS, withIds } from "#/logic/table-setup.ts";
 import {
   canApply,
   fieldErrors,
   initialForm,
   keepAvailable,
   mirrorEnabled,
+  packMapGroups,
+  packSizePresets,
   reduceForm,
   setupCommand,
   type TableSetupForm,
@@ -268,5 +272,55 @@ describe("table setup command", () => {
       units: "in",
     });
     expect(setupCommand(form, NEW_GAME, "in", counter())).toEqual({ width: 610, depth: 610 });
+  });
+});
+
+describe("table setup form in Triumph!", () => {
+  const TriumphGame = newGameFor(PACKS.triumph, counter());
+  const customNone = (width: string): TableSetupForm => ({
+    ...initialForm(TriumphGame, "mu"),
+    size: "custom",
+    deployment: "none",
+    width,
+  });
+
+  it("[pack.table-setup#options] offers only the Triumph! size and map group", () => {
+    expect(packSizePresets(PACKS.triumph).map(({ name }) => name)).toEqual([
+      "Triumph! (960 × 640 mm)",
+    ]);
+    expect(packMapGroups(PACKS.triumph).map(({ name }) => name)).toEqual(["Triumph!"]);
+    expect(packSizePresets(PACKS.generic)).toEqual(SIZE_PRESETS);
+    expect(packMapGroups(PACKS.generic)).toEqual(MAP_GROUPS);
+  });
+
+  it("[pack.table-setup#options] opens a new game on Triumph!, 48.0 × 32.0 MU, Keep current", () => {
+    expect(initialForm(TriumphGame, "mu")).toEqual({
+      size: "triumph",
+      width: "48.0",
+      depth: "32.0",
+      deployment: "keep",
+      mirror: false,
+    });
+  });
+
+  it("[pack.table-setup] opens a 1829 × 1219 mm Triumph! table on Custom, not 6 × 4 ft", () => {
+    const game = { ...TriumphGame, table: { ...TriumphGame.table, width: 1829, depth: 1219 } };
+    const form = initialForm(game, "mu");
+    expect(form.size).toBe("custom");
+    expect(form.width).toBe("91.5");
+    expect(form.depth).toBe("61.0");
+  });
+
+  it("[pack.table-setup#custom] rejects 14.9 and 180.1 MU and applies 60 MU as 1200 mm", () => {
+    for (const width of ["14.9", "180.1"]) {
+      expect(fieldErrors(customNone(width), "mu")).toEqual({
+        width: "Enter a size from 15 to 180 MU.",
+      });
+      expect(canApply(customNone(width), "mu")).toBe(false);
+    }
+    expect(setupCommand(customNone("60"), TriumphGame, "mu", counter())).toEqual({
+      width: 1200,
+      depth: 640,
+    });
   });
 });

@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
-import { MAP_GROUPS, SIZE_PRESETS } from "#/logic/table-setup.ts";
+import type { Pack } from "#/logic/packs/pack.ts";
 import {
   canApply,
   type DeploymentChoice,
@@ -32,6 +32,8 @@ import {
   initialForm,
   keepAvailable,
   mirrorEnabled,
+  packMapGroups,
+  packSizePresets,
   reduceForm,
   type SizeChoice,
   setupCommand,
@@ -40,6 +42,7 @@ import {
   widthEnabled,
 } from "#/logic/table-setup-form.ts";
 import type { Units } from "#/logic/units.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 
 export const OFF_TABLE_MESSAGE = "Some pieces would be off the table. Move them first.";
 
@@ -79,6 +82,7 @@ function sameSize(a: Table, b: Table): boolean {
 // req: setup.dialog-apply, deploy.show, setup.view
 function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: SetupFormProps) {
   const [game] = useState(() => store.getState());
+  const pack = usePack(store);
   const [form, setForm] = useState(() => initialForm(game, units));
   const [offTable, setOffTable] = useState(false);
   const change = (event: TableSetupFormEvent) => {
@@ -111,7 +115,13 @@ function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: Set
         <DialogTitle>Table setup</DialogTitle>
         <DialogDescription>Choose the table's size and deployment.</DialogDescription>
       </DialogHeader>
-      <SetupFields form={form} units={units} hasDeployment={keepAvailable(game)} change={change} />
+      <SetupFields
+        form={form}
+        units={units}
+        pack={pack}
+        hasDeployment={keepAvailable(game)}
+        change={change}
+      />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
@@ -134,18 +144,24 @@ function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: Set
 type FieldsProps = {
   form: TableSetupForm;
   units: Units;
+  /** The game's pack, whose sizes and maps the dialog offers. */
+  pack: Pack;
   /** Whether the game has a deployment, which "Keep current" keeps. */
   hasDeployment: boolean;
   change: (event: TableSetupFormEvent) => void;
 };
 
 // req: setup.dialog, setup.dialog-validation
-function SetupFields({ form, units, hasDeployment, change }: FieldsProps) {
+function SetupFields({ form, units, pack, hasDeployment, change }: FieldsProps) {
   const errors = fieldErrors(form, units);
   const custom = widthEnabled(form);
   return (
     <>
-      <SizeField value={form.size} onChange={(size) => change({ type: "size", size, units })} />
+      <SizeField
+        value={form.size}
+        pack={pack}
+        onChange={(size) => change({ type: "size", size, units })}
+      />
       <div className="grid grid-cols-2 gap-4">
         <LengthField
           label="Width"
@@ -166,6 +182,7 @@ function SetupFields({ form, units, hasDeployment, change }: FieldsProps) {
       </div>
       <DeploymentField
         value={form.deployment}
+        pack={pack}
         hasDeployment={hasDeployment}
         onChange={(deployment) => change({ type: "deployment", deployment, units })}
       />
@@ -178,13 +195,14 @@ function SetupFields({ form, units, hasDeployment, change }: FieldsProps) {
   );
 }
 
-function SizeField({
-  value,
-  onChange,
-}: {
+type SizeFieldProps = {
   value: SizeChoice;
+  pack: Pack;
   onChange: (size: SizeChoice) => void;
-}) {
+};
+
+// req: pack.table-setup
+function SizeField({ value, pack, onChange }: SizeFieldProps) {
   const id = useId();
   return (
     <div className="grid gap-2">
@@ -194,12 +212,12 @@ function SizeField({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {SIZE_PRESETS.map((preset) => (
+          {packSizePresets(pack).map((preset) => (
             <SelectItem key={preset.id} value={preset.id}>
               {preset.name}
             </SelectItem>
           ))}
-          <SelectItem value="custom">Custom</SelectItem>
+          {pack.customSize ? <SelectItem value="custom">Custom</SelectItem> : null}
         </SelectContent>
       </Select>
     </div>
@@ -243,12 +261,13 @@ function LengthField({ label, value, error, enabled, units, onChange }: LengthFi
 
 type DeploymentFieldProps = {
   value: DeploymentChoice;
+  pack: Pack;
   hasDeployment: boolean;
   onChange: (deployment: DeploymentChoice) => void;
 };
 
-// req: setup.dialog
-function DeploymentField({ value, hasDeployment, onChange }: DeploymentFieldProps) {
+// req: setup.dialog, pack.table-setup
+function DeploymentField({ value, pack, hasDeployment, onChange }: DeploymentFieldProps) {
   const id = useId();
   return (
     <div className="grid gap-2">
@@ -260,7 +279,7 @@ function DeploymentField({ value, hasDeployment, onChange }: DeploymentFieldProp
         <SelectContent>
           {hasDeployment ? <SelectItem value="keep">Keep current</SelectItem> : null}
           <SelectItem value="none">None</SelectItem>
-          {MAP_GROUPS.map((group) => (
+          {packMapGroups(pack).map((group) => (
             <SelectGroup key={group.id}>
               <SelectLabel>{group.name}</SelectLabel>
               {group.maps.map((map) => (
