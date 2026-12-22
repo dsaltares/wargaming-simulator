@@ -1,13 +1,17 @@
 import type { TableSetup } from "@wargaming/core/commands/table-setup.ts";
+import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Size } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { PACKS } from "./packs/index.ts";
+import type { Pack } from "./packs/pack.ts";
 import {
   MAP_GROUPS,
   type MapDef,
   type MapGroup,
   mirror,
   SIZE_PRESETS,
+  type SizePreset,
   type SizePresetId,
   withIds,
 } from "./table-setup.ts";
@@ -52,11 +56,25 @@ export function tableSizeError(units: Units): string {
   return `Enter a size from ${min} to ${max} ${UNIT_LABEL[units]}.`;
 }
 
-// req: setup.dialog
-/** The preset matching the table's size, else Custom; Keep current when there is a deployment. */
+// req: pack.table-setup
+/** The size presets the pack offers, in catalogue order. */
+export function packSizePresets(pack: Pack): readonly SizePreset[] {
+  return SIZE_PRESETS.filter(({ id }) => pack.sizes.includes(id));
+}
+
+// req: pack.table-setup
+/** The map groups the pack offers, in catalogue order. */
+export function packMapGroups(pack: Pack): readonly MapGroup[] {
+  return MAP_GROUPS.filter(({ id }) => pack.mapGroups.includes(id));
+}
+
+// req: setup.dialog, pack.table-setup
+/** The pack's preset matching the table's size, else Custom; Keep current when there is a deployment. */
 export function initialForm(game: GameState, units: Units): TableSetupForm {
   const { width, depth } = game.table;
-  const preset = SIZE_PRESETS.find((each) => each.width === width && each.depth === depth);
+  const preset = packSizePresets(PACKS[gameOf(game)]).find(
+    (each) => each.width === width && each.depth === depth,
+  );
   return {
     size: preset?.id ?? "custom",
     ...sizeFields(game.table, units),
