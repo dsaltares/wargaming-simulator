@@ -65,6 +65,8 @@ export type EditMenuProps = {
   unitsChoice: UnitsChoice;
   /** Whether the game's pack has formations: "Group" and the formation items show only then. */
   formations: boolean;
+  /** Whether the game's pack has troop types: "General" shows only then. */
+  troops: boolean;
 };
 
 type OpenDialog = { kind: "group" } | { kind: "edit-terrain" } | UnitDialog;
@@ -149,6 +151,7 @@ function EditMenuItems({
   canDelete,
   onDelete,
   formations,
+  troops,
   onOpenDialog,
 }: EditMenuProps & { onOpenDialog: (dialog: OpenDialog) => void }) {
   return (
@@ -177,6 +180,7 @@ function EditMenuItems({
         {...editUnit}
         mac={select.mac}
         formations={formations}
+        troops={troops}
         onOpenDialog={onOpenDialog}
       />
       <DropdownMenuSeparator />

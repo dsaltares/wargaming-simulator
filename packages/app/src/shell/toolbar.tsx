@@ -167,6 +167,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
   const { terrainMode, currentUnits, unitsChoice } = props;
   const pack = usePack(props.store);
   const { formations } = pack;
+  const troops = pack.troops.length > 0;
   return (
     <>
       <AddMenu
@@ -195,6 +196,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         units={currentUnits}
         unitsChoice={unitsChoice}
         formations={formations}
+        troops={troops}
       />
     </>
   );

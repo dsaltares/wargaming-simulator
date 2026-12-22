@@ -28,6 +28,12 @@ export function reformUnit(store: GameStore, unitId: EntityId, reform: ReformSpe
   return store.dispatch({ type: "unit.reform", args: unitReformArgs(unitId, reform) });
 }
 
+// req: troop.menu
+/** Applies one `stand.set-general` of the stand. */
+export function setGeneral(store: GameStore, standId: EntityId, general: boolean): CommandResult {
+  return store.dispatch({ type: "stand.set-general", args: { standId, general } });
+}
+
 // req: unit.casualty, unit.casualties-dialog
 /** Applies one `stands.remove` of the unit's last `count` stands; the selection keeps what is left. */
 export function removeCasualties(store: GameStore, unit: Unit, count: number): CommandResult {

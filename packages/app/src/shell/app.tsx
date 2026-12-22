@@ -92,7 +92,14 @@ import { DicePanel } from "./dice-panel.tsx";
 import { DiscardDialog } from "./discard-dialog.tsx";
 import type { SelectMenuProps } from "./edit-menu.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
-import { reformUnit, removeCasualties, renameUnit, standsOf, ungroupUnit } from "./edit-unit.ts";
+import {
+  reformUnit,
+  removeCasualties,
+  renameUnit,
+  setGeneral,
+  standsOf,
+  ungroupUnit,
+} from "./edit-unit.ts";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
 import {
@@ -180,7 +187,7 @@ function WebglMissing() {
 // req: shell.toolbar, table.render, camera.reset, unit.add-place, unit.no-room, delete.selected, measure.mode
 // req: unit.group-dialog
 // req: measure.exclusive
-// req: unit.edit-menu
+// req: unit.edit-menu, troop.menu
 /** The "Edit unit" menu's unit and actions: enabled for exactly one unit outside measure mode. */
 function useEditUnit(
   { store, selection }: Pick<WorkspaceProps, "store" | "selection">,
@@ -199,6 +206,7 @@ function useEditUnit(
     },
     onCasualties: (unit, count) => removeCasualties(store, unit, count),
     onUngroup: (unit) => ungroupUnit({ store, selection }, unit),
+    onSetGeneral: (stand, general) => setGeneral(store, stand.id, general),
   };
 }
 
