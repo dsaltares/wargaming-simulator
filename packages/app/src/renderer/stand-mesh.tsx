@@ -22,7 +22,7 @@ import { useIsSelected } from "./selection-store-hooks.ts";
 import { type BaseMaterialProps, BaseShape, planSize, STAND_HEIGHT } from "./stand-base.tsx";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { type TokensStore, useIsFocused } from "./tokens-store.ts";
-import { ART_PREFIX, TroopArt } from "./triumph/troop-art.tsx";
+import { ART_PREFIX, StandArtMesh, standArt } from "./triumph/troop-art.tsx";
 import { woundsTexture } from "./wound-pip-art.ts";
 
 // req: table.render
@@ -212,7 +212,7 @@ function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
 }
 
 // req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips
-// req: token.panel-focus, loose.cover-outline, troop.art
+// req: token.panel-focus, loose.cover-outline, troop.art, camp.art
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the ground, turned to its
  * facing and tilted to the ground. It subscribes to its own slice of the state and to the hills,
@@ -234,6 +234,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
   const pose = groundPose(hills, stand.position, stand.facing);
   const outlinePose = groundPose(hills, stand.position, stand.facing, HIGHLIGHT_HEIGHT);
   const topPose = groundPose(hills, stand.position, stand.facing, STAND_HEIGHT);
+  const art = standArt(stand);
   return (
     <>
       <group
@@ -278,8 +279,8 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
       {isCovered ? (
         <Outline id={stand.id} base={stand.base} pose={outlinePose} visible style={COVERED} />
       ) : null}
-      {stand.troop === undefined ? null : (
-        <TroopArt id={stand.id} troop={stand.troop} base={stand.base} pose={topPose} />
+      {art === undefined ? null : (
+        <StandArtMesh id={stand.id} art={art} base={stand.base} pose={topPose} />
       )}
       {stand.wounds === undefined ? null : (
         <WoundPip id={stand.id} wounds={stand.wounds} pose={topPose} />
