@@ -15,7 +15,8 @@ export type DiceControls = {
 export type ControlsAction =
   | { type: "more"; kind: DieKind }
   | { type: "fewer"; kind: DieKind }
-  | { type: "target"; target: Target };
+  | { type: "target"; target: Target }
+  | { type: "reset" };
 
 // req: dice.controls
 export const INITIAL_CONTROLS: DiceControls = {
@@ -41,7 +42,7 @@ function withCount(state: DiceControls, kind: DieKind, count: number): DiceContr
   return { ...state, counts: { ...state.counts, [kind]: count } };
 }
 
-// req: dice.controls
+// req: dice.controls, pack.dice
 export function reduceControls(state: DiceControls, action: ControlsAction): DiceControls {
   switch (action.type) {
     case "more":
@@ -54,6 +55,8 @@ export function reduceControls(state: DiceControls, action: ControlsAction): Dic
         : state;
     case "target":
       return { ...state, target: action.target };
+    case "reset":
+      return INITIAL_CONTROLS;
   }
 }
 

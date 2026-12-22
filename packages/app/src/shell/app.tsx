@@ -490,7 +490,7 @@ function Workspace(props: WorkspaceProps) {
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
-  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain }, props);
+  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain, dice }, props);
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const edit = useEditMenu(props, terrainMode.on, tool !== null);
   return (

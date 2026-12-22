@@ -64,4 +64,14 @@ describe("dice controls", () => {
     const state = apply([{ type: "fewer", kind: "d3" }]);
     expect(state).toBe(INITIAL_CONTROLS);
   });
+
+  it("[pack.dice#reset] reset returns to one D6 and no target", () => {
+    const state = apply([
+      { type: "more", kind: "d6" },
+      { type: "more", kind: "scatter" },
+      { type: "target", target: 5 },
+      { type: "reset" },
+    ]);
+    expect(state).toEqual(INITIAL_CONTROLS);
+  });
 });
