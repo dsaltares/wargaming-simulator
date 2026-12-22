@@ -38,19 +38,18 @@ generic tabletop. You install nothing, and it's played on desktop.
   place deployment zones, objectives and terrain, and a battle report of screenshots and
   casualties.
 - **Licensing:** packs in this repo carry game mechanics (base sizes, movement values), not
-  copyrighted rules text, stats or art. Special rules link to the game's online rules index,
-  and stats come from the imported list where its export carries them. **Content packs**
-  hold what can't be published (Triumph! stats, rules text to show inline). They live outside
-  this repo, in a private one, and the server loads them at runtime; the app shows their text
-  inline when one is installed and falls back to links when not.
+  copyrighted rules text, stats or art, apart from the MIT-licensed Triumph! flats. Special
+  rules link to the game's online rules index, and stats come from the imported list where its
+  export carries them. **Content packs** hold what can't be published (Triumph! stats, rules
+  text to show inline). They live outside this repo, in a private one, and the server loads them
+  at runtime; the app shows their text inline when one is installed and falls back to links when
+  not.
 
 ## Now: Triumph! as the first game pack
 
 Regiment and block moves, reforms, casualties and table setup are in, so the sandbox can take
-its first real game. Five changes, in this order; the middle three can run in parallel.
+its first real game. Four changes are left, in this order; the first three can run in parallel.
 
-- **Game packs** (`game-packs`). Choose Generic or Triumph! when creating a game. The pack
-  decides the units, table, maps, dice, terrain and which tools show.
 - **Triumph! troops** (`triumph-troops`). The 26 troop types with their bases, the flats from
   the Tabletop Simulator mod (MIT, with credits) and generals.
 - **Players and factions** (`players-and-factions`). Two players, each with a colour and a
@@ -160,3 +159,4 @@ its first real game. Five changes, in this order; the middle three can run in pa
 - Reform and casualties (`reform-casualties`, #382)
 - Table setup (`table-setup`, #390)
 - Copy and paste (`copy-paste`, #411)
+- Game packs: Generic and Triumph! (`game-packs`, #427)
