@@ -8,6 +8,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
+import { createInNewGameDialog, newGameDialog } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
@@ -132,8 +133,9 @@ describe("the Game menu", () => {
     selection.dispatch({ type: "added", unitId: store.getState().units[0]?.id ?? "" });
 
     await choose("New game");
-
     expect(discardDialog().query()).toBeNull();
+    await createInNewGameDialog("Generic");
+
     const { stands } = store.getState();
     expect(stands.map(({ position }) => position)).toEqual([{ x: 0, y: 0 }]);
     expect(stands[0]?.id).not.toBe(oldId);
@@ -143,17 +145,16 @@ describe("the Game menu", () => {
     expect(selection.getSelection().ids).toEqual([]);
   });
 
-  it("[file.unsaved#clean] New game on an untouched game opens no dialog", async () => {
+  it("[file.unsaved#clean] New game on an untouched game opens the New game dialog, not Discard", async () => {
     await show();
-    const oldId = standA();
 
     await choose("New game");
 
+    await expect.element(newGameDialog()).toBeVisible();
     expect(discardDialog().query()).toBeNull();
-    expect(standA()).not.toBe(oldId);
   });
 
-  it("[file.unsaved#changed] New game after a move asks first: Cancel keeps it, Discard replaces it", async () => {
+  it("[file.unsaved#changed] New game after a move asks first: Cancel keeps it, Discard opens New game, Create replaces it", async () => {
     await show();
     const oldId = standA();
     moveA(100);
@@ -162,6 +163,7 @@ describe("the Game menu", () => {
     await expect.element(discardDialog()).toBeVisible();
     await userEvent.click(discardDialog().getByRole("button", { name: "Cancel" }));
     await expect.element(discardDialog()).not.toBeInTheDocument();
+    expect(page.getByRole("dialog").query()).toBeNull();
     expect(standA()).toBe(oldId);
     expect(positionOfA()).toEqual({ x: 100, y: 0 });
 
@@ -169,6 +171,10 @@ describe("the Game menu", () => {
     await expect.element(discardDialog()).toBeVisible();
     await userEvent.click(discardDialog().getByRole("button", { name: "Discard" }));
     await expect.element(discardDialog()).not.toBeInTheDocument();
+    await expect.element(newGameDialog()).toBeVisible();
+    expect(standA()).toBe(oldId);
+    expect(positionOfA()).toEqual({ x: 100, y: 0 });
+    await createInNewGameDialog("Generic");
     expect(standA()).not.toBe(oldId);
     expect(positionOfA()).toEqual({ x: 0, y: 0 });
   });

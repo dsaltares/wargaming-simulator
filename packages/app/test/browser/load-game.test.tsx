@@ -10,6 +10,7 @@ import { createSelectionStore, type SelectionStore } from "#/renderer/selection-
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles, PickedFile } from "#/shell/file-io.ts";
+import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
 import { frames, mountedCamera } from "./view-helpers.ts";
@@ -118,7 +119,7 @@ describe("loading a game file", () => {
     moveA(300);
     store.undo();
     await choose("Save game");
-    await choose("New game");
+    await startNewGame(page);
     expect(positionOf(a)).toBeUndefined();
     picks.push({ name: "wargame-2026-12-16-0905.json", text: downloads[0] ?? "" });
 

@@ -25,6 +25,15 @@ async function chooseGameItem(page: Page, item: string): Promise<void> {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+async function createGenericGame(page: Page): Promise<void> {
+  await chooseGameItem(page, "New game");
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  await dialog.getByLabel("Game", { exact: true }).click();
+  await page.getByRole("option", { name: "Generic", exact: true }).click();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+}
+
 function readHistory(page: Page) {
   return page.evaluate(() => globalThis.__wargaming?.getHistory());
 }
@@ -54,7 +63,7 @@ describe("saving and loading a game file", () => {
     const path = await download.path();
     expect(await readFile(path, "utf8")).toContain('"format":"wargaming-game"');
 
-    await chooseGameItem(page, "New game");
+    await createGenericGame(page);
     expect((await readState(page))?.stands[0]?.id).not.toBe(moved?.id);
 
     const choosing = page.waitForEvent("filechooser");
