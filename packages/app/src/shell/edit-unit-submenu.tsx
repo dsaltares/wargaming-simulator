@@ -1,6 +1,7 @@
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -25,6 +26,7 @@ export type EditUnitSubmenuProps = {
   /** Removes the unit's last `count` stands. */
   onCasualties: (unit: Unit, count: number) => void;
   onUngroup: (unit: Unit) => void;
+  onSetGeneral: (stand: Stand, general: boolean) => void;
 };
 
 /** The "Edit unit" dialog that is open, and the unit it edits. */
@@ -40,16 +42,23 @@ type FormationItemsProps = Pick<EditUnitSubmenuProps, "standsOf" | "onCasualties
   onOpenDialog: (dialog: UnitDialog) => void;
 };
 
-// req: unit.edit-menu, unit.casualty, pack.hidden
-/** The "Edit unit" submenu: "Rename…", then, when the pack has formations, "Reform…", the casualty items and "Ungroup". */
+// req: unit.edit-menu, unit.casualty, pack.hidden, troop.menu
+/**
+ * The "Edit unit" submenu: "Rename…", then "General" when the pack has troop types, and
+ * "Reform…", the casualty items and "Ungroup" when it has formations.
+ */
 export function EditUnitSubmenu({
   unit,
   formations,
+  troops,
+  onSetGeneral,
   ...items
-}: Omit<FormationItemsProps, "unit"> & {
-  unit: Unit | null;
-  formations: boolean;
-}) {
+}: Omit<FormationItemsProps, "unit"> &
+  Pick<EditUnitSubmenuProps, "onSetGeneral"> & {
+    unit: Unit | null;
+    formations: boolean;
+    troops: boolean;
+  }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={unit === null}>Edit unit</DropdownMenuSubTrigger>
@@ -58,10 +67,29 @@ export function EditUnitSubmenu({
           <DropdownMenuItem onSelect={() => items.onOpenDialog({ kind: "rename", unit })}>
             Rename…
           </DropdownMenuItem>
+          {troops && <GeneralItem stand={items.standsOf(unit)[0]} onSetGeneral={onSetGeneral} />}
           {formations && <FormationItems {...items} unit={unit} />}
         </DropdownMenuSubContent>
       )}
     </DropdownMenuSub>
+  );
+}
+
+// req: troop.menu
+/** "General": checked when the unit's first stand is the general, disabled when it has no troop. */
+function GeneralItem({
+  stand,
+  onSetGeneral,
+}: Pick<EditUnitSubmenuProps, "onSetGeneral"> & { stand: Stand | undefined }) {
+  const general = stand?.troop?.general === true;
+  return (
+    <DropdownMenuCheckboxItem
+      checked={general}
+      disabled={stand?.troop === undefined}
+      onCheckedChange={() => stand && onSetGeneral(stand, !general)}
+    >
+      General
+    </DropdownMenuCheckboxItem>
   );
 }
 

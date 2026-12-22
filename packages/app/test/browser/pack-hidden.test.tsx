@@ -65,7 +65,7 @@ describe("what a Triumph! game hides", () => {
     await userEvent.keyboard("{Escape}");
   });
 
-  it("[pack.hidden#edit-menu] the Edit menu has no Group, and Edit unit holds only Rename…", async () => {
+  it("[pack.hidden#edit-menu] the Edit menu has no Group, and Edit unit holds Rename… and General", async () => {
     const game = triumphGame();
     await show(game, { kind: "units", ids: [unitId(game)] });
 
@@ -88,7 +88,7 @@ describe("what a Triumph! game hides", () => {
 
     await userEvent.keyboard("{Escape}");
     const submenu = await openToolbarMenu(page, "Edit", "Edit unit");
-    expect(menuLabels(submenu)).toEqual(["Rename…"]);
+    expect(menuLabels(submenu)).toEqual(["Rename…", "General"]);
   });
 
   it("[pack.hidden#x-key] X applies nothing, then Delete removes the unit", async () => {
