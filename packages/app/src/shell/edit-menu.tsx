@@ -12,7 +12,7 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { ClipboardMenuProps } from "./clipboard.ts";
 import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import {
@@ -61,6 +61,8 @@ export type EditMenuProps = {
   onDelete: () => void;
   /** The units distances are typed in. */
   units: Units;
+  /** The player's stored units, which Chain and Spread are typed in. */
+  unitsChoice: UnitsChoice;
   /** Whether the game's pack has formations: "Group" and the formation items show only then. */
   formations: boolean;
 };
@@ -74,7 +76,7 @@ function isUnitDialog(dialog: OpenDialog | null): dialog is UnitDialog {
 // req: shell.toolbar-menus, shell.toolbar-names
 /** The "Edit" toolbar menu: the "Clipboard", "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
 export function EditMenu(props: EditMenuProps) {
-  const { group, editUnit, editTerrain, units } = props;
+  const { group, editUnit, editTerrain, units, unitsChoice } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = () => setDialog(null);
   const onOpenChange = (open: boolean) => open || close();
@@ -93,7 +95,7 @@ export function EditMenu(props: EditMenuProps) {
         onOpenChange={onOpenChange}
         defaultName={group.defaultName}
         selectedStands={group.selectedStands}
-        units={units}
+        units={unitsChoice}
         onGroup={group.onGroup}
       />
       <EditTerrainDialog
@@ -104,7 +106,7 @@ export function EditMenu(props: EditMenuProps) {
       />
       <EditUnitDialogs
         dialog={isUnitDialog(dialog) ? dialog : null}
-        units={units}
+        units={unitsChoice}
         onClose={close}
         onRename={editUnit.onRename}
         onReform={editUnit.onReform}

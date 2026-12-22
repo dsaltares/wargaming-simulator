@@ -12,17 +12,17 @@ import {
   unitFormDefaults,
   withFormation,
 } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_25: Base = { shape: "round", diameter: 25 };
 const LONE = { type: "skirmish", chain: 25, spread: 229 } as const;
 
-function form(changes: Partial<UnitFormFields> = {}, units: Units = "in"): UnitFormFields {
+function form(changes: Partial<UnitFormFields> = {}, units: UnitsChoice = "in"): UnitFormFields {
   return { ...unitFormDefaults("Unit 2", SQUARE_25, units), ...changes };
 }
 
-function errorsOf(changes: Partial<UnitFormFields>, units: Units = "in") {
+function errorsOf(changes: Partial<UnitFormFields>, units: UnitsChoice = "in") {
   return readUnitForm(form(changes, units), units);
 }
 

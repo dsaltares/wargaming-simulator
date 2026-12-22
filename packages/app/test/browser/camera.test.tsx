@@ -67,7 +67,7 @@ describe("camera framing", () => {
             drag={createDragStore()}
             dice={createDiceStore()}
             tokens={createTokensStore()}
-            units={createUnitsStore()}
+            units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}
           />
@@ -108,7 +108,7 @@ describe("camera model", () => {
             drag={createDragStore()}
             dice={createDiceStore()}
             tokens={createTokensStore()}
-            units={createUnitsStore()}
+            units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}
           />

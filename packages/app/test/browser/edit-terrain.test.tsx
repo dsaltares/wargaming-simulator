@@ -4,14 +4,14 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { getScene } from "#/renderer/scene-access.ts";
-import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, toolbarItemEnabled } from "./toolbar.ts";
+import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const HILL = "HiLLAAq8_Pw3rTz-k7Ld5";
@@ -49,16 +49,6 @@ const PIECES: Record<string, TerrainPiece> = {
   },
 } as Record<string, TerrainPiece>;
 
-function unitsStore(units: Units) {
-  let saved: string | null = `"${units}"`;
-  return createUnitsStore(() => ({
-    getItem: () => saved,
-    setItem: (_key, value) => {
-      saved = value;
-    },
-  }));
-}
-
 function withPieces(...ids: string[]): GameState {
   return { ...createNewGame(), terrain: ids.map((id) => PIECES[id] as TerrainPiece) };
 }
@@ -74,10 +64,10 @@ describe("the Edit terrain dialog", () => {
   let store: AppStore;
   let applied: unknown[];
 
-  async function show(game: GameState, units: Units = "in") {
+  async function show(game: GameState, units: UnitsChoice = "in") {
     await resetTheme();
     store = createAppStore(game);
-    await render(<App store={store} units={unitsStore(units)} platform="Windows" />);
+    await render(<App store={store} units={storedUnits(store, units)} platform="Windows" />);
     await mountedCamera();
     for (const { id } of game.terrain) {
       await expect.poll(() => getScene()?.getObjectByName(`terrain-pick:${id}`)).toBeTruthy();

@@ -23,7 +23,7 @@ import {
   reformStaggers,
   withReformChanges,
 } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { FaceField, FormationFields, RedressField } from "./unit-form-fields.tsx";
 
 /** A unit and its stands, as they were when the dialog opened. */
@@ -33,7 +33,7 @@ type ReformDialogProps = {
   /** The unit to reform; the dialog is open while it is set. */
   editing: UnitToEdit | null;
   /** The units Chain and Spread are typed in. */
-  units: Units;
+  units: UnitsChoice;
   onClose: () => void;
   /** Called with the reform once "Reform" closes the dialog. */
   onReform: (unit: Unit, reform: ReformSpec) => void;
@@ -70,7 +70,7 @@ function ReformForm({
   onReform,
 }: {
   editing: UnitToEdit;
-  units: Units;
+  units: UnitsChoice;
   onReform: (reform: ReformSpec) => void;
 }) {
   const [fields, setFields] = useState(() => reformFormDefaults(unit, stands, units));

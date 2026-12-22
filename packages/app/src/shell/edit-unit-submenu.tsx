@@ -9,7 +9,7 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { ReformSpec } from "#/logic/unit-form.ts";
-import type { Units } from "#/logic/units.ts";
+import type { UnitsChoice } from "#/logic/units.ts";
 import { CasualtiesDialog } from "./casualties-dialog.tsx";
 import { ReformDialog, type UnitToEdit } from "./reform-dialog.tsx";
 import { RenameUnitDialog } from "./rename-unit-dialog.tsx";
@@ -107,7 +107,7 @@ export function EditUnitDialogs({
 }: Pick<EditUnitSubmenuProps, "onRename" | "onReform" | "onCasualties"> & {
   dialog: UnitDialog | null;
   /** The units Chain and Spread are typed in. */
-  units: Units;
+  units: UnitsChoice;
   onClose: () => void;
 }) {
   return (

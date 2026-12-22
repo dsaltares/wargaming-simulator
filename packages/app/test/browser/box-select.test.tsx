@@ -261,7 +261,7 @@ describe("the selection box", () => {
             drag={drag}
             dice={dice}
             tokens={createTokensStore()}
-            units={createUnitsStore()}
+            units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}
           />

@@ -37,15 +37,19 @@ export type TableSetupFormErrors = Partial<Record<"width" | "depth", string>>;
 
 type CatalogMap = { group: MapGroup; map: MapDef };
 
+// req: pack.table-setup
 const TABLE_SIZE_RANGE: Record<Units, Range> = {
   in: { min: 12, max: 141 },
   cm: { min: 30, max: 360 },
+  mu: { min: 15, max: 180 },
 };
 
-// req: setup.dialog-validation
+const UNIT_LABEL: Record<Units, string> = { in: "in", cm: "cm", mu: "MU" };
+
+// req: setup.dialog-validation, pack.table-setup
 export function tableSizeError(units: Units): string {
   const { min, max } = TABLE_SIZE_RANGE[units];
-  return `Enter a size from ${min} to ${max} ${units}.`;
+  return `Enter a size from ${min} to ${max} ${UNIT_LABEL[units]}.`;
 }
 
 // req: setup.dialog

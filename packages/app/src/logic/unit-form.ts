@@ -16,7 +16,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { staggeredLayout } from "@wargaming/core/model/stagger.ts";
 import type { Face, Formation, Unit } from "@wargaming/core/model/unit.ts";
 import { sub } from "@wargaming/core/model/vector.ts";
-import { toTenths, toWholeMm, type Units } from "./units.ts";
+import { toTenths, toWholeMm, type UnitsChoice } from "./units.ts";
 
 export type CustomShape = Base["shape"];
 export type FormationType = Formation["type"];
@@ -83,12 +83,12 @@ const MAX_SIZE_MM = 300;
 const MAX_STANDS = 100;
 const DEFAULT_FILES = 5;
 const REDRESS_FILES = 3;
-const MAX_DISTANCE: Record<Units, number> = { in: 120, cm: 300 };
+const MAX_DISTANCE: Record<UnitsChoice, number> = { in: 120, cm: 300 };
 const MIN_DISTANCE = 0.1;
 // req: unit.add-dialog, clip.stands
 /** The skirmish coherency distances "Add unit" starts from, in whole mm. */
 export const DEFAULT_SKIRMISH_MM = { chain: 25, spread: 229 } as const;
-const DEFAULT_COHERENCY: Record<Units, { chain: string; spread: string }> = {
+const DEFAULT_COHERENCY: Record<UnitsChoice, { chain: string; spread: string }> = {
   in: { chain: "1", spread: "9" },
   cm: { chain: "2.5", spread: "22.9" },
 };
@@ -113,7 +113,7 @@ export function withFormation<F extends FormationFormFields>(
 // req: unit.add-dialog
 // req: unit.formation-fields
 /** The "Add unit" fields before anything is typed. */
-export function unitFormDefaults(name: string, base: Base, units: Units): UnitFormFields {
+export function unitFormDefaults(name: string, base: Base, units: UnitsChoice): UnitFormFields {
   return {
     name,
     base,
@@ -181,7 +181,7 @@ function defaultFiles(stands: readonly Stand[]): string {
 }
 
 // req: unit.coherency-validation
-export function distanceError(text: string, units: Units): string | undefined {
+export function distanceError(text: string, units: UnitsChoice): string | undefined {
   return distanceIn(text, units) === undefined
     ? `Enter a distance from ${MIN_DISTANCE} to ${MAX_DISTANCE[units]} ${units}.`
     : undefined;
@@ -189,7 +189,7 @@ export function distanceError(text: string, units: Units): string | undefined {
 
 // req: unit.coherency-validation
 /** The errors of Chain and Spread, in the chosen measuring units. */
-export function coherencyErrors(chain: string, spread: string, units: Units): UnitFormErrors {
+export function coherencyErrors(chain: string, spread: string, units: UnitsChoice): UnitFormErrors {
   const errors: UnitFormErrors = {
     chain: distanceError(chain, units),
     spread: distanceError(spread, units),
@@ -204,7 +204,7 @@ export function coherencyErrors(chain: string, spread: string, units: Units): Un
 
 // req: unit.form-validation
 /** The form's field errors, and the unit it describes when there are none. */
-export function readUnitForm(fields: UnitFormFields, units: Units): UnitFormResult {
+export function readUnitForm(fields: UnitFormFields, units: UnitsChoice): UnitFormResult {
   const errors = withoutUndefined({
     name: nameError(fields.name),
     ...baseErrors(fields),
@@ -258,7 +258,7 @@ function baseErrors(fields: UnitFormFields): UnitFormErrors {
 
 // req: unit.form-validation
 // req: unit.formation-fields
-function formationErrors(fields: UnitFormFields, units: Units): UnitFormErrors {
+function formationErrors(fields: UnitFormFields, units: UnitsChoice): UnitFormErrors {
   const files = { files: filesError(fields.files, fields.stands) };
   return fields.formation === "close-order"
     ? files
@@ -275,7 +275,7 @@ function baseOf(fields: UnitFormFields): Base {
 }
 
 // req: unit.formation-fields
-function formationOf(fields: FormationFormFields, units: Units): Formation {
+function formationOf(fields: FormationFormFields, units: UnitsChoice): Formation {
   return fields.formation === "close-order"
     ? { type: "close-order", files: Number(fields.files) }
     : {
@@ -298,7 +298,7 @@ export function closeOrderAllowed(stands: readonly Stand[]): boolean {
 export function groupFormDefaults(
   name: string,
   stands: readonly Stand[],
-  units: Units,
+  units: UnitsChoice,
 ): GroupFormFields {
   return {
     name,
@@ -314,7 +314,7 @@ export function groupFormDefaults(
 export function readGroupForm(
   fields: GroupFormFields,
   stands: readonly Stand[],
-  units: Units,
+  units: UnitsChoice,
 ): GroupFormResult {
   const errors = withoutUndefined({
     name: nameError(fields.name),
@@ -332,7 +332,7 @@ export function readGroupForm(
 function formationErrorsFor(
   fields: FormationFormFields,
   stands: readonly Stand[],
-  units: Units,
+  units: UnitsChoice,
 ): UnitFormErrors {
   if (fields.formation === "skirmish") {
     return coherencyErrors(fields.chain, fields.spread, units);
@@ -376,7 +376,7 @@ export function readRenameForm(name: string): RenameFormResult {
 export function reformFormDefaults(
   unit: Unit,
   stands: readonly Stand[],
-  units: Units,
+  units: UnitsChoice,
 ): ReformFormFields {
   const { formation } = unit;
   const reform = { face: "front", redress: true } as const;
@@ -463,7 +463,7 @@ export function readReformForm(
   unit: Unit,
   fields: ReformFormFields,
   stands: readonly Stand[],
-  units: Units,
+  units: UnitsChoice,
 ): ReformFormResult {
   const staggers = reformStaggers(unit, fields);
   const errors = withoutUndefined({
@@ -492,7 +492,7 @@ function wholeNumberIn(text: string, max: number): number | undefined {
 }
 
 /** The distance with at most one decimal, within the units' range, that `text` holds. */
-function distanceIn(text: string, units: Units): number | undefined {
+function distanceIn(text: string, units: UnitsChoice): number | undefined {
   if (!/^[0-9]+(\.[0-9])?$/.test(text)) {
     return undefined;
   }
