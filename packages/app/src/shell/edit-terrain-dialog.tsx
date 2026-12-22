@@ -1,4 +1,5 @@
 import type { Resize } from "@wargaming/core/commands/terrain-resize.ts";
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { AreaSize, PathSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { type FormEvent, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -19,6 +20,7 @@ import {
   type TerrainFormFields,
   type TerrainFormSize,
   terrainFormFields,
+  terrainLimits,
 } from "#/logic/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { AreaFields, CoastFields, PathFields } from "./terrain-form-fields.tsx";
@@ -36,6 +38,8 @@ export type EditTerrainDialogProps = {
   piece: EditablePiece | null;
   /** The units the sizes are typed in. */
   units: Units;
+  /** The game, whose limits the sizes are checked against. */
+  gameId: GameId;
   /** Applies the new size once "Save" closes the dialog with a changed value. */
   onResize: (piece: EditablePiece, size: Resize) => void;
 };
@@ -47,6 +51,7 @@ export function EditTerrainDialog({
   onOpenChange,
   piece,
   units,
+  gameId,
   onResize,
 }: EditTerrainDialogProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
@@ -57,6 +62,7 @@ export function EditTerrainDialog({
             key={piece.id}
             piece={piece}
             units={units}
+            gameId={gameId}
             onSave={(size) => {
               onOpenChange(false);
               if (size !== null) {
@@ -97,16 +103,17 @@ const DESCRIPTIONS: Record<TerrainFormFields["type"], string> = {
 type EditFormProps = {
   piece: EditablePiece;
   units: Units;
+  gameId: GameId;
   /** Called with the new size, or null when no value changed. */
   onSave: (size: Resize | null) => void;
 };
 
-// req: terrain-edit.dialog, terrain-form.validation
-function EditForm({ piece, units, onSave }: EditFormProps) {
+// req: terrain-edit.dialog, terrain-form.validation, pack.terrain-ranges
+function EditForm({ piece, units, gameId, onSave }: EditFormProps) {
   const before = formSize(piece);
   const [shown] = useState(() => terrainFormFields(before, units));
   const [fields, setFields] = useState<TerrainFormFields>(shown);
-  const { errors, size } = readTerrainForm(fields, units);
+  const { errors, size } = readTerrainForm(fields, units, terrainLimits(gameId, piece.kind, units));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (size !== null) {

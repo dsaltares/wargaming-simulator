@@ -1,5 +1,7 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import {
   type Category,
+  categoryOf,
   type Outline,
   TERRAIN_KIND_IDS,
   TERRAIN_KINDS,
@@ -9,6 +11,7 @@ import {
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
 import { PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
+import { triumphTerrain } from "./triumph/terrain.ts";
 
 export type TerrainKindInfo = {
   name: string;
@@ -227,3 +230,13 @@ export const SCATTER_ITEM_FILES = Object.fromEntries(
     item === PIPE_SUPPORT ? `${SPACE}/${item}.glb` : `${NATURE}/${item}.glb`,
   ]),
 ) as Record<ScatterModelItem, string>;
+
+// req: pack.terrain, terrain-label.hover
+/** The kind's name and category as the game shows them: Triumph!'s own name and type for its kinds. */
+export function kindLabel(gameId: GameId, kind: TerrainKind): { name: string; type: string } {
+  const triumph = triumphTerrain(gameId, kind);
+  if (triumph !== undefined) {
+    return { name: triumph.name, type: triumph.type };
+  }
+  return { name: TERRAIN_CATALOG[kind].name, type: CATEGORIES_INFO[categoryOf(kind)].name };
+}
