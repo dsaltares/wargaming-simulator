@@ -44,6 +44,10 @@ buildings use the pack's red variants. Every pack and model is CC0 1.0
 - `kenney-nature-kit/crops_cornStageB.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/crops_leafsStageB.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/crops_wheatStageB.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/grass.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/grass_large.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/lily_large.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
+- `kenney-nature-kit/lily_small.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/mushroom_red.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/mushroom_redTall.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0
 - `kenney-nature-kit/mushroom_tan.glb`: Kenney Nature Kit, https://kenney.nl/assets/nature-kit, CC0 1.0

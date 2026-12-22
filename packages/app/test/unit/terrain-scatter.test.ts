@@ -1,4 +1,5 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { distanceToLine, insidePolygon } from "@wargaming/core/model/terrain-footprint.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
@@ -11,8 +12,11 @@ import {
   DECIDUOUS_TREES,
   facingAlong,
   fnv1a,
+  LILIES,
   MUSHROOMS,
   mulberry32,
+  POOL_ASPECT,
+  REEDS,
   ROCK_MASSES,
   type ScatterItem,
   STONES,
@@ -93,6 +97,204 @@ describe("terrain scatter seeding", () => {
     const random = mulberry32(1);
     expect([random(), random()]).toEqual([0.6270739405881613, 0.002735721180215478]);
   });
+});
+
+/** Each existing kind's count, first and last item for `WOOD_ID`, as main drew them before #483. */
+const KEPT: [TerrainPiece, number, ScatterItem, ScatterItem][] = [
+  [
+    WOOD,
+    16,
+    {
+      item: "tree_default",
+      scale: 58.26527407160029,
+      x: -61.31695296661928,
+      y: 8.263448273064569,
+      turn: 3065,
+    },
+    {
+      item: "tree_cone",
+      scale: 52.04879916505888,
+      x: -41.101807666476816,
+      y: 39.39720543380827,
+      turn: 3436,
+    },
+  ],
+  [
+    areaPiece("field", { outline: "rounded-rect", width: 254, depth: 152 }),
+    195,
+    { item: "crops_wheatStageB", x: -105, y: -60, scale: 14.737871087854728, turn: 930 },
+    { item: "crops_wheatStageB", x: 105, y: 60, scale: 12.614995390176773, turn: 152 },
+  ],
+  [
+    areaPiece("rough", { outline: "blob-1", width: 203, depth: 152 }),
+    10,
+    {
+      item: "stone_smallD",
+      scale: 4.1251937879715115,
+      x: -49.00528130796738,
+      y: 6.187409544363618,
+      turn: 3159,
+    },
+    {
+      item: "stone_smallC",
+      scale: 8.292459997581318,
+      x: 3.924049655906856,
+      y: 9.5804890897125,
+      turn: 1009,
+    },
+  ],
+  [
+    areaPiece("rocks", { outline: "blob-2", width: 152, depth: 127 }),
+    9,
+    {
+      item: "rock_largeD",
+      scale: 26.429678788408637,
+      x: -36.693609649315476,
+      y: 5.16974350088276,
+      turn: 3159,
+    },
+    {
+      item: "rock_largeC",
+      scale: 30.058479262515903,
+      x: 2.9382046684622765,
+      y: 8.004750752588734,
+      turn: 2909,
+    },
+  ],
+  [
+    areaPiece("mushroom-grove", { outline: "blob-3", width: 203, depth: 203 }),
+    6,
+    {
+      item: "mushroom_red",
+      scale: 40.77163906302303,
+      x: -49.00528130796738,
+      y: 8.263448273064569,
+      turn: 495,
+    },
+    {
+      item: "mushroom_red",
+      scale: 55.96651469357312,
+      x: 22.41542789223604,
+      y: 10.032058899989352,
+      turn: 2026,
+    },
+  ],
+];
+
+const SHAPES = ["oval", "half-oval"] as const;
+
+const NEW_KINDS: [TerrainKind, number | undefined][] = [
+  ["steep-hill", 51],
+  ["wooded-hill", 38],
+  ["marsh", undefined],
+  ["dunes", undefined],
+];
+
+function shapedPiece(kind: TerrainKind, outline: (typeof SHAPES)[number], height?: number) {
+  const depth = outline === "oval" ? 203 : 127;
+  return areaPiece(kind, {
+    outline,
+    width: 254,
+    depth,
+    ...(height === undefined ? {} : { height }),
+  });
+}
+
+function ofItems(items: ScatterItem[], ids: readonly string[]): ScatterItem[] {
+  return items.filter(({ item }) => ids.includes(item));
+}
+
+describe("terrain scatter of the Triumph! kinds", () => {
+  it.each(KEPT)(
+    "[terrain.looks#seeded] an existing %# keeps the items it had for the same ID and size",
+    (piece, count, first, last) => {
+      const items = scatter(piece);
+      expect(items).toHaveLength(count);
+      expect(items[0]).toEqual(first);
+      expect(items.at(-1)).toEqual(last);
+    },
+  );
+
+  it.each(
+    NEW_KINDS.flatMap(([kind, height]) => SHAPES.map((shape) => [kind, shape, height] as const)),
+  )("[terrain.looks#seeded] a %s as a %s gives the same items twice", (kind, shape, height) => {
+    const piece = shapedPiece(kind, shape, height);
+    const first = scatter(piece);
+    expect(first.length).toBeGreaterThan(0);
+    expect(scatter(structuredClone(piece))).toEqual(first);
+  });
+
+  it.each(SHAPES)(
+    "[terrain.looks#kinds] a steep hill as a %s has one stone per 1,500 mm², 3–10 mm, on its sides",
+    (shape) => {
+      const hill = shapedPiece("steep-hill", shape, 51);
+      const stones = scatter(hill);
+      expect(stones).toHaveLength(Math.floor(outlineArea(hill) / 1500));
+      expect(ofItems(stones, STONES)).toHaveLength(stones.length);
+      expectScalesWithin(stones, 3, 10);
+      for (const stone of stones) {
+        expect(groundHeight([hill], stone)).toBeGreaterThan(0);
+        expect(groundHeight([hill], stone)).toBeLessThan(51);
+      }
+    },
+  );
+
+  it.each(SHAPES)(
+    "[terrain.looks#kinds] a wooded hill as a %s has a wood's trees, 10 mm inside",
+    (shape) => {
+      const hill = shapedPiece("wooded-hill", shape, 38);
+      const trees = scatter(hill);
+      expect(trees).toHaveLength(Math.floor(outlineArea(hill) / 2500));
+      expect(ofItems(trees, DECIDUOUS_TREES).length).toBeGreaterThan(0);
+      expect(ofItems(trees, CONIFER_TREES).length).toBeGreaterThan(0);
+      expectScalesWithin(trees, 40, 70);
+      for (const tree of trees) {
+        expect(insetDistance(hill, tree)).toBeGreaterThanOrEqual(10);
+      }
+    },
+  );
+
+  it.each(SHAPES)(
+    "[terrain.looks#kinds] a marsh as a %s has one pool or clump of reeds per 1,000 mm²",
+    (shape) => {
+      const marsh = shapedPiece("marsh", shape);
+      const items = scatter(marsh);
+      const pools = ofItems(items, ["marsh-pool"]);
+      const reeds = ofItems(items, REEDS);
+      expect(pools.length + reeds.length).toBe(Math.floor(outlineArea(marsh) / 1000));
+      expect(pools.length).toBeGreaterThan(0);
+      expect(reeds.length).toBeGreaterThan(0);
+      expectScalesWithin(reeds, 10, 25);
+      for (const patch of [...pools, ...reeds]) {
+        expect(insetDistance(marsh, patch)).toBeGreaterThanOrEqual(patch.scale / 2);
+      }
+    },
+  );
+
+  it("[terrain.looks#kinds] a marsh's lilies lie wholly on its pools", () => {
+    const items = scatter(shapedPiece("marsh", "oval"));
+    const pools = ofItems(items, ["marsh-pool"]);
+    const lilies = ofItems(items, LILIES);
+    expect(lilies.length).toBeGreaterThan(0);
+    expect(lilies.length).toBeLessThanOrEqual(pools.length);
+    for (const lily of lilies) {
+      const on = pools.some(
+        (pool) => distance(pool, lily) + lily.scale / 2 <= (pool.scale * POOL_ASPECT) / 2 + 1e-9,
+      );
+      expect(on, `${lily.item} at ${lily.x}, ${lily.y}`).toBe(true);
+    }
+  });
+
+  it.each(SHAPES)(
+    "[terrain.looks#kinds] dunes as a %s have one crescent mound per 2,000 mm², 5–12 mm tall",
+    (shape) => {
+      const dunes = shapedPiece("dunes", shape);
+      const mounds = scatter(dunes);
+      expect(mounds).toHaveLength(Math.floor(outlineArea(dunes) / 2000));
+      expect(ofItems(mounds, ["dune"])).toHaveLength(mounds.length);
+      expectScalesWithin(mounds, 5, 12);
+    },
+  );
 });
 
 describe("terrain scatter per kind", () => {

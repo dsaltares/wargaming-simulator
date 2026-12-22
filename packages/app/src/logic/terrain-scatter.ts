@@ -1,4 +1,5 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { distanceToLine, insidePolygon } from "@wargaming/core/model/terrain-footprint.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
@@ -23,6 +24,8 @@ export const MUSHROOMS = [
 ] as const;
 export const CROPS = ["crops_wheatStageB", "crops_cornStageB", "crops_leafsStageB"] as const;
 export const PIPE_SUPPORT = "pipe_supportHigh";
+export const REEDS = ["grass_large", "grass"] as const;
+export const LILIES = ["lily_large", "lily_small"] as const;
 
 export const SCATTER_MODEL_ITEMS = [
   ...DECIDUOUS_TREES,
@@ -32,6 +35,8 @@ export const SCATTER_MODEL_ITEMS = [
   ...MUSHROOMS,
   ...CROPS,
   PIPE_SUPPORT,
+  ...REEDS,
+  ...LILIES,
 ] as const;
 /** Items built from shapes rather than loaded; a fence's rails item is both its rails. */
 export const PROCEDURAL_ITEMS = [
@@ -40,6 +45,8 @@ export const PROCEDURAL_ITEMS = [
   "hedge",
   "stone-wall",
   "pipeline-pipes",
+  "marsh-pool",
+  "dune",
 ] as const;
 
 export type ScatterItemId =
@@ -70,6 +77,10 @@ const POST_STEP = 40;
 const POST_HEIGHT = 25;
 const PIPE_SUPPORT_STEP = 50;
 const PIPE_SUPPORT_HEIGHT = 30;
+const LILY_CHANCE = 0.5;
+const MARSH_INSET = 18;
+/** A pool's width across its length; `scale` is its length. */
+export const POOL_ASPECT = 0.75;
 
 /** FNV-1a, 32 bits, over the UTF-16 code units. */
 export function fnv1a(text: string): number {
@@ -113,6 +124,10 @@ const AREA_SCATTERS: Partial<Record<TerrainKind, AreaScatter>> = {
   rough: (size, random) => scatterInside(size, random, 1500, stone),
   rocks: (size, random) => scatterInside(size, random, 1000, rockMass),
   "mushroom-grove": (size, random) => scatterInside(size, random, 3000, mushroom),
+  "steep-hill": (size, random) => scatterInside(size, random, 1500, stone, onSlope(size)),
+  "wooded-hill": (size, random) => scatterInside(size, random, 2500, tree),
+  marsh: marsh,
+  dunes: (size, random) => scatterInside(size, random, 2000, dune),
 };
 
 // req: terrain.looks
@@ -154,6 +169,17 @@ function mushroom(random: Random): Look {
   return { item: pick(random, MUSHROOMS), scale: between(random, 30, 80) };
 }
 
+function marshPatch(random: Random): Look {
+  if (random() < 0.5) {
+    return { item: "marsh-pool", scale: between(random, 20, 35) };
+  }
+  return { item: pick(random, REEDS), scale: between(random, 10, 25) };
+}
+
+function dune(random: Random): Look {
+  return { item: "dune", scale: between(random, 5, 12) };
+}
+
 type Inset = (point: PlanePoint) => boolean;
 
 /** Whether a point lies inside the outline and at least `INSET` from its edge. */
@@ -180,11 +206,53 @@ function scatterInside(
   random: Random,
   mm2PerItem: number,
   look: (random: Random) => Look,
+  where: Inset = () => true,
 ): ScatterItem[] {
   const outline = outlinePolygon(size);
   const count = Math.max(1, Math.floor(polygonArea(outline) / mm2PerItem));
-  const points = samplePoints(insetOf(outline), size, count, random);
+  const inset = insetOf(outline);
+  const points = samplePoints((point) => inset(point) && where(point), size, count, random);
   return points.map((point) => ({ ...look(random), ...point, turn: randomTurn(random) }));
+}
+
+// req: terrain.looks
+/** Whether a point lies on the hill's sides, below its flat top. */
+function onSlope(size: AreaSize): Inset {
+  const hill: TerrainPiece[] = [
+    { id: "", kind: "steep-hill", position: { x: 0, y: 0 }, facing: 0, size },
+  ];
+  const top = size.height ?? 0;
+  return (point) => groundHeight(hill, point) < top;
+}
+
+// req: terrain.looks
+/**
+ * Pools and clumps of reeds, one per 1,000 mm², `MARSH_INSET` inside so the widest pool stays
+ * on the base, and a lily on some of the pools.
+ */
+function marsh(size: AreaSize, random: Random): ScatterItem[] {
+  const outline = outlinePolygon(size);
+  const closed = [...outline, outline[0] as PlanePoint];
+  const inside = (point: PlanePoint) => distanceToLine(closed, point) >= MARSH_INSET;
+  const patches = scatterInside(size, random, 1000, marshPatch, inside);
+  const lilies = patches
+    .filter(({ item }) => item === "marsh-pool")
+    .flatMap((pool) => (random() < LILY_CHANCE ? [lilyOn(pool, random)] : []));
+  return [...patches, ...lilies];
+}
+
+/** A lily a third to a half of the pool's width across, wholly on the pool. */
+function lilyOn(pool: ScatterItem, random: Random): ScatterItem {
+  const item = pick(random, LILIES);
+  const scale = pool.scale * between(random, 0.3, 0.5);
+  const reach = (POOL_ASPECT * pool.scale - scale) / 2 / Math.SQRT2;
+  return {
+    item,
+    x: pool.x + between(random, -reach, reach),
+    y: pool.y + between(random, -reach, reach),
+    scale,
+    turn: randomTurn(random),
+  };
 }
 
 function samplePoints(inset: Inset, size: AreaSize, count: number, random: Random) {

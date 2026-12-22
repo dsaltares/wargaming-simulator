@@ -1,3 +1,4 @@
+import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import {
   TERRAIN_KIND_IDS,
@@ -25,17 +26,26 @@ import {
   CONIFER_TREES,
   CROPS,
   DECIDUOUS_TREES,
+  LILIES,
   MUSHROOMS,
   PIPE_SUPPORT,
   polygonArea,
+  REEDS,
   ROCK_MASSES,
   STONES,
 } from "#/logic/terrain-scatter.ts";
+import { TERRAIN_BASE_COLOURS } from "#/renderer/colours.ts";
 import { getScene } from "#/renderer/scene-access.ts";
-import { SCATTER_PREFIX, SURFACE_NAME, WATER_NAME } from "#/renderer/terrain/flat-piece.tsx";
+import {
+  DRAWING_ORDER_STEP,
+  SCATTER_PREFIX,
+  SURFACE_LIFT,
+  SURFACE_NAME,
+  WATER_NAME,
+} from "#/renderer/terrain/flat-piece.tsx";
 import { createTerrainModelLoader, type LoadFile } from "#/renderer/terrain/model-loader.ts";
 import { TERRAIN_PICK_PREFIX } from "#/renderer/terrain/pick-proxy.tsx";
-import { PLACEHOLDER_NAME } from "#/renderer/terrain/terrain-layer.tsx";
+import { HILL_NAME, PLACEHOLDER_NAME } from "#/renderer/terrain/terrain-layer.tsx";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
@@ -211,9 +221,7 @@ async function expectHill(hill: TerrainPiece): Promise<void> {
     throw new Error(`${hill.kind} is not an area`);
   }
   const { width, depth, height = 0 } = hill.size;
-  const mesh = (await pieceGroup(hill)).children.find(
-    (child) => child instanceof Mesh && !child.name.startsWith(TERRAIN_PICK_PREFIX),
-  ) as Mesh;
+  const mesh = (await pieceGroup(hill)).getObjectByName(HILL_NAME) as Mesh;
   const box = bounds(mesh);
   expect(box.max.y, hill.kind).toBeCloseTo(height, 1);
   expect(box.min.y, hill.kind).toBeCloseTo(0, 1);
@@ -227,7 +235,9 @@ async function expectHill(hill: TerrainPiece): Promise<void> {
   );
   const table = getScene()?.getObjectByName("table") as Mesh;
   const tableTop = (table.material as MeshStandardMaterial[])[2] as MeshStandardMaterial;
-  const hillMaterial = mesh.material as MeshStandardMaterial;
+  const hillMaterial = (
+    Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+  ) as MeshStandardMaterial;
   expect(hillMaterial.color.getHex()).toBe(tableTop.color.getHex());
   expect(hillMaterial.map?.name).toBe(tableTop.map?.name);
 }
@@ -262,6 +272,102 @@ function expectFitted(each: TerrainPiece, group: Object3D): void {
     return min - low < 1 && high - max < 1;
   });
   expect(fits.some(Boolean), `${each.kind} touches its footprint`).toBe(true);
+}
+
+const TRIUMPH_KINDS: [TerrainKind, number | undefined][] = [
+  ["steep-hill", 51],
+  ["wooded-hill", 38],
+  ["marsh", undefined],
+  ["dunes", undefined],
+];
+
+/** Each kind as an oval near the back and as a half oval near the front. */
+const TRIUMPH_PIECES: TerrainPiece[] = TRIUMPH_KINDS.flatMap(([kind, height], i) =>
+  (["oval", "half-oval"] as const).map((outline) => {
+    const depth = outline === "oval" ? 203 : 127;
+    return {
+      id: `${idOf(kind).slice(0, 12)}${outline.slice(0, 4)}`.padEnd(21, "x"),
+      kind,
+      position: { x: -600 + 400 * i, y: outline === "oval" ? 300 : -300 },
+      facing: 0,
+      size: {
+        type: "area" as const,
+        outline,
+        width: 254,
+        depth,
+        ...(height === undefined ? {} : { height }),
+      },
+    };
+  }),
+);
+
+const ofKind = (kind: TerrainKind) => TRIUMPH_PIECES.filter((each) => each.kind === kind);
+
+/** The count each piece should show of its items, and the items it counts. */
+function expectedItems(piece: TerrainPiece): [readonly string[], number] {
+  switch (piece.kind) {
+    case "steep-hill":
+      return [STONES, countPer(piece, 1500)];
+    case "wooded-hill":
+      return [TREES, countPer(piece, 2500)];
+    case "marsh":
+      return [["marsh-pool", ...REEDS], countPer(piece, 1000)];
+    default:
+      return [["dune"], countPer(piece, 2000)];
+  }
+}
+
+/** Each copy's base stands on the ground under its centre, the piece's hill included. */
+function expectStanding(piece: TerrainPiece, items: readonly string[], what: string) {
+  const group = getScene()?.getObjectByName(`terrain:${piece.id}`) as Object3D;
+  const copies = drawnItems(group, items);
+  expect(copies.length, what).toBeGreaterThan(0);
+  for (const { bounds: box, x, y } of copies) {
+    expect(box.min.y, `${what} at ${x}, ${y}`).toBeCloseTo(groundHeight([piece], { x, y }), 0);
+  }
+  return copies;
+}
+
+async function expectSteepHill(hill: TerrainPiece) {
+  const mesh = (await pieceGroup(hill)).getObjectByName(HILL_NAME) as Mesh;
+  const [top, sides] = mesh.material as MeshStandardMaterial[];
+  expect(sides?.color.getHexString()).toBe(TERRAIN_BASE_COLOURS.bareRock.slice(1));
+  expect(top?.color.getHex()).not.toBe(sides?.color.getHex());
+  const [topGroup, sidesGroup] = mesh.geometry.groups;
+  expect(topGroup?.count, "flat top triangles").toBeGreaterThan(100);
+  expect(sidesGroup?.count, "rock side triangles").toBeGreaterThan(100);
+  const stones = expectStanding(hill, STONES, "stones");
+  expectWithin(
+    stones.map(({ size }) => Math.max(size.x, size.z)),
+    3,
+    10,
+    "stones across",
+  );
+  for (const { x, y } of stones) {
+    const height = groundHeight([hill], { x, y });
+    expect(height, "a stone on the sides").toBeGreaterThan(0);
+    expect(height, "a stone on the sides").toBeLessThan(51);
+  }
+}
+
+async function expectMarsh(marsh: TerrainPiece, index: number) {
+  const group = await pieceGroup(marsh);
+  const surface = group.getObjectByName(SURFACE_NAME) as Mesh;
+  const base = surface.material as MeshStandardMaterial;
+  expect(base.color.getHexString()).toBe(TERRAIN_BASE_COLOURS.marshMud.slice(1));
+  expectWithin(heights(group, REEDS), 10, 25, "reeds");
+  const surfaceLift = SURFACE_LIFT + DRAWING_ORDER_STEP * index;
+  const pools = drawnItems(group, ["marsh-pool"]);
+  expect(pools.length, "pools").toBeGreaterThan(0);
+  for (const { bounds: box } of pools) {
+    expect(box.max.y, "a pool over the base").toBeGreaterThan(surfaceLift);
+    expect(box.max.y, "a pool under the next surface").toBeLessThan(
+      surfaceLift + DRAWING_ORDER_STEP,
+    );
+  }
+  for (const { bounds: box } of drawnItems(group, LILIES)) {
+    expect(box.min.y, "a lily on its pool").toBeCloseTo(pools[0]?.bounds.max.y ?? 0, 3);
+  }
 }
 
 describe("what each kind looks like", () => {
@@ -381,6 +487,41 @@ describe("what each kind looks like", () => {
       const group = await pieceGroup(each);
       expect(group.getObjectByName(PLACEHOLDER_NAME), each.kind).toBeUndefined();
       expectFitted(each, group);
+    }
+  });
+
+  it("[terrain.looks#kinds] steep and wooded hills, marshes and dunes, as ovals and half ovals", async () => {
+    await drawn(TRIUMPH_PIECES, () =>
+      TRIUMPH_PIECES.every((each) => {
+        const [items, count] = expectedItems(each);
+        return itemCount(each, items) === count;
+      }),
+    );
+
+    for (const hill of ofKind("steep-hill")) {
+      await expectHill(hill);
+      await expectSteepHill(hill);
+    }
+    for (const hill of ofKind("wooded-hill")) {
+      await expectHill(hill);
+      const trees = expectStanding(hill, TREES, "trees");
+      expectWithin(
+        trees.map(({ size }) => size.y),
+        40,
+        70,
+        "tree heights",
+      );
+      const onHill = trees.filter(({ x, y }) => groundHeight([hill], { x, y }) > 0);
+      expect(onHill, "trees on the slope and top").toHaveLength(trees.length);
+    }
+    for (const marsh of ofKind("marsh")) {
+      await expectMarsh(marsh, TRIUMPH_PIECES.indexOf(marsh));
+    }
+    for (const dunes of ofKind("dunes")) {
+      const group = await pieceGroup(dunes);
+      const base = (group.getObjectByName(SURFACE_NAME) as Mesh).material as MeshStandardMaterial;
+      expect(base.color.getHexString()).toBe(TERRAIN_BASE_COLOURS.sand.slice(1));
+      expectWithin(heights(group, ["dune"]), 5, 12, "dune heights");
     }
   });
 });

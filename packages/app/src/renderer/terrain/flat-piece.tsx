@@ -186,6 +186,7 @@ type ItemsProps = {
   items: readonly ScatterItem[];
   hills: readonly TerrainPiece[];
   planes: Plane[];
+  index: number;
 };
 
 const shapes = new WeakMap<Object3D, Map<ScatterItemId, ItemShape | null>>();
@@ -200,12 +201,31 @@ function shapeOf(model: Object3D, item: ScatterItemId): ItemShape | null {
   return known.get(item) ?? null;
 }
 
+/** Where the piece's water lies over the ground, for a pool and its lilies. */
+function waterLift(index: number): number {
+  return SURFACE_LIFT + DRAWING_ORDER_STEP * index + WATER_LIFT;
+}
+
+function useMatrices(
+  piece: TerrainPiece,
+  items: readonly ScatterItem[],
+  hills: readonly TerrainPiece[],
+  index: number,
+): Matrix4[] {
+  return useMemo(
+    () => instanceMatrices(piece, items, hills, waterLift(index)),
+    [piece, items, hills, index],
+  );
+}
+
+type ModelItemsProps = ItemsProps & { item: ScatterItemId };
+
 // req: terrain.drape, terrain.models
 /** Items of a loaded model, drawn once it has loaded. */
-function ModelItems({ item, piece, items, hills, planes }: ItemsProps & { item: ScatterItemId }) {
+function ModelItems({ item, piece, items, hills, planes, index }: ModelItemsProps) {
   const { model } = useTerrainModel(item);
   const shape = useMemo(() => (model === undefined ? null : shapeOf(model, item)), [model, item]);
-  const matrices = useMemo(() => instanceMatrices(piece, items, hills), [piece, items, hills]);
+  const matrices = useMatrices(piece, items, hills, index);
   if (shape === null) {
     return null;
   }
@@ -213,24 +233,35 @@ function ModelItems({ item, piece, items, hills, planes }: ItemsProps & { item: 
   return <Instances {...{ item, geometry, matrices, planes }} templates={materials} />;
 }
 
-const builtMaterials = new Map<ProceduralItem, Material[]>();
+const builtMaterials = new Map<string, Material[]>();
 
-function builtMaterial(item: ProceduralItem): Material[] {
-  const known = builtMaterials.get(item) ?? [
-    new MeshStandardMaterial({ color: proceduralColour(item), roughness: 0.85 }),
+// req: terrain.looks
+/** A built item's material; a pool's is offset in depth as its piece's water is. */
+function builtMaterial(item: ProceduralItem, index: number): Material[] {
+  const order = 2 * index + 1;
+  const key = item === "marsh-pool" ? `${item}:${order}` : item;
+  const offset =
+    item === "marsh-pool"
+      ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 * (order + 1) }
+      : {};
+  const known = builtMaterials.get(key) ?? [
+    new MeshStandardMaterial({ color: proceduralColour(item), roughness: 0.85, ...offset }),
   ];
-  builtMaterials.set(item, known);
+  builtMaterials.set(key, known);
   return known;
 }
 
+type BuiltItemsProps = ItemsProps & { item: ProceduralItem };
+
 // req: terrain.drape, terrain.looks
-/** Items built from shapes: fence posts and rails, hedges, walls and pipes. */
-function BuiltItems({ item, piece, items, hills, planes }: ItemsProps & { item: ProceduralItem }) {
+/** Items built from shapes: fence posts and rails, hedges, walls, pipes, pools and dunes. */
+function BuiltItems({ item, piece, items, hills, planes, index }: BuiltItemsProps) {
   const width = piece.size.type === "path" ? piece.size.width : 0;
   const geometry = useMemo(() => proceduralGeometry(item, width), [item, width]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const matrices = useMemo(() => instanceMatrices(piece, items, hills), [piece, items, hills]);
-  return <Instances {...{ item, geometry, matrices, planes }} templates={builtMaterial(item)} />;
+  const matrices = useMatrices(piece, items, hills, index);
+  const templates = builtMaterial(item, index);
+  return <Instances {...{ item, geometry, matrices, planes, templates }} />;
 }
 
 function byItem(items: readonly ScatterItem[]): [ScatterItemId, ScatterItem[]][] {
@@ -242,19 +273,25 @@ function byItem(items: readonly ScatterItem[]): [ScatterItemId, ScatterItem[]][]
 }
 
 // req: terrain.drape, terrain.looks, terrain.clip
+/** The piece's scattered items, each standing on the ground under it. */
+export function ScatterItems({ piece, index, hills, planes }: FlatProps & { planes: Plane[] }) {
+  const groups = useMemo(() => byItem(scatter(piece)), [piece]);
+  return groups.map(([item, items]) =>
+    isProcedural(item) ? (
+      <BuiltItems key={item} {...{ item, piece, items, hills, planes, index }} />
+    ) : (
+      <ModelItems key={item} {...{ item, piece, items, hills, planes, index }} />
+    ),
+  );
+}
+
+// req: terrain.drape, terrain.looks, terrain.clip
 /** A flat area or a path: its base draped over the ground and its items standing on it. */
 export function FlatPiece({ piece, index, hills, planes }: FlatProps & { planes: Plane[] }) {
-  const groups = useMemo(() => byItem(scatter(piece)), [piece]);
   return (
     <>
       <DrapedSurface piece={piece} index={index} hills={hills} planes={planes} />
-      {groups.map(([item, items]) =>
-        isProcedural(item) ? (
-          <BuiltItems key={item} {...{ item, piece, items, hills, planes }} />
-        ) : (
-          <ModelItems key={item} {...{ item, piece, items, hills, planes }} />
-        ),
-      )}
+      <ScatterItems piece={piece} index={index} hills={hills} planes={planes} />
     </>
   );
 }
