@@ -82,6 +82,17 @@ export const THEME_KINDS: Record<Theme, readonly TerrainKind[]> = {
   futuristic: kindsOf("futuristic"),
 };
 
+export type GalleryTab = { theme: Theme; kinds: readonly TerrainKind[] };
+
+// req: pack.terrain
+/** The gallery's tabs: each theme's kinds that `offered` holds, in catalogue order, if any. */
+export function galleryTabs(offered: readonly TerrainKind[]): GalleryTab[] {
+  return THEME_ORDER.map((theme) => ({
+    theme,
+    kinds: THEME_KINDS[theme].filter((kind) => offered.includes(kind)),
+  })).filter(({ kinds }) => kinds.length > 0);
+}
+
 function kindsOf(theme: Theme): TerrainKind[] {
   return TERRAIN_KIND_IDS.filter((kind) => TERRAIN_KINDS[kind].theme === theme);
 }

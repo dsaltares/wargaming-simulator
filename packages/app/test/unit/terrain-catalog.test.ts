@@ -1,12 +1,14 @@
 import {
   CATEGORIES,
   TERRAIN_KINDS,
+  type TerrainKind,
   type TerrainKindDefinition,
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES_INFO,
+  galleryTabs,
   TERRAIN_CATALOG,
   THEME_KINDS,
   THEME_NAMES,
@@ -121,5 +123,19 @@ describe("the terrain catalogue", () => {
     for (const category of CATEGORIES) {
       expect(CATEGORIES_INFO[category].colour).toMatch(/^#[0-9a-f]{6}$/);
     }
+  });
+});
+
+describe("the gallery's tabs", () => {
+  it("[pack.terrain] keeps only the offered kinds in catalogue order, and no empty tab", () => {
+    expect(galleryTabs(["road", "hill", "river", "rough", "field", "wood"])).toEqual([
+      { theme: "nature", kinds: ["hill", "wood", "field", "rough", "river", "road"] },
+    ]);
+  });
+
+  it("[pack.terrain] offers every theme when every kind is offered", () => {
+    expect(galleryTabs(Object.keys(TERRAIN_KINDS) as TerrainKind[])).toEqual(
+      THEME_ORDER.map((theme) => ({ theme, kinds: THEME_KINDS[theme] })),
+    );
   });
 });

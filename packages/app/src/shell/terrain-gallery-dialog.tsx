@@ -13,10 +13,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
 import {
   CATEGORIES_INFO,
+  type GalleryTab,
+  galleryTabs,
   TERRAIN_CATALOG,
-  THEME_KINDS,
   THEME_NAMES,
-  THEME_ORDER,
 } from "#/logic/terrain-catalog.ts";
 import {
   type AreaFormFields,
@@ -34,6 +34,8 @@ type TerrainGalleryDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The units an area's sizes are typed in. */
   units: Units;
+  /** The kinds the game's pack offers. */
+  kinds: readonly TerrainKind[];
   /** Called with the chosen piece once the dialog closes. */
   onAdd: (piece: NewTerrain) => void;
   /** Called with the chosen path kind and its width in mm once the dialog closes. */
@@ -51,6 +53,7 @@ export function TerrainGalleryDialog({
   open,
   onOpenChange,
   units,
+  kinds,
   onAdd,
   onDraw,
 }: TerrainGalleryDialogProps) {
@@ -65,7 +68,7 @@ export function TerrainGalleryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
-        <Gallery units={units} choice={{ onAdd: add, onDraw: draw }} />
+        <Gallery units={units} tabs={galleryTabs(kinds)} choice={{ onAdd: add, onDraw: draw }} />
       </DialogContent>
     </Dialog>
   );
@@ -73,7 +76,15 @@ export function TerrainGalleryDialog({
 
 type Chosen = { kind: TerrainKind; fields: TerrainFormFields };
 
-function Gallery({ units, choice }: { units: Units; choice: GalleryChoice }) {
+function Gallery({
+  units,
+  tabs,
+  choice,
+}: {
+  units: Units;
+  tabs: readonly GalleryTab[];
+  choice: GalleryChoice;
+}) {
   const [chosen, setChosen] = useState<Chosen | null>(null);
   // req: gallery.place, gallery.area, gallery.path
   const choose = (tile: TerrainKind) => {
@@ -85,7 +96,7 @@ function Gallery({ units, choice }: { units: Units; choice: GalleryChoice }) {
     }
   };
   if (chosen === null) {
-    return <Tiles onChoose={choose} />;
+    return <Tiles tabs={tabs} onChoose={choose} />;
   }
   const { kind, fields } = chosen;
   const onBack = () => setChosen(null);
@@ -106,25 +117,31 @@ function Gallery({ units, choice }: { units: Units; choice: GalleryChoice }) {
   );
 }
 
-// req: gallery.open
-function Tiles({ onChoose }: { onChoose: (kind: TerrainKind) => void }) {
+// req: gallery.open, pack.terrain
+function Tiles({
+  tabs,
+  onChoose,
+}: {
+  tabs: readonly GalleryTab[];
+  onChoose: (kind: TerrainKind) => void;
+}) {
   return (
     <div className="grid gap-4">
       <DialogHeader>
         <DialogTitle>Add terrain</DialogTitle>
         <DialogDescription>It goes at the centre of the view.</DialogDescription>
       </DialogHeader>
-      <Tabs defaultValue={THEME_ORDER[0]}>
+      <Tabs defaultValue={tabs[0]?.theme}>
         <TabsList>
-          {THEME_ORDER.map((theme) => (
+          {tabs.map(({ theme }) => (
             <TabsTrigger key={theme} value={theme}>
               {THEME_NAMES[theme]}
             </TabsTrigger>
           ))}
         </TabsList>
-        {THEME_ORDER.map((theme) => (
+        {tabs.map(({ theme, kinds }) => (
           <TabsContent key={theme} value={theme} className="grid grid-cols-4 gap-2">
-            {THEME_KINDS[theme].map((kind) => (
+            {kinds.map((kind) => (
               <Tile key={kind} kind={kind} onChoose={onChoose} />
             ))}
           </TabsContent>

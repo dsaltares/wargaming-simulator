@@ -30,7 +30,7 @@ export type AddMenuProps = {
   units: Units;
   /** The player's stored units, which Chain and Spread are typed in. */
   unitsChoice: UnitsChoice;
-  /** The game's pack, which shapes the "Add unit" dialog. */
+  /** The game's pack, which shapes the "Add unit" dialog and the "Add terrain" gallery. */
   pack: Pack;
 };
 
@@ -73,6 +73,7 @@ export function AddMenu(props: AddMenuProps) {
         open={dialog === "terrain"}
         onOpenChange={onOpenChange}
         units={units}
+        kinds={pack.terrain}
         onAdd={onAddTerrain}
         onDraw={onDrawTerrain}
       />
