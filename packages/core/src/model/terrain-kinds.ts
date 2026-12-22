@@ -18,8 +18,21 @@ export const THEMES = ["nature", "medieval", "fantasy", "futuristic"] as const;
 export type Theme = (typeof THEMES)[number];
 
 // req: terrain.outline
-export const OUTLINES = ["oval", "rounded-rect", "blob-1", "blob-2", "blob-3"] as const;
+export const OUTLINES = [
+  "oval",
+  "rounded-rect",
+  "blob-1",
+  "blob-2",
+  "blob-3",
+  "half-oval",
+  "shore",
+] as const;
 export type Outline = (typeof OUTLINES)[number];
+
+// req: terrain.flat-side
+export function hasFlatSide(outline: Outline): boolean {
+  return outline === "half-oval" || outline === "shore";
+}
 
 export type TerrainType = "area" | "path" | "model";
 
@@ -51,11 +64,19 @@ function model(
 // Areas and paths carry their default size, models their fixed footprint, in mm.
 export const TERRAIN_KINDS = {
   hill: area("nature", "hill", { outline: "oval", width: 305, depth: 203, height: 38 }),
+  "steep-hill": area("nature", "hill", { outline: "oval", width: 254, depth: 203, height: 51 }),
+  "wooded-hill": area("nature", "hill", { outline: "oval", width: 254, depth: 203, height: 38 }),
   wood: area("nature", "wood", { outline: "oval", width: 254, depth: 203 }),
   field: area("nature", "field", { outline: "rounded-rect", width: 254, depth: 152 }),
   rough: area("nature", "rough", { outline: "blob-1", width: 203, depth: 152 }),
+  marsh: area("nature", "rough", { outline: "blob-1", width: 254, depth: 203 }),
+  dunes: area("nature", "rough", { outline: "blob-3", width: 254, depth: 203 }),
+  oasis: area("nature", "water", { outline: "oval", width: 203, depth: 152 }),
+  village: area("nature", "building", { outline: "rounded-rect", width: 254, depth: 203 }),
   rocks: area("nature", "impassable", { outline: "blob-2", width: 152, depth: 127 }),
   pond: area("nature", "water", { outline: "oval", width: 203, depth: 152 }),
+  // A coast is as wide as its table edge (gallery.coast); this width is only the thumbnail's.
+  coast: area("nature", "water", { outline: "shore", width: 305, depth: 51 }),
   river: path("nature", "water", 102),
   road: path("nature", "road", 51),
   fence: path("nature", "obstacle", 13),
@@ -63,6 +84,8 @@ export const TERRAIN_KINDS = {
   "stone-wall": path("nature", "obstacle", 18),
   "bridge-short": model("nature", "road", 64, 127),
   "bridge-long": model("nature", "road", 64, 229),
+  "bridge-small": model("nature", "road", 20, 60),
+  ford: model("nature", "road", 20, 60),
   house: model("nature", "building", 152, 102),
   barn: model("nature", "building", 203, 127),
   cottage: model("medieval", "building", 127, 89),

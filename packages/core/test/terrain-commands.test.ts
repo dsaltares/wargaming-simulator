@@ -244,7 +244,15 @@ describe("terrain.resize", () => {
 
     expect(rejectedCode(s0, resize(C, { type: "path", width: 50 }))).toBe("terrain-not-found");
     expect(
-      rejectedCode(s0, resize(W, { type: "area", outline: "oval", width: 49, depth: 100 })),
+      rejectedCode(s0, resize(W, { type: "area", outline: "oval", width: 19, depth: 100 })),
+    ).toBe("invalid-size");
+  });
+
+  it("[terrain.flat-side] fails with invalid-size when a wood is made a shore", () => {
+    const s0 = withTerrain(wood(W));
+
+    expect(
+      rejectedCode(s0, resize(W, { type: "area", outline: "shore", width: 640, depth: 60 })),
     ).toBe("invalid-size");
   });
 });

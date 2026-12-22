@@ -155,7 +155,7 @@ describe("terrain draped over the ground", () => {
 
   it("draws every flat area and path over the ground by drawing order, cut at the table's edges", async () => {
     const kinds = (Object.keys(TERRAIN_KINDS) as TerrainKind[]).filter(
-      (kind) => kind !== "hill" && TERRAIN_KINDS[kind].type !== "model",
+      (kind) => TERRAIN_KINDS[kind].category !== "hill" && TERRAIN_KINDS[kind].type !== "model",
     );
     const pieces = kinds.map((kind, i) =>
       piece(

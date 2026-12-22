@@ -29,11 +29,18 @@ function kindInfo(kind: TerrainKind, name: string): TerrainKindInfo {
 // req: terrain.catalog
 export const TERRAIN_CATALOG: Record<TerrainKind, TerrainKindInfo> = {
   hill: kindInfo("hill", "Hill"),
+  "steep-hill": kindInfo("steep-hill", "Steep hill"),
+  "wooded-hill": kindInfo("wooded-hill", "Wooded hill"),
   wood: kindInfo("wood", "Wood"),
   field: kindInfo("field", "Field"),
   rough: kindInfo("rough", "Rough ground"),
+  marsh: kindInfo("marsh", "Marsh"),
+  dunes: kindInfo("dunes", "Dunes"),
+  oasis: kindInfo("oasis", "Oasis"),
+  village: kindInfo("village", "Village"),
   rocks: kindInfo("rocks", "Rocky outcrop"),
   pond: kindInfo("pond", "Pond"),
+  coast: kindInfo("coast", "Coast"),
   river: kindInfo("river", "River"),
   road: kindInfo("road", "Road"),
   fence: kindInfo("fence", "Wooden fence"),
@@ -41,6 +48,8 @@ export const TERRAIN_CATALOG: Record<TerrainKind, TerrainKindInfo> = {
   "stone-wall": kindInfo("stone-wall", "Stone wall"),
   "bridge-short": kindInfo("bridge-short", "Short bridge"),
   "bridge-long": kindInfo("bridge-long", "Long bridge"),
+  "bridge-small": kindInfo("bridge-small", "Small bridge"),
+  ford: kindInfo("ford", "Ford"),
   house: kindInfo("house", "House"),
   barn: kindInfo("barn", "Barn"),
   cottage: kindInfo("cottage", "Cottage"),
@@ -117,6 +126,8 @@ export const OUTLINE_NAMES: Record<Outline, string> = {
   "blob-1": "Irregular 1",
   "blob-2": "Irregular 2",
   "blob-3": "Irregular 3",
+  "half-oval": "Half oval",
+  shore: "Shore",
 };
 
 /**
@@ -132,7 +143,8 @@ export type ModelPart = {
   scale: number;
 };
 
-export type ProceduralBuilder = "ruined-temple" | "standing-stones" | "comms-tower" | "containers";
+export type ProceduralBuilder =
+  "ruined-temple" | "standing-stones" | "comms-tower" | "containers" | "ford";
 
 export type ModelRecipe = { parts: readonly ModelPart[] } | { builder: ProceduralBuilder };
 
@@ -173,6 +185,8 @@ export function bridge(centres: number): { parts: ModelPart[] } {
 export const MODEL_RECIPES: Partial<Record<TerrainKind, ModelRecipe>> = {
   "bridge-short": bridge(0),
   "bridge-long": bridge(2),
+  "bridge-small": bridge(0),
+  ford: { builder: "ford" },
   house: single(`${MEDIEVAL}/building_home_B_red.gltf`, 900),
   barn: single("quaternius/big-barn.glb", 900),
   cottage: single(`${MEDIEVAL}/building_home_A_red.gltf`, 900),

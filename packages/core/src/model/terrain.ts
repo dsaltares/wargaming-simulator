@@ -2,14 +2,14 @@ import { z } from "zod";
 import { FacingSchema } from "./base.ts";
 import { Mm, type Point, PointSchema } from "./geometry.ts";
 import { EntityIdSchema } from "./ids.ts";
-import { OUTLINES, TERRAIN_KINDS, TerrainKindSchema } from "./terrain-kinds.ts";
+import { categoryOf, OUTLINES, TERRAIN_KINDS, TerrainKindSchema } from "./terrain-kinds.ts";
 
 // req: terrain.size
 export const AreaSizeSchema = z.strictObject({
   type: z.literal("area"),
   outline: z.enum(OUTLINES),
-  width: Mm.min(50).max(1220),
-  depth: Mm.min(50).max(1220),
+  width: Mm.min(20).max(3600),
+  depth: Mm.min(20).max(3600),
   height: Mm.min(10).max(152).optional(),
 });
 // Points are offsets from the piece's position at facing 0.
@@ -53,13 +53,23 @@ function sizeIssues(kind: TerrainPiece["kind"], size: TerrainSize): Issue[] {
     return [{ path: ["size", "type"], message: `A ${kind} needs a size of type ${type}` }];
   }
   if (size.type === "area") {
-    return heightIssues(kind, size);
+    return [...outlineIssues(kind, size), ...heightIssues(kind, size)];
   }
   return size.type === "path" ? repeatedPointIssues(size.points) : [];
 }
 
+// req: terrain.flat-side
+function outlineIssues(kind: TerrainPiece["kind"], { outline }: AreaSize): Issue[] {
+  const isCoast = kind === "coast";
+  if (isCoast === (outline === "shore")) {
+    return [];
+  }
+  const message = isCoast ? "A coast needs the outline shore" : `A ${kind} can't be a shore`;
+  return [{ path: ["size", "outline"], message }];
+}
+
 function heightIssues(kind: TerrainPiece["kind"], { height }: AreaSize): Issue[] {
-  const isHill = kind === "hill";
+  const isHill = categoryOf(kind) === "hill";
   if (isHill === (height !== undefined)) {
     return [];
   }

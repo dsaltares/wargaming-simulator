@@ -15,10 +15,16 @@ import { frames } from "./view-helpers.ts";
 
 const HILL_ID = "HiLLXq8_Pw3rTz-k7Ld5A";
 
-function hill(x: number, width: number, depth: number, height: number): TerrainPiece {
+function hill(
+  x: number,
+  width: number,
+  depth: number,
+  height: number,
+  kind: TerrainPiece["kind"] = "hill",
+): TerrainPiece {
   return {
     id: HILL_ID,
-    kind: "hill",
+    kind,
     position: { x, y: 0 },
     facing: 0,
     size: { type: "area", outline: "oval", width, depth, height },
@@ -154,6 +160,28 @@ describe("terrain on the table", () => {
     expect(Math.abs(onTop.bottom.y - 40)).toBeLessThanOrEqual(0.1);
     expect(deviation([onTop.up.x, onTop.up.y, onTop.up.z], [0, 1, 0])).toBeLessThan(1e-6);
   });
+
+  it.each(["steep-hill", "wooded-hill"] as const)(
+    "[ground.stands] a stand on top of a %s is lifted to its height, as on a hill",
+    async (kind) => {
+      const base = { shape: "rect", width: 25, depth: 25 } as const;
+      const top = "TopXXXq8_Pw3rTz-k7Ld5";
+      window.__wargaming?.setGame(
+        withTerrain(tableWith(standAt(top, base, 0, 0)), hill(0, 400, 400, 40, kind)),
+      );
+      await frames(1);
+
+      const stand = await sceneObject(`stand:${top}`);
+      await expect
+        .poll(() => {
+          stand.updateWorldMatrix(true, false);
+          return stand.getWorldPosition(new Vector3()).y;
+        })
+        .toBeCloseTo(40, 1);
+      const drawn = drawnExtent(hillMesh(await sceneObject(`terrain:${HILL_ID}`)));
+      expect(deviation([drawn.h[1] ?? Number.NaN], [40])).toBeLessThanOrEqual(0.5);
+    },
+  );
 
   it("draws the stand outlines and the rotate handle over hills, before the stands", async () => {
     const id = store.getState().stands[0]?.id ?? "";

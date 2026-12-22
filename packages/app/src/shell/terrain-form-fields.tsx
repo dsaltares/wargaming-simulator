@@ -1,4 +1,4 @@
-import { OUTLINES, type Outline } from "@wargaming/core/model/terrain-kinds.ts";
+import type { Outline } from "@wargaming/core/model/terrain-kinds.ts";
 import { useId } from "react";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
@@ -75,6 +75,9 @@ function SizeField({
   );
 }
 
+/** The outlines the field offers; those with a flat side come with placing on an edge. */
+const OFFERED_OUTLINES: readonly Outline[] = ["oval", "rounded-rect", "blob-1", "blob-2", "blob-3"];
+
 function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps }) {
   const id = useId();
   return (
@@ -83,7 +86,7 @@ function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps 
       <Select
         value={fields.outline}
         onValueChange={(chosen) => {
-          const outline = OUTLINES.find((value) => value === chosen);
+          const outline = OFFERED_OUTLINES.find((value) => value === chosen);
           if (outline !== undefined) {
             onChange({ outline });
           }
@@ -93,7 +96,7 @@ function OutlineField({ props: { fields, onChange } }: { props: AreaFieldsProps 
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {OUTLINES.map((outline: Outline) => (
+          {OFFERED_OUTLINES.map((outline) => (
             <SelectItem key={outline} value={outline}>
               {OUTLINE_NAMES[outline]}
             </SelectItem>

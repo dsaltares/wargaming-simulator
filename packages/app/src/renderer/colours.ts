@@ -45,6 +45,8 @@ export const TERRAIN_BASE_COLOURS = {
   bank: "#6a5235",
   water: "#3b6e9e",
   packedEarth: "#a08a64",
+  marshMud: "#4f5a3a",
+  sand: "#c9ad78",
 } as const;
 // req: terrain.looks
 export const TERRAIN_STRUCTURE_COLOURS = {
@@ -60,6 +62,8 @@ export const TERRAIN_BLOCK_COLOURS = {
   steel: "#8d969e",
   "container-red": "#9e3b2b",
   "container-blue": "#2f5a85",
+  gravel: "#8c8270",
+  "ford-stone": "#a59d8f",
 } as const;
 // req: gallery.open
 /** The neutral background behind a gallery thumbnail's piece. */

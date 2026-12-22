@@ -47,6 +47,48 @@ describe("terrain outlines", () => {
     expect(insidePolygon(points, { x: 96.6, y: 45.6 })).toBe(true);
   });
 
+  it("[terrain.flat-side#half-oval] spans the half ellipse over its flat side", () => {
+    const points = outlinePolygon({ outline: "half-oval", width: 240, depth: 100 });
+    const { minX, maxX, minY, maxY } = bounds(points);
+    expect(minX).toBeCloseTo(-120, 1);
+    expect(maxX).toBeCloseTo(120, 1);
+    expect(minY).toBeCloseTo(-50, 1);
+    expect(maxY).toBeCloseTo(50, 1);
+    expect(insidePolygon(points, { x: 110, y: -49 })).toBe(true);
+    expect(insidePolygon(points, { x: 0, y: 49 })).toBe(true);
+    expect(insidePolygon(points, { x: 110, y: 0 })).toBe(false);
+    expect(insidePolygon(points, { x: 0, y: -51 })).toBe(false);
+  });
+
+  it("[terrain.flat-side#shore] is full depth at the crests and 3/4 of it at the troughs", () => {
+    const points = outlinePolygon({ outline: "shore", width: 640, depth: 60 });
+    const depthAt = (x: number) => {
+      const front = points.find((point) => Math.abs(point.x - x) < 1e-9 && point.y > -30);
+      return (front?.y ?? Number.NaN) + 30;
+    };
+    for (const x of [-320, -160, 0, 160, 320]) {
+      expect(depthAt(x), `x ${x}`).toBeCloseTo(60, 1);
+    }
+    for (const x of [-240, -80, 80, 240]) {
+      expect(depthAt(x), `x ${x}`).toBeCloseTo(45, 1);
+    }
+    expect(points.slice(0, 2)).toEqual([
+      { x: -320, y: -30 },
+      { x: 320, y: -30 },
+    ]);
+  });
+
+  it("[terrain.flat-side] keeps both new outlines counter-clockwise", () => {
+    for (const outline of ["half-oval", "shore"] as const) {
+      const points = outlinePolygon({ outline, width: 300, depth: 80 });
+      const area = points.reduce((sum, p, i) => {
+        const q = points[(i + 1) % points.length] as PlanePoint;
+        return sum + p.x * q.y - q.x * p.y;
+      }, 0);
+      expect(area, outline).toBeGreaterThan(0);
+    }
+  });
+
   it("gives an oval one vertex per degree on its ellipse", () => {
     const points = outlinePolygon({ outline: "oval", width: 400, depth: 200 });
     expect(points).toHaveLength(360);

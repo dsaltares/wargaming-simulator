@@ -140,7 +140,11 @@ function Tiles({
           ))}
         </TabsList>
         {tabs.map(({ theme, kinds }) => (
-          <TabsContent key={theme} value={theme} className="grid grid-cols-4 gap-2">
+          <TabsContent
+            key={theme}
+            value={theme}
+            className="grid max-h-[60vh] grid-cols-4 gap-2 overflow-y-auto pr-1"
+          >
             {kinds.map((kind) => (
               <Tile key={kind} kind={kind} onChoose={onChoose} />
             ))}
