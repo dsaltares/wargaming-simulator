@@ -31,6 +31,7 @@ export const GameStateSchema = z
     rolls: z.array(RollSchema).default([]), // req: dice.state
     looseTokens: LooseTokensSchema.optional(), // req: loose.state
     deployment: DeploymentSchema.optional(), // req: deploy.state
+    game: z.literal("triumph").optional(), // req: pack.state
   })
   .superRefine(({ terrain, stands, units, looseTokens = [], deployment }, ctx) => {
     const issues = [

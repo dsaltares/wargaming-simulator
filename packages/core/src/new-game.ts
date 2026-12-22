@@ -1,5 +1,7 @@
 import { nanoid } from "nanoid";
-import type { GameState } from "./model/game-state.ts";
+import type { Deployment } from "./model/deployment.ts";
+import type { GameId } from "./model/game-id.ts";
+import type { GameState, Table } from "./model/game-state.ts";
 import type { EntityId } from "./model/ids.ts";
 
 export type NewGameOptions = {
@@ -34,5 +36,24 @@ export function createNewGame({ newId = () => nanoid() }: NewGameOptions = {}): 
       },
     ],
     rolls: [], // req: dice.state
+  };
+}
+
+export type EmptyGameOptions = {
+  game: GameId;
+  table: Table;
+  deployment?: Deployment;
+};
+
+// req: pack.state
+export function createEmptyGame({ game, table, deployment }: EmptyGameOptions): GameState {
+  return {
+    table,
+    terrain: [],
+    stands: [],
+    units: [],
+    rolls: [],
+    ...(deployment === undefined ? {} : { deployment }),
+    ...(game === "generic" ? {} : { game }),
   };
 }
