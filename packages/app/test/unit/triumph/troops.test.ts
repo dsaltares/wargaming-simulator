@@ -49,7 +49,7 @@ describe("the troop catalogue", () => {
     }
   });
 
-  it("[troop.art] finds a type's art, and its general's, under public/triumph/", () => {
+  it("[troop.art-files] finds a type's art, and its general's, under public/triumph/", () => {
     expect(troopArtUrl({ type: "knights" })).toBe("/triumph/knights.webp");
     expect(troopArtUrl({ type: "war-wagons", general: true })).toBe(
       "/triumph/war-wagons-general.webp",
