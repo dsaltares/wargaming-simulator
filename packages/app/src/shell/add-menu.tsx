@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
+import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
 import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { NewTerrain } from "./add-terrain.ts";
@@ -20,6 +21,8 @@ export type AddMenuProps = {
   defaultUnitName: () => string;
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
+  /** Adds the troops the Triumph! "Add unit" dialog describes. */
+  onAddTroops: (troops: TroopSpec) => void;
   /** Turns terrain mode on; "Add terrain" calls it as the gallery opens. */
   enterTerrainMode: () => void;
   /** Adds the piece the "Add terrain" gallery describes. */
@@ -40,7 +43,7 @@ type OpenDialog = "unit" | "terrain";
 /** The "Add" toolbar menu: "Add unit" and "Add terrain"; it owns the dialogs they open. */
 export function AddMenu(props: AddMenuProps) {
   const { defaultUnitName, onAddUnit, enterTerrainMode, onAddTerrain, onDrawTerrain } = props;
-  const { units, unitsChoice, pack } = props;
+  const { onAddTroops, units, unitsChoice, pack } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const onOpenChange = (open: boolean) => open || setDialog(null);
   return (
@@ -68,6 +71,7 @@ export function AddMenu(props: AddMenuProps) {
         units={unitsChoice}
         pack={pack}
         onAdd={onAddUnit}
+        onAddTroops={onAddTroops}
       />
       <TerrainGalleryDialog
         open={dialog === "terrain"}

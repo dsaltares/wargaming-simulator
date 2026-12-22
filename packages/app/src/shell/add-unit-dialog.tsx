@@ -12,14 +12,20 @@ import {
 } from "#/components/ui/dialog.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
 import {
+  readTroopForm,
+  type TroopFormFields,
+  type TroopSpec,
+  troopFormDefaults,
+} from "#/logic/triumph/troop-form.ts";
+import {
   NEW_UNIT_FILES,
-  readStandForm,
   readUnitForm,
   type UnitFormFields,
   type UnitSpec,
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
+import { TroopFields } from "./triumph/troop-form.tsx";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 
 const DEFAULT_PRESETS: Partial<Record<GameId, string>> = { generic: "Square 25 mm" };
@@ -31,10 +37,12 @@ type AddUnitDialogProps = {
   defaultName: () => string;
   /** The units Chain and Spread are typed in. */
   units: UnitsChoice;
-  /** The game's pack: its bases, and whether units have formations. */
+  /** The game's pack: its bases, or its troop types. */
   pack: Pack;
   /** Called with the unit once "Add" closes the dialog. */
   onAdd: (unit: UnitSpec) => void;
+  /** Called with the troops once "Add" closes the dialog, in a pack with troop types. */
+  onAddTroops: (troops: TroopSpec) => void;
 };
 
 // req: unit.add-dialog, pack.add-unit
@@ -48,7 +56,7 @@ function defaultBase(pack: Pack) {
 }
 
 // req: unit.add-dialog, pack.add-unit
-/** The "Add unit" dialog: Name, Base, Stands and Formation; only Name and Base without formations. */
+/** The "Add unit" dialog: Name, Base, Stands and Formation; the troop fields in a pack with troop types. */
 export function AddUnitDialog({
   open,
   onOpenChange,
@@ -56,19 +64,26 @@ export function AddUnitDialog({
   units,
   pack,
   onAdd,
+  onAddTroops,
 }: AddUnitDialogProps) {
-  const initial = () => unitFormDefaults(defaultName(), defaultBase(pack), units);
-  const add = (unit: UnitSpec) => {
-    onOpenChange(false);
-    onAdd(unit);
-  };
+  const closeThen =
+    <T,>(add: (value: T) => void) =>
+    (value: T) => {
+      onOpenChange(false);
+      add(value);
+    };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
-        {pack.formations ? (
-          <AddUnitForm initial={initial} units={units} pack={pack} onAdd={add} />
+        {pack.troops.length > 0 ? (
+          <AddTroopsForm pack={pack} onAdd={closeThen(onAddTroops)} />
         ) : (
-          <AddStandForm initial={initial} pack={pack} onAdd={add} />
+          <AddUnitForm
+            initial={() => unitFormDefaults(defaultName(), defaultBase(pack), units)}
+            units={units}
+            pack={pack}
+            onAdd={closeThen(onAdd)}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -89,19 +104,20 @@ function useUnitForm(initial: () => UnitFormFields) {
   };
 }
 
-function AddUnitFormShell({
-  unit,
+function AddUnitFormShell<T>({
+  value,
   onAdd,
   children,
 }: {
-  unit: UnitSpec | null;
-  onAdd: (unit: UnitSpec) => void;
+  /** What "Add" adds; null disables it. */
+  value: T | null;
+  onAdd: (value: T) => void;
   children: ReactNode;
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (unit !== null) {
-      onAdd(unit);
+    if (value !== null) {
+      onAdd(value);
     }
   };
   return (
@@ -117,7 +133,7 @@ function AddUnitFormShell({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={unit === null}>
+        <Button type="submit" disabled={value === null}>
           Add
         </Button>
       </DialogFooter>
@@ -126,14 +142,17 @@ function AddUnitFormShell({
 }
 
 // req: pack.add-unit
-function AddStandForm({ initial, pack, onAdd }: FormProps) {
-  const { fields, onChange } = useUnitForm(initial);
-  const { errors, unit } = readStandForm(fields);
-  const props = { fields, errors, onChange };
+function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (troops: TroopSpec) => void }) {
+  const [fields, setFields] = useState(() => troopFormDefaults(pack.troops));
+  const { error, troops } = readTroopForm(fields);
   return (
-    <AddUnitFormShell unit={unit} onAdd={onAdd}>
-      <TextField field="name" label="Name" props={props} />
-      <BaseFields props={props} pack={pack} />
+    <AddUnitFormShell value={troops} onAdd={onAdd}>
+      <TroopFields
+        fields={fields}
+        error={error}
+        onChange={(changes: Partial<TroopFormFields>) => setFields({ ...fields, ...changes })}
+        troops={pack.troops}
+      />
     </AddUnitFormShell>
   );
 }
@@ -143,7 +162,7 @@ function AddUnitForm({ initial, units, pack, onAdd }: FormProps & { units: Units
   const { errors, unit } = readUnitForm(fields, units);
   const props = { fields, errors, onChange };
   return (
-    <AddUnitFormShell unit={unit} onAdd={onAdd}>
+    <AddUnitFormShell value={unit} onAdd={onAdd}>
       <TextField field="name" label="Name" props={props} />
       <BaseFields props={props} pack={pack} />
       <TextField field="stands" label="Stands" props={props} />

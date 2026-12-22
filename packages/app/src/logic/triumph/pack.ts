@@ -14,12 +14,7 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   mapGroups: ["triumph"],
   dice: ["d6"],
   terrain: ["hill", "wood", "field", "rough", "river", "road"],
-  bases: [
-    { label: "40 × 15 mm", base: { shape: "rect", width: 40, depth: 15 } },
-    { label: "40 × 20 mm", base: { shape: "rect", width: 40, depth: 20 } },
-    { label: "40 × 30 mm", base: { shape: "rect", width: 40, depth: 30 } },
-    { label: "40 × 40 mm", base: { shape: "rect", width: 40, depth: 40 } },
-  ],
+  bases: [],
   customBase: false,
   troops: [...TROOP_TYPE_IDS],
 };
