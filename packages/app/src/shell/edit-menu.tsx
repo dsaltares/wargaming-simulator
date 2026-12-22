@@ -61,6 +61,8 @@ export type EditMenuProps = {
   onDelete: () => void;
   /** The units distances are typed in. */
   units: Units;
+  /** Whether the game's pack has formations: "Group" and the formation items show only then. */
+  formations: boolean;
 };
 
 type OpenDialog = { kind: "group" } | { kind: "edit-terrain" } | UnitDialog;
@@ -135,7 +137,7 @@ function ClipboardItems({ clipboard, mac }: { clipboard: ClipboardMenuProps; mac
 }
 
 // req: select.menu, terrain-select.all, unit.group-dialog, unit.edit-menu, terrain-edit.dialog
-// req: delete.selected
+// req: delete.selected, pack.hidden
 function EditMenuItems({
   clipboard,
   select,
@@ -144,6 +146,7 @@ function EditMenuItems({
   editTerrain,
   canDelete,
   onDelete,
+  formations,
   onOpenDialog,
 }: EditMenuProps & { onOpenDialog: (dialog: OpenDialog) => void }) {
   return (
@@ -160,10 +163,20 @@ function EditMenuItems({
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Unit</DropdownMenuLabel>
-      <DropdownMenuItem disabled={!group.enabled} onSelect={() => onOpenDialog({ kind: "group" })}>
-        Group
-      </DropdownMenuItem>
-      <EditUnitSubmenu {...editUnit} mac={select.mac} onOpenDialog={onOpenDialog} />
+      {formations && (
+        <DropdownMenuItem
+          disabled={!group.enabled}
+          onSelect={() => onOpenDialog({ kind: "group" })}
+        >
+          Group
+        </DropdownMenuItem>
+      )}
+      <EditUnitSubmenu
+        {...editUnit}
+        mac={select.mac}
+        formations={formations}
+        onOpenDialog={onOpenDialog}
+      />
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Terrain</DropdownMenuLabel>
       <DropdownMenuItem

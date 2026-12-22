@@ -18,6 +18,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units } from "#/logic/units.ts";
 import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
@@ -160,9 +161,10 @@ export function Toolbar(props: ToolbarProps) {
 }
 
 // req: unit.add-dialog, unit.group-dialog, delete.selected, unit.edit-menu, select.menu
-// req: gallery.open, terrain-edit.dialog, clip.menu
+// req: gallery.open, terrain-edit.dialog, clip.menu, pack.hidden
 function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
   const { terrainMode, currentUnits } = props;
+  const { formations } = usePack(props.store);
   return (
     <>
       <AddMenu
@@ -187,6 +189,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
         canDelete={props.canDelete}
         onDelete={props.onDelete}
         units={currentUnits}
+        formations={formations}
       />
     </>
   );
