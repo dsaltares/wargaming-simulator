@@ -31,7 +31,8 @@ export type CommandErrorCode =
   | "not-resizable"
   | "invalid-size"
   | "loose-not-found"
-  | "invalid-loose-list";
+  | "invalid-loose-list"
+  | "no-troop";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

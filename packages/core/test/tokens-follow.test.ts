@@ -5,6 +5,7 @@ import type { Base } from "#/model/base.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { withToken, withWounds } from "#/model/tokens.ts";
+import { TROOP_TYPE_IDS, type Troop } from "#/model/troop.ts";
 import {
   LONE_SKIRMISH,
   okState,
@@ -34,9 +35,15 @@ function wood(id: string): TerrainPiece {
   };
 }
 
+/** A different troop for each stand, every other one a general. */
+function troopFor(index: number): Troop {
+  const type = TROOP_TYPE_IDS[index] ?? "knights";
+  return index % 2 === 0 ? { type, general: true } : { type };
+}
+
 /**
  * The regiment of `state.close-order#layout`, a lone stand `B` at (300, 0), a wood, a roll and a
- * loose token, with tokens on every unit and wounds on every stand, each different.
+ * loose token, with tokens on every unit and wounds and a troop on every stand, each different.
  */
 function markedGame(): GameState {
   const regiment = regimentOfSeven();
@@ -45,7 +52,7 @@ function markedGame(): GameState {
   return {
     ...regiment,
     terrain: [wood(WOOD)],
-    stands: stands.map((stand, i) => withWounds(stand, i + 1)),
+    stands: stands.map((stand, i) => ({ ...withWounds(stand, i + 1), troop: troopFor(i) })),
     units: units.map((unit, i) => withToken(withToken(unit, "pinned", i + 1), "objective", 1)),
     rolls: [{ dice: [{ kind: "d6", face: 1 }], target: 4, reroll: null }],
     looseTokens: [{ id: LOOSE, kind: "objective", position: { x: 0, y: -300 }, number: 1 }],
@@ -115,14 +122,16 @@ const COMMANDS: Command[] = [
   { type: "loose.move", args: { tokenIds: [LOOSE], by: { x: 10, y: 0 } } },
   { type: "loose.set-number", args: { tokenId: LOOSE, number: 2 } },
   { type: "loose.remove", args: { tokenIds: [LOOSE] } },
+  { type: "stand.set-general", args: { standId: B, general: false } },
 ];
 
-/** The unit or stand a command sets the tokens or wounds of, left out of the comparison. */
+/** The unit or stand a command sets the tokens, wounds or general of, left out of the comparison. */
 function target(command: Command): string | undefined {
   switch (command.type) {
     case "unit.set-token":
       return command.args.unitId;
     case "stand.set-wounds":
+    case "stand.set-general":
       return command.args.standId;
     default:
       return undefined;
@@ -137,6 +146,10 @@ function woundsById(state: GameState) {
   return new Map(state.stands.map(({ id, wounds }) => [id, wounds]));
 }
 
+function troopsById(state: GameState) {
+  return new Map(state.stands.map(({ id, troop }) => [id, troop]));
+}
+
 /** The entries of `after` whose key is also in `before`, beside `before`'s values for them. */
 function survivors<T>(before: Map<string, T>, after: Map<string, T>, skip?: string) {
   const kept = [...after.keys()].filter((id) => before.has(id) && id !== skip);
@@ -146,7 +159,7 @@ function survivors<T>(before: Map<string, T>, after: Map<string, T>, skip?: stri
   };
 }
 
-describe("tokens and wounds through every command", () => {
+describe("tokens, wounds and troops through every command", () => {
   it("covers every command type", () => {
     const types = CommandSchema.options.map((option) => option.shape.type.value);
 
@@ -154,7 +167,7 @@ describe("tokens and wounds through every command", () => {
   });
 
   it.each(COMMANDS.map((command) => [command.type, command] as const))(
-    "%s keeps the surviving units' tokens and stands' wounds",
+    "%s keeps the surviving units' tokens and stands' wounds and troops",
     (_type, command) => {
       const s0 = markedGame();
 
@@ -162,8 +175,10 @@ describe("tokens and wounds through every command", () => {
 
       const units = survivors(tokensById(s0), tokensById(s1), target(command));
       const stands = survivors(woundsById(s0), woundsById(s1), target(command));
+      const troops = survivors(troopsById(s0), troopsById(s1), target(command));
       expect(units.after).toEqual(units.before);
       expect(stands.after).toEqual(stands.before);
+      expect(troops.after).toEqual(troops.before);
       expect(stands.after.length).toBeGreaterThan(0);
     },
   );

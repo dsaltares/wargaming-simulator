@@ -7,6 +7,7 @@ import { LooseRemoveSchema } from "./loose-remove.ts";
 import { LooseSetNumberSchema } from "./loose-set-number.ts";
 import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
+import { StandSetGeneralSchema } from "./stand-set-general.ts";
 import { StandSetWoundsSchema } from "./stand-set-wounds.ts";
 import { StandsMoveSchema } from "./stands-move.ts";
 import { StandsRemoveSchema } from "./stands-remove.ts";
@@ -69,6 +70,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   LooseMoveSchema,
   LooseSetNumberSchema,
   LooseRemoveSchema,
+  StandSetGeneralSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

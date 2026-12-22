@@ -8,6 +8,7 @@ import * as looseRemove from "./commands/loose-remove.ts";
 import * as looseSetNumber from "./commands/loose-set-number.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
+import * as standSetGeneral from "./commands/stand-set-general.ts";
 import * as standSetWounds from "./commands/stand-set-wounds.ts";
 import * as standsMove from "./commands/stands-move.ts";
 import * as standsRemove from "./commands/stands-remove.ts";
@@ -84,6 +85,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return looseSetNumber.apply(state, command.args);
     case "loose.remove":
       return looseRemove.apply(state, command.args);
+    case "stand.set-general":
+      return standSetGeneral.apply(state, command.args);
     default:
       return applyUnitCommand(state, command);
   }

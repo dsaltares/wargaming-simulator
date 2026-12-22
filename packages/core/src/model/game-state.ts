@@ -9,6 +9,7 @@ import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { WoundsSchema } from "./tokens.ts";
+import { TroopSchema } from "./troop.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
 
 // req: state.model
@@ -18,6 +19,7 @@ export const StandSchema = z.strictObject({
   position: PositionSchema, // centre of the base
   facing: FacingSchema,
   wounds: WoundsSchema.optional(), // req: token.wounds
+  troop: TroopSchema.optional(), // req: troop.state
 });
 export const TableSchema = SizeSchema.extend({
   mat: MatSchema.default("grass"), // req: state.mat-default
