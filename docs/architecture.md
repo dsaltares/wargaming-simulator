@@ -13,7 +13,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
-[reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP).
+[reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
+[Triumph! troops] (TRP).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -41,6 +42,7 @@ itself is in [add-software-factory] and
 [table setup]: ../openspec/changes/archive/2026-12-21-table-setup/design.md
 [copy and paste]: ../openspec/changes/archive/2026-12-21-copy-paste/design.md
 [game packs]: ../openspec/changes/archive/2026-12-22-game-packs/design.md
+[Triumph! troops]: ../openspec/changes/archive/2026-12-22-triumph-troops/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -100,14 +102,26 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (lists of `unit.add` args, terrain pieces and loose tokens, at least one non-empty; `apply`
   folds the `apply` of `unit-add`, `terrain-add` and `loose-add` over them in that order and
   returns the first error, so a paste is one command and one undo step and does no placement).
+  Triumph!'s own `stand-set-general` is in `triumph/`.
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1; TRP §1)
 - **The game's pack.** Core knows only its ID: `model/game-id.ts` has `GAME_IDS` and
   `gameOf(state)`. `game` is `"triumph"` or **absent, never `undefined`**, for Generic, so
   Generic JSON and older files are unchanged. No command changes it, and core applies every
   command in any game. `new-game.ts` has `createNewGame` (the Generic sandbox) and
   `createEmptyGame({ game, table, deployment })`. (GP §1)
+- **Triumph! troops.** (TRP §1) Code only Triumph! uses lives in a `triumph/` folder, in core and
+  in each layer of the app.
+  - `triumph/troop.ts`: `TROOP_TYPE_IDS` (the 26 types in catalogue order) and `TroopSchema`
+    `{ type, general? }`. `StandSchema` has an optional `troop`, its last field, absent when the
+    stand has no type; `general` is `true` or absent, kept so by `withGeneral`. Core knows only
+    the IDs: it checks neither a stand's base against its type nor the number of generals.
+  - `stand.set-general { standId, general }` fails with `stand-not-found` or `no-troop` and
+    leaves other generals alone. Every other command spreads the stands it changes, so the troop
+    rides along, and a general's copy is a general.
+  - Rejected: the type on the unit (players will be on the unit), a free-form art ID and colour,
+    and deriving the type from the unit's name.
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -321,19 +335,30 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   terrain modules below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7;
   MAT §1; TER §4–§7; TOK §4–§8)
 - **Game packs.** A pack is data that says what a game offers. Components ask the pack; none
-  tests for `"triumph"`. (GP §2, §5, §6)
+  tests for `"triumph"`. (GP §2, §5, §6; TRP §2)
   - `logic/packs/pack.ts`: `PackSchema` (units, `formations`, how a new game starts, sizes, map
-    groups, dice, terrain, bases). It names sizes, maps, dice and terrain by catalogue ID,
-    through `z.enum`s built from the catalogues. `generic.ts` and `triumph.ts` hold one constant
-    each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
+    groups, dice, terrain, bases, troop types). It names sizes, maps, dice, terrain and troops by
+    catalogue ID, through `z.enum`s built from the catalogues. `generic.ts` and
+    `logic/triumph/pack.ts` hold one constant each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
     `newGameFor(pack, newId)`. Packs are bundled; JSON files and packs in core were rejected.
   - `renderer/pack-hooks.ts`: `usePack(store)` for components, `packOf(store)` for edges.
   - What a pack lacks is hidden, not disabled. `formations: false` is one flag for everything
     that follows from units being single stands: no Group, Reform, casualties or Ungroup, no X,
-    a Name and Base only "Add unit", and Alt read as not held where a press starts, so the drag
+    and Alt read as not held where a press starts, so the drag
     and box reducers don't know about packs.
+  - A pack with `troops` gets the troop form in "Add unit" and "General" in "Edit unit".
+    Generic has none; Triumph! has all 26 and no `bases`.
   - The dice panel, terrain gallery and table setup dialog filter their catalogues by the
     pack's IDs. Terrain already in a game is shown and edited whatever its kind.
+- **Triumph! troops in the app.** (TRP §2, §3)
+  - `logic/triumph/troops.ts`: `TROOPS`, a `Record<TroopTypeId, { name, group, depth }>`,
+    `troopBase(type)` (40 mm wide) and `troopArtUrl(troop)`. The type is stored once, on the
+    stand; its name, base and art are looked up.
+  - `logic/triumph/troop-form.ts` reads the form (1–24 stands). `troop-row.ts`'s `troopRow`
+    builds `table.paste` args for N one-stand skirmish units, side by side about (0, 0), and
+    `shell/triumph/add-troops.ts` runs them through `pastePlan` at the camera's focus, so adding
+    troops is one command and one undo step. It selects the units and leaves the clipboard
+    alone. N `unit.add` commands and a `units.add` command were rejected.
 - **Tokens in the app.** (TOK §4–§8)
   - `logic/token-catalog.ts`: `TOKEN_CATALOG`, a `Record<TokenKind, { name, colour, glyph }>`,
     where `glyph` is SVG path data in a 24 × 24 view box drawn for this repo. The panel draws it
@@ -617,6 +642,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `stand-mesh.tsx` draws `stand-wounds:<id>`, a 12 mm red pip on the base with its number
     (`wound-pip-art.ts`), joined to `DRAWN_PARTS` so previews move it, and a
     `stand-focus:<id>` outline in `FOCUS_COLOUR` while the panel's `focus` names the stand.
+- **Troop art on screen.** (TRP §5) `renderer/triumph/troop-art.tsx` draws `stand-art:<id>`, one
+  transparent, matte quad over the base's top, its top edge at the front, with a polygon offset
+  against flicker and no raycast, so picking hits the base. It is in `DRAWN_PARTS`, so previews
+  move it. The base's colour and front marker show through; painting colour and art into a
+  canvas per stand was rejected because it hides the marker. `troop-textures.ts` caches the art
+  by URL; while it loads, or if it fails, the stand is drawn without it. `App` takes an optional
+  `troopTextures`, so browser tests pass a fake.
 - **Loose tokens on screen.** (LT §4, §6, §8)
   - `loose-layer.tsx`: one `loose:<id>` disc per token (40 mm, 1 mm thick, a canvas texture per
     kind and number from `loose-disc-art.ts`), placed with `groundPose` and lifted 0.02 mm per
@@ -640,11 +672,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
   `mat:<id>`), or the mat's base colour while it loads or if it fails; the other five share
   `TABLE_EDGE_COLOUR` (`colours.ts`). The mat ignores the theme. `mat-textures.ts`
-  (`createMatTextures(load)`: `get(mat)` → `loading`/`ready`/`failed`, each mat loaded at most
-  once per page, never retried) is provided through `MatTexturesProvider` and read with
+  (`createMatTextures(load)`) is a `createTextureCache` (`texture-cache.ts`, shared with the troop
+  art: `get(key)` → `loading`/`ready`/`failed`, each URL loaded at most once per page, never
+  retried). It is provided through `MatTexturesProvider` and read with
   `useMatTexture`; `App` takes an optional `matTextures` prop, so browser tests pass a fake
   loader and never wait on the network. R3F's `useLoader` with Suspense was rejected: it hides
-  the table and throws on a failed load. (MAT §4)
+  the table and throws on a failed load. (MAT §4; TRP §5)
 - **Terrain on screen.** (TER §6, §7)
   - `renderer/terrain/terrain-layer.tsx` draws one `terrain:<id>` group per piece in `terrain`
     order, each subscribing to its own piece.
@@ -658,7 +691,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - Whatever hangs over an edge is cut off: `localClippingEnabled`, with four `Plane`s at the
     table's edges from `useEdgePlanes(table)` (`renderer/edge-planes.ts`), shared by every
     terrain and deployment material and moved when the table is resized. (TS §5)
-  - Models: `model-cache.ts` (`createModelCache(load)`, like `mat-textures.ts`, keyed by kind;
+  - Models: `model-cache.ts` (`createModelCache(load)`, like `texture-cache.ts`, keyed by kind;
     failed loads stay failed) loads each recipe's parts with `GLTFLoader` (`model-loader.ts`),
     and `model-fit.ts` scales the assembly evenly to fit the footprint. Until a model loads, or
     if it fails, a 30 mm box in the category colour stands in. `App` takes an optional
@@ -681,8 +714,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
   `terrain-pick:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`,
-  `loose:<id>`, `stand-covered:<id>`.
-  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8)
+  `loose:<id>`, `stand-covered:<id>`, `stand-art:<id>`.
+  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8; TRP §5)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`: a `role="toolbar"` row of 32 px icon `ToolbarButton`s
@@ -717,23 +750,26 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
   - `add-menu.tsx` ("Add"): "Add unit" (`add-unit-dialog.tsx`, fields in
-    `unit-form-fields.tsx`, presets in the pack (`logic/packs/`), placement in `add-unit.ts`) and "Add
+    `unit-form-fields.tsx`, presets in the pack (`logic/packs/`), placement in `add-unit.ts`; for a pack with troop
+    types, `triumph/troop-form.tsx`: Troop type, Stands, "First stand is the general" and an
+    `<img>` of the art on `STAND_COLOUR`) and "Add
     terrain" (`terrain-gallery-dialog.tsx`: one `Tabs` tab per theme and a thumbnail tile per
     kind; a model goes straight onto the table at the view's centre, an area asks for an
     outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path
-    asks for a width, then the player clicks its points). (TER §5; TBR §4)
+    asks for a width, then the player clicks its points). (TER §5; TBR §4; TRP §2, §5)
   - `edit-menu.tsx` ("Edit"): the "Clipboard" section ("Cut", "Copy", "Paste", with shortcut
     hints; Cut and Copy need something `copySelection` can copy, Paste a clipboard
     usable in this game's pack,
     and all three are off in measure mode or while a path is drawn), the "Select" section ("Select all", "Deselect all", with
     shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
-    submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, "Reform…" with
+    submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, the "General"
+    checkbox item in a pack with troop types, "Reform…" with
     `reform-dialog.tsx` (Face and Redress), "Remove a casualty", "Remove casualties…" with
     `casualties-dialog.tsx`, and "Ungroup"; `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
     "Delete", which deletes the selected pieces in terrain mode and the selected loose
     tokens (`loose.remove`) otherwise. The unit dialogs share
     `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
-    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3; CP §6)
+    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3; CP §6; TRP §6)
   - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
     and the panels in an `absolute inset-y-0 right-0` column, so the canvas never resizes.
     `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a
@@ -788,7 +824,11 @@ in `terrain/` the CC0 GLB models by pack under `models/` (KayKit, Kenney, Quater
 budget) and one 128 × 128 thumbnail per kind under `thumbs/`, made by
 `yarn workspace @wargaming/app thumbnails` (Playwright over `?thumbnail=<kind>`), with
 `terrain/LICENSE.md`; unit tests check the budget, a licence line per file and a thumbnail
-per kind. (TER §7)
+per kind. (TER §7) `triumph/` holds the troop art, one WebP per type and one for its general
+(52 files, 1.5 MB budget), cropped from the MIT-licensed Triumph! mod for Tabletop Simulator,
+with its credits in `triumph/LICENSE.md`; a unit test checks the files, their proportions, the
+budget and the licence. One atlas was rejected: about 80 MB of video memory, and over some
+devices' texture limit. (TRP §4)
 `config.ts` is the only reader of `process.env`. JSON goes through `jsonResponse` and the
 codec. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed
 to the homelab. (WS §5, §6)
