@@ -239,8 +239,9 @@ each as the "Terrain" button does, before the copies are selected.
 
 ### Requirement: [clip.storage] The clipboard is kept in this browser
 The clipboard SHALL be kept in `localStorage` under `wargaming.clipboard` as `{ format:
-"wargaming-clipboard", version: 1, paste }`, where `paste` is `table.paste` args holding the
-copies as copied. It survives a reload, "New game" and "Load game…", and a copy made in another
+"wargaming-clipboard", version: 1, game?, paste }`, where `paste` is `table.paste` args holding
+the copies as copied, and `game` is `"triumph"` for a copy made in a Triumph! game and absent
+otherwise (`pack.clipboard`). It survives a reload, "New game" and "Load game…", and a copy made in another
 tab replaces it here. A value that is missing, not JSON, or of another shape is an empty
 clipboard.
 

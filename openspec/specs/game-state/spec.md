@@ -20,11 +20,11 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 
 ### Requirement: [state.model] The game state has a fixed shape
 The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`,
-sizes above 0, `mat` a mat ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, a list
-of `{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), `base` as
+sizes above 0, `mat` an ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, each
+`{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), `base` as
 `state.bases` says, `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
-`rolls` (`dice.state`); and optional fields (`loose.state`, `deploy.state`). Breaking a rule
-fails decoding with `invalid-shape` at the offending path.
+`rolls` (`dice.state`); and optionally `loose.state`, `deploy.state` and `pack.state`.
+Breaking a rule fails decoding with `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -66,11 +66,11 @@ derives them from names, positions or order.
 - **THEN** their stands' IDs differ
 
 ### Requirement: [state.initial] A new game has a 6 × 4 ft table and one stand
-A new game SHALL have a table 1829 mm wide and 1219 mm deep (6 × 4 ft to the nearest mm) on the
+A new Generic game SHALL have a table 1829 mm wide and 1219 mm deep (6 × 4 ft to the nearest mm) on the
 Grass mat (`grass`), exactly one stand with a square base 25 mm × 25 mm, its centre at (0, 0)
 and facing 0° (toward north), and exactly one unit holding that stand: named "Unit 1", in
 skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get new IDs
-(`state.ids`).
+(`state.ids`). Elsewhere, "a new game" means this one; `pack.new-game` has Triumph!'s.
 
 #### Scenario: [state.initial#default] Default game
 - **WHEN** a new game is created

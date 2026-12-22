@@ -13,7 +13,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [undo and redo] (UR), [box select] (BOX), [dice] (DICE), [table mat] (MAT), [terrain] (TER),
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
-[reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP).
+[reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -40,6 +40,7 @@ itself is in [add-software-factory] and
 [reform and casualties]: ../openspec/changes/archive/2026-12-21-reform-casualties/design.md
 [table setup]: ../openspec/changes/archive/2026-12-21-table-setup/design.md
 [copy and paste]: ../openspec/changes/archive/2026-12-21-copy-paste/design.md
+[game packs]: ../openspec/changes/archive/2026-12-22-game-packs/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -82,7 +83,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 ## Core (`packages/core`)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
-  mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`; `terrain` and `rolls` default to `[]` and
+  mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`,
+  optional `game`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
   always writes them; an ID is unique across stands, units, terrain pieces, loose tokens and deployment zones and lines,
   and `idsInUse(state)` is the one list every adding command checks against),
@@ -101,6 +103,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
   §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1)
+- **The game's pack.** Core knows only its ID: `model/game-id.ts` has `GAME_IDS` and
+  `gameOf(state)`. `game` is `"triumph"` or **absent, never `undefined`**, for Generic, so
+  Generic JSON and older files are unchanged. No command changes it, and core applies every
+  command in any game. `new-game.ts` has `createNewGame` (the Generic sandbox) and
+  `createEmptyGame({ game, table, deployment })`. (GP §1)
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -313,6 +320,20 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   base colour and texture URL, a `Record<Mat, …>`, and `MAT_ORDER`), and the dice and
   terrain modules below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7;
   MAT §1; TER §4–§7; TOK §4–§8)
+- **Game packs.** A pack is data that says what a game offers. Components ask the pack; none
+  tests for `"triumph"`. (GP §2, §5, §6)
+  - `logic/packs/pack.ts`: `PackSchema` (units, `formations`, how a new game starts, sizes, map
+    groups, dice, terrain, bases). It names sizes, maps, dice and terrain by catalogue ID,
+    through `z.enum`s built from the catalogues. `generic.ts` and `triumph.ts` hold one constant
+    each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
+    `newGameFor(pack, newId)`. Packs are bundled; JSON files and packs in core were rejected.
+  - `renderer/pack-hooks.ts`: `usePack(store)` for components, `packOf(store)` for edges.
+  - What a pack lacks is hidden, not disabled. `formations: false` is one flag for everything
+    that follows from units being single stands: no Group, Reform, casualties or Ungroup, no X,
+    a Name and Base only "Add unit", and Alt read as not held where a press starts, so the drag
+    and box reducers don't know about packs.
+  - The dice panel, terrain gallery and table setup dialog filter their catalogues by the
+    pack's IDs. Terrain already in a game is shown and edited whatever its kind.
 - **Tokens in the app.** (TOK §4–§8)
   - `logic/token-catalog.ts`: `TOKEN_CATALOG`, a `Record<TokenKind, { name, colour, glyph }>`,
     where `glyph` is SVG path data in a 24 × 24 view box drawn for this repo. The panel draws it
@@ -333,10 +354,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     runs it for `drag-input-edge.ts`.
   - `logic/loose-panel.ts`: `nextObjectiveNumber` (lowest free 1–99), `addLooseArgs` (at the
     view's centre, rounded, clamped, numbered) and the Number row model.
-- **Clipboard in the app.** (CP §2–§7)
+- **Clipboard in the app.** (CP §2–§7; GP §7)
   - `logic/clipboard.ts`: `ClipboardSchema` (`{ format: "wargaming-clipboard", version: 1,
-    paste }`, the paste being `table.paste` args stored as copied, old IDs and positions
+    game?, paste }`, the paste being `table.paste` args stored as copied, old IDs and positions
     included), `readClipboard` (never throws; anything unreadable is an empty clipboard),
+    `usableClipboard` (`null` for a copy from a game with another pack, which stays stored; GP §7),
     `encodeClipboard`, `copySelection` (units in game order; Alt-selected stands as one
     skirmish unit with the first stand's unit's name and coherency, or the "Add unit" skirmish
     defaults when that unit is in close order; loose tokens; or, in terrain mode, pieces) and
@@ -376,7 +398,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     layout(size) }` returning ID-less drafts built with `rect`, `poly`, `inMm` (inches × 25.4 to
     0.1 mm) and `gridLines`, `mirror` (x → −x, −0 normalised), `withIds` and `SIDE_COLOURS`
     (theme-independent). Close Encounter's arc is a literal table of 19 points, so peers never
-    depend on an engine's trig. A map is data, the shape a game pack will supply later.
+    depend on an engine's trig. A map is data, and a pack offers map groups by ID.
   - `logic/table-setup-form.ts`: the dialog's pure form model (`initialForm`, `reduceForm` with
     the size-follows-map and mirror rules, `fieldErrors` parsing in the chosen units as
     `terrain-form.ts` does, and `setupCommand`, which returns `table.setup` args or `null` when
@@ -412,6 +434,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **The camera pose carries its up.** `CameraPose` is `{ eye, target, up }`; `up` is the yaw's
   direction tilted to stay perpendicular to the view, and `applyPose` sets `camera.up` from it
   before `lookAt`, so a top-down view (pitch 0°) keeps the yaw. (BOX §8)
+- **The units follow the game.** `Units` is `"in" | "cm" | "mu"`; `UnitsChoice`, which is stored
+  and set in the menu, is only `"in" | "cm"`. `createUnitsStore` takes the game store:
+  `getUnits()` is `"mu"` (20 mm) when the pack fixes its units, else the player's choice, and it
+  notifies when a new or loaded game changes that. `getChoice()` is the player's choice, used by
+  the menu and the Chain and Spread fields, which are never in MU. (GP §3)
 - **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
   `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
   `formation-…`. (UAF Context)
@@ -498,8 +525,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (LT §6, §7)
   - `stand-keys-edge.ts` handles Q/E on the `turnTarget`, Delete/Backspace (`units.remove`,
     `stands.remove` or `loose.remove`), X (a casualty from the one selected unit, by
-    `event.code`, ignored while Ctrl or Meta is held so Ctrl+X only cuts) and Escape. (UAF §6;
-    LT §10; RC §3; CP §5)
+    `event.code`, ignored while Ctrl or Meta is held so Ctrl+X only cuts, and in a pack without
+    formations) and Escape. (UAF §6; LT §10; RC §3; CP §5; GP §5)
   - `game-keys-edge.ts` handles the game shortcuts by the character typed (`event.key`, so
     Ctrl+Z follows the layout): Cmd on macOS, Ctrl elsewhere; Z undo, Shift+Z redo, Ctrl+Y
     redo off macOS, S save, O load, A select all, X cut, C copy, V paste. It prevents the
@@ -671,14 +698,19 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
   - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", then the "Table"
     (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, the Mat radio group and the
-    "Show deployment" checkbox item), "Units" (`units-menu.tsx`) and "Theme" (`theme-menu.tsx`) submenus,
+    "Show deployment" checkbox item), "Units" (`units-menu.tsx`,
+    absent when the pack fixes its units) and "Theme" (`theme-menu.tsx`) submenus,
     whose radio groups those files export. Choosing a different mat dispatches
     `table.set-mat`; the current one dispatches nothing. `game-actions.ts` holds `newGame`,
     `saveGame`, `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx`
-    ("Discard unsaved changes?") when the history `isUnsaved`. Replacing the game loads the
-    store, resets the camera, clears the selection and turns measuring `off`. Messages are
+    ("Discard unsaved changes?") when the history `isUnsaved`. For "New game" its action opens
+    `new-game-dialog.tsx`, whose open state `app.tsx` owns: a "Game" `Select` starting on the
+    current pack, and "Create", which starts `newGameFor` that pack and turns "Show deployment"
+    on if the game has one. Without an autosave the app starts on a Generic game, with no
+    dialog. Replacing the game loads the store, resets the camera, clears the selection, turns measuring `off`
+    and, when the pack changes, resets the dice controls. Messages are
     `sonner` toasts. "Undo" and "Redo" are enabled by `useHistory`
-    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4)
+    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4; GP §4, §6)
   - File I/O is injected: `App` takes optional `files: { download, pick, now }`, defaulting to
     `file-io.ts` (`downloadText` through a `Blob` and a temporary `<a download>`;
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
@@ -691,7 +723,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path
     asks for a width, then the player clicks its points). (TER §5; TBR §4)
   - `edit-menu.tsx` ("Edit"): the "Clipboard" section ("Cut", "Copy", "Paste", with shortcut
-    hints; Cut and Copy need something `copySelection` can copy, Paste a non-empty clipboard,
+    hints; Cut and Copy need something `copySelection` can copy, Paste a clipboard
+    usable in this game's pack,
     and all three are off in measure mode or while a path is drawn), the "Select" section ("Select all", "Deselect all", with
     shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
     submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, "Reform…" with
