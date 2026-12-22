@@ -10,7 +10,13 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore, type SelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import { createInNewGameDialog, newGameDialog, newGameField, startNewGame } from "./new-game.ts";
+import {
+  chooseInGameList,
+  createInNewGameDialog,
+  newGameDialog,
+  newGameField,
+  startNewGame,
+} from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, menuItem, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera } from "./view-helpers.ts";
@@ -43,12 +49,6 @@ async function showChecked(): Promise<boolean> {
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
   return checked;
-}
-
-async function chooseInGameList(pack: string): Promise<void> {
-  await userEvent.click(newGameField());
-  await userEvent.click(page.getByRole("option", { name: pack, exact: true }));
-  await expect.element(newGameField()).toHaveTextContent(pack);
 }
 
 async function gameListOptions(): Promise<string[]> {

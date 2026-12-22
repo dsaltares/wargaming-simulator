@@ -5,12 +5,17 @@ import { chooseToolbarItem, type Screen } from "./toolbar.ts";
 export const newGameDialog = () => page.getByRole("dialog", { name: "New game" });
 export const newGameField = () => newGameDialog().getByLabelText("Game", { exact: true });
 
-/** Picks `pack` in the open "New game" dialog's "Game" list and clicks "Create". */
-export async function createInNewGameDialog(pack = "Generic"): Promise<void> {
-  await expect.element(newGameDialog()).toBeVisible();
+/** Picks `pack` in the open "New game" dialog's "Game" list. */
+export async function chooseInGameList(pack: string): Promise<void> {
   await userEvent.click(newGameField());
   await userEvent.click(page.getByRole("option", { name: pack, exact: true }));
   await expect.element(newGameField()).toHaveTextContent(pack);
+}
+
+/** Picks `pack` in the open "New game" dialog's "Game" list and clicks "Create". */
+export async function createInNewGameDialog(pack = "Generic"): Promise<void> {
+  await expect.element(newGameDialog()).toBeVisible();
+  await chooseInGameList(pack);
   await userEvent.click(newGameDialog().getByRole("button", { name: "Create", exact: true }));
   await expect.element(newGameDialog()).not.toBeInTheDocument();
 }
