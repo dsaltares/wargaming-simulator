@@ -274,6 +274,39 @@ describe("copying troops", () => {
   });
 });
 
+/** A Triumph! game whose unit "Camp" has an 80 × 40 mm stand at (0, 0) with the camp `camp`. */
+function lonelyCamp(): GameState {
+  const stand: Stand = {
+    ...standAt(id("Tent"), { shape: "rect", width: 80, depth: 40 }, 0),
+    camp: "camp",
+  };
+  const unit = unitOf(id("Camp"), [stand.id], undefined, "Camp");
+  return {
+    ...tableWithUnits({ unit, stands: [stand] }),
+    table: { width: 960, depth: 640, mat: "grass" },
+    game: "triumph",
+  };
+}
+
+describe("copying camps", () => {
+  it("[camp.follow#paste] a moved and turned camp pastes as a camp named Camp 2", () => {
+    const moves: Command[] = [
+      { type: "units.move", args: { unitIds: [id("Camp")], by: { x: 100, y: 0 } } },
+      { type: "unit.rotate", args: { unitId: id("Camp"), facing: 900 } },
+    ];
+    const game = moves.reduce(
+      (state, command) => okState(applyCommand(state, command)),
+      lonelyCamp(),
+    );
+    const plan = planned(game, copied(game, units([id("Camp")])), 0, 200);
+    const pasted = okState(applyCommand(game, { type: "table.paste", args: plan }));
+
+    expect(pasted.stands.map(({ camp }) => camp)).toEqual(["camp", "camp"]);
+    expect(pasted.stands[0]).toMatchObject({ position: { x: 100, y: 0 }, facing: 900 });
+    expect(pasted.units.map(({ name }) => name)).toEqual(["Camp", "Camp 2"]);
+  });
+});
+
 describe("pastePlan", () => {
   it("gives the new game's unit new IDs and the next free name at the target", () => {
     const game = newGame();
