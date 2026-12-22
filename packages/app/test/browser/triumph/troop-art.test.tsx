@@ -31,6 +31,14 @@ const KNIGHTS: Stand = {
   troop: { type: "knights" },
 };
 
+const CAMP: Stand = {
+  id: "CampStand_0000000000b",
+  base: { shape: "rect", width: 120, depth: 40 },
+  position: { x: 100, y: 0 },
+  facing: 900,
+  camp: "camp",
+};
+
 const SKIRMISH = { type: "skirmish", chain: 25, spread: 229 } as const;
 
 /** A new Triumph! game whose only stand is `stand`. */
@@ -78,7 +86,7 @@ function artTopEdge(id: string) {
 
 const toastCount = () => document.querySelectorAll("[data-sonner-toast]").length;
 
-describe("troop art on stands", () => {
+describe("troop and camp art on stands", () => {
   let store: AppStore;
   let view: Camera;
 
@@ -148,6 +156,58 @@ describe("troop art on stands", () => {
     expect(object(`stand-art:${spear.id}`)).toBeUndefined();
     expect(toastCount()).toBe(0);
     expect(loader.urls).toEqual(["/triumph/spear.webp"]);
+  });
+
+  it("[camp.art#place] a turned camp's art is the largest square, centred, top at its front", async () => {
+    await show(triumphGame(CAMP));
+
+    await expect.poll(() => artName(CAMP.id)).toBe("camp:camp");
+    expect(artSpan(CAMP.id)).toEqual({ x: [80, 120], y: [-20, 20], height: [3, 3] });
+    expect(artTopEdge(CAMP.id)).toEqual({ x: 120, y: 0 });
+    const front = object(`stand-front:${CAMP.id}`)?.getWorldPosition(new Vector3());
+    expect(front?.x).toBeGreaterThan(110);
+  });
+
+  it("[camp.art#failed] a camp whose art fails is drawn without it, once", async () => {
+    const loader = recordingLoader(["camps/camp.webp"]);
+    await show(triumphGame(), loader.load);
+    const unit = {
+      id: "CampUnit_000000000000",
+      name: "Camp",
+      formation: SKIRMISH,
+      standIds: [CAMP.id],
+    };
+
+    const result = store.dispatch({ type: "unit.add", args: { unit, stands: [CAMP] } });
+
+    expect(result.ok).toBe(true);
+    await expect.poll(() => object(`stand-front:${CAMP.id}`)).toBeTruthy();
+    expect(object(`stand:${CAMP.id}`)).toBeTruthy();
+    store.dispatch({ type: "stand.move", args: { standId: CAMP.id, to: { x: 120, y: 0 } } });
+    await frames(3);
+    expect(object(`stand-art:${CAMP.id}`)).toBeUndefined();
+    expect(toastCount()).toBe(0);
+    expect(loader.urls).toEqual(["/triumph/camps/camp.webp"]);
+  });
+
+  it("[camp.art] a camp's art never takes a pointer hit, and moves with the drag preview", async () => {
+    await show(triumphGame(CAMP));
+    await expect.poll(() => artName(CAMP.id)).toBe("camp:camp");
+    const art = object(`stand-art:${CAMP.id}`);
+    const down = new Raycaster(new Vector3(100, 100, 0), new Vector3(0, -1, 0));
+    expect(art === undefined ? ["none"] : down.intersectObject(art)).toEqual([]);
+
+    const target = canvasElement();
+    await userEvent.pointer([
+      { target, coords: pixelOf(view, { x: 100, y: 0 }), keys: "[MouseLeft>]" },
+      { target, coords: pixelOf(view, { x: 300, y: 0 }) },
+    ]);
+
+    await expect.poll(() => object(`stand:${CAMP.id}`)?.position.x ?? 0).toBeGreaterThan(250);
+    const stand = object(`stand:${CAMP.id}`)?.getWorldPosition(new Vector3());
+    const drawn = art?.getWorldPosition(new Vector3());
+    expect(drawn?.x).toBeCloseTo(stand?.x ?? Number.NaN, 3);
+    expect(drawn?.z).toBeCloseTo(stand?.z ?? Number.NaN, 3);
   });
 
   it("[troop.art-fallback] a stand whose art is still loading is drawn without it", async () => {
