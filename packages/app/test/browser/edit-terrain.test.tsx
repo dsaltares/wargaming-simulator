@@ -226,6 +226,24 @@ describe("the Edit terrain dialog", () => {
     });
   });
 
+  it("[pack.terrain-ranges#river] in Triumph!, a stream's Width must be from 1 to 2 MU, and 2 makes it 40 mm wide", async () => {
+    await show(triumphWith(RIVER));
+    await selectAllInTerrainMode();
+    await openEdit();
+
+    await expect.element(field("Width")).toHaveValue("5.0");
+    await expect.element(dialog().getByText("Enter a width from 1 to 2 MU.")).toBeVisible();
+    await expect.element(dialogButton("Save")).toBeDisabled();
+    await userEvent.fill(field("Width"), "2");
+    await userEvent.click(dialogButton("Save"));
+
+    await expect.poll(() => applied).toHaveLength(1);
+    expect(applied[0]).toEqual({
+      type: "terrain.resize",
+      args: { terrainId: RIVER, size: { type: "path", width: 40 } },
+    });
+  });
+
   it("[terrain-edit.dialog] Save on a coast without a change applies nothing", async () => {
     await show(withPieces(COAST), "cm");
     await selectAllInTerrainMode();

@@ -1,3 +1,4 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { AreaSize } from "@wargaming/core/model/terrain.ts";
 import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import {
@@ -5,6 +6,7 @@ import {
   TERRAIN_KINDS,
   type TerrainKind,
 } from "@wargaming/core/model/terrain-kinds.ts";
+import { type MuLimit, TRIUMPH_COAST_EDGES, triumphTerrain } from "./triumph/terrain.ts";
 import { toTenths, toWholeMm, type Units } from "./units.ts";
 
 /** An area's fields as typed; only a hill has a Height. */
@@ -63,6 +65,32 @@ const COAST_DEPTH_RANGE: Record<Units, Range> = {
 export const COAST_EDGES: readonly TableEdge[] = ["left", "right", "far", "near"];
 
 // req: gallery.coast
+// req: gallery.coast, pack.terrain-ranges
+/** The edges a coast's Edge field offers in the game, the first one chosen. */
+export function coastEdges(gameId: GameId): readonly TableEdge[] {
+  return triumphTerrain(gameId, "coast") === undefined ? COAST_EDGES : TRIUMPH_COAST_EDGES;
+}
+
+/** The ranges a path's Width and a coast's Depth are checked against, in the units typed. */
+export type TerrainLimits = { pathWidth: Range; coastDepth: Range };
+
+// req: terrain-form.validation
+export function genericLimits(units: Units): TerrainLimits {
+  return { pathWidth: PATH_WIDTH_RANGE[units], coastDepth: COAST_DEPTH_RANGE[units] };
+}
+
+// req: pack.terrain-ranges
+/** The kind's limits in the game: Triumph!'s for its streams, roads and coasts, else the units'. */
+export function terrainLimits(gameId: GameId, kind: TerrainKind, units: Units): TerrainLimits {
+  const triumph = triumphTerrain(gameId, kind);
+  const generic = genericLimits(units);
+  return {
+    pathWidth: triumph?.width ?? generic.pathWidth,
+    coastDepth: triumph?.depth ?? generic.coastDepth,
+  };
+}
+
+// req: gallery.coast
 export const EDGE_NAMES: Record<TableEdge, string> = {
   left: "Left",
   right: "Right",
@@ -82,14 +110,14 @@ export function heightError(units: Units): string {
   return `Enter a height from ${rangeText(HEIGHT_RANGE[units], units)}`;
 }
 
-// req: terrain-form.validation
-export function pathWidthError(units: Units): string {
-  return `Enter a width from ${rangeText(PATH_WIDTH_RANGE[units], units)}`;
+// req: terrain-form.validation, pack.terrain-ranges
+export function pathWidthError(units: Units, range = PATH_WIDTH_RANGE[units]): string {
+  return `Enter a width from ${rangeText(range, units)}`;
 }
 
 // req: gallery.coast, pack.terrain-ranges
-export function coastDepthError(units: Units): string {
-  return `Enter a depth from ${rangeText(COAST_DEPTH_RANGE[units], units)}`;
+export function coastDepthError(units: Units, range = COAST_DEPTH_RANGE[units]): string {
+  return `Enter a depth from ${rangeText(range, units)}`;
 }
 
 function rangeText({ min, max }: Range, units: Units): string {
@@ -99,8 +127,29 @@ function rangeText({ min, max }: Range, units: Units): string {
 // req: gallery.area
 // req: gallery.path
 // req: gallery.coast
-/** The fields filled with the kind's default size, or null for a model, which has none. */
-export function terrainFormDefaults(kind: TerrainKind, units: Units): TerrainFormFields | null {
+// req: pack.terrain-ranges
+/** The fields filled with the kind's starting size in the game, or null for a model, which has none. */
+export function terrainFormDefaults(
+  kind: TerrainKind,
+  units: Units,
+  gameId: GameId = "generic",
+): TerrainFormFields | null {
+  const fields = kindDefaults(kind, units);
+  const triumph = triumphTerrain(gameId, kind);
+  if (fields?.type === "path" && triumph?.width !== undefined) {
+    return { type: "path", width: startText(triumph.width) };
+  }
+  if (fields?.type === "coast" && triumph?.depth !== undefined) {
+    return { type: "coast", depth: startText(triumph.depth) };
+  }
+  return fields;
+}
+
+function startText({ start }: MuLimit): string {
+  return start.toFixed(1);
+}
+
+function kindDefaults(kind: TerrainKind, units: Units): TerrainFormFields | null {
   const definition = TERRAIN_KINDS[kind];
   if (definition.type === "model") {
     return null;
@@ -136,31 +185,35 @@ export function terrainFormFields(size: TerrainFormSize, units: Units): TerrainF
   return size.height === undefined ? fields : { ...fields, height: text(size.height) };
 }
 
-// req: terrain-form.validation
+// req: terrain-form.validation, pack.terrain-ranges
 /** The size the fields describe in whole mm, or the message of each bad field. */
-export function readTerrainForm(fields: TerrainFormFields, units: Units): TerrainFormResult {
+export function readTerrainForm(
+  fields: TerrainFormFields,
+  units: Units,
+  limits: TerrainLimits = genericLimits(units),
+): TerrainFormResult {
   switch (fields.type) {
     case "path":
-      return readPathForm(fields, units);
+      return readPathForm(fields, units, limits.pathWidth);
     case "coast":
-      return readCoastForm(fields, units);
+      return readCoastForm(fields, units, limits.coastDepth);
     case "area":
       return readAreaForm(fields, units);
   }
 }
 
-function readCoastForm(fields: CoastFormFields, units: Units): TerrainFormResult {
-  const depth = valueIn(fields.depth, COAST_DEPTH_RANGE[units]);
+function readCoastForm(fields: CoastFormFields, units: Units, range: Range): TerrainFormResult {
+  const depth = valueIn(fields.depth, range);
   if (depth === undefined) {
-    return { errors: { depth: coastDepthError(units) }, size: null };
+    return { errors: { depth: coastDepthError(units, range) }, size: null };
   }
   return { errors: {}, size: { type: "coast", depth: toWholeMm(depth, units) } };
 }
 
-function readPathForm(fields: PathFormFields, units: Units): TerrainFormResult {
-  const width = valueIn(fields.width, PATH_WIDTH_RANGE[units]);
+function readPathForm(fields: PathFormFields, units: Units, range: Range): TerrainFormResult {
+  const width = valueIn(fields.width, range);
   if (width === undefined) {
-    return { errors: { width: pathWidthError(units) }, size: null };
+    return { errors: { width: pathWidthError(units, range) }, size: null };
   }
   return { errors: {}, size: { type: "path", width: toWholeMm(width, units) } };
 }

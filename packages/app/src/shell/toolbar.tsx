@@ -103,7 +103,7 @@ export type TerrainControls = {
   edit: EditTerrainControls;
 };
 
-export type EditTerrainControls = Omit<EditTerrainDialogProps, "units">;
+export type EditTerrainControls = Omit<EditTerrainDialogProps, "units" | "gameId">;
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "ruler", label: "Ruler", icon: Ruler },
@@ -198,6 +198,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         canDelete={props.canDelete}
         onDelete={props.onDelete}
         units={currentUnits}
+        gameId={pack.id}
         unitsChoice={unitsChoice}
         formations={formations}
         troops={troops}

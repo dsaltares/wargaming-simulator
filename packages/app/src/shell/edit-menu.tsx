@@ -1,3 +1,4 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import { Pencil } from "lucide-react";
 import { useState } from "react";
@@ -55,12 +56,14 @@ export type EditMenuProps = {
   /** The selected unit and what "Edit unit" does with it. */
   editUnit: EditUnitSubmenuProps;
   /** The one selected area or path, and what resizes it. */
-  editTerrain: Omit<EditTerrainDialogProps, "units">;
+  editTerrain: Omit<EditTerrainDialogProps, "units" | "gameId">;
   /** Whether "Delete" is enabled. */
   canDelete: boolean;
   onDelete: () => void;
   /** The units distances are typed in. */
   units: Units;
+  /** The game, whose limits "Edit terrain" checks sizes against. */
+  gameId: GameId;
   /** The player's stored units, which Chain and Spread are typed in. */
   unitsChoice: UnitsChoice;
   /** Whether the game's pack has formations: "Group" and the formation items show only then. */
@@ -78,7 +81,7 @@ function isUnitDialog(dialog: OpenDialog | null): dialog is UnitDialog {
 // req: shell.toolbar-menus, shell.toolbar-names
 /** The "Edit" toolbar menu: the "Clipboard", "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
 export function EditMenu(props: EditMenuProps) {
-  const { group, editUnit, editTerrain, units, unitsChoice } = props;
+  const { group, editUnit, editTerrain, units, gameId, unitsChoice } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = () => setDialog(null);
   const onOpenChange = (open: boolean) => open || close();
@@ -105,6 +108,7 @@ export function EditMenu(props: EditMenuProps) {
         onOpenChange={onOpenChange}
         {...editTerrain}
         units={units}
+        gameId={gameId}
       />
       <EditUnitDialogs
         dialog={isUnitDialog(dialog) ? dialog : null}

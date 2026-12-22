@@ -3,10 +3,13 @@ import {
   type AreaFormFields,
   canConfirm,
   changed,
+  coastEdges,
   editedSize,
+  genericLimits,
   readTerrainForm,
   terrainFormDefaults,
   terrainFormFields,
+  terrainLimits,
 } from "#/logic/terrain-form.ts";
 
 const HILL = {
@@ -201,5 +204,46 @@ describe("a coast's form", () => {
     const read = readTerrainForm(shown, "in").size ?? before;
     expect(read).toEqual({ type: "coast", depth: 51 });
     expect(editedSize(before, shown, shown, read)).toEqual(before);
+  });
+});
+
+describe("Triumph! streams, roads and coasts", () => {
+  it("[pack.terrain-ranges#river] a stream starts at 1.5 MU and takes 1 to 2 MU", () => {
+    const limits = terrainLimits("triumph", "river", "mu");
+
+    expect(terrainFormDefaults("river", "mu", "triumph")).toEqual({ type: "path", width: "1.5" });
+    expect(readTerrainForm({ type: "path", width: "0.9" }, "mu", limits).errors).toEqual({
+      width: "Enter a width from 1 to 2 MU.",
+    });
+    expect(readTerrainForm({ type: "path", width: "2" }, "mu", limits).size).toEqual({
+      type: "path",
+      width: 40,
+    });
+  });
+
+  it("[pack.terrain-ranges] a road starts at 1.0 MU and takes 0.5 to 1 MU", () => {
+    const limits = terrainLimits("triumph", "road", "mu");
+
+    expect(terrainFormDefaults("road", "mu", "triumph")).toEqual({ type: "path", width: "1.0" });
+    expect(readTerrainForm({ type: "path", width: "1.1" }, "mu", limits).errors).toEqual({
+      width: "Enter a width from 0.5 to 1 MU.",
+    });
+  });
+
+  it("[pack.terrain-ranges#coast] a coast starts at 2.0 MU, takes 1.5 to 3 MU and lies on the left or right edge", () => {
+    const limits = terrainLimits("triumph", "coast", "mu");
+
+    expect(terrainFormDefaults("coast", "mu", "triumph")).toEqual({ type: "coast", depth: "2.0" });
+    expect(readTerrainForm({ type: "coast", depth: "3.1" }, "mu", limits).errors).toEqual({
+      depth: "Enter a depth from 1.5 to 3 MU.",
+    });
+    expect(coastEdges("triumph")).toEqual(["left", "right"]);
+    expect(coastEdges("generic")).toEqual(["left", "right", "far", "near"]);
+  });
+
+  it("[pack.terrain-ranges] kinds Triumph! doesn't offer, and Generic games, keep the MU ranges of the units", () => {
+    expect(terrainLimits("triumph", "pipeline", "mu")).toEqual(genericLimits("mu"));
+    expect(terrainLimits("generic", "river", "mu")).toEqual(genericLimits("mu"));
+    expect(terrainFormDefaults("river", "mu")).toEqual({ type: "path", width: "5.1" });
   });
 });

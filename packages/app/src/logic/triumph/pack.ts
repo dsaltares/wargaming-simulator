@@ -2,8 +2,9 @@ import { CAMP_KIND_IDS } from "@wargaming/core/triumph/camp.ts";
 import { TROOP_TYPE_IDS } from "@wargaming/core/triumph/troop.ts";
 import type { z } from "zod";
 import type { PackSchema } from "#/logic/packs/pack.ts";
+import { TRIUMPH_TERRAIN_KINDS } from "./terrain.ts";
 
-// req: pack.data
+// req: pack.data, pack.terrain
 export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   id: "triumph",
   name: "Triumph!",
@@ -14,7 +15,7 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   customSize: true,
   mapGroups: ["triumph"],
   dice: ["d6"],
-  terrain: ["hill", "wood", "field", "rough", "river", "road"],
+  terrain: [...TRIUMPH_TERRAIN_KINDS],
   bases: [],
   customBase: false,
   troops: [...TROOP_TYPE_IDS],

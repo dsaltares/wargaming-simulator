@@ -8,7 +8,6 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
-import { COAST_EDGES } from "#/logic/terrain-form.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
@@ -79,7 +78,7 @@ export function AddMenu(props: AddMenuProps) {
         onOpenChange={onOpenChange}
         units={units}
         kinds={pack.terrain}
-        coastEdges={COAST_EDGES}
+        gameId={pack.id}
         onAdd={onAddTerrain}
         onDraw={onDrawTerrain}
       />
