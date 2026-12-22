@@ -182,9 +182,9 @@ type TerrainPieceMeshProps = {
 
 // req: terrain.render, terrain.drape, terrain-select.click, terrain-select.highlight, pack.crest
 /**
- * One piece: the `terrain:<id>` group, holding its look, a hill's crest line and its pick proxy in table coordinates, and
- * its outline while selected as a sibling, so the group's bounds stay the piece's. It subscribes
- * to its own piece, so changing it re-renders only this.
+ * One piece: the `terrain:<id>` group, holding its look, a hill's crest line and its pick proxy
+ * in table coordinates, and its outline while selected as a sibling, so the group's bounds stay
+ * the piece's. It subscribes to its own piece, so changing it re-renders only this.
  */
 const TerrainPieceMesh = memo(function TerrainPieceView({
   store,
