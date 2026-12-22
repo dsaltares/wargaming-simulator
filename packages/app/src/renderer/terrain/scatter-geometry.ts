@@ -4,9 +4,11 @@ import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { cosF, sinF } from "@wargaming/core/model/trig.ts";
 import {
   BoxGeometry,
-  type BufferGeometry,
+  BufferGeometry,
+  CircleGeometry,
   CylinderGeometry,
   Euler,
+  Float32BufferAttribute,
   type Material,
   Matrix4,
   Mesh,
@@ -16,6 +18,8 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
+  LILIES,
+  POOL_ASPECT,
   PROCEDURAL_ITEMS,
   ROCK_MASSES,
   type ScatterItem,
@@ -38,15 +42,19 @@ const SEGMENTS: ReadonlySet<ScatterItemId> = new Set([
   "stone-wall",
   "pipeline-pipes",
 ]);
-const STONE_ITEMS: ReadonlySet<ScatterItemId> = new Set(STONES);
+/** Items whose `scale` is their width: stones and lilies. */
+const ACROSS_ITEMS: ReadonlySet<ScatterItemId> = new Set([...STONES, ...LILIES]);
+// req: terrain.looks
+/** Items that lie on a marsh's pools rather than on the ground. */
+const FLOATING_ITEMS: ReadonlySet<ScatterItemId> = new Set(["marsh-pool", ...LILIES]);
 // The kit's large rocks are low slabs four times wider than tall; sized by height alone they
 // would spread far past the outline, so a rock mass is squeezed to be no wider than it is tall.
 const ROCK_MASS_ITEMS: ReadonlySet<ScatterItemId> = new Set(ROCK_MASSES);
 
-/** The model's sizes that its `scale` sets: a stone's width; else its height, and a rock mass's width too. */
+/** The model's sizes that its `scale` sets: a stone's or lily's width; else its height, and a rock mass's width too. */
 function measured(item: ScatterItemId, size: Vector3): Vector3 {
   const across = Math.max(size.x, size.z);
-  if (STONE_ITEMS.has(item)) {
+  if (ACROSS_ITEMS.has(item)) {
     return new Vector3(across, across, across);
   }
   return ROCK_MASS_ITEMS.has(item)
@@ -135,6 +143,59 @@ function rails(): BufferGeometry {
   return mergeGeometries([rail(10), rail(20)]);
 }
 
+const DUNE_ARC = 0.6 * Math.PI;
+const DUNE_RADIUS = 1.6;
+const DUNE_HALF_WIDTH = 0.9;
+const DUNE_STEPS_ALONG = 24;
+const DUNE_STEPS_ACROSS = 8;
+
+/** How full the dune is along its arc, -1 to 1: 1 in the middle, 0 at its horns. */
+function duneTaper(along: number): number {
+  return Math.sqrt(Math.cos((along * Math.PI) / 2));
+}
+
+// req: terrain.looks
+/**
+ * A crescent mound 1 mm tall: a smooth ridge along an arc, thinning to nothing at its horns,
+ * centred in plan with its base on 0.
+ */
+export function duneGeometry(): BufferGeometry {
+  const positions: number[] = [];
+  for (let i = 0; i <= DUNE_STEPS_ALONG; i++) {
+    const along = (2 * i) / DUNE_STEPS_ALONG - 1;
+    const taper = duneTaper(along);
+    const angle = along * DUNE_ARC;
+    for (let j = 0; j <= DUNE_STEPS_ACROSS; j++) {
+      const across = (2 * j) / DUNE_STEPS_ACROSS - 1;
+      const radius = DUNE_RADIUS + across * DUNE_HALF_WIDTH * taper;
+      const height = (taper * (1 + Math.cos(Math.PI * across))) / 2;
+      positions.push(radius * Math.sin(angle), height, radius * Math.cos(angle));
+    }
+  }
+  const index: number[] = [];
+  const row = DUNE_STEPS_ACROSS + 1;
+  for (let i = 0; i < DUNE_STEPS_ALONG; i++) {
+    for (let j = 0; j < DUNE_STEPS_ACROSS; j++) {
+      const a = i * row + j;
+      index.push(a, a + 1, a + row, a + 1, a + row + 1, a + row);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(index);
+  geometry.computeBoundingBox();
+  const centre = geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
+  geometry.translate(-centre.x, 0, -centre.z);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// req: terrain.looks
+/** A pool 1 mm long, lying flat on 0, a little narrower across. */
+function poolGeometry(): BufferGeometry {
+  return new CircleGeometry(0.5, 20).rotateX(-Math.PI / 2).scale(1, 1, POOL_ASPECT);
+}
+
 // req: terrain.looks
 /**
  * A built item: a post 1 mm tall (scaled to its height), or a segment 1 mm long along the
@@ -152,6 +213,10 @@ export function proceduralGeometry(item: ProceduralItem, width: number): BufferG
       return new BoxGeometry(width, 20, 1).translate(0, 10, 0);
     case "pipeline-pipes":
       return pipes();
+    case "marsh-pool":
+      return poolGeometry();
+    case "dune":
+      return duneGeometry();
   }
 }
 
@@ -166,16 +231,21 @@ function placed({ position, facing }: TerrainPiece, { x, y }: PlanePoint): Plane
   return { x: position.x + x * cos + y * sin, y: position.y - x * sin + y * cos };
 }
 
-// req: terrain.drape
-/** Each item upright at the ground height under its centre, turned and sized. */
+// req: terrain.drape, terrain.looks
+/**
+ * Each item upright at the ground height under its centre, turned and sized; a pool and its
+ * lilies `waterLift` over the ground, where the piece's water lies.
+ */
 export function instanceMatrices(
   piece: TerrainPiece,
   items: readonly ScatterItem[],
   hills: readonly TerrainPiece[],
+  waterLift = 0,
 ): Matrix4[] {
   return items.map((item) => {
     const point = placed(piece, item);
-    const position = new Vector3(point.x, groundHeight(hills, point), -point.y);
+    const lift = FLOATING_ITEMS.has(item.item) ? waterLift : 0;
+    const position = new Vector3(point.x, groundHeight(hills, point) + lift, -point.y);
     const turn = new Quaternion().setFromEuler(
       new Euler(0, facingToRotationY(piece.facing + item.turn), 0),
     );

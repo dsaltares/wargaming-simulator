@@ -45,19 +45,44 @@ function pushVertex(vertices: Vertices, point: PlanePoint, height: number, table
   vertices.heights.push(height);
 }
 
-// req: terrain.render, ground.height
+/** The point of the closed polygon nearest to `point`. */
+function nearestOn(polygon: readonly PlanePoint[], point: PlanePoint): PlanePoint {
+  let nearest = point;
+  let best = Number.POSITIVE_INFINITY;
+  polygon.forEach((from, i) => {
+    const to = polygon[(i + 1) % polygon.length] as PlanePoint;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const span = dx * dx + dy * dy;
+    const t = span === 0 ? 0 : ((point.x - from.x) * dx + (point.y - from.y) * dy) / span;
+    const along = Math.min(1, Math.max(0, t));
+    const candidate = { x: from.x + dx * along, y: from.y + dy * along };
+    const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
+    if (distance < best) {
+      best = distance;
+      nearest = candidate;
+    }
+  });
+  return nearest;
+}
+
+// req: terrain.render, ground.height, terrain.looks
 /**
  * Each grid vertex, turned to the table, at the hill's own height; with a flat side, the first
- * row lies on it.
+ * row lies on it. A vertex at 0 moves onto the outline, so the hill's foot follows the outline
+ * rather than the grid's steps, which a steep hill's rock would show.
  */
 function gridVertices(piece: TerrainPiece, grid: Grid, place: Place, table: TableSize): Vertices {
   const vertices: Vertices = { positions: [], uvs: [], heights: [] };
   const inset = flatSideOf(piece) ? FLAT_SIDE_INSET : 0;
+  const outline = piece.size.type === "area" ? outlinePolygon(piece.size) : [];
   for (let row = 0; row <= grid.rows; row += 1) {
     for (let column = 0; column <= grid.columns; column += 1) {
       const local = gridPoint(grid, column, row);
       const sample = row === 0 ? { x: local.x, y: local.y + inset } : local;
-      pushVertex(vertices, place(local), groundHeight([piece], place(sample)), table);
+      const height = groundHeight([piece], place(sample));
+      const at = height === 0 ? nearestOn(outline, local) : local;
+      pushVertex(vertices, place(at), height, table);
     }
   }
   return vertices;
@@ -89,12 +114,21 @@ function flatSideOf(piece: TerrainPiece): boolean {
   return piece.size.type === "area" && hasFlatSide(piece.size.outline);
 }
 
-/** Two triangles per cell, facing up; those whose three vertices are all at 0 are dropped. */
-function gridTriangles({ columns, rows }: Grid, heights: readonly number[]): number[] {
-  const index: number[] = [];
+type Triangles = { top: number[]; sides: number[] };
+
+// req: terrain.render, terrain.looks
+/**
+ * Two triangles per cell, facing up: on the top when all three vertices are at the hill's
+ * height, else on its sides; those whose three vertices are all at 0 are dropped.
+ */
+function gridTriangles({ columns, rows }: Grid, heights: readonly number[], top: number) {
+  const triangles: Triangles = { top: [], sides: [] };
   const keep = (a: number, b: number, c: number) => {
-    if (heights[a] !== 0 || heights[b] !== 0 || heights[c] !== 0) {
-      index.push(a, b, c);
+    const at = [a, b, c].map((vertex) => heights[vertex]);
+    if (at.every((height) => height === top)) {
+      triangles.top.push(a, b, c);
+    } else if (at.some((height) => height !== 0)) {
+      triangles.sides.push(a, b, c);
     }
   };
   for (let row = 0; row < rows; row += 1) {
@@ -105,26 +139,34 @@ function gridTriangles({ columns, rows }: Grid, heights: readonly number[]): num
       keep(a + 1, c + 1, c);
     }
   }
-  return index;
+  return triangles;
 }
 
-// req: terrain.render, ground.height
+export const HILL_TOP_GROUP = 0;
+export const HILL_SIDES_GROUP = 1;
+
+// req: terrain.render, ground.height, terrain.looks
 /**
  * The hill as a heightfield over its outline's bounding box, the grid turned with the piece so a
- * flat side is cut straight, in table coordinates (Three axes).
+ * flat side is cut straight, in table coordinates (Three axes). Its first group is the flat top,
+ * its second the sides and the cut.
  */
 export function hillGeometry(piece: TerrainPiece, table: TableSize): BufferGeometry {
-  const grid = gridOver(piece.size.type === "area" ? outlinePolygon(piece.size) : []);
+  const { size } = piece;
+  const grid = gridOver(size.type === "area" ? outlinePolygon(size) : []);
   const place = placer(piece);
   const vertices = gridVertices(piece, grid, place, table);
-  const index = gridTriangles(grid, vertices.heights);
+  const top = size.type === "area" ? (size.height ?? 0) : 0;
+  const triangles = gridTriangles(grid, vertices.heights, top);
   if (flatSideOf(piece)) {
-    index.push(...flatSideFace(grid, place, vertices, table));
+    triangles.sides.push(...flatSideFace(grid, place, vertices, table));
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(vertices.positions, 3));
   geometry.setAttribute("uv", new Float32BufferAttribute(vertices.uvs, 2));
-  geometry.setIndex(index);
+  geometry.setIndex([...triangles.top, ...triangles.sides]);
+  geometry.addGroup(0, triangles.top.length, HILL_TOP_GROUP);
+  geometry.addGroup(triangles.top.length, triangles.sides.length, HILL_SIDES_GROUP);
   geometry.computeVertexNormals();
   return geometry;
 }

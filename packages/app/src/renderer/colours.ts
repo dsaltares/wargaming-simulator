@@ -49,6 +49,7 @@ export const TERRAIN_BASE_COLOURS = {
   packedEarth: "#a08a64",
   marshMud: "#4f5a3a",
   sand: "#c9ad78",
+  bareRock: "#7a7268",
 } as const;
 // req: terrain.looks
 export const TERRAIN_STRUCTURE_COLOURS = {
@@ -57,6 +58,8 @@ export const TERRAIN_STRUCTURE_COLOURS = {
   hedge: "#3d6b2f",
   "stone-wall": "#8a8178",
   "pipeline-pipes": "#9aa3ab",
+  "marsh-pool": "#3b6e9e",
+  dune: "#d8c08c",
 } as const;
 // req: terrain.looks
 export const TERRAIN_BLOCK_COLOURS = {

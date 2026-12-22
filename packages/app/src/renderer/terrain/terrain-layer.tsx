@@ -5,9 +5,10 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { type Category, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { memo, useEffect, useMemo } from "react";
-import { type Material, Mesh, type Object3D, type Plane } from "three";
+import { type Material, Mesh, MeshStandardMaterial, type Object3D, type Plane } from "three";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
 import { showsCrestLines } from "#/logic/triumph/terrain.ts";
+import { TERRAIN_BASE_COLOURS } from "#/renderer/colours.ts";
 import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
@@ -16,7 +17,7 @@ import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import { useIsPieceSelected } from "#/renderer/terrain-store-hooks.ts";
 import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
 import { HillCrestLine } from "#/renderer/triumph/hill-crest.tsx";
-import { DRAWING_ORDER_STEP, FlatPiece } from "./flat-piece.tsx";
+import { DRAWING_ORDER_STEP, FlatPiece, ScatterItems } from "./flat-piece.tsx";
 import { hillGeometry } from "./hill-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
 import { type Footprint, fitToFootprint } from "./model-fit.ts";
@@ -34,6 +35,8 @@ type TerrainLook = {
   crestLines: boolean;
 };
 
+// req: terrain.render
+export const HILL_NAME = "terrain-hill";
 // req: terrain.models
 export const PLACEHOLDER_HEIGHT = 30;
 export const PLACEHOLDER_NAME = "placeholder";
@@ -41,12 +44,41 @@ export const PLACEHOLDER_NAME = "placeholder";
 /** How tall a flat piece's pick proxy is, and the lift per place in `terrain`, as drawn. */
 const FLAT_PICK_HEIGHT = 5;
 
-// req: terrain.render
-/** A hill: its heightfield in the table's mat. */
-function HillMesh({ piece, look }: { piece: TerrainPiece; look: TerrainLook }) {
+// req: terrain.looks, terrain.clip
+/** Bare rock for a steep hill's sides, cut at the table's edges. */
+function useRockMaterial(planes: Plane[]): Material {
+  const material = useMemo(
+    () =>
+      new MeshStandardMaterial({
+        color: TERRAIN_BASE_COLOURS.bareRock,
+        roughness: 0.95,
+        clippingPlanes: planes,
+      }),
+    [planes],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  return material;
+}
+
+type HillMeshProps = { store: GameStore; piece: TerrainPiece; index: number; look: TerrainLook };
+
+// req: terrain.render, terrain.looks
+/**
+ * A hill: its heightfield in the table's mat, a steep hill's sides in bare rock, and its
+ * scattered items standing on it.
+ */
+function HillMesh({ store, piece, index, look }: HillMeshProps) {
+  const hills = useHills(store);
   const geometry = useMemo(() => hillGeometry(piece, look.tableSize), [piece, look.tableSize]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} material={look.hillMaterial} />;
+  const rock = useRockMaterial(look.edgePlanes);
+  const material = piece.kind === "steep-hill" ? [look.hillMaterial, rock] : look.hillMaterial;
+  return (
+    <>
+      <mesh name={HILL_NAME} geometry={geometry} material={material} />
+      <ScatterItems piece={piece} index={index} hills={hills} planes={look.edgePlanes} />
+    </>
+  );
 }
 
 type ModelKind = { category: Category; size: { width: number; depth: number } };
@@ -203,7 +235,7 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
   return (
     <>
       <group name={`${TERRAIN_PREFIX}${piece.id}`}>
-        {isHill && <HillMesh piece={piece} look={look} />}
+        {isHill && <HillMesh store={store} piece={piece} index={index} look={look} />}
         {isHill && look.crestLines && <HillCrestLine piece={piece} planes={look.edgePlanes} />}
         {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
         {kind.type !== "model" && !isHill && (
