@@ -21,10 +21,10 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 ### Requirement: [state.model] The game state has a fixed shape
 The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`,
 sizes above 0, `mat` an ID (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, each
-`{ id, base, position: { x, y }, facing, wounds? }` (`token.wounds`), `base` as
-`state.bases` says, `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
+`{ id, base, position: { x, y }, facing, wounds?, troop? }` (`state.bases`, `token.wounds`,
+`troop.state`), `facing` in tenths of a degree, 0–3599; `units` (`state.unit-shape`);
 `rolls` (`dice.state`); and optionally `loose.state`, `deploy.state` and `pack.state`.
-Breaking a rule fails decoding with `invalid-shape` at the offending path.
+Breaking a rule fails with `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -84,12 +84,12 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 - **AND** its ID matches `^[A-Za-z0-9_-]{21}$` and differs from the stand's
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
-A command SHALL be exactly two fields: `type`, a string `<entity>.<verb>`, and `args`, shaped
-exactly by `type`. The stand commands are exactly `stand.move` `{ standId, to: { x, y }
+A command SHALL be exactly `type`, a string `<entity>.<verb>`, and `args`, shaped exactly
+by it. The stand commands are `stand.move` `{ standId, to: { x, y }
 }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{ standIds, by: { x, y } }` and
 `stands.remove` `{ standIds }`. The rest are unit (`state.unit-commands`), dice
 (`dice.commands`), table (`state.set-mat`, `setup.command`, `clip.command`), terrain, token
-(`token.commands`) and loose (`loose.commands`) ones.
+(`token.commands`), loose (`loose.commands`) and troop (`troop.command`) ones.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
