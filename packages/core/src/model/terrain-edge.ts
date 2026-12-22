@@ -35,7 +35,10 @@ export function edgePose(
   }
 }
 
-/** The centre's distance from the table's middle line, rounded up so the flat side reaches the edge. */
+/**
+ * The centre's distance from the table's middle line, rounded up so the flat side reaches the edge.
+ * `+ 0` turns -0 into 0, and the callers negate it as `0 - …` for the same reason.
+ */
 function inset(tableLength: number, depth: number): number {
   return Math.ceil(tableLength / 2 - depth / 2) + 0;
 }
