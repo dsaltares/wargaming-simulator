@@ -164,7 +164,8 @@ export function Toolbar(props: ToolbarProps) {
 // req: gallery.open, terrain-edit.dialog, clip.menu, pack.hidden
 function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
   const { terrainMode, currentUnits } = props;
-  const { formations } = usePack(props.store);
+  const pack = usePack(props.store);
+  const { formations } = pack;
   return (
     <>
       <AddMenu
@@ -174,6 +175,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units }) {
         onAddTerrain={terrainMode.onAdd}
         onDrawTerrain={terrainMode.onDraw}
         units={currentUnits}
+        pack={pack}
       />
       <EditMenu
         clipboard={props.clipboard}
