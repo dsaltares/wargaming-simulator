@@ -65,9 +65,6 @@ without them.
   Triumph!, grids).
 - **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
   see their distance from the table edge.
-- **Copy and paste** (`copy-paste`). Cut, copy and paste units, stands, loose tokens and
-  terrain from the Edit menu or Ctrl+X, C and V, pasted under the pointer and kept in this
-  browser so they carry between games.
 
 ## Later
 
@@ -160,3 +157,4 @@ without them.
 - Wheeling feedback (`wheeling-feedback`, #302)
 - Toolbar redesign (`toolbar-redesign`, #315)
 - Contact snapping (`contact-snapping`, #324)
+- Copy and paste (`copy-paste`, #411)
