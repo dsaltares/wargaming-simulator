@@ -199,7 +199,7 @@ export function installTestBridge({
     getTokenDiscs: drawnTokenDiscs,
     getLooseDiscs: () => drawnLooseDiscs(store.getState()),
     // req: clip.storage
-    getClipboard: clipboard.get,
+    getClipboard: () => clipboard.get()?.paste ?? null,
   };
   window.__wargaming = bridge;
   return () => {

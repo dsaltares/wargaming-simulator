@@ -17,7 +17,13 @@ import {
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
-import { copySelection, encodeClipboard, pastePlan, readClipboard } from "#/logic/clipboard.ts";
+import {
+  copySelection,
+  encodeClipboard,
+  pastePlan,
+  readClipboard,
+  usableClipboard,
+} from "#/logic/clipboard.ts";
 import { NOTHING_SELECTED, type Selection } from "#/logic/selection.ts";
 
 const ROUND_25: Base = { shape: "round", diameter: 25 };
@@ -95,22 +101,57 @@ function skinks(): GameState {
 
 describe("readClipboard and encodeClipboard", () => {
   const paste = copied(newGame(), units([NEW_GAME_UNIT_ID]));
+  const generic = { game: "generic", paste } as const;
+  const triumph = { game: "triumph", paste } as const;
 
-  it("encodes the new game's unit as the stored text", () => {
-    expect(encodeClipboard(paste)).toBe(
+  it("[clip.storage#format] encodes the new game's unit as the stored text", () => {
+    expect(encodeClipboard(generic)).toBe(
       '{"format":"wargaming-clipboard","version":1,"paste":{"units":[{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}],"terrain":[],"looseTokens":[]}}',
     );
   });
 
-  it("reads back what it encodes", () => {
-    expect(readClipboard(encodeClipboard(paste))).toEqual(paste);
+  it('writes "game":"triumph" before paste for a Triumph! copy', () => {
+    expect(encodeClipboard(triumph)).toBe(
+      encodeClipboard(generic).replace('"version":1,', '"version":1,"game":"triumph",'),
+    );
   });
 
-  it("reads a missing, non-JSON, wrong-shaped or other-version value as empty", () => {
-    const text = encodeClipboard(paste);
-    for (const stored of [null, "nonsense", "{}", text.replace('"version":1', '"version":2')]) {
+  it("reads back what it encodes, with its pack", () => {
+    expect(readClipboard(encodeClipboard(generic))).toEqual(generic);
+    expect(readClipboard(encodeClipboard(triumph))).toEqual(triumph);
+  });
+
+  it("[clip.storage#garbage] reads a missing, non-JSON, wrong-shaped or other-version value as empty", () => {
+    const text = encodeClipboard(generic);
+    const otherGame = text.replace('"version":1,', '"version":1,"game":"generic",');
+    for (const stored of [
+      null,
+      "nonsense",
+      "{}",
+      text.replace('"version":1', '"version":2'),
+      otherGame,
+    ]) {
       expect(readClipboard(stored)).toBeNull();
     }
+  });
+});
+
+describe("usableClipboard", () => {
+  const paste = copied(newGame(), units([NEW_GAME_UNIT_ID]));
+  const triumphGame: GameState = { ...newGame(), game: "triumph" };
+
+  it("[pack.clipboard#other-pack] gives nothing for a copy from the other pack", () => {
+    expect(usableClipboard({ game: "generic", paste }, triumphGame)).toBeNull();
+    expect(usableClipboard({ game: "triumph", paste }, newGame())).toBeNull();
+  });
+
+  it("[pack.clipboard#same-pack] gives the copies in a game of their own pack", () => {
+    expect(usableClipboard({ game: "triumph", paste }, triumphGame)).toBe(paste);
+    expect(usableClipboard({ game: "generic", paste }, newGame())).toBe(paste);
+  });
+
+  it("gives nothing for an empty clipboard", () => {
+    expect(usableClipboard(null, newGame())).toBeNull();
   });
 });
 

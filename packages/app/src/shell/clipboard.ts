@@ -1,11 +1,12 @@
 import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { roundMm } from "@wargaming/core/model/clamp.ts";
+import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
-import { copySelection, pastePlan } from "#/logic/clipboard.ts";
+import { copySelection, pastePlan, usableClipboard } from "#/logic/clipboard.ts";
 import type { MeasureEvent } from "#/logic/measure.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { ClipboardStore } from "#/renderer/clipboard-store.ts";
@@ -45,14 +46,15 @@ function currentCopy({ store, selection, terrain }: ClipboardStores): TablePaste
   return copySelection(store.getState(), selection.getSelection(), view.selection, view.mode);
 }
 
-// req: clip.copy, clip.storage-full
-/** Replaces the clipboard with copies of the selection; changes nothing when there are none or they can't be stored. */
+// req: clip.copy, clip.storage-full, pack.clipboard
+/** Replaces the clipboard with copies of the selection and the game's pack; changes nothing when there are none or they can't be stored. */
 export function copySelected(stores: ClipboardStores): CopyOutcome {
   const copy = currentCopy(stores);
   if (copy === null) {
     return "nothing";
   }
-  return stores.clipboard.set(copy) ? "copied" : "storage-full";
+  const game = gameOf(stores.store.getState());
+  return stores.clipboard.set({ game, paste: copy }) ? "copied" : "storage-full";
 }
 
 // req: clip.cut, clip.storage-full
@@ -71,11 +73,11 @@ export function cutSelected(stores: ClipboardStores): CopyOutcome {
   return outcome;
 }
 
-// req: clip.paste, clip.place, clip.place-units, clip.place-clamp, clip.mode
+// req: clip.paste, clip.place, clip.place-units, clip.place-clamp, clip.mode, pack.clipboard
 /**
  * Applies one `table.paste` of the clipboard about `target`, switching terrain mode on for
  * pieces and off for units or tokens, and makes the copies the only selection; applies
- * nothing with an empty clipboard or no room for the units.
+ * nothing with an empty clipboard, one from another pack, or no room for the units.
  */
 export function pasteClipboard(
   stores: ClipboardStores,
@@ -83,7 +85,7 @@ export function pasteClipboard(
   newId: () => EntityId = nanoid,
 ): PasteOutcome {
   const { store, clipboard } = stores;
-  const copies = clipboard.get();
+  const copies = usableClipboard(clipboard.get(), store.getState());
   if (copies === null) {
     return "empty";
   }
@@ -117,8 +119,8 @@ function selectPasted({ selection, terrain }: ClipboardStores, args: TablePasteA
   }
 }
 
-// req: clip.menu
-/** Whether "Cut" and "Copy" have something to copy, and "Paste" something to paste. */
+// req: clip.menu, pack.clipboard
+/** Whether "Cut" and "Copy" have something to copy, and "Paste" something this game's pack may paste. */
 export function useClipboardState(stores: ClipboardStores): {
   canCopy: boolean;
   canPaste: boolean;
@@ -130,6 +132,7 @@ export function useClipboardState(stores: ClipboardStores): {
         store.subscribe(listener),
         selection.subscribe(listener),
         terrain.subscribe(listener),
+        clipboard.subscribe(listener),
       ];
       return () => {
         for (const unsubscribe of unsubscribers) {
@@ -137,9 +140,12 @@ export function useClipboardState(stores: ClipboardStores): {
         }
       };
     },
-    [store, selection, terrain],
+    [store, selection, terrain, clipboard],
   );
   const canCopy = useSyncExternalStore(subscribe, () => currentCopy(stores) !== null);
-  const canPaste = useSyncExternalStore(clipboard.subscribe, () => clipboard.get() !== null);
+  const canPaste = useSyncExternalStore(
+    subscribe,
+    () => usableClipboard(clipboard.get(), store.getState()) !== null,
+  );
   return { canCopy, canPaste };
 }
