@@ -7,12 +7,15 @@ import { type Category, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kind
 import { memo, useEffect, useMemo } from "react";
 import { type Material, Mesh, type Object3D, type Plane } from "three";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
+import { showsCrestLines } from "#/logic/triumph/terrain.ts";
 import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 import { useMatMaterial } from "#/renderer/table-mesh.tsx";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
 import { useIsPieceSelected } from "#/renderer/terrain-store-hooks.ts";
 import { facingToRotationY, toThree } from "#/renderer/three-mapping.ts";
+import { HillCrestLine } from "#/renderer/triumph/hill-crest.tsx";
 import { DRAWING_ORDER_STEP, FlatPiece } from "./flat-piece.tsx";
 import { hillGeometry } from "./hill-geometry.ts";
 import { useTerrainModel } from "./model-cache-context.tsx";
@@ -28,6 +31,7 @@ type TerrainLook = {
   tableSize: TableSize;
   hillMaterial: Material;
   edgePlanes: Plane[];
+  crestLines: boolean;
 };
 
 // req: terrain.models
@@ -176,11 +180,11 @@ type TerrainPieceMeshProps = {
   look: TerrainLook;
 };
 
-// req: terrain.render, terrain.drape, terrain-select.click, terrain-select.highlight
+// req: terrain.render, terrain.drape, terrain-select.click, terrain-select.highlight, pack.crest
 /**
- * One piece: the `terrain:<id>` group, holding its look and pick proxy in table coordinates, and
- * its outline while selected as a sibling, so the group's bounds stay the piece's. It subscribes
- * to its own piece, so changing it re-renders only this.
+ * One piece: the `terrain:<id>` group, holding its look, a hill's crest line and its pick proxy
+ * in table coordinates, and its outline while selected as a sibling, so the group's bounds stay
+ * the piece's. It subscribes to its own piece, so changing it re-renders only this.
  */
 const TerrainPieceMesh = memo(function TerrainPieceView({
   store,
@@ -200,6 +204,7 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
     <>
       <group name={`${TERRAIN_PREFIX}${piece.id}`}>
         {isHill && <HillMesh piece={piece} look={look} />}
+        {isHill && look.crestLines && <HillCrestLine piece={piece} planes={look.edgePlanes} />}
         {kind.type === "model" && <ModelMesh store={store} piece={piece} kind={kind} look={look} />}
         {kind.type !== "model" && !isHill && (
           <FlatPieceMesh store={store} piece={piece} index={index} look={look} />
@@ -211,21 +216,22 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
   );
 });
 
-// req: terrain.render, terrain.clip, terrain.models, terrain-select.highlight
+// req: terrain.render, terrain.clip, terrain.models, terrain-select.highlight, pack.crest
 /** The game's terrain, in `terrain` order, cut at the table's edges. */
 export function TerrainLayer({ store, terrain }: { store: GameStore; terrain: TerrainStore }) {
   const table = useTable(store);
   const ids = useTerrainIds(store);
   const planes = useEdgePlanes(table);
   const hillMaterial = useMatMaterial(table);
+  const crestLines = showsCrestLines(usePack(store).id);
   useLocalClipping();
   useMemo(() => {
     hillMaterial.clippingPlanes = planes;
   }, [hillMaterial, planes]);
   const { width, depth } = table;
   const look = useMemo(
-    () => ({ tableSize: { width, depth }, hillMaterial, edgePlanes: planes }),
-    [width, depth, hillMaterial, planes],
+    () => ({ tableSize: { width, depth }, hillMaterial, edgePlanes: planes, crestLines }),
+    [width, depth, hillMaterial, planes, crestLines],
   );
   return (
     <>

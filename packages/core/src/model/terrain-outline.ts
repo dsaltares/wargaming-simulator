@@ -38,6 +38,23 @@ export function outlinePolygon(size: OutlineSize): PlanePoint[] {
   }
 }
 
+// req: ground.height
+/**
+ * The outline's edge as an open line, without its flat side: a half oval's flat side closes its
+ * polygon, a shore's opens it.
+ */
+export function outlineEdge(size: OutlineSize): PlanePoint[] {
+  const points = outlinePolygon(size);
+  switch (size.outline) {
+    case "half-oval":
+      return points;
+    case "shore":
+      return [...points.slice(1), points[0] as PlanePoint];
+    default:
+      return [...points, points[0] as PlanePoint];
+  }
+}
+
 /** The point at `degrees` counter-clockwise from +x on the ellipse of semi-axes a and b. */
 function onEllipse(degrees: number, a: number, b: number): PlanePoint {
   const facing = degrees * DEGREE;
