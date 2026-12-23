@@ -5,6 +5,7 @@ import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { Stand, Table } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
+import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { categoryOf } from "@wargaming/core/model/terrain-kinds.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
@@ -114,6 +115,12 @@ export function useHistory(store: GameStore): HistoryControls {
   const canUndo = useSyncExternalStore(store.subscribe, () => historyCanUndo(store.getHistory()));
   const canRedo = useSyncExternalStore(store.subscribe, () => historyCanRedo(store.getHistory()));
   return { canUndo, canRedo };
+}
+
+// req: player.menu
+/** The game's players, in order. */
+export function usePlayers(store: GameStore): readonly Player[] {
+  return useSyncExternalStore(store.subscribe, () => playersOf(store.getState()));
 }
 
 // req: select.menu

@@ -29,6 +29,7 @@ import {
   useHasPieces,
   useHasUnits,
   useHistory,
+  usePlayers,
   useTerrainPiece,
 } from "#/renderer/game-store-hooks.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
@@ -42,7 +43,10 @@ import {
   type SelectionStore,
 } from "#/renderer/selection-store.ts";
 import {
+  useCoversOnePlayer,
+  useHasSelectedUnit,
   useHasSelection,
+  useMarkedSeat,
   useSelectedStandCount,
   useSelectedUnit,
 } from "#/renderer/selection-store-hooks.ts";
@@ -96,6 +100,7 @@ import { DiscardDialog } from "./discard-dialog.tsx";
 import type { SelectMenuProps } from "./edit-menu.tsx";
 import { type EditablePiece, isEditable } from "./edit-terrain-dialog.tsx";
 import {
+  handOverSelected,
   reformUnit,
   removeCasualties,
   renameUnit,
@@ -116,6 +121,7 @@ import type { GameMenuActions } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { NewGameDialog } from "./new-game-dialog.tsx";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
+import type { PlayerSubmenuProps } from "./player-submenu.tsx";
 import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
@@ -214,6 +220,33 @@ function useEditUnit(
     onUngroup: (unit) => ungroupUnit({ store, selection }, unit),
     onSetGeneral: (stand, general) => setGeneral(store, stand.id, general),
   };
+}
+
+// req: player.menu
+/** The "Player" submenu: enabled for at least one selected unit outside measure mode. */
+function usePlayerSubmenu(
+  stores: Pick<WorkspaceProps, "store" | "selection">,
+  measureOn: boolean,
+): PlayerSubmenuProps {
+  const { store, selection } = stores;
+  const hasUnit = useHasSelectedUnit(selection, store);
+  return {
+    enabled: hasUnit && !measureOn,
+    players: usePlayers(store),
+    marked: useMarkedSeat(selection, store),
+    onChoose: (seat) => handOverSelected(stores, seat),
+  };
+}
+
+// req: unit.group-dialog
+/** Whether "Group" is enabled: two stands or more, all of one player, outside measure mode. */
+function useCanGroup(
+  { store, selection }: Pick<WorkspaceProps, "store" | "selection">,
+  measureOn: boolean,
+): boolean {
+  const count = useSelectedStandCount(selection, store);
+  const onePlayer = useCoversOnePlayer(selection, store);
+  return count >= 2 && onePlayer && !measureOn;
 }
 
 type GameMenuWiring = {
@@ -529,8 +562,9 @@ function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
-  const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
+  const canGroup = useCanGroup({ store, selection }, tool !== null);
   const editUnit = useEditUnit({ store, selection }, tool !== null);
+  const player = usePlayerSubmenu({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu({ store, camera, selection, measure, terrain, dice }, props);
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
@@ -548,6 +582,7 @@ function Workspace(props: WorkspaceProps) {
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
         editUnit={editUnit}
+        player={player}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}

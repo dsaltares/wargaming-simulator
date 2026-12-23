@@ -3,9 +3,11 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import { unitStands } from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { nanoid } from "nanoid";
 import { casualtiesCommand } from "#/logic/casualties.ts";
+import { handOverCommand } from "#/logic/player-menu.ts";
 import { type ReformSpec, unitReformArgs } from "#/logic/unit-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
@@ -56,4 +58,13 @@ export function ungroupUnit(
     selection.dispatch({ type: "ungrouped", unitIds: units.map(({ id }) => id) });
   }
   return result;
+}
+
+// req: player.menu
+/** Applies one `units.set-player` giving the selected units to `seat`, unless all are its already. */
+export function handOverSelected({ store, selection }: EditUnitStores, seat: Seat): void {
+  const command = handOverCommand(selection.getSelection(), store.getState(), seat);
+  if (command !== null) {
+    store.dispatch(command);
+  }
 }

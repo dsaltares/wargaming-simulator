@@ -23,6 +23,7 @@ import {
   type UnitDialog,
 } from "./edit-unit-submenu.tsx";
 import { GroupDialog } from "./group-dialog.tsx";
+import { PlayerSubmenu, type PlayerSubmenuProps } from "./player-submenu.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
 
 export type SelectMenuProps = {
@@ -37,7 +38,7 @@ export type SelectMenuProps = {
 };
 
 export type GroupControls = {
-  /** Whether the selection covers at least two stands outside measure mode. */
+  /** Whether the selection covers at least two stands, all of one player, outside measure mode. */
   enabled: boolean;
   /** The name the "Group" dialog offers when it opens. */
   defaultName: () => string;
@@ -55,6 +56,8 @@ export type EditMenuProps = {
   group: GroupControls;
   /** The selected unit and what "Edit unit" does with it. */
   editUnit: EditUnitSubmenuProps;
+  /** The players and the selected units' one, and what hands the units over. */
+  player: PlayerSubmenuProps;
   /** The one selected area or path, and what resizes it. */
   editTerrain: Omit<EditTerrainDialogProps, "units" | "gameId">;
   /** Whether "Delete" is enabled. */
@@ -145,12 +148,13 @@ function ClipboardItems({ clipboard, mac }: { clipboard: ClipboardMenuProps; mac
 }
 
 // req: select.menu, terrain-select.all, unit.group-dialog, unit.edit-menu, terrain-edit.dialog
-// req: delete.selected, pack.hidden
+// req: delete.selected, pack.hidden, player.menu
 function EditMenuItems({
   clipboard,
   select,
   group,
   editUnit,
+  player,
   editTerrain,
   canDelete,
   onDelete,
@@ -187,6 +191,7 @@ function EditMenuItems({
         troops={troops}
         onOpenDialog={onOpenDialog}
       />
+      <PlayerSubmenu {...player} />
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Terrain</DropdownMenuLabel>
       <DropdownMenuItem
