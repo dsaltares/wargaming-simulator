@@ -16,6 +16,7 @@ import { createSnapStore } from "#/renderer/snap-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTokensStore } from "#/renderer/tokens-store.ts";
+import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -70,6 +71,7 @@ describe("camera framing", () => {
             units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}
+            terrainCard={createTerrainCardStore()}
           />
         </MatTexturesProvider>
       </div>,
@@ -111,6 +113,7 @@ describe("camera model", () => {
             units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}
+            terrainCard={createTerrainCardStore()}
           />
         </MatTexturesProvider>
       </div>,
