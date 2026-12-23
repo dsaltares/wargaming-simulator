@@ -1,5 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { withPlayer } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWith, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
@@ -96,6 +97,22 @@ describe("the Group dialog", () => {
     const [unit] = store.getState().units;
     selection.dispatch({ type: "added", unitId: unit?.id ?? "" });
     expect(await groupEnabled()).toBe(false);
+  });
+
+  it("[unit.group-dialog#players] Group is disabled for units of two players, enabled once both are Player 2's", async () => {
+    const game = namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200));
+    const [first, second] = game.units;
+    await show({
+      ...game,
+      units: [first, second && withPlayer(second, 2)].filter((unit) => unit !== undefined),
+    });
+    select([A, B]);
+    expect(await groupEnabled()).toBe(false);
+
+    await chooseToolbarItem(page, "Edit", "Player", "Player 2");
+    expect(bridge().lastCommandType()).toBe("units.set-player");
+    expect(bridge().getSelection()).toEqual({ kind: "units", ids: [first?.id, second?.id] });
+    expect(await groupEnabled()).toBe(true);
   });
 
   it("Group is disabled with nothing selected and in measure mode, enabled for two stands", async () => {

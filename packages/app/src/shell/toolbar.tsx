@@ -31,6 +31,7 @@ import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
 import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
 import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
+import type { PlayerSubmenuProps } from "./player-submenu.tsx";
 import { SnapToggle } from "./snap-toggle.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
 
@@ -51,7 +52,7 @@ type ToolbarProps = {
   onAddUnit: (unit: UnitSpec) => void;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
   onAddTroops: (adds: TroopOrCamp) => void;
-  /** Whether the selection covers at least two stands outside measure mode. */
+  /** Whether the selection covers at least two stands, all of one player, outside measure mode. */
   canGroup: boolean;
   /** The stands the selection covers, in selection order. */
   selectedStands: () => readonly Stand[];
@@ -59,6 +60,8 @@ type ToolbarProps = {
   onGroup: (group: GroupSpec) => void;
   /** The selected unit and what "Edit unit" does with it. */
   editUnit: EditUnitSubmenuProps;
+  /** The players and the selected units' one, and what hands the units over. */
+  player: PlayerSubmenuProps;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -194,6 +197,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
           onGroup: props.onGroup,
         }}
         editUnit={props.editUnit}
+        player={props.player}
         editTerrain={terrainMode.edit}
         canDelete={props.canDelete}
         onDelete={props.onDelete}

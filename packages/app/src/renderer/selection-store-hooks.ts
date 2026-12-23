@@ -1,9 +1,11 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useSyncExternalStore } from "react";
 import { selectedLooseToken } from "#/logic/loose-panel.ts";
+import { coversOnePlayer, markedSeat, selectedUnits } from "#/logic/player-menu.ts";
 import { isStandSelected, selectedStandIds } from "#/logic/selection.ts";
 import { panelUnit } from "#/logic/token-panel.ts";
 import type { SelectionStore } from "./selection-store.ts";
@@ -34,6 +36,39 @@ export function useSelectedStandCount(selection: SelectionStore, game: GameStore
   const subscribe = useSelectionAndGame(selection, game);
   const select = useCallback(
     () => selectedStandIds(selection.getSelection(), game.getState()).length,
+    [selection, game],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
+// req: unit.group-dialog
+/** Whether every stand the selection covers is of one player, following handovers too. */
+export function useCoversOnePlayer(selection: SelectionStore, game: GameStore): boolean {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(
+    () => coversOnePlayer(selection.getSelection(), game.getState()),
+    [selection, game],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
+// req: player.menu
+/** Whether at least one unit is selected; selected stands don't count. */
+export function useHasSelectedUnit(selection: SelectionStore, game: GameStore): boolean {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(
+    () => selectedUnits(selection.getSelection(), game.getState()).length > 0,
+    [selection, game],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
+// req: player.menu
+/** The seat every selected unit belongs to, following the game; null when they don't share one. */
+export function useMarkedSeat(selection: SelectionStore, game: GameStore): Seat | null {
+  const subscribe = useSelectionAndGame(selection, game);
+  const select = useCallback(
+    () => markedSeat(selection.getSelection(), game.getState()),
     [selection, game],
   );
   return useSyncExternalStore(subscribe, select);

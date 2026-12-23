@@ -23,6 +23,7 @@ const EDIT_ITEMS = [
   "Deselect all",
   "Group",
   "Edit unit",
+  "Player",
   "Edit terrain",
   "Delete",
 ] as const;
@@ -170,6 +171,7 @@ describe("the toolbar menus", () => {
       { heading: "Unit" },
       { item: "Group" },
       { item: "Edit unit" },
+      { item: "Player" },
       { heading: "Terrain" },
       { item: "Edit terrain" },
       { item: "Delete" },
@@ -189,7 +191,7 @@ describe("the toolbar menus", () => {
 });
 
 describe("toolbar names and rules", () => {
-  it("[shell.toolbar-names#disabled] with nothing selected only Select all is enabled; with the unit, Cut, Copy, Edit unit and Delete too", async () => {
+  it("[shell.toolbar-names#disabled] with nothing selected only Select all is enabled; with the unit, Cut, Copy, Edit unit, Player and Delete too", async () => {
     const { selectTheUnit } = await show();
     const enabled = (menu: Awaited<ReturnType<typeof openToolbarMenu>>) =>
       EDIT_ITEMS.filter((item) => !isDisabled(menuItem(menu, item)));
@@ -204,6 +206,7 @@ describe("toolbar names and rules", () => {
       "Select all",
       "Deselect all",
       "Edit unit",
+      "Player",
       "Delete",
     ]);
   });
