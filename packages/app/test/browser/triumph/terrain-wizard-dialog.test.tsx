@@ -36,6 +36,33 @@ function scripted(...faces: [number, number][]): () => number {
   return () => queue.shift() ?? 0;
 }
 
+/** Like `scripted`, then any other draw counts up, so "Pick for me" varies. */
+function scriptedThenCounting(...faces: [number, number][]): () => number {
+  const script = scripted(...faces);
+  let left = faces.length * 3;
+  let count = 0;
+  return () => (left-- > 0 ? script() : (count++ * 2654435761) % 2 ** 32);
+}
+
+const pieceTypes = () => wizard().getByLabelText(/^Piece \d+ type$/);
+const pieceShapes = () => wizard().getByLabelText(/^Piece \d+ shape$/);
+const waterBox = (name: string) => wizard().getByRole("checkbox", { name, exact: true });
+
+function optionNames(): (string | undefined)[] {
+  return page
+    .getByRole("option")
+    .elements()
+    .map((option) => option.textContent?.trim());
+}
+
+function disabledOptions(): (string | undefined)[] {
+  return page
+    .getByRole("option")
+    .elements()
+    .filter((option) => option.getAttribute("aria-disabled") === "true")
+    .map((option) => option.textContent?.trim());
+}
+
 function currentStep(): string | undefined {
   return wizard()
     .getByRole("listitem")
@@ -76,6 +103,19 @@ describe('the "Generate terrain" wizard', () => {
     await userEvent.click(button("Roll"));
     await userEvent.click(button("Next"));
     await expect.poll(currentStep).toBe("2. Tactical advantage");
+  }
+
+  /** Rolls through to "Pieces" on `topography`, the terrain score rolled as given. */
+  async function toPieces(topography: string, score: [number, number]) {
+    await show(newTriumphGame(), scriptedThenCounting([1, 6], [2, 1], score));
+    await openWizard();
+    await check(PLAYER_A, topography);
+    await check(PLAYER_B, "Dry");
+    for (const step of ["2. Tactical advantage", "3. Terrain score", "4. Pieces"]) {
+      await userEvent.click(button("Roll"));
+      await userEvent.click(button("Next"));
+      await expect.poll(currentStep).toBe(step);
+    }
   }
 
   it("[pack.table-menu#items] a Triumph! game's Table menu starts with Setup…, Generate terrain… and Terrain card…, all enabled", async () => {
@@ -262,6 +302,115 @@ describe('the "Generate terrain" wizard', () => {
     await userEvent.click(button("Next"));
     await expect.poll(currentStep).toBe("4. Pieces");
     await expect.element(button("Next")).toBeDisabled();
+  });
+
+  it("[tgen.water#either] on Marsh at 7, Stream leaves 4 pieces and disables Coast; Coast leaves 5 and disables Stream", async () => {
+    await toPieces("Marsh", [3, 4]);
+    expect(pieceTypes().elements()).toHaveLength(5);
+
+    await userEvent.click(waterBox("Stream"));
+    await expect.poll(() => pieceTypes().elements().length).toBe(4);
+    await expect.element(waterBox("Coast")).toBeDisabled();
+
+    await userEvent.click(waterBox("Stream"));
+    await userEvent.click(waterBox("Coast"));
+    await expect.element(waterBox("Coast")).toBeChecked();
+    expect(pieceTypes().elements()).toHaveLength(5);
+    await expect.element(waterBox("Stream")).toBeDisabled();
+  });
+
+  it("[tgen.water#delta] on Delta at 5, Coast is checked and disabled, Stream disabled, and there are 3 pieces", async () => {
+    await toPieces("Delta", [2, 3]);
+
+    await expect.element(waterBox("Coast")).toBeChecked();
+    await expect.element(waterBox("Coast")).toBeDisabled();
+    await expect.element(waterBox("Stream")).toBeDisabled();
+    expect(pieceTypes().elements()).toHaveLength(3);
+    await expect
+      .element(wizard().getByLabelText("Piece 1 type", { exact: true }))
+      .toHaveTextContent("Marsh");
+  });
+
+  it("[tgen.pieces#limits] on Arable with 5 pieces, only piece 1 can be Village, one Gentle hill, Large 0 to 2, and Shapes for 1 and 5", async () => {
+    await toPieces("Arable", [5, 5]);
+    await expect
+      .element(wizard().getByLabelText("Piece 1 type", { exact: true }))
+      .toHaveTextContent("Village");
+
+    await userEvent.click(wizard().getByLabelText("Piece 2 type", { exact: true }));
+    expect(optionNames()).toEqual([
+      "Village",
+      "Steep hill",
+      "Gentle hill",
+      "Woods",
+      "Wooded hill",
+      "Rough",
+      "Ploughed field",
+    ]);
+    expect(disabledOptions()).toEqual(["Village"]);
+    await userEvent.click(page.getByRole("option", { name: "Gentle hill", exact: true }));
+
+    await userEvent.click(wizard().getByLabelText("Piece 3 type", { exact: true }));
+    expect(disabledOptions()).toEqual(["Village", "Gentle hill"]);
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(wizard().getByLabelText("Large pieces", { exact: true }));
+    expect(optionNames()).toEqual(["0", "1", "2"]);
+    await userEvent.keyboard("{Escape}");
+    expect(
+      pieceShapes()
+        .elements()
+        .map((shape) => shape.getAttribute("aria-label")),
+    ).toEqual(["Piece 1 shape", "Piece 5 shape"]);
+  });
+
+  it("[tgen.pieces#complete] on Forest with 3 pieces, Marsh, Marsh and Wooded hill ask for Woods; Woods enables Next, which leads to Card", async () => {
+    await toPieces("Forest", [1, 2]);
+    await choose(wizard(), "Piece 1 type", "Marsh");
+    await choose(wizard(), "Piece 2 type", "Marsh");
+    await choose(wizard(), "Piece 3 type", "Wooded hill");
+
+    await expect.element(text("At least one piece must be Woods.")).toBeVisible();
+    await expect.element(button("Next")).toBeDisabled();
+
+    await choose(wizard(), "Piece 3 type", "Woods");
+    await expect.element(button("Next")).toBeEnabled();
+    await userEvent.click(button("Next"));
+    await expect.poll(currentStep).toBe("5. Card");
+    await expect.element(button("Next")).toBeDisabled();
+  });
+
+  it("[tgen.pick#legal] Pick for me fills the step in and enables Next, again and again, applies no command, and can be changed after", async () => {
+    await toPieces("Arable", [5, 5]);
+    await expect.element(button("Next")).toBeDisabled();
+
+    for (let i = 0; i < 3; i++) {
+      await userEvent.click(button("Pick for me"));
+      await expect.element(button("Next")).toBeEnabled();
+      for (const type of pieceTypes().elements()) {
+        expect(type.textContent).not.toBe("Choose a type");
+      }
+    }
+    expect(store.getState().rolls).toHaveLength(3);
+    expect(store.getState().terrain).toEqual([]);
+
+    await choose(wizard(), "Large pieces", "1");
+    await expect.element(button("Next")).toBeEnabled();
+  });
+
+  it("[tgen.pieces#limits] with six pieces, two with a Shape, the step fits 1280 × 800 with its buttons visible", async () => {
+    await toPieces("Forest", [5, 5]);
+    expect(pieceTypes().elements()).toHaveLength(6);
+    expect(pieceShapes().elements()).toHaveLength(2);
+
+    const box = wizard().element().getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    for (const name of ["Cancel", "Next"]) {
+      const at = button(name).element().getBoundingClientRect();
+      expect(at.top).toBeGreaterThanOrEqual(box.top);
+      expect(at.bottom).toBeLessThanOrEqual(box.bottom);
+    }
   });
 
   it("[tgen.open#cancel] fits a 1280 × 800 window", async () => {

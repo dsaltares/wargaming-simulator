@@ -50,6 +50,7 @@ import {
   type WizardState,
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
+import { PiecesStep } from "./terrain-pieces-step.tsx";
 import { rollTwoD6 } from "./terrain-rolls.ts";
 
 export type TerrainWizardDialogProps = {
@@ -72,7 +73,7 @@ export function TerrainWizardDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-3xl"
+        className="flex max-h-[calc(100vh-2rem)] flex-col sm:max-w-3xl"
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
@@ -81,20 +82,20 @@ export function TerrainWizardDialog({
             Roll for the battlefield and its terrain, step by step.
           </DialogDescription>
         </DialogHeader>
-        <Wizard onRoll={() => rollTwoD6(store, random)} />
+        <Wizard onRoll={() => rollTwoD6(store, random)} random={random} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function Wizard({ onRoll }: { onRoll: () => Dice }) {
+function Wizard({ onRoll, random }: { onRoll: () => Dice; random: RandomSource }) {
   const [state, dispatch] = useReducer(wizardReducer, undefined, () => startWizard());
   const roll = () => dispatch({ type: "roll", dice: onRoll() });
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-[10rem_1fr]">
+      <div className="-mx-1 grid min-h-0 gap-6 overflow-y-auto px-1 sm:grid-cols-[10rem_1fr]">
         <StepList current={state.step} />
-        <CurrentStep state={state} dispatch={dispatch} onRoll={roll} />
+        <CurrentStep state={state} dispatch={dispatch} onRoll={roll} random={random} />
       </div>
       <DialogFooter>
         <DialogClose asChild>
@@ -143,8 +144,10 @@ type StepProps = {
   onRoll: () => void;
 };
 
-function CurrentStep(props: StepProps) {
+function CurrentStep({ random, ...props }: StepProps & { random: RandomSource }) {
   switch (props.state.step) {
+    case "pieces":
+      return <PiecesStep state={props.state} dispatch={props.dispatch} random={random} />;
     case "topography":
       return <TopographyStep {...props} />;
     case "advantage":

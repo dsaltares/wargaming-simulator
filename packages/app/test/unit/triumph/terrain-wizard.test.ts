@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Topography } from "#/logic/triumph/terrain-rules.ts";
+import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
+import {
+  allowedKinds,
+  coastBox,
+  pickPieces,
+  piecesProblem,
+  streamBox,
+  type Topography,
+} from "#/logic/triumph/terrain-rules.ts";
 import {
   type Army,
   advantageLines,
@@ -9,6 +17,8 @@ import {
   contestLines,
   type Dice,
   invaded,
+  largeOptions,
+  piecesStep,
   scoreOptions,
   scoreSummary,
   startWizard,
@@ -37,6 +47,22 @@ function atAdvantage(maneuverA: number, maneuverB: number): WizardState {
   });
   return play(state, roll(1, 6), next);
 }
+
+/** A wizard at "Pieces" on `topography`, the terrain score rolled as `a` and `b`. */
+function atPieces(topography: Topography, a: number, b: number): WizardState {
+  const state = startWizard({ a: army([topography]), b: army(["dry"]) });
+  return play(state, roll(1, 6), next, roll(2, 1), next, roll(a, b), next);
+}
+
+function stepOf(state: WizardState) {
+  return piecesStep(state) ?? fail();
+}
+
+const kind = (index: number, value: TriumphTerrainKind): WizardAction => ({
+  type: "kind",
+  index,
+  kind: value,
+});
 
 describe("the terrain wizard", () => {
   it("[tgen.open#cancel] starts at Topography with ratings of 0 and no topography", () => {
@@ -174,6 +200,96 @@ describe("the terrain wizard", () => {
     expect(state.step).toBe("pieces");
     expect(canGoNext(state)).toBe(false);
     expect(canRoll(state)).toBe(false);
+  });
+});
+
+describe('the terrain wizard\'s step "Pieces"', () => {
+  it("[tgen.water#either] on Marsh at 7, a stream leaves 4 numbered pieces and disables Coast; a coast leaves 5 and disables Stream", () => {
+    let state = atPieces("marsh", 3, 4);
+    expect(stepOf(state).choices.pieces).toHaveLength(5);
+
+    state = play(state, { type: "stream", checked: true });
+    let step = stepOf(state);
+    expect(step.choices.pieces).toHaveLength(4);
+    expect(coastBox("marsh", 7, step.choices)).toEqual({ checked: false, enabled: false });
+    expect(play(state, { type: "coast", checked: true })).toEqual(state);
+
+    state = play(state, { type: "stream", checked: false }, { type: "coast", checked: true });
+    step = stepOf(state);
+    expect(step.choices.pieces).toHaveLength(5);
+    expect(step.choices.water).toBe("coast");
+    expect(streamBox("marsh", 7, step.choices)).toEqual({ checked: false, enabled: false });
+  });
+
+  it("[tgen.water#either] a stream keeps pieces 1 to n and the Large pieces, and unchecking it adds a piece without a type", () => {
+    let state = play(atPieces("marsh", 3, 4), kind(1, "wood"), { type: "large", large: 2 });
+    state = play(state, { type: "stream", checked: true }, { type: "stream", checked: false });
+    const { choices } = stepOf(state);
+    expect(choices.pieces.map((piece) => piece.kind)).toEqual(["marsh", "wood", null, null, null]);
+    expect(choices.large).toBe(2);
+  });
+
+  it("[tgen.water#delta] on Delta at 5 the coast is checked and fixed, the stream disabled, and there are 3 numbered pieces", () => {
+    let state = atPieces("delta", 2, 3);
+    const step = stepOf(state);
+    expect(coastBox("delta", 5, step.choices)).toEqual({ checked: true, enabled: false });
+    expect(streamBox("delta", 5, step.choices).enabled).toBe(false);
+    expect(step.choices.pieces).toHaveLength(3);
+
+    state = play(state, { type: "coast", checked: false }, { type: "stream", checked: true });
+    expect(stepOf(state).choices.water).toBe("coast");
+  });
+
+  it("[tgen.pieces#limits] on Arable with 5 pieces, piece 1 is the only Village, one Gentle hill, Large 0 to 2, and Shapes for 1 and 5", () => {
+    let state = atPieces("arable", 5, 5);
+    let step = stepOf(state);
+    expect(step.choices.pieces.map((piece) => piece.kind)).toEqual([
+      "village",
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(allowedKinds("arable", step.choices, 1)).not.toContain("village");
+
+    state = play(state, kind(1, "hill"), kind(2, "hill"), kind(3, "village"));
+    step = stepOf(state);
+    expect(step.choices.pieces[1]?.kind).toBe("hill");
+    expect(step.choices.pieces[2]?.kind).toBeNull();
+    expect(step.choices.pieces[3]?.kind).toBeNull();
+    expect(largeOptions(step)).toEqual([0, 1, 2]);
+
+    state = play(state, { type: "shape", index: 4, shape: "edge" });
+    expect(stepOf(state).choices.pieces[4]?.shape).toBe("edge");
+    expect(play(state, { type: "shape", index: 1, shape: "edge" })).toEqual(state);
+    expect(play(state, { type: "large", large: 3 })).toEqual(state);
+  });
+
+  it("[tgen.pieces#complete] on Forest with 3 pieces, Marsh, Marsh and Wooded hill lack Woods, and Woods completes it", () => {
+    let state = play(atPieces("forest", 1, 2), kind(0, "marsh"), kind(1, "marsh"));
+    expect(canGoNext(state)).toBe(false);
+
+    state = play(state, kind(2, "wooded-hill"));
+    expect(piecesProblem("forest", stepOf(state).choices)).toBe(
+      "At least one piece must be Woods.",
+    );
+    expect(canGoNext(state)).toBe(false);
+
+    state = play(state, kind(2, "wood"));
+    expect(canGoNext(state)).toBe(true);
+    expect(play(state, next).step).toBe("card");
+  });
+
+  it("[tgen.pick#legal] a pick fills the step in and enables Next, and can be changed by hand after", () => {
+    let state = atPieces("hilly", 6, 6);
+    let draws = 0;
+    const random = () => (draws++ * 2654435761) % 2 ** 32;
+    for (let i = 0; i < 5; i++) {
+      state = play(state, { type: "pick", choices: pickPieces("hilly", 12, random) });
+      expect(canGoNext(state)).toBe(true);
+    }
+    state = play(state, { type: "large", large: 0 });
+    expect(stepOf(state).choices.large).toBe(0);
   });
 });
 

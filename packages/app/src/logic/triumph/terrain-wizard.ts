@@ -1,11 +1,22 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
+import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import {
+  allowedKinds,
   coastAllowed,
+  coastBox,
   HIGHEST_SCORE,
+  hasShape,
   LOWEST_SCORE,
+  largeMost,
+  type PieceChoice,
+  type PiecesChoices,
   piecesFor,
+  piecesProblem,
+  startingChoices,
+  streamBox,
   TOPOGRAPHIES,
   type Topography,
+  withWater,
 } from "#/logic/triumph/terrain-rules.ts";
 
 export type Side = "a" | "b";
@@ -43,6 +54,7 @@ export type WizardState = {
   topography: { rolls: readonly Contest[]; battlefield: Topography | null };
   advantage: { rolls: readonly Contest[] };
   score: { roll: Dice | null; chosen: number | null };
+  pieces: PiecesChoices | null;
 };
 
 export type WizardAction =
@@ -50,6 +62,12 @@ export type WizardAction =
   | { type: "roll"; dice: Dice }
   | { type: "battlefield"; topography: Topography }
   | { type: "score"; score: number }
+  | { type: "stream"; checked: boolean }
+  | { type: "coast"; checked: boolean }
+  | { type: "kind"; index: number; kind: TriumphTerrainKind }
+  | { type: "shape"; index: number; shape: TriumphAreaShape }
+  | { type: "large"; large: number }
+  | { type: "pick"; choices: PiecesChoices }
   | { type: "next" };
 
 const NO_ARMY: Army = { invasion: 0, maneuver: 0, topographies: [] };
@@ -63,6 +81,7 @@ export function startWizard(armies: Armies = { a: NO_ARMY, b: NO_ARMY }): Wizard
     topography: { rolls: [], battlefield: null },
     advantage: { rolls: [] },
     score: { roll: null, chosen: null },
+    pieces: null,
   };
 }
 
@@ -202,6 +221,8 @@ export function canGoNext(state: WizardState): boolean {
       return advantage(state) !== null;
     case "score":
       return state.score.roll !== null;
+    case "pieces":
+      return piecesComplete(state);
     default:
       return false;
   }
@@ -238,7 +259,105 @@ function applyRoll(state: WizardState, dice: Dice): WizardState {
 function next(state: WizardState): WizardState {
   const index = WIZARD_STEPS.indexOf(state.step);
   const step = WIZARD_STEPS[index + 1];
-  return canGoNext(state) && step !== undefined ? { ...state, step } : state;
+  if (!canGoNext(state) || step === undefined) {
+    return state;
+  }
+  return step === "pieces" ? { ...state, step, pieces: startingPieces(state) } : { ...state, step };
+}
+
+/** The step "Pieces": the battlefield, the score and the choices so far. */
+export type PiecesStep = { topography: Topography; score: number; choices: PiecesChoices };
+
+// req: tgen.pieces
+export function piecesStep(state: WizardState): PiecesStep | null {
+  const topography = state.topography.battlefield;
+  const score = terrainScore(state);
+  if (topography === null || score === null || state.pieces === null) {
+    return null;
+  }
+  return { topography, score, choices: state.pieces };
+}
+
+function startingPieces(state: WizardState): PiecesChoices | null {
+  const topography = state.topography.battlefield;
+  const score = terrainScore(state);
+  return topography === null || score === null ? null : startingChoices(topography, score);
+}
+
+// req: tgen.pieces, tgen.types
+function piecesComplete(state: WizardState): boolean {
+  const step = piecesStep(state);
+  return step !== null && piecesProblem(step.topography, step.choices) === null;
+}
+
+// req: tgen.pieces
+/** "Large pieces" offers 0 to half of all the pieces. */
+export function largeOptions({ topography, score }: PiecesStep): number[] {
+  return Array.from({ length: largeMost(topography, score) + 1 }, (_, i) => i);
+}
+
+// req: tgen.water
+function changeWater(step: PiecesStep, water: "stream" | "coast", checked: boolean): PiecesChoices {
+  const { topography, score, choices } = step;
+  const box = water === "stream" ? streamBox : coastBox;
+  if (!box(topography, score, choices).enabled) {
+    return choices;
+  }
+  return withWater(topography, score, choices, checked ? water : null);
+}
+
+type PieceAction = Extract<WizardAction, { type: "kind" | "shape" }>;
+
+// req: tgen.pieces, tgen.types
+function changedPiece(
+  step: PiecesStep,
+  action: PieceAction,
+  piece: PieceChoice,
+): PieceChoice | null {
+  if (action.type === "kind") {
+    const allowed = allowedKinds(step.topography, step.choices, action.index);
+    return allowed.includes(action.kind) ? { ...piece, kind: action.kind } : null;
+  }
+  return hasShape(action.index) ? { ...piece, shape: action.shape } : null;
+}
+
+function changePiece(step: PiecesStep, action: PieceAction): PiecesChoices {
+  const { choices } = step;
+  const piece = choices.pieces[action.index];
+  const changed = piece === undefined ? null : changedPiece(step, action, piece);
+  if (changed === null) {
+    return choices;
+  }
+  const pieces = choices.pieces.map((each, i) => (i === action.index ? changed : each));
+  return { ...choices, pieces };
+}
+
+type PiecesAction = Exclude<
+  WizardAction,
+  { type: "army" | "roll" | "battlefield" | "score" | "next" }
+>;
+
+function changePieces(step: PiecesStep, action: PiecesAction): PiecesChoices {
+  switch (action.type) {
+    case "stream":
+    case "coast":
+      return changeWater(step, action.type, action.checked);
+    case "kind":
+    case "shape":
+      return changePiece(step, action);
+    case "large":
+      return largeOptions(step).includes(action.large)
+        ? { ...step.choices, large: action.large }
+        : step.choices;
+    case "pick":
+      return action.choices;
+  }
+}
+
+// req: tgen.water, tgen.pieces, tgen.pick
+function piecesReducer(state: WizardState, action: PiecesAction): WizardState {
+  const step = piecesStep(state);
+  return step === null ? state : { ...state, pieces: changePieces(step, action) };
 }
 
 // req: tgen.open, tgen.armies, tgen.topography, tgen.advantage, tgen.score
@@ -260,6 +379,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         : state;
     case "next":
       return next(state);
+    default:
+      return state.step === "pieces" ? piecesReducer(state, action) : state;
   }
 }
 
