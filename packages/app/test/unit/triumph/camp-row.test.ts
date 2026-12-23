@@ -7,11 +7,13 @@ describe("campRow", () => {
       camp: "fortified-camp",
       width: 150,
       depth: 40,
+      player: 1,
     });
     expect(terrain).toEqual([]);
     expect(looseTokens).toEqual([]);
     expect(units).toHaveLength(1);
     const [{ unit, stands }] = units as [(typeof units)[number]];
+    expect(unit).not.toHaveProperty("player");
     expect(unit).toMatchObject({
       name: "Fortified Camp",
       formation: { type: "skirmish", chain: 25, spread: 229 },
@@ -26,5 +28,10 @@ describe("campRow", () => {
         camp: "fortified-camp",
       },
     ]);
+  });
+
+  it("[player.add-field#triumph] belongs to the chosen player", () => {
+    const { units } = campRow({ camp: "camp", width: 80, depth: 40, player: 2 });
+    expect(units.map(({ unit }) => unit.player)).toEqual([2]);
   });
 });

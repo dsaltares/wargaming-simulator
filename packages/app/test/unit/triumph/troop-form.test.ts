@@ -11,7 +11,7 @@ import {
 } from "#/logic/triumph/troop-form.ts";
 import { troopArtUrl } from "#/logic/triumph/troops.ts";
 
-const DEFAULTS = troopFormDefaults(PACKS.triumph.troops);
+const DEFAULTS = troopFormDefaults(1, PACKS.triumph.troops);
 const spear = (changes: Partial<TroopFormFields>): TroopFormFields => ({
   ...DEFAULTS,
   choice: { kind: "troop", type: "spear" },
@@ -21,6 +21,7 @@ const spear = (changes: Partial<TroopFormFields>): TroopFormFields => ({
 describe("the troop form", () => {
   it("[pack.add-unit#fields] starts at the pack's first type, 1 stand, no general", () => {
     expect(DEFAULTS).toEqual({
+      player: 1,
       choice: { kind: "troop", type: "archers" },
       stands: "1",
       general: false,
@@ -43,8 +44,15 @@ describe("the troop form", () => {
   it("[pack.add-unit#stands-range] accepts 24 stands", () => {
     expect(readTroopForm(spear({ stands: "24", general: true }))).toEqual({
       errors: {},
-      adds: { kind: "troop", type: "spear", count: 24, general: true },
+      adds: { kind: "troop", type: "spear", count: 24, general: true, player: 1 },
     });
+  });
+
+  it("[player.add-field#triumph] adds the troops or the camp for the chosen player", () => {
+    const troops = spear({ player: 2, stands: "3" });
+    const camp = { ...troops, choice: { kind: "camp", camp: "camp" } } as const;
+    expect([troops, camp].map((fields) => readTroopForm(fields).adds?.player)).toEqual([2, 2]);
+    expect(troopFormDefaults(2, PACKS.triumph.troops).player).toBe(2);
   });
 
   it('[troop.preview#follows] reads "Archers", then "Knights", then "Knights, general"', () => {
@@ -75,7 +83,7 @@ describe("the troop form", () => {
     const camp = { ...thirty, choice: { kind: "camp", camp: "fortified-camp" } } as const;
     expect(readTroopForm(camp)).toEqual({
       errors: {},
-      adds: { kind: "camp", camp: "fortified-camp", width: 80, depth: 40 },
+      adds: { kind: "camp", camp: "fortified-camp", width: 80, depth: 40, player: 1 },
     });
     expect(readTroopForm({ ...camp, width: "3", choice: thirty.choice })).toEqual({
       errors: { stands: TROOP_STANDS_ERROR },

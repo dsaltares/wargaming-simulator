@@ -18,7 +18,7 @@ const ROUND_25: Base = { shape: "round", diameter: 25 };
 const LONE = { type: "skirmish", chain: 25, spread: 229 } as const;
 
 function form(changes: Partial<UnitFormFields> = {}, units: UnitsChoice = "in"): UnitFormFields {
-  return { ...unitFormDefaults("Unit 2", SQUARE_25, units), ...changes };
+  return { ...unitFormDefaults("Unit 2", 1, SQUARE_25, units), ...changes };
 }
 
 function errorsOf(changes: Partial<UnitFormFields>, units: UnitsChoice = "in") {
@@ -30,6 +30,7 @@ describe("unit form defaults", () => {
     const fields = form();
     expect(fields).toMatchObject({
       name: "Unit 2",
+      player: 1,
       base: SQUARE_25,
       stands: "10",
       formation: "close-order",
@@ -39,6 +40,7 @@ describe("unit form defaults", () => {
       errors: {},
       unit: {
         name: "Unit 2",
+        player: 1,
         base: SQUARE_25,
         count: 10,
         formation: { type: "close-order", files: 5 },
@@ -198,6 +200,7 @@ function spec(changes: Partial<UnitSpec>): UnitSpec {
   const formation = changes.formation ?? { type: "close-order", files: 5 };
   return {
     name: "Unit 2",
+    player: 1,
     base: SQUARE_25,
     count: 10,
     formation,
@@ -310,5 +313,14 @@ describe("unit.add args", () => {
         { id: ids[2], base: SQUARE_25, position: { x: 25, y: 0 }, facing: 0 },
       ],
     });
+  });
+
+  it("[player.add-field#remember] gives the unit the chosen player; Player 1 stores no field", () => {
+    const positions = [{ x: 0, y: 0 }];
+    const ids = () => idsFrom("U".repeat(21), "A".repeat(21));
+    expect(unitAddArgs(spec({ count: 1, player: 2 }), positions, ids()).unit.player).toBe(2);
+    expect(unitAddArgs(spec({ count: 1, player: 1 }), positions, ids()).unit).not.toHaveProperty(
+      "player",
+    );
   });
 });

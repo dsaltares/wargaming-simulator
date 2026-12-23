@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
+import type { PlayerChoice } from "#/logic/player-field.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
@@ -19,6 +20,8 @@ import { ToolbarButton } from "./toolbar-button.tsx";
 export type AddMenuProps = {
   /** The name the "Add unit" dialog offers when it opens. */
   defaultUnitName: () => string;
+  /** The players the "Add unit" dialog offers and the one it starts at when it opens. */
+  playerChoice: () => PlayerChoice;
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
@@ -43,7 +46,7 @@ type OpenDialog = "unit" | "terrain";
 /** The "Add" toolbar menu: "Add unit" and "Add terrain"; it owns the dialogs they open. */
 export function AddMenu(props: AddMenuProps) {
   const { defaultUnitName, onAddUnit, enterTerrainMode, onAddTerrain, onDrawTerrain } = props;
-  const { onAddTroops, units, unitsChoice, pack } = props;
+  const { onAddTroops, playerChoice, units, unitsChoice, pack } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const onOpenChange = (open: boolean) => open || setDialog(null);
   return (
@@ -68,6 +71,7 @@ export function AddMenu(props: AddMenuProps) {
         open={dialog === "unit"}
         onOpenChange={onOpenChange}
         defaultName={defaultUnitName}
+        playerChoice={playerChoice}
         units={unitsChoice}
         pack={pack}
         onAdd={onAddUnit}

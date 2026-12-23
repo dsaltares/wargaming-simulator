@@ -58,7 +58,7 @@ const positionsOf = (state: GameState) =>
 describe("adding troops", () => {
   it("[pack.add-unit#add] adds one Knights stand at the focus, the only selection", () => {
     const { store, commands, selection, add } = setUp(triumphGame(), { x: 0, y: -200 });
-    expect(add({ kind: "troop", type: "knights", count: 1, general: false })).toBe(true);
+    expect(add({ kind: "troop", type: "knights", count: 1, general: false, player: 1 })).toBe(true);
 
     expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
     const { units, stands } = store.getState();
@@ -80,7 +80,7 @@ describe("adding troops", () => {
   it("[troop.add#row] adds four Spear in one paste, the first the general, all selected; one undo removes them", () => {
     const before = triumphGame();
     const { store, commands, selection, add } = setUp(before, { x: 0, y: -200 });
-    add({ kind: "troop", type: "spear", count: 4, general: true });
+    add({ kind: "troop", type: "spear", count: 4, general: true, player: 1 });
 
     expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
     const { units, stands } = store.getState();
@@ -116,7 +116,7 @@ describe("adding troops", () => {
     } as const;
     const before = triumphWith({ name: "Spear", stand: general });
     const { store, commands, add } = setUp(before);
-    add({ kind: "troop", type: "knights", count: 2, general: true });
+    add({ kind: "troop", type: "knights", count: 2, general: true, player: 1 });
 
     expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
     const { units, stands } = store.getState();
@@ -135,7 +135,7 @@ describe("adding troops", () => {
   it('[troop.add#names] names three Spear "Spear", "Spear 3" and "Spear 4" beside "Spear 2"', () => {
     const game = triumphWith({ name: "Spear 2", stand: standAt("S".repeat(21), SPEAR_BASE, 300) });
     const { store, add } = setUp(game);
-    add({ kind: "troop", type: "spear", count: 3, general: false });
+    add({ kind: "troop", type: "spear", count: 3, general: false, player: 1 });
 
     expect(store.getState().units.map(({ name }) => name)).toEqual([
       "Spear 2",
@@ -147,7 +147,7 @@ describe("adding troops", () => {
 
   it("[troop.add-place#row] centres four Spear on the focus rounded to whole mm, facing 0", () => {
     const { store, add } = setUp(triumphGame(), { x: 0.4, y: -200 });
-    add({ kind: "troop", type: "spear", count: 4, general: false });
+    add({ kind: "troop", type: "spear", count: 4, general: false, player: 1 });
 
     expect(positionsOf(store.getState())).toEqual([
       { x: -60, y: -200, facing: 0 },
@@ -160,7 +160,7 @@ describe("adding troops", () => {
   it("[troop.add-place#aside] moves two Knights aside as a block from a stand at the focus", () => {
     const game = triumphWith({ name: "Spear", stand: standAt("S".repeat(21), SPEAR_BASE, 0) });
     const { store, add } = setUp(game);
-    add({ kind: "troop", type: "knights", count: 2, general: false });
+    add({ kind: "troop", type: "knights", count: 2, general: false, player: 1 });
 
     expect(positionsOf(store.getState()).slice(1)).toEqual([
       { x: -20, y: -25, facing: 0 },
@@ -173,7 +173,9 @@ describe("adding troops", () => {
     const game = triumphWith({ name: "Filler", stand: filler });
     const { store, commands, selection, add } = setUp(game);
 
-    expect(add({ kind: "troop", type: "archers", count: 1, general: false })).toBe(false);
+    expect(add({ kind: "troop", type: "archers", count: 1, general: false, player: 1 })).toBe(
+      false,
+    );
     expect(commands).toEqual([]);
     expect(store.getState()).toEqual(game);
     expect(selection.getSelection()).toEqual(createSelectionStore().getSelection());
@@ -181,12 +183,14 @@ describe("adding troops", () => {
 });
 
 describe("adding a camp", () => {
-  const Camp = { kind: "camp", camp: "camp", width: 80, depth: 40 } as const;
+  const Camp = { kind: "camp", camp: "camp", width: 80, depth: 40, player: 1 } as const;
 
   it("[camp.add#sized] adds one Fortified Camp at the focus in one paste, selected; one undo removes it", () => {
     const before = triumphGame();
     const { store, commands, selection, add } = setUp(before, { x: 0, y: -300 });
-    expect(add({ kind: "camp", camp: "fortified-camp", width: 150, depth: 40 })).toBe(true);
+    expect(add({ kind: "camp", camp: "fortified-camp", width: 150, depth: 40, player: 1 })).toBe(
+      true,
+    );
 
     expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
     const { units, stands } = store.getState();
@@ -237,5 +241,25 @@ describe("adding a camp", () => {
     expect(commands).toEqual([]);
     expect(store.getState()).toEqual(game);
     expect(selection.getSelection()).toEqual(createSelectionStore().getSelection());
+  });
+});
+
+describe("adding for a player", () => {
+  it("[player.add-field#triumph] 3 Spear for Player 2, then a Camp for the same player, are all theirs", () => {
+    const store = createGameStore(triumphGame());
+    const stores = { store, camera: createCameraStore(), selection: createSelectionStore() };
+    const newId = counter("new");
+    addTroopsAtFocus(
+      stores,
+      { kind: "troop", type: "spear", count: 3, general: false, player: 2 },
+      newId,
+    );
+    addTroopsAtFocus(
+      stores,
+      { kind: "camp", camp: "camp", width: 80, depth: 40, player: 2 },
+      newId,
+    );
+
+    expect(store.getState().units.map(({ player }) => player)).toEqual([2, 2, 2, 2]);
   });
 });

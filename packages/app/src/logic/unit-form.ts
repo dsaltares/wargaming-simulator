@@ -13,6 +13,8 @@ import {
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { withPlayer } from "@wargaming/core/model/players.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import { staggeredLayout } from "@wargaming/core/model/stagger.ts";
 import type { Face, Formation, Unit } from "@wargaming/core/model/unit.ts";
 import { sub } from "@wargaming/core/model/vector.ts";
@@ -34,6 +36,7 @@ export type GroupFormFields = FormationFormFields & { name: string };
 
 /** A unit form's fields as typed. `base` is a preset's base, or "custom" for the sizes. */
 export type UnitFormFields = GroupFormFields & {
+  player: Seat;
   base: Base | "custom";
   shape: CustomShape;
   width: string;
@@ -42,12 +45,13 @@ export type UnitFormFields = GroupFormFields & {
   stands: string;
 };
 
-export type UnitFormField = keyof UnitFormFields;
+export type UnitFormField = Exclude<keyof UnitFormFields, "player">;
 export type UnitFormErrors = Partial<Record<UnitFormField, string>>;
 
 /** A unit the form describes, in whole mm, with the Files it is laid out in. */
 export type UnitSpec = {
   name: string;
+  player: Seat;
   base: Base;
   count: number;
   formation: Formation;
@@ -110,12 +114,18 @@ export function withFormation<F extends FormationFormFields>(
   return { ...fields, formation, files: filesDefaults[formation] };
 }
 
-// req: unit.add-dialog
+// req: unit.add-dialog, player.add-field
 // req: unit.formation-fields
 /** The "Add unit" fields before anything is typed. */
-export function unitFormDefaults(name: string, base: Base, units: UnitsChoice): UnitFormFields {
+export function unitFormDefaults(
+  name: string,
+  player: Seat,
+  base: Base,
+  units: UnitsChoice,
+): UnitFormFields {
   return {
     name,
+    player,
     base,
     shape: "rect",
     width: "25",
@@ -218,6 +228,7 @@ export function readUnitForm(fields: UnitFormFields, units: UnitsChoice): UnitFo
     errors,
     unit: {
       name: fields.name.trim(),
+      player: fields.player,
       base: baseOf(fields),
       count: Number(fields.stands),
       formation: formationOf(fields, units),
@@ -531,7 +542,7 @@ function newCloseOrderLayout(unit: UnitSpec, files: number, centre: PlanePoint):
   );
 }
 
-// req: unit.add-place
+// req: unit.add-place, player.add-field
 /** The `unit.add` args for the unit with its stands at `positions`, all facing 0. */
 export function unitAddArgs(
   unit: UnitSpec,
@@ -546,12 +557,15 @@ export function unitAddArgs(
     facing: 0,
   }));
   return {
-    unit: {
-      id: unitId,
-      name: unit.name,
-      formation: unit.formation,
-      standIds: stands.map(({ id }) => id),
-    },
+    unit: withPlayer(
+      {
+        id: unitId,
+        name: unit.name,
+        formation: unit.formation,
+        standIds: stands.map(({ id }) => id),
+      },
+      unit.player,
+    ),
     stands,
   };
 }

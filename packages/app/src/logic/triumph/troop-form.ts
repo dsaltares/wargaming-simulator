@@ -1,3 +1,4 @@
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import type { Troop, TroopTypeId } from "@wargaming/core/triumph/troop.ts";
 import { wholeNumberIn } from "#/logic/unit-form.ts";
@@ -16,16 +17,20 @@ export type TroopChoice = { kind: "troop"; type: TroopTypeId } | { kind: "camp";
 
 /** The Triumph! "Add unit" fields as typed, those hidden by the choice included. */
 export type TroopFormFields = CampFormFields & {
+  player: Seat;
   choice: TroopChoice;
   stands: string;
   general: boolean;
 };
 
 /** The troops the form describes: `count` stands of `type`, the first the general if `general`. */
-export type TroopSpec = { type: TroopTypeId; count: number; general: boolean };
+export type TroopSpec = { type: TroopTypeId; count: number; general: boolean; player: Seat };
+
+/** The camp the form describes, and whose it is. */
+export type PlayerCampSpec = CampSpec & { player: Seat };
 
 /** What "Add" adds: the troops or the camp. */
-export type TroopOrCamp = ({ kind: "troop" } & TroopSpec) | ({ kind: "camp" } & CampSpec);
+export type TroopOrCamp = ({ kind: "troop" } & TroopSpec) | ({ kind: "camp" } & PlayerCampSpec);
 
 export type TroopFormErrors = CampFormErrors & { stands?: string };
 
@@ -34,14 +39,15 @@ export type TroopFormResult = { errors: TroopFormErrors; adds: TroopOrCamp | nul
 export const MAX_TROOP_STANDS = 24;
 export const TROOP_STANDS_ERROR = `Enter a whole number from 1 to ${MAX_TROOP_STANDS}.`;
 
-// req: pack.add-unit, camp.fields
+// req: pack.add-unit, camp.fields, player.add-field
 /** The fields before anything is chosen: the pack's first type, 1 stand, no general, a 4 × 2 MU camp. */
-export function troopFormDefaults(troops: readonly TroopTypeId[]): TroopFormFields {
+export function troopFormDefaults(player: Seat, troops: readonly TroopTypeId[]): TroopFormFields {
   const [first] = troops;
   if (first === undefined) {
     throw new Error("No troop types");
   }
   return {
+    player,
     choice: { kind: "troop", type: first },
     stands: "1",
     general: false,
@@ -50,14 +56,17 @@ export function troopFormDefaults(troops: readonly TroopTypeId[]): TroopFormFiel
 }
 
 // req: pack.add-unit
-function readTroops(type: TroopTypeId, { stands, general }: TroopFormFields): TroopFormResult {
+function readTroops(
+  type: TroopTypeId,
+  { stands, general, player }: TroopFormFields,
+): TroopFormResult {
   const count = wholeNumberIn(stands, MAX_TROOP_STANDS);
   return count === undefined
     ? { errors: { stands: TROOP_STANDS_ERROR }, adds: null }
-    : { errors: {}, adds: { kind: "troop", type, count, general } };
+    : { errors: {}, adds: { kind: "troop", type, count, general, player } };
 }
 
-// req: pack.add-unit, camp.fields
+// req: pack.add-unit, camp.fields, player.add-field
 /** The errors of the fields the choice shows, and what "Add" adds when there are none. */
 export function readTroopForm(fields: TroopFormFields): TroopFormResult {
   const { choice } = fields;
@@ -65,7 +74,7 @@ export function readTroopForm(fields: TroopFormFields): TroopFormResult {
     return readTroops(choice.type, fields);
   }
   const { errors, camp } = readCampForm(choice.camp, fields);
-  return { errors, adds: camp === null ? null : { kind: "camp", ...camp } };
+  return { errors, adds: camp === null ? null : { kind: "camp", ...camp, player: fields.player } };
 }
 
 // req: pack.add-unit

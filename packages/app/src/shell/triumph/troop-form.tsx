@@ -1,3 +1,4 @@
+import type { Player } from "@wargaming/core/model/players.ts";
 import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import type { TroopTypeId } from "@wargaming/core/triumph/troop.ts";
 import { useId } from "react";
@@ -12,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import { seatColour } from "#/logic/player-field.ts";
 import { CAMPS } from "#/logic/triumph/camps.ts";
 import {
   choiceName,
@@ -20,13 +22,15 @@ import {
   type TroopFormFields,
 } from "#/logic/triumph/troop-form.ts";
 import { TROOPS, type TroopGroup } from "#/logic/triumph/troops.ts";
-import { STAND_COLOUR } from "#/renderer/colours.ts";
+import { PlayerField } from "#/shell/player-field.tsx";
 import { TextField } from "#/shell/unit-form-fields.tsx";
 
 type TroopFieldsProps = {
   fields: TroopFormFields;
   errors: TroopFormErrors;
   onChange: (changes: Partial<TroopFormFields>) => void;
+  /** The game's players, in order. */
+  players: readonly Player[];
   /** The pack's troop types, in order. */
   troops: readonly TroopTypeId[];
   /** The pack's camps, in order. */
@@ -112,14 +116,15 @@ function GeneralField({ fields, onChange }: TroopFieldsProps) {
 }
 
 // req: troop.preview, camp.preview
-function TroopPreview({ fields }: TroopFieldsProps) {
+/** The art on the chosen player's colour. */
+function TroopPreview({ fields, players }: TroopFieldsProps) {
   const { src, alt } = previewArt(fields);
   return (
     <img
       src={src}
       alt={alt}
       className="mx-auto h-24 w-auto rounded-sm"
-      style={{ backgroundColor: STAND_COLOUR }}
+      style={{ backgroundColor: seatColour(players, fields.player) }}
     />
   );
 }
@@ -133,15 +138,20 @@ function textProps({ fields, errors, onChange }: TroopFieldsProps) {
   };
 }
 
-// req: pack.add-unit, camp.fields, troop.preview, camp.preview
+// req: pack.add-unit, camp.fields, troop.preview, camp.preview, player.add-field
 /**
- * The Triumph! "Add unit" fields: Troop type; Stands and "First stand is the general" for a troop,
+ * The Triumph! "Add unit" fields: Player; Troop type; Stands and "First stand is the general" for a troop,
  * or Width and Depth for a camp; and the preview.
  */
 export function TroopFields(props: TroopFieldsProps) {
   const text = textProps(props);
   return (
     <>
+      <PlayerField
+        players={props.players}
+        seat={props.fields.player}
+        onChange={(player) => props.onChange({ player })}
+      />
       <TroopTypePicker {...props} />
       {props.fields.choice.kind === "troop" ? (
         <>
