@@ -73,7 +73,7 @@ describe('the "Players" dialog', () => {
     expect(dialog().getByText("Faction").elements()).toEqual([]);
   });
 
-  it("[player.dialog-add#limits] a Triumph! game's two rows have no Remove, and there is no Add player", async () => {
+  it("[player.dialog#generic] a pack whose fewest and most players are equal, Triumph!, has no Remove and no Add player", async () => {
     await show(newGameFor(PACKS.triumph, () => "x".repeat(21)));
 
     await openPlayers();
@@ -134,7 +134,7 @@ describe('the "Players" dialog', () => {
     await expect.element(dialogButton("Add player")).toBeDisabled();
   });
 
-  it("[player.dialog-add#limits] eight rows fit at 1280 × 800, and the last one can be reached and saved with the keyboard", async () => {
+  it("[player.dialog-add#limits] eight rows fit at 1280 × 800, and the last Name can be typed and saved with Enter", async () => {
     await show(NO_UNITS);
     await openPlayers();
     for (let added = 0; added < 6; added++) {

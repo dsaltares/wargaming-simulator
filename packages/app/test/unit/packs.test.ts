@@ -62,7 +62,7 @@ describe("packs", () => {
   it.each([
     ["more fewest than most players", { min: 3, max: 2 }, "players.min"],
     ["nine players", { min: 1, max: 9 }, "players.max"],
-  ])("[pack.data#invalid] refuses %s at its path", (_, players, path) => {
+  ])("[pack.data#players] refuses %s at its path", (_, players, path) => {
     const text = encodeJson(z.unknown(), { ...PACKS.generic, players });
     const decoded = decodeJson(PackSchema, text);
     expect(decoded.ok ? undefined : decoded.error).toMatchObject({ code: "invalid-shape", path });
