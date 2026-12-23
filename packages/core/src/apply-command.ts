@@ -6,6 +6,7 @@ import * as looseAdd from "./commands/loose-add.ts";
 import * as looseMove from "./commands/loose-move.ts";
 import * as looseRemove from "./commands/loose-remove.ts";
 import * as looseSetNumber from "./commands/loose-set-number.ts";
+import * as playersSet from "./commands/players-set.ts";
 import * as standMove from "./commands/stand-move.ts";
 import * as standRotate from "./commands/stand-rotate.ts";
 import * as standSetWounds from "./commands/stand-set-wounds.ts";
@@ -31,6 +32,7 @@ import * as unitSwap from "./commands/unit-swap.ts";
 import * as unitUngroup from "./commands/unit-ungroup.ts";
 import * as unitsMove from "./commands/units-move.ts";
 import * as unitsRemove from "./commands/units-remove.ts";
+import * as unitsSetPlayer from "./commands/units-set-player.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
@@ -87,6 +89,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return looseRemove.apply(state, command.args);
     case "stand.set-general":
       return standSetGeneral.apply(state, command.args);
+    case "players.set":
+      return playersSet.apply(state, command.args);
     default:
       return applyUnitCommand(state, command);
   }
@@ -120,5 +124,7 @@ function applyUnitCommand(state: GameState, command: UnitCommand): CommandResult
       return unitSwap.apply(state, command.args);
     case "unit.set-token":
       return unitSetToken.apply(state, command.args);
+    case "units.set-player":
+      return unitsSetPlayer.apply(state, command.args);
   }
 }

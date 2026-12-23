@@ -32,7 +32,10 @@ export type CommandErrorCode =
   | "invalid-size"
   | "loose-not-found"
   | "invalid-loose-list"
-  | "no-troop";
+  | "no-troop"
+  | "player-has-units"
+  | "player-not-found"
+  | "mixed-players";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands

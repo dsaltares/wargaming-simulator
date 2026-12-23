@@ -3,6 +3,8 @@ import { unitStands } from "#/model/formation.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { withStandsLeavingUnits } from "#/model/leave-units.ts";
 import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
+import { seatOfUnit, withPlayer } from "#/model/players.ts";
+import type { Seat } from "#/model/seat.ts";
 import { sumTokens } from "#/model/tokens.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
@@ -10,6 +12,7 @@ import { baseMisfit, formationError, leavingMisfit, nameError, repeatedId } from
 
 // req: state.unit-commands
 // req: token.group
+// req: player.group
 /** Group stands into a new unit: the whole unit but its tokens, naming stands in the game. */
 export const UnitGroupSchema = z.strictObject({
   type: z.literal("unit.group"),
@@ -28,7 +31,8 @@ export function apply(state: GameState, args: UnitGroup["args"]): CommandResult 
   if (invalid !== undefined) {
     return invalid;
   }
-  const unit = withAbsorbedTokens(state, args.unit);
+  const [seat = 1] = sourceSeats(state, args.unit.standIds);
+  const unit = withPlayer(withAbsorbedTokens(state, args.unit), seat);
   const left = withStandsLeavingUnits(state, new Set(unit.standIds));
   const grouped = { ...left, units: [...left.units, unit] };
   const placed = placeNewUnit(grouped, unit, unitStands(unit, grouped.stands));
@@ -47,6 +51,21 @@ function withAbsorbedTokens(state: GameState, unit: Unit): Unit {
   return tokens.length > 0 ? { ...unit, tokens } : unit;
 }
 
+// req: player.group
+/** The seats of the units the stands come from. */
+function sourceSeats(state: GameState, standIds: readonly string[]): Set<Seat> {
+  const taken = new Set(standIds);
+  const sources = state.units.filter((unit) => unit.standIds.some((id) => taken.has(id)));
+  return new Set(sources.map(seatOfUnit));
+}
+
+// req: player.group
+function mixedPlayers(state: GameState, standIds: readonly string[]): CommandResult | undefined {
+  return sourceSeats(state, standIds).size > 1
+    ? commandError("mixed-players", "The stands come from units of different players")
+    : undefined;
+}
+
 // req: state.group-errors
 function invalidGroup(state: GameState, unit: Unit): CommandResult | undefined {
   const { standIds } = unit;
@@ -62,6 +81,7 @@ function invalidGroup(state: GameState, unit: Unit): CommandResult | undefined {
     nameError(unit.name) ??
     formationError(unit.formation) ??
     baseMisfit(state, unit) ??
-    leavingMisfit(state, new Set(standIds))
+    leavingMisfit(state, new Set(standIds)) ??
+    mixedPlayers(state, standIds)
   );
 }
