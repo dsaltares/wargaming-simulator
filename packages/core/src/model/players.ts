@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FactionSchema } from "#/triumph/army-lists.ts";
 import type { GameState } from "./game-state.ts";
 import { MAX_PLAYERS, type Seat, SeatSchema } from "./seat.ts";
 import { type Unit, UnitNameSchema } from "./unit.ts";
@@ -22,6 +23,8 @@ export const PlayerSchema = z.strictObject({
   seat: SeatSchema,
   name: UnitNameSchema,
   colour: PlayerColourSchema,
+  // req: faction.state
+  faction: FactionSchema.optional(),
 });
 export type Player = z.infer<typeof PlayerSchema>;
 
@@ -91,7 +94,8 @@ function areDefault(players: readonly Player[]): boolean {
       return (
         player.seat === fallback?.seat &&
         player.name === fallback.name &&
-        player.colour === fallback.colour
+        player.colour === fallback.colour &&
+        player.faction === undefined
       );
     })
   );
