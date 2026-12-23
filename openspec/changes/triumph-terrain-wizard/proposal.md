@@ -31,8 +31,8 @@ measure. `triumph-terrain` brings the pieces. This change does the procedure.
 
 ## Out of scope
 
-- Factions. Until `players-and-factions`, the ratings and topography are typed; `triumph-setup` will
-  fill them in from the chosen army lists.
+- The players' factions (`players-factions`). The ratings and topography are typed; `triumph-setup`
+  will fill them in from the chosen army lists, and say which player is A and which is B.
 - Placing camps and troops, and doing anything with a flank march beyond saying who may make one.
 - Roads and stream crossings, which the rules make optional: add a "Road", "Small bridge" or "Ford" by
   hand.
@@ -57,4 +57,4 @@ measure. `triumph-terrain` brings the pieces. This change does the procedure.
 - `packages/core`: the `terrain.set` command.
 - `packages/app`: new modules in the `triumph/` folders, two dialogs and an overlay on the table. No
   new image files or libraries.
-- Needs `triumph-terrain` built first.
+- Builds on `triumph-terrain`, which is built.

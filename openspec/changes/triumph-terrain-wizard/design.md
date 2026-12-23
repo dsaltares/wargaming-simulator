@@ -3,7 +3,7 @@
 ## Context
 
 Builds on `docs/architecture.md` (**Terrain in the app**, the dice store and tray, the deployment
-layer) and on `triumph-terrain`, which must be built first: it brings the kinds, the legal sizes and
+layer) and on `triumph-terrain`, which is built: it brought the kinds, the legal sizes and
 `edgePose`. What shapes this change:
 
 - `dice.roll` already draws fairly, tumbles and logs, so the wizard needs no dice of its own.
@@ -81,7 +81,7 @@ layer) and on `triumph-terrain`, which must be built first: it brings the kinds,
 ### 5. Order of work
 
 `terrain.set`, the cards and the rules are independent. The SVG, overlay and card dialog need the cards;
-the layout needs the cards and `triumph-terrain`; the wizard dialog needs them all.
+the layout needs the cards; the wizard dialog needs them all.
 
 ## Risks / Trade-offs
 
@@ -91,8 +91,8 @@ the layout needs the cards and `triumph-terrain`; the wizard dialog needs them a
   to replace or remove.
 - **Both players share one screen.** → The steps name the player who decides, and nothing is hidden,
   as at a real table.
-- **Players may hold different armies than they typed.** → `players-and-factions` and `triumph-setup`
-  replace the typing.
+- **Players may have other factions (`players-factions`) than the ones they typed ratings for.** →
+  `triumph-setup` replaces the typing.
 
 ## Sources
 
