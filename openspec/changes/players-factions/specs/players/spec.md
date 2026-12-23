@@ -307,9 +307,9 @@ has, as "No units", "1 unit" or "<n> units", and "Remove". Below are "Add player
 
 ### Requirement: [player.dialog-add] Adding and removing players
 "Add player" SHALL add a last row with the lowest free seat, the first free colour of `player.colours`
-and the name "Player N", with N the smallest whole number from 1 up that gives a name no row has. It is
-disabled at the pack's most players. "Remove" removes its row. It is disabled when the player has units
-or the dialog is at the pack's fewest players.
+and the name "Player N", with N the smallest whole number from its seat up that gives a name no row
+has. It is disabled at the pack's most players. "Remove" removes its row. It is disabled when the
+player has units or the dialog is at the pack's fewest players.
 
 #### Scenario: [player.dialog-add#third] A third player
 - **GIVEN** the "Players" dialog open on a new Generic game
