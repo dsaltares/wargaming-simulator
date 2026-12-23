@@ -2,6 +2,8 @@ import { z } from "zod";
 import { type CommandResult, commandError } from "#/commands/command-result.ts";
 import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
+import { seatOfUnit } from "#/model/players.ts";
+import { withOnlyGeneral } from "#/triumph/generals.ts";
 import { withGeneral } from "#/triumph/troop.ts";
 
 // req: troop.command
@@ -25,8 +27,14 @@ export function apply(
     return commandError("no-troop", `Stand ${standId} has no troop type`);
   }
   const changed = withGeneral({ ...stand, troop }, general);
+  const next = {
+    ...state,
+    stands: state.stands.map((other) => (other === stand ? changed : other)),
+  };
+  const unit = state.units.find(({ standIds }) => standIds.includes(standId));
   return {
     ok: true,
-    state: { ...state, stands: state.stands.map((other) => (other === stand ? changed : other)) },
+    // req: troop.one-general
+    state: general && unit !== undefined ? withOnlyGeneral(next, seatOfUnit(unit), standId) : next,
   };
 }

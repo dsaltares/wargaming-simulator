@@ -99,24 +99,22 @@ describe("stand.set-general", () => {
     expect(decodeJson(CommandSchema, text)).toEqual(invalidAt("args.general"));
   });
 
-  it("[troop.set-general#toggle] makes A then B the general, then A not", () => {
+  it("[troop.set-general#toggle] makes A then B the general, then neither", () => {
     const s0 = twoKnights();
 
     const s1 = okState(applyCommand(s0, setGeneral(A, true)));
     const s2 = okState(applyCommand(s1, setGeneral(B, true)));
-    const s3 = okState(applyCommand(s2, setGeneral(A, false)));
+    const s3 = okState(applyCommand(s2, setGeneral(B, false)));
 
     expect(troopOf(s1, A)).toEqual(KNIGHTS_GENERAL);
     expect(troopOf(s1, B)).toEqual(KNIGHTS);
-    expect(troopOf(s2, A)).toEqual(KNIGHTS_GENERAL);
+    expect(troopOf(s2, A)).toEqual(KNIGHTS);
+    expect(troopOf(s2, A)).not.toHaveProperty("general");
     expect(troopOf(s2, B)).toEqual(KNIGHTS_GENERAL);
     expect(troopOf(s3, A)).toEqual(KNIGHTS);
-    expect(troopOf(s3, A)).not.toHaveProperty("general");
-    expect(troopOf(s3, B)).toEqual(KNIGHTS_GENERAL);
-    expect(s3).toEqual({
-      ...s0,
-      stands: [s0.stands[0], { ...s0.stands[1], troop: KNIGHTS_GENERAL }],
-    });
+    expect(troopOf(s3, B)).toEqual(KNIGHTS);
+    expect(troopOf(s3, B)).not.toHaveProperty("general");
+    expect(s3).toEqual(s0);
   });
 
   it("[troop.set-general#errors] fails with no-troop and stand-not-found", () => {

@@ -109,6 +109,29 @@ describe("adding troops", () => {
     expect(store.getState()).toEqual(before);
   });
 
+  it("[troop.one-general#add] two Knights led by a general take over from A in one paste; one undo brings A back", () => {
+    const general = {
+      ...standAt("A".repeat(21), SPEAR_BASE, 300),
+      troop: { type: "spear", general: true },
+    } as const;
+    const before = triumphWith({ name: "Spear", stand: general });
+    const { store, commands, add } = setUp(before);
+    add({ kind: "troop", type: "knights", count: 2, general: true });
+
+    expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
+    const { units, stands } = store.getState();
+    expect(units.map((unit) => unit.player ?? 1)).toEqual([1, 1, 1]);
+    expect(stands.map(({ troop }) => troop)).toEqual([
+      { type: "spear" },
+      { type: "knights", general: true },
+      { type: "knights" },
+    ]);
+    expect(stands[1]?.id).toBe(units[1]?.standIds[0]);
+
+    store.undo();
+    expect(store.getState()).toEqual(before);
+  });
+
   it('[troop.add#names] names three Spear "Spear", "Spear 3" and "Spear 4" beside "Spear 2"', () => {
     const game = triumphWith({ name: "Spear 2", stand: standAt("S".repeat(21), SPEAR_BASE, 300) });
     const { store, add } = setUp(game);

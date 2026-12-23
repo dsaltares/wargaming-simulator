@@ -1,8 +1,9 @@
 import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
-import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { seatOfUnit } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
-import { type Troop, withGeneral } from "@wargaming/core/triumph/troop.ts";
+import { isGeneral } from "@wargaming/core/triumph/generals.ts";
+import { withGeneral } from "@wargaming/core/triumph/troop.ts";
 
 type PastedUnit = TablePasteArgs["units"][number];
 
@@ -33,8 +34,4 @@ function seatsWithGenerals(game: GameState): Set<Seat> {
   return new Set(
     game.units.filter(({ standIds }) => standIds.some((id) => generals.has(id))).map(seatOfUnit),
   );
-}
-
-function isGeneral(stand: Stand): stand is Stand & { troop: Troop } {
-  return stand.troop?.general === true;
 }
