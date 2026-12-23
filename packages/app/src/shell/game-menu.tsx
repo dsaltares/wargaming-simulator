@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { Menu } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
+import { PlayersDialog } from "./players-dialog.tsx";
 import { useTableMenu } from "./table-menu.tsx";
 import { ThemeRadioGroup } from "./theme-menu.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
@@ -48,16 +49,17 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden
+// req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden, shell.toolbar-menus, player.dialog
 /**
- * The "Game" toolbar menu: "New game", "Save game" and "Load game…", then the "Table", "Units"
- * and "Theme" submenus; "Units" is left out where the pack fixes the units.
+ * The "Game" toolbar menu: "New game", "Save game", "Load game…" and "Players…", then the "Table",
+ * "Units" and "Theme" submenus; "Units" is left out where the pack fixes the units.
  */
 export function GameMenu(props: GameMenuProps) {
   const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment, onResetView } =
     props;
   const table = useTableMenu({ store, units, showDeployment, onResetView });
   const choosesUnits = usePack(store).units === "choice";
+  const [playersOpen, setPlayersOpen] = useState(false);
   return (
     <>
       <DropdownMenu modal={false}>
@@ -74,6 +76,7 @@ export function GameMenu(props: GameMenuProps) {
             Load game…
             <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setPlayersOpen(true)}>Players…</DropdownMenuItem>
           <Submenu label="Table">{table.items}</Submenu>
           {choosesUnits && (
             <Submenu label="Units">
@@ -86,6 +89,7 @@ export function GameMenu(props: GameMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
       {table.dialog}
+      <PlayersDialog open={playersOpen} onOpenChange={setPlayersOpen} store={store} />
     </>
   );
 }

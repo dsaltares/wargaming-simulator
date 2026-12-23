@@ -565,6 +565,26 @@ function addUnitActions(
   };
 }
 
+// req: file.unsaved, pack.new-dialog
+/** The "Discard unsaved changes?" and "New game" dialogs the "Game" menu opens. */
+function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: AppStore }) {
+  return (
+    <>
+      <DiscardDialog
+        open={gameMenu.pending !== null}
+        onDiscard={gameMenu.onDiscard}
+        onCancel={gameMenu.onCancel}
+      />
+      <NewGameDialog
+        open={gameMenu.newGameOpen}
+        onOpenChange={gameMenu.setNewGameOpen}
+        getState={store.getState}
+        onCreate={gameMenu.onCreate}
+      />
+    </>
+  );
+}
+
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
@@ -633,17 +653,7 @@ function Workspace(props: WorkspaceProps) {
         </ViewLandmark>
         <SidePanels {...props} panels={panels} />
       </div>
-      <DiscardDialog
-        open={gameMenu.pending !== null}
-        onDiscard={gameMenu.onDiscard}
-        onCancel={gameMenu.onCancel}
-      />
-      <NewGameDialog
-        open={gameMenu.newGameOpen}
-        onOpenChange={gameMenu.setNewGameOpen}
-        getState={store.getState}
-        onCreate={gameMenu.onCreate}
-      />
+      <GameDialogs gameMenu={gameMenu} store={store} />
       <Toaster />
     </div>
   );

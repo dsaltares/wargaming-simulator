@@ -10,6 +10,7 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   name: "Triumph!",
   units: { name: "MU", mm: 20 },
   formations: false,
+  factions: true,
   newGame: { type: "empty", size: "triumph", map: "triumph-zones" },
   sizes: ["triumph"],
   customSize: true,
@@ -20,4 +21,6 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   customBase: false,
   troops: [...TROOP_TYPE_IDS],
   camps: [...CAMP_KIND_IDS],
+  // req: player.limits
+  players: { min: 2, max: 2 },
 };

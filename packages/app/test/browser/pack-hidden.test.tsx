@@ -57,11 +57,18 @@ describe("what a Triumph! game hides", () => {
 
   const over = (point: TablePoint) => pixelOf(view, point);
 
-  it("[pack.hidden#game-menu] the Game menu has no Units submenu", async () => {
+  it("[pack.hidden#game-menu] the Game menu has Players… and no Units submenu", async () => {
     await show(triumphGame());
 
     const menu = await openToolbarMenu(page, "Game");
-    expect(menuLabels(menu)).toEqual(["New game", "Save game", "Load game…", "Table", "Theme"]);
+    expect(menuLabels(menu)).toEqual([
+      "New game",
+      "Save game",
+      "Load game…",
+      "Players…",
+      "Table",
+      "Theme",
+    ]);
     await userEvent.keyboard("{Escape}");
   });
 

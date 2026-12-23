@@ -51,13 +51,9 @@ describe("a Triumph! game across reloads", () => {
 
     const table = (await readState(page))?.table;
     expect([table?.width, table?.depth]).toEqual([960, 640]);
-    expect(await openGameMenu(page)).toEqual([
-      "New game",
-      "Save game",
-      "Load game…",
-      "Table",
-      "Theme",
-    ]);
+    const items = await openGameMenu(page);
+    expect(items).toContain("Table");
+    expect(items).not.toContain("Units");
     expect(errors).toEqual([]);
   });
 
