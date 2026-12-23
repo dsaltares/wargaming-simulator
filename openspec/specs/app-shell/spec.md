@@ -159,17 +159,16 @@ open or a drag or turn is in progress. In terrain mode they delete terrain
   `looseTokens` field, the stand is still there, and nothing is selected
 
 ### Requirement: [shell.toolbar-menus] What the toolbar menus hold
-The "Game" menu SHALL hold "New game", "Save game" and "Load game…" (`file.menu`), then the
-submenus "Table" (`mat.menu`), "Units" (`measure.units`) and "Theme" (`theme.choice`). The
-"Add" menu holds "Add unit" and "Add terrain". The "Edit" menu holds sections headed
-"Clipboard" (`clip.menu`), "Select" (`select.menu`), "Unit" with "Group" and the "Edit unit"
-submenu, and "Terrain" with "Edit terrain", and then "Delete". The three menus are enabled at all times.
+The "Game" menu SHALL hold "New game", "Save game" and "Load game…" (`file.menu`), "Players…"
+(`player.dialog`), then the submenus "Table" (`mat.menu`), "Units" (`measure.units`) and "Theme" (`theme.choice`). "Add" holds "Add unit" and "Add terrain". "Edit" holds sections headed
+"Clipboard" (`clip.menu`), "Select" (`select.menu`), "Unit" with "Group" and the submenus
+"Edit unit" and "Player" (`player.menu`), and "Terrain" with "Edit terrain", and then "Delete". All three are always enabled.
 
 #### Scenario: [shell.toolbar-menus#game] The Game menu
 - **GIVEN** a new game
 - **WHEN** the "Game" menu is opened
-- **THEN** its items read, from top to bottom, "New game", "Save game", "Load game…", "Table",
-  "Units" and "Theme", and the last three open submenus
+- **THEN** its items read, from top to bottom, "New game", "Save game", "Load game…",
+  "Players…", "Table", "Units" and "Theme", and the last three open submenus
 
 #### Scenario: [shell.toolbar-menus#add] The Add menu
 - **GIVEN** a new game with measure mode on
@@ -180,7 +179,8 @@ submenu, and "Terrain" with "Edit terrain", and then "Delete". The three menus a
 - **GIVEN** a new game
 - **WHEN** the "Edit" menu is opened
 - **THEN** it reads, from top to bottom, the heading "Clipboard", "Cut", "Copy", "Paste", the
-  heading "Select", "Select all", "Deselect all", the heading "Unit", "Group", "Edit unit", the heading "Terrain", "Edit terrain" and "Delete"
+  heading "Select", "Select all", "Deselect all", the heading "Unit", "Group", "Edit unit",
+  "Player", the heading "Terrain", "Edit terrain" and "Delete"
 - **AND** "Edit unit" opens a submenu holding "Rename…", "Reform…", "Remove a
   casualty", "Remove casualties…" and "Ungroup"
 
@@ -195,9 +195,9 @@ and an item that opens a dialog opens it as its button did.
 - **GIVEN** a new game with nothing selected and an empty clipboard
 - **WHEN** the "Edit" menu is opened
 - **THEN** "Select all" is enabled, and "Cut", "Copy", "Paste", "Deselect all", "Group", "Edit
-  unit", "Edit terrain" and "Delete" are disabled
-- **AND** after the unit is selected and the menu is opened again, "Cut", "Copy", "Edit unit"
-  and "Delete" are enabled and "Paste" and "Group" are still disabled
+  unit", "Player", "Edit terrain" and "Delete" are disabled
+- **AND** after the unit is selected and the menu is opened again, "Cut", "Copy", "Edit
+  unit", "Player" and "Delete" are enabled and "Paste" and "Group" are still disabled
 
 #### Scenario: [shell.toolbar-names#dialog] An item opens its dialog
 - **GIVEN** a new game

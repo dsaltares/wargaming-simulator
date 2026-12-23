@@ -20,8 +20,8 @@ scenarios take place in a Generic game.
 ### Requirement: [pack.data] A pack is data
 A pack SHALL be plain data that a schema checks: its ID, name, units (chosen by the player, or
 a fixed name and length in mm), table size presets, whether custom sizes are allowed, map
-groups, dice kinds, terrain kinds, bases, troop types, camps, and whether it has
-formations. Unknown fields, and IDs that aren't in the app's catalogues, are refused with
+groups, dice kinds, terrain kinds, bases, troop types, camps, its fewest and
+most players, and whether it has formations and factions. Unknown fields, and IDs that aren't in the app's catalogues, are refused with
 `invalid-shape` at the offending path.
 
 #### Scenario: [pack.data#valid] Both packs are valid
@@ -49,6 +49,10 @@ formations. Unknown fields, and IDs that aren't in the app's catalogues, are ref
 #### Scenario: [pack.data#unknown-camp] An unknown camp
 - **WHEN** the Triumph! pack's JSON is decoded with its first camp replaced by `castle`
 - **THEN** it fails with the error code `invalid-shape` and the path `camps.0`
+
+#### Scenario: [pack.data#players] Each pack's players
+- **WHEN** the two packs' players and factions are read
+- **THEN** Generic allows 1 to 8 players and has no factions, and Triumph! allows 2 to 2 and has them
 
 ### Requirement: [pack.state] The game state names its pack
 A Triumph! game's state SHALL have the field `game`, exactly `"triumph"`, after every other
@@ -167,15 +171,15 @@ holds for Generic games only.
 #### Scenario: [pack.hidden#game-menu] The Game menu
 - **GIVEN** a new Triumph! game
 - **WHEN** the "Game" menu is opened
-- **THEN** its items read, from top to bottom, "New game", "Save game", "Load game…", "Table"
-  and "Theme"
+- **THEN** its items read, from top to bottom, "New game", "Save game", "Load
+  game…", "Players…", "Table" and "Theme"
 
 #### Scenario: [pack.hidden#edit-menu] The Edit menu
 - **GIVEN** a Triumph! game with one unit, selected
 - **WHEN** the "Edit" menu is opened
 - **THEN** it reads, from top to bottom, the heading "Clipboard", "Cut", "Copy", "Paste", the
-  heading "Select", "Select all", "Deselect all", the heading "Unit", "Edit unit", the heading
-  "Terrain", "Edit terrain" and "Delete"
+  heading "Select", "Select all", "Deselect all", the heading "Unit", "Edit unit", "Player",
+  the heading "Terrain", "Edit terrain" and "Delete"
 - **AND** "Edit unit" is enabled and opens a submenu holding only "Rename…" and
   "General", in that order
 
@@ -203,8 +207,8 @@ stands: each does what it does without Alt, so only units are selected and moved
 - **THEN** the selection is the unit
 
 ### Requirement: [pack.add-unit] Adding a unit in Triumph!
-In a Triumph! game the "Add unit" dialog SHALL hold only Troop type, a list of the pack's troop
-types by group, then its camps, starting at "Archers"; Stands, starting at 1; the checkbox
+In a Triumph! game the "Add unit" dialog SHALL hold only Player (`player.add-field`); Troop
+type, the pack's troop types by group, then its camps, starting at "Archers"; Stands, starting at 1; the checkbox
 "First stand is the general", unchecked; and `troop.preview`. A camp has `camp.fields` instead.
 Stands that isn't a whole number from 1 to 24 shows "Enter a whole number from 1 to 24." and
 disables "Add". "Add" does `troop.add` or `camp.add`; "Cancel" or Escape adds nothing.
@@ -212,7 +216,7 @@ disables "Add". "Add" does `troop.add` or `camp.add`; "Cancel" or Escape adds no
 #### Scenario: [pack.add-unit#fields] The dialog's fields
 - **GIVEN** a new Triumph! game
 - **WHEN** "Add unit" is chosen
-- **THEN** the dialog shows Troop type "Archers", Stands 1 and "First stand is the general"
+- **THEN** the dialog shows Player "Player 1", Troop type "Archers", Stands 1 and "First stand is the general"
   unchecked, and has no Name, Base, Formation, Files, Chain, Spread, Width
   or Depth field
 - **AND** Troop type offers the 26 names of `troop.types#list`, in order, under the headings "Open
