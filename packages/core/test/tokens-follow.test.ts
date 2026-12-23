@@ -3,6 +3,7 @@ import { applyCommand } from "#/apply-command.ts";
 import { type Command, CommandSchema, type CommandType } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
 import type { GameState, Stand } from "#/model/game-state.ts";
+import { withPlayer } from "#/model/players.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { withToken, withWounds } from "#/model/tokens.ts";
 import { CAMP_KIND_IDS } from "#/triumph/camp.ts";
@@ -50,7 +51,7 @@ function troopOrCampFor(index: number): Pick<Stand, "troop" | "camp"> {
 
 /**
  * The regiment of `state.close-order#layout`, a lone stand `B` at (300, 0), a wood, a roll and a
- * loose token, with tokens on every unit, wounds on every stand and a troop or a camp on each, each different.
+ * loose token, with tokens on every unit, units of both players, wounds on every stand and a troop or a camp on each, each different.
  */
 function markedGame(): GameState {
   const regiment = regimentOfSeven();
@@ -60,7 +61,9 @@ function markedGame(): GameState {
     ...regiment,
     terrain: [wood(WOOD)],
     stands: stands.map((stand, i) => ({ ...withWounds(stand, i + 1), ...troopOrCampFor(i) })),
-    units: units.map((unit, i) => withToken(withToken(unit, "pinned", i + 1), "objective", 1)),
+    units: units.map((unit, i) =>
+      withPlayer(withToken(withToken(unit, "pinned", i + 1), "objective", 1), 2 - (i % 2)),
+    ),
     rolls: [{ dice: [{ kind: "d6", face: 1 }], target: 4, reroll: null }],
     looseTokens: [{ id: LOOSE, kind: "objective", position: { x: 0, y: -300 }, number: 1 }],
   };
@@ -149,6 +152,10 @@ function tokensById(state: GameState) {
   return new Map(state.units.map(({ id, tokens }) => [id, tokens]));
 }
 
+function playersById(state: GameState) {
+  return new Map(state.units.map(({ id, player }) => [id, player]));
+}
+
 function woundsById(state: GameState) {
   return new Map(state.stands.map(({ id, wounds }) => [id, wounds]));
 }
@@ -170,7 +177,7 @@ function survivors<T>(before: Map<string, T>, after: Map<string, T>, skip?: stri
   };
 }
 
-describe("tokens, wounds, troops and camps through every command", () => {
+describe("tokens, players, wounds, troops and camps through every command", () => {
   it("covers every command type", () => {
     const types = CommandSchema.options.map((option) => option.shape.type.value);
 
@@ -178,7 +185,7 @@ describe("tokens, wounds, troops and camps through every command", () => {
   });
 
   it.each(COMMANDS.map((command) => [command.type, command] as const))(
-    "%s keeps the surviving units' tokens and stands' wounds, troops and camps",
+    "%s keeps the surviving units' tokens and players and stands' wounds, troops and camps",
     (_type, command) => {
       const s0 = markedGame();
 
@@ -188,6 +195,9 @@ describe("tokens, wounds, troops and camps through every command", () => {
       const stands = survivors(woundsById(s0), woundsById(s1), target(command));
       const troops = survivors(troopsById(s0), troopsById(s1), target(command));
       expect(units.after).toEqual(units.before);
+      const players = survivors(playersById(s0), playersById(s1));
+      expect(players.after).toEqual(players.before);
+      expect(players.after.some(([, player]) => player === 2)).toBe(true);
       expect(stands.after).toEqual(stands.before);
       const camps = survivors(campsById(s0), campsById(s1));
       expect(troops.after).toEqual(troops.before);

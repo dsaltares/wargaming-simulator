@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EntityIdSchema } from "./ids.ts";
+import { UnitSeatSchema } from "./seat.ts";
 import { UnitTokensSchema } from "./tokens.ts";
 
 // req: state.unit-shape
@@ -38,6 +39,7 @@ export const UnitSchema = z.strictObject({
   formation: FormationSchema,
   standIds: z.array(EntityIdSchema).min(1), // in the unit's order
   tokens: UnitTokensSchema.optional(), // req: token.unit-tokens
+  player: UnitSeatSchema.optional(), // req: player.unit
 });
 export type Formation = z.infer<typeof FormationSchema>;
 export type Unit = z.infer<typeof UnitSchema>;

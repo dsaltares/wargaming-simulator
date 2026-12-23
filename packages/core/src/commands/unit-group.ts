@@ -13,7 +13,7 @@ import { baseMisfit, formationError, leavingMisfit, nameError, repeatedId } from
 /** Group stands into a new unit: the whole unit but its tokens, naming stands in the game. */
 export const UnitGroupSchema = z.strictObject({
   type: z.literal("unit.group"),
-  args: z.strictObject({ unit: UnitSchema.omit({ tokens: true }) }),
+  args: z.strictObject({ unit: UnitSchema.omit({ tokens: true, player: true }) }),
 });
 export type UnitGroup = z.infer<typeof UnitGroupSchema>;
 
