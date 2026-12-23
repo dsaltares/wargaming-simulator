@@ -21,6 +21,7 @@ import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { TableSetupDialog } from "./table-setup-dialog.tsx";
 import { TerrainCardDialog } from "./triumph/terrain-card-dialog.tsx";
+import { TerrainWizardDialog } from "./triumph/terrain-wizard-dialog.tsx";
 
 export type TableMenuProps = {
   /** The game whose table the submenu sets up. */
@@ -33,22 +34,23 @@ export type TableMenuProps = {
   onResetView: () => void;
   /** The current terrain card, which the "Terrain card" dialog shows and sets. */
   terrainCard: TerrainCardStore;
-  /** Where the "Terrain card" dialog's dice are drawn from. */
+  /** Where the "Terrain card" dialog's and the "Generate terrain" wizard's dice are drawn from. */
   random: RandomSource;
 };
 
 /** The "Table" submenu's items, and its dialogs, which live outside the menu. */
 export type TableMenu = { items: ReactNode; dialog: ReactNode };
 
-// req: setup.dialog, mat.menu, deploy.show, setup.view, pack.table-menu, card.dialog
+// req: setup.dialog, mat.menu, deploy.show, setup.view, pack.table-menu, card.dialog, tgen.open
 /**
- * The "Table" submenu: "Setup…", which opens the "Table setup" dialog, "Terrain card…" in a
- * Triumph! game, the mats, then "Show deployment".
+ * The "Table" submenu: "Setup…", which opens the "Table setup" dialog, "Generate terrain…" and
+ * "Terrain card…" in a Triumph! game, the mats, then "Show deployment".
  */
 export function useTableMenu(props: TableMenuProps): TableMenu {
   const { store, units, showDeployment, onResetView } = props;
   const [setupOpen, setSetupOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const currentUnits = useUnits(units);
   const cards = terrainCardsFit(usePack(store).id, useTable(store));
   return {
@@ -56,9 +58,14 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
       <>
         <DropdownMenuItem onSelect={() => setSetupOpen(true)}>Setup…</DropdownMenuItem>
         {cards.offered && (
-          <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setCardOpen(true)}>
-            Terrain card…
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setWizardOpen(true)}>
+              Generate terrain…
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setCardOpen(true)}>
+              Terrain card…
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         <MatRadioGroup store={store} />
@@ -81,6 +88,12 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
           onOpenChange={setCardOpen}
           store={store}
           cards={props.terrainCard}
+          random={props.random}
+        />
+        <TerrainWizardDialog
+          open={wizardOpen}
+          onOpenChange={setWizardOpen}
+          store={store}
           random={props.random}
         />
       </>
