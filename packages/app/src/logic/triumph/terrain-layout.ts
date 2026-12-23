@@ -28,6 +28,7 @@ import {
 } from "./terrain-cards.ts";
 import { startHeight } from "./terrain-form.ts";
 import type { Water } from "./terrain-rules.ts";
+import { layStream } from "./terrain-stream.ts";
 
 /** A numbered area to lay out, at the card location of its number. */
 export type LayoutArea = {
@@ -52,7 +53,7 @@ type Bounds = CardRect;
 type Laid = { piece: LaidOutPiece; polygon: PlanePoint[]; samples: PlanePoint[]; bounds: Bounds };
 
 // req: tgen.layout
-/** The areas, then the coast, laid out on the card; null when 500 tries all fail. */
+/** The areas, then the stream or coast, laid out on the card; null when 500 tries all fail. */
 export function layOut(
   card: TerrainCard,
   pieces: LayoutPieces,
@@ -82,6 +83,10 @@ function tryLayOut(
     }
     laid.push(placed);
     areas.push(placed.piece);
+  }
+  if (pieces.water === "stream") {
+    const stream = layStream(card, laid, random);
+    return stream === null ? null : [...areas, stream];
   }
   return [...areas, ...water.map(({ piece }) => piece)];
 }

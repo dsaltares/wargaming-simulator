@@ -2,6 +2,7 @@ import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { TerrainPieceSchema } from "@wargaming/core/model/terrain.ts";
 import {
   distanceToEdge,
+  distanceToLine,
   insidePolygon,
   type TerrainFootprint,
   terrainFootprint,
@@ -145,34 +146,121 @@ function sixAreas(shape: LayoutArea["shape"]): LayoutArea[] {
   }));
 }
 
+function centreLine(stream: LaidOutPiece): PlanePoint[] {
+  const footprint = terrainFootprint({ id: ID, ...stream });
+  if (footprint.kind !== "path") {
+    throw new Error("expected a path");
+  }
+  return footprint.line;
+}
+
+function onSide(point: PlanePoint, where: Rect, side: CardSide): boolean {
+  const along = side === "n" || side === "s" ? point.x : point.y;
+  const [from, to] =
+    side === "n" || side === "s" ? [where.minX, where.maxX] : [where.minY, where.maxY];
+  return (
+    Math.abs(gapToSide({ ...where, ...pointRect(point) }, where, side)) <= EPSILON &&
+    along >= from &&
+    along <= to
+  );
+}
+
+function pointRect({ x, y }: PlanePoint): Rect {
+  return { minX: x, minY: y, maxX: x, maxY: y };
+}
+
+function inRect({ x, y }: PlanePoint, where: Rect): boolean {
+  return (
+    x >= where.minX - EPSILON &&
+    x <= where.maxX + EPSILON &&
+    y >= where.minY - EPSILON &&
+    y <= where.maxY + EPSILON
+  );
+}
+
+/** Whether a point of the area's edge, every 1 mm or less, or of the centre line lies under the other. */
+function streamOverlaps(stream: LaidOutPiece, area: LaidOutPiece): boolean {
+  const line = centreLine(stream);
+  const points = polygon(area);
+  const halfWidth = stream.size.type === "path" ? stream.size.width / 2 : 0;
+  const edge = points.flatMap((p, i) => {
+    const q = points[(i + 1) % points.length] as PlanePoint;
+    const steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / GRID_MM));
+    return Array.from({ length: steps }, (_, step) => ({
+      x: p.x + ((q.x - p.x) * step) / steps,
+      y: p.y + ((q.y - p.y) * step) / steps,
+    }));
+  });
+  const reach = extent(line);
+  const near = ({ x, y }: PlanePoint) =>
+    x > reach.minX - halfWidth &&
+    x < reach.maxX + halfWidth &&
+    y > reach.minY - halfWidth &&
+    y < reach.maxY + halfWidth;
+  return (
+    line.some((point) => insidePolygon(points, point)) ||
+    edge.some((point) => near(point) && distanceToLine(line, point) < halfWidth - EPSILON)
+  );
+}
+
+function expectStreamObeysCard(stream: LaidOutPiece, areas: LaidOutPiece[], card: TerrainCard) {
+  expect(stream).toMatchObject({ kind: "river", facing: 0, size: { type: "path", width: 20 } });
+  expect(TerrainPieceSchema.safeParse({ id: ID, ...stream }).success).toBe(true);
+  const line = centreLine(stream);
+  const [from, to] = card.stream;
+  expect(onSide(line[0] as PlanePoint, box(from.box), from.side)).toBe(true);
+  expect(onSide(line.at(-1) as PlanePoint, box(to.box), to.side)).toBe(true);
+  const boxes = [box(from.box), box(to.box)];
+  expect(line.every((point) => boxes.some((where) => inRect(point, where)))).toBe(true);
+  for (const area of areas) {
+    expect(streamOverlaps(stream, area), `the stream and ${area.kind}`).toBe(false);
+  }
+}
+
+function piecesFor(shape: LayoutArea["shape"], water: LayoutPieces["water"]): LayoutPieces {
+  const areas = sixAreas(shape);
+  return { areas: water === "stream" ? areas.slice(0, 5) : areas, water };
+}
+
 function expectLayoutObeysRules(card: TerrainCard, pieces: LayoutPieces, laid: LaidOutPiece[]) {
-  const coast = pieces.water === "coast" ? 1 : 0;
-  expect(laid).toHaveLength(pieces.areas.length + coast);
+  const water = pieces.water === null ? 0 : 1;
+  expect(laid).toHaveLength(pieces.areas.length + water);
   pieces.areas.forEach((area, i) => {
     expectAreaObeysCard(laid[i] as LaidOutPiece, area, card, i);
   });
-  laid.forEach((a, i) => {
-    for (const b of laid.slice(i + 1)) {
+  const areas = laid.slice(0, pieces.areas.length);
+  const others = pieces.water === "stream" ? areas : laid;
+  others.forEach((a, i) => {
+    for (const b of others.slice(i + 1)) {
       expect(overlapDeeperThanTolerance(a, b), `${a.kind} and ${b.kind}`).toBe(false);
     }
   });
+  if (pieces.water === "stream") {
+    expectStreamObeysCard(laid.at(-1) as LaidOutPiece, areas, card);
+  }
 }
 
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 const CASES = TERRAIN_CARDS.flatMap(({ number }) =>
   [false, true].flatMap((isTurned) =>
     (["ordinary", "edge"] as const).flatMap((shape) =>
-      [null, "coast" as const].map((water) => ({ number, isTurned, shape, water })),
+      [null, "coast" as const, "stream" as const].map((water) => ({
+        number,
+        isTurned,
+        shape,
+        water,
+      })),
     ),
   ),
 );
 
 describe("Triumph! terrain layout", () => {
   it.each(CASES)(
-    "lays out six areas, three Large, on card $number (turned: $isTurned) with $shape edges and water $water",
+    "[tgen.layout#every-card] lays out card $number (turned: $isTurned) with $shape edges and water $water",
     ({ number, isTurned, shape, water }) => {
       const card = cardOf({ number, turned: isTurned });
-      const pieces: LayoutPieces = { areas: sixAreas(shape), water };
-      for (const seed of [1, 2]) {
+      const pieces = piecesFor(shape, water);
+      for (const seed of SEEDS) {
         const laid = layOut(card, pieces, seeded(number * 100 + seed));
         expect(laid).not.toBeNull();
         expectLayoutObeysRules(card, pieces, laid ?? []);
@@ -217,6 +305,33 @@ describe("Triumph! terrain layout", () => {
       marshOutlines.add(marsh?.size.type === "area" ? marsh.size.outline : "");
     }
     expect([...marshOutlines].sort()).toEqual(["blob-1", "blob-2", "blob-3"]);
+  });
+
+  it("[tgen.layout-water#stream] lays a stream on card 1 down its west column, clear of five pieces", () => {
+    const card = cardOf({ number: 1, turned: false });
+    const pieces = piecesFor("ordinary", "stream");
+    const ends = new Set<string>();
+    for (const seed of SEEDS) {
+      const laid = layOut(card, pieces, seeded(seed)) ?? [];
+      const stream = laid.at(-1) as LaidOutPiece;
+      expect(laid).toHaveLength(6);
+      expect(stream.kind).toBe("river");
+      expect(stream.size).toMatchObject({ type: "path", width: 20 });
+      const line = centreLine(stream);
+      const first = line[0] as PlanePoint;
+      const last = line.at(-1) as PlanePoint;
+      expect(first.y).toBe(320);
+      expect(last.y).toBe(-320);
+      for (const { x } of line) {
+        expect(x).toBeGreaterThanOrEqual(-480);
+        expect(x).toBeLessThanOrEqual(-160);
+      }
+      for (const area of laid.slice(0, 5)) {
+        expect(streamOverlaps(stream, area)).toBe(false);
+      }
+      ends.add(`${first.x} ${last.x}`);
+    }
+    expect(ends.size).toBeGreaterThan(1);
   });
 
   it("[tgen.layout-water#coast] lays a coast on card 1 as a shore 640 × 40 mm at (460, 0) facing 2700", () => {
