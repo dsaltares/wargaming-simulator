@@ -20,6 +20,7 @@ import * as terrainMove from "./commands/terrain-move.ts";
 import * as terrainRemove from "./commands/terrain-remove.ts";
 import * as terrainResize from "./commands/terrain-resize.ts";
 import * as terrainRotate from "./commands/terrain-rotate.ts";
+import * as terrainSet from "./commands/terrain-set.ts";
 import * as tokensClear from "./commands/tokens-clear.ts";
 import * as unitAdd from "./commands/unit-add.ts";
 import * as unitFormation from "./commands/unit-formation.ts";
@@ -75,6 +76,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return terrainResize.apply(state, command.args);
     case "terrain.remove":
       return terrainRemove.apply(state, command.args);
+    case "terrain.set":
+      return terrainSet.apply(state, command.args);
     case "stand.set-wounds":
       return standSetWounds.apply(state, command.args);
     case "tokens.clear":

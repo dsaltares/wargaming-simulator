@@ -58,6 +58,17 @@ describe("command model", () => {
     expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
   });
 
+  it("decodes and encodes back a terrain.set command", () => {
+    const text =
+      '{"type":"terrain.set","args":{"pieces":[{"id":"TerrainAXXXXXXXXXXXXX","kind":"house","position":{"x":100,"y":-50},"facing":900,"size":{"type":"model"}}]}}';
+    const decoded = decodeJson(CommandSchema, text);
+    if (!decoded.ok) {
+      throw new Error(`expected a command, got ${decoded.error.code}`);
+    }
+
+    expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+
   it("no longer knows stand.add", () => {
     const text =
       '{"type":"stand.add","args":{"stand":{"id":"Uakgb_J5m9g-0JDMbcJqL","base":{"shape":"round","diameter":25},"position":{"x":0,"y":0},"facing":0}}}';
@@ -106,6 +117,7 @@ describe("command model", () => {
       | "terrain.rotate"
       | "terrain.resize"
       | "terrain.remove"
+      | "terrain.set"
       | "unit.set-token"
       | "stand.set-wounds"
       | "tokens.clear"

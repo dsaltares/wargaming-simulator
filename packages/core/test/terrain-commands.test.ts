@@ -9,7 +9,15 @@ import { clampTableOffset, tableMoveRange } from "#/model/table-offset.ts";
 import type { TerrainPiece } from "#/model/terrain.ts";
 import { terrainFootprint } from "#/model/terrain-footprint.ts";
 import { createEmptyGame } from "#/new-game.ts";
-import { NEW_GAME_STAND_ID, newGame, okState, rejectedCode } from "./fixtures.ts";
+import {
+  NEW_GAME_STAND_ID,
+  newGame,
+  okState,
+  rejectedCode,
+  standAt,
+  unitId,
+  unitOf,
+} from "./fixtures.ts";
 
 const A = "TerrainAXXXXXXXXXXXXX";
 const B = "TerrainBXXXXXXXXXXXXX";
@@ -75,6 +83,7 @@ const remove = (...terrainIds: string[]): Command => ({
   type: "terrain.remove",
   args: { terrainIds },
 });
+const set = (...pieces: TerrainPiece[]): Command => ({ type: "terrain.set", args: { pieces } });
 
 function pieceIn(state: GameState, id: string): TerrainPiece | undefined {
   return state.terrain.find((piece) => piece.id === id);
@@ -352,6 +361,69 @@ describe("terrain.remove", () => {
     expect(rejectedCode(s0, remove())).toBe("invalid-terrain-list");
     expect(rejectedCode(s0, remove(A, A))).toBe("invalid-terrain-list");
     expect(rejectedCode(s0, remove(A, C))).toBe("terrain-not-found");
+  });
+});
+
+describe("terrain.set", () => {
+  const D = "TerrainDXXXXXXXXXXXXX";
+  const S = "StandSXXXXXXXXXXXXXXX";
+  const terrainIds = (state: GameState) => state.terrain.map(({ id }) => id);
+
+  function triumphWithStand(): GameState {
+    const stand = standAt(S, { shape: "rect", width: 40, depth: 30 }, 0, -200);
+    const game = createEmptyGame({
+      game: "triumph",
+      table: { width: 960, depth: 640, mat: "grass" },
+    });
+    return { ...game, stands: [stand], units: [unitOf(unitId(0), [S])] };
+  }
+
+  it("[terrain.set#replace] replaces A and B with C and D, then with nothing; two undos bring them back", () => {
+    const s0 = withTerrain(wood(A), house(B, 200));
+    const store = createGameStore(s0);
+
+    store.dispatch(set(hill(C, -300), wood(D, 300)));
+    const s1 = store.getState();
+    store.dispatch(set());
+    const s2 = store.getState();
+
+    expect(terrainIds(s1)).toEqual([C, D]);
+    expect(s2.terrain).toEqual([]);
+    expect(s2.units).toEqual(s0.units);
+    expect(s2.stands).toEqual(s0.stands);
+    store.undo();
+    store.undo();
+    expect(store.getState().terrain).toEqual([wood(A), house(B, 200)]);
+  });
+
+  it("[terrain.set#errors] fails with duplicate-id, duplicate-id and off-table, changing nothing", () => {
+    const s0 = triumphWithStand();
+
+    expect(rejectedCode(s0, set(wood(C), house(C, 100)))).toBe("duplicate-id");
+    expect(rejectedCode(s0, set(wood(S)))).toBe("duplicate-id");
+    expect(rejectedCode(s0, set(house(C, 481, 0)))).toBe("off-table");
+  });
+
+  it("reuses the IDs of the terrain it replaces", () => {
+    const s0 = withTerrain(wood(A), house(B, 200));
+
+    const s1 = okState(applyCommand(s0, set(house(A, -100), hill(B, 100))));
+
+    expect(s1.terrain).toEqual([house(A, -100), hill(B, 100)]);
+  });
+
+  it("fails with duplicate-id for a unit's ID", () => {
+    const s0 = newGame();
+
+    expect(rejectedCode(s0, set(wood(s0.units[0]?.id ?? "")))).toBe("duplicate-id");
+  });
+
+  it("re-checks pieces built in code", () => {
+    const s0 = withTerrain(wood(A));
+
+    expect(rejectedCode(s0, set(wood(W), wood(H, 0.5, 0)))).toBe("invalid-position");
+    expect(rejectedCode(s0, set({ ...wood(W), facing: 3600 }))).toBe("invalid-facing");
+    expect(rejectedCode(s0, set({ ...hill(H), size: { ...wood(W).size } }))).toBe("invalid-size");
   });
 });
 
