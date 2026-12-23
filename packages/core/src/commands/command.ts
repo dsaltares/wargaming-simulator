@@ -6,6 +6,7 @@ import { LooseAddSchema } from "./loose-add.ts";
 import { LooseMoveSchema } from "./loose-move.ts";
 import { LooseRemoveSchema } from "./loose-remove.ts";
 import { LooseSetNumberSchema } from "./loose-set-number.ts";
+import { PlayersSetSchema } from "./players-set.ts";
 import { StandMoveSchema } from "./stand-move.ts";
 import { StandRotateSchema } from "./stand-rotate.ts";
 import { StandSetWoundsSchema } from "./stand-set-wounds.ts";
@@ -31,6 +32,7 @@ import { UnitSwapSchema } from "./unit-swap.ts";
 import { UnitUngroupSchema } from "./unit-ungroup.ts";
 import { UnitsMoveSchema } from "./units-move.ts";
 import { UnitsRemoveSchema } from "./units-remove.ts";
+import { UnitsSetPlayerSchema } from "./units-set-player.ts";
 import { UnitsTurnSchema } from "./units-turn.ts";
 import { UnitsWheelSchema } from "./units-wheel.ts";
 
@@ -71,6 +73,8 @@ export const CommandSchema = z.discriminatedUnion("type", [
   LooseSetNumberSchema,
   LooseRemoveSchema,
   StandSetGeneralSchema,
+  PlayersSetSchema,
+  UnitsSetPlayerSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

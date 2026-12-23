@@ -5,6 +5,7 @@ import { checkCloseOrder } from "#/model/formation.ts";
 import { type GameState, type Stand, StandSchema } from "#/model/game-state.ts";
 import { PositionSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
+import { playersOf, seatOfUnit } from "#/model/players.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 import {
@@ -35,6 +36,7 @@ export function apply(state: GameState, args: UnitAdd["args"]): CommandResult {
       [unit, ...stands].map(({ id }) => id),
     ) ??
     invalidUnit(unit) ??
+    missingPlayer(state, unit) ??
     firstDefined(stands, invalidStand) ??
     brokenCloseOrder(unit, stands) ??
     misplacedStands(state, unit, stands);
@@ -63,6 +65,14 @@ function mismatchedStands(unit: Unit, stands: readonly Stand[]): CommandResult |
 // A command built in code skips the schema (state.integers), so apply checks every field.
 function invalidUnit(unit: Unit): CommandResult | undefined {
   return nameError(unit.name) ?? formationError(unit.formation);
+}
+
+// req: player.add-units
+function missingPlayer(state: GameState, unit: Unit): CommandResult | undefined {
+  const seat = seatOfUnit(unit);
+  return playersOf(state).some((player) => player.seat === seat)
+    ? undefined
+    : commandError("player-not-found", `No player has seat ${seat}`);
 }
 
 // req: state.add-unit-errors

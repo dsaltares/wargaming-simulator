@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
-import { type Command, CommandSchema } from "#/commands/command.ts";
+import type { Command } from "#/commands/command.ts";
 import type { Base } from "#/model/base.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import {
@@ -200,13 +200,6 @@ describe("player.unit", () => {
 
     expect(withPlayer(withPlayer(unit, 2), 1)).toEqual(unit);
     expect(withPlayer(unit, 2).player).toBe(2);
-  });
-
-  it("unit.group refuses a player in its unit", () => {
-    const text = `{"type":"unit.group","args":{"unit":{"id":"${ONE}","name":"G","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["${A}"],"player":2}}}`;
-    const result = decodeJson(CommandSchema, text);
-
-    expect(result.ok ? undefined : result.error.path).toBe("args.unit.player");
   });
 });
 

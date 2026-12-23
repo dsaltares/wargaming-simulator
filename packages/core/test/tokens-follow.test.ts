@@ -94,7 +94,7 @@ const COMMANDS: Command[] = [
   { type: "units.turn", args: { unitIds: [REGIMENT_UNIT_ID], turn: 450 } },
   {
     type: "unit.group",
-    args: { unit: { id: NEW_UNIT, name: "Group", formation: LONE_SKIRMISH, standIds: [B, S1] } },
+    args: { unit: { id: NEW_UNIT, name: "Group", formation: LONE_SKIRMISH, standIds: [S1] } },
   },
   {
     type: "unit.formation",
@@ -133,6 +133,16 @@ const COMMANDS: Command[] = [
   { type: "loose.set-number", args: { tokenId: LOOSE, number: 2 } },
   { type: "loose.remove", args: { tokenIds: [LOOSE] } },
   { type: "stand.set-general", args: { standId: B, general: false } },
+  {
+    type: "players.set",
+    args: {
+      players: [
+        { seat: 2, name: "Ann", colour: "green" },
+        { seat: 1, name: "Bo", colour: "blue" },
+      ],
+    },
+  },
+  { type: "units.set-player", args: { unitIds: [LONER], player: 1 } },
 ];
 
 /** The unit or stand a command sets the tokens, wounds or general of, left out of the comparison. */
