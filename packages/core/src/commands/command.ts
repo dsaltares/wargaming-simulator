@@ -20,6 +20,7 @@ import { TerrainMoveSchema } from "./terrain-move.ts";
 import { TerrainRemoveSchema } from "./terrain-remove.ts";
 import { TerrainResizeSchema } from "./terrain-resize.ts";
 import { TerrainRotateSchema } from "./terrain-rotate.ts";
+import { TerrainSetSchema } from "./terrain-set.ts";
 import { TokensClearSchema } from "./tokens-clear.ts";
 import { UnitAddSchema } from "./unit-add.ts";
 import { UnitFormationSchema } from "./unit-formation.ts";
@@ -65,6 +66,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   TerrainRotateSchema,
   TerrainResizeSchema,
   TerrainRemoveSchema,
+  TerrainSetSchema,
   UnitSetTokenSchema,
   StandSetWoundsSchema,
   TokensClearSchema,

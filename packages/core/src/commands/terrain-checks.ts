@@ -1,7 +1,9 @@
+import { z } from "zod";
+import { FacingSchema } from "#/model/base.ts";
 import type { GameState, Table } from "#/model/game-state.ts";
-import type { PlanePoint } from "#/model/geometry.ts";
+import { type PlanePoint, PointSchema } from "#/model/geometry.ts";
 import type { EntityId } from "#/model/ids.ts";
-import type { TerrainPiece } from "#/model/terrain.ts";
+import { type TerrainPiece, TerrainPieceSchema } from "#/model/terrain.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 type Failure = Extract<CommandResult, { ok: false }>;
@@ -41,4 +43,17 @@ export function checkTerrainList(
 
 export function isFailure(value: TerrainPiece | Failure): value is Failure {
   return "ok" in value;
+}
+
+// req: state.command-errors
+// A command built in code skips the schema (state.integers), so apply checks the piece.
+export function invalidPiece(piece: TerrainPiece): CommandResult | undefined {
+  if (!PointSchema.safeParse(piece.position).success) {
+    return commandError("invalid-position", "Position must be whole millimetres");
+  }
+  if (!FacingSchema.safeParse(piece.facing).success) {
+    return commandError("invalid-facing", "Facing must be a whole number from 0 to 3599");
+  }
+  const parsed = TerrainPieceSchema.safeParse(piece);
+  return parsed.success ? undefined : commandError("invalid-size", z.prettifyError(parsed.error));
 }

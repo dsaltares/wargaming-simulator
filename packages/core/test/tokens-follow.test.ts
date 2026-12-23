@@ -125,6 +125,7 @@ const COMMANDS: Command[] = [
     args: { terrainId: WOOD, size: { type: "area", outline: "oval", width: 300, depth: 200 } },
   },
   { type: "terrain.remove", args: { terrainIds: [WOOD] } },
+  { type: "terrain.set", args: { pieces: [wood(WOOD)] } },
   { type: "unit.set-token", args: { unitId: LONER, kind: "activated", count: 3 } },
   { type: "stand.set-wounds", args: { standId: B, wounds: 0 } },
   { type: "tokens.clear", args: { kind: "fleeing" } },
