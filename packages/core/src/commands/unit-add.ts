@@ -7,6 +7,7 @@ import { PositionSchema } from "#/model/geometry.ts";
 import { overlapsAnother } from "#/model/overlap.ts";
 import { playersOf, seatOfUnit } from "#/model/players.ts";
 import { type Unit, UnitSchema } from "#/model/unit.ts";
+import { isGeneral, withOnlyGeneral } from "#/triumph/generals.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 import {
   BASE_MISFIT_MESSAGE,
@@ -43,10 +44,14 @@ export function apply(state: GameState, args: UnitAdd["args"]): CommandResult {
   if (invalid !== undefined) {
     return invalid;
   }
-  return {
-    ok: true,
-    state: { ...state, stands: [...state.stands, ...stands], units: [...state.units, unit] },
-  };
+  const added = { ...state, stands: [...state.stands, ...stands], units: [...state.units, unit] };
+  return { ok: true, state: withNewGenerals(added, unit, stands) };
+}
+
+// req: troop.one-general
+function withNewGenerals(state: GameState, unit: Unit, stands: readonly Stand[]): GameState {
+  const seat = seatOfUnit(unit);
+  return stands.filter(isGeneral).reduce((next, { id }) => withOnlyGeneral(next, seat, id), state);
 }
 
 // req: state.add-unit-errors

@@ -3,6 +3,7 @@ import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { playersOf, withPlayer } from "#/model/players.ts";
 import { SeatSchema } from "#/model/seat.ts";
+import { withArrivingGenerals } from "#/triumph/generals.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
 
 // req: player.commands
@@ -13,8 +14,8 @@ export const UnitsSetPlayerSchema = z.strictObject({
 });
 export type UnitsSetPlayer = z.infer<typeof UnitsSetPlayerSchema>;
 
-// req: player.set-units
-/** Makes every listed unit the player's; stands and the units' order don't change. */
+// req: player.set-units, troop.transfer-general
+/** Makes every listed unit the player's; only generals change among the stands, and no order. */
 export function apply(state: GameState, args: UnitsSetPlayer["args"]): CommandResult {
   const { unitIds, player } = args;
   const listed = new Set(unitIds);
@@ -28,11 +29,12 @@ export function apply(state: GameState, args: UnitsSetPlayer["args"]): CommandRe
   if (!playersOf(state).some(({ seat }) => seat === player)) {
     return commandError("player-not-found", `No player has seat ${player}`);
   }
+  const led = withArrivingGenerals(state, listed, player);
   return {
     ok: true,
     state: {
-      ...state,
-      units: state.units.map((unit) => (listed.has(unit.id) ? withPlayer(unit, player) : unit)),
+      ...led,
+      units: led.units.map((unit) => (listed.has(unit.id) ? withPlayer(unit, player) : unit)),
     },
   };
 }
