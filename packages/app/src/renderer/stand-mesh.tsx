@@ -7,13 +7,12 @@ import {
   COVER_COLOUR,
   FOCUS_COLOUR,
   SELECTION_COLOUR,
-  STAND_COLOUR,
   STAND_FRONT_COLOUR,
   WARNING_COLOUR,
   WOUND_COLOUR,
 } from "./colours.ts";
 import { type CoveredStore, useIsCovered } from "./covered-store.ts";
-import { useHills, useIsWarned, useStand } from "./game-store-hooks.ts";
+import { useHills, useIsWarned, usePlayerColour, useStand } from "./game-store-hooks.ts";
 import { type GroundPose, groundPose } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { STAND_RENDER_ORDER } from "./overlay.ts";
@@ -72,12 +71,12 @@ const PIP_SIDE = new CylinderGeometry(
   true,
 );
 
-// req: table.render
-/** A stand's parts in their own colours; the offset keeps the front strip over the base's cap. */
-function standMaterial({ front, onTop }: BaseMaterialProps) {
-  return (
+// req: table.render, player.base-colour, player.marker
+/** A base in its player's colour and an off-white marker; the offset keeps the strip over the cap. */
+function standMaterial(baseColour: string) {
+  return ({ front, onTop }: BaseMaterialProps) => (
     <meshStandardMaterial
-      color={front ? STAND_FRONT_COLOUR : STAND_COLOUR}
+      color={front ? STAND_FRONT_COLOUR : baseColour}
       polygonOffset={onTop}
       polygonOffsetFactor={-1}
       polygonOffsetUnits={-1}
@@ -212,7 +211,7 @@ function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
 }
 
 // req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips
-// req: token.panel-focus, loose.cover-outline, troop.art, camp.art
+// req: token.panel-focus, loose.cover-outline, troop.art, camp.art, player.base-colour
 /**
  * One stand: the `stand:<id>` group sits at the stand's centre on the ground, turned to its
  * facing and tilted to the ground. It subscribes to its own slice of the state and to the hills,
@@ -228,6 +227,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
   const isCovered = useIsCovered(covered, id);
   const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
   const hills = useHills(store);
+  const baseColour = usePlayerColour(store, id);
   if (stand === undefined) {
     return null;
   }
@@ -246,7 +246,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
         <BaseShape
           base={stand.base}
           look={{
-            material: standMaterial,
+            material: standMaterial(baseColour),
             frontName: `stand-front:${stand.id}`,
             renderOrder: STAND_RENDER_ORDER,
           }}

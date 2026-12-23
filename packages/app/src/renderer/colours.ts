@@ -4,7 +4,7 @@ import type { Theme } from "#/logic/theme.ts";
 // req: table.render
 export const TABLE_EDGE_COLOUR = "#3a2f25";
 export const STAND_COLOUR = "#8a8f98";
-export const STAND_FRONT_COLOUR = "#c0392b";
+export const STAND_FRONT_COLOUR = "#f4f1e8";
 // req: select.highlight
 export const SELECTION_COLOUR = "#f5b301";
 // req: token.panel-focus
