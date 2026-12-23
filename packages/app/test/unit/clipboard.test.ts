@@ -5,6 +5,7 @@ import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
+import { type Player, withPlayer, withPlayers } from "@wargaming/core/model/players.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  adaptedCopies,
   copySelection,
   encodeClipboard,
   pastePlan,
@@ -62,6 +64,19 @@ function planned(game: GameState, clipboard: TablePasteArgs, x: number, y: numbe
   const result = applyCommand(game, { type: "table.paste", args: plan });
   expect(result.ok).toBe(true);
   return plan;
+}
+
+/** The game after the clipboard, adapted to it, is pasted about (0, 200). */
+function pastedInto(
+  game: GameState,
+  clipboard: TablePasteArgs,
+  newId: () => EntityId = newIds(),
+): GameState {
+  const plan = pastePlan(game, adaptedCopies(game, clipboard), { x: 0, y: 200 }, newId);
+  if (plan === "no-room") {
+    throw new Error("expected a paste");
+  }
+  return okState(applyCommand(game, { type: "table.paste", args: plan }));
 }
 
 /** One one-stand skirmish unit per name, the stands 100 mm apart along y = 0. */
@@ -236,6 +251,50 @@ describe("copying single stands", () => {
     });
     expect(pasted?.stands).toEqual([{ ...s2, id: id("New2"), position: { x: 0, y: 300 } }]);
   });
+
+  it("[clip.stands#player] S2 of Player 2's regiment pastes as Player 2's", () => {
+    const regiment = regimentOfSeven();
+    const game = { ...regiment, units: regiment.units.map((unit) => withPlayer(unit, 2)) };
+    const copy = copied(game, { kind: "stands", ids: [REGIMENT_STAND_IDS[1] ?? ""] });
+    expect(copy.units[0]?.unit.player).toBe(2);
+    expect(pastedInto(game, copy).units[1]?.player).toBe(2);
+  });
+});
+
+const ANN_AND_BO: Player[] = [
+  { seat: 2, name: "Ann", colour: "red" },
+  { seat: 1, name: "Bo", colour: "blue" },
+];
+
+describe("whose a pasted unit is", () => {
+  it("[player.paste#same] Player 2's unit pastes as Player 2's in the same game", () => {
+    const base = newGame();
+    const game = { ...base, units: base.units.map((unit) => withPlayer(unit, 2)) };
+    const pasted = pastedInto(game, copied(game, units([NEW_GAME_UNIT_ID])));
+    expect(pasted.units.map(({ player }) => player)).toEqual([2, 2]);
+  });
+
+  it("[player.paste#missing] seat 3's unit pastes as Ann's, the first player, in a game of seats 2 and 1", () => {
+    const three: Player[] = [...ANN_AND_BO, { seat: 3, name: "Cy", colour: "green" }];
+    const base = withPlayers(newGame(), three);
+    const copiedFrom = { ...base, units: base.units.map((unit) => withPlayer(unit, 3)) };
+    const copy = copied(copiedFrom, units([NEW_GAME_UNIT_ID]));
+    const game = withPlayers({ ...newGame(), units: [], stands: [] }, ANN_AND_BO);
+    expect(pastedInto(game, copy).units.map(({ player }) => player)).toEqual([2]);
+  });
+
+  it("pastes a clipboard stored before players, whose unit has no player, as seat 1's or else the first player's", () => {
+    const stored = readClipboard(
+      encodeClipboard({ game: "generic", paste: copied(newGame(), units([NEW_GAME_UNIT_ID])) }),
+    );
+    const copy = stored?.paste ?? { units: [], terrain: [], looseTokens: [] };
+    expect(copy.units[0]?.unit).not.toHaveProperty("player");
+    expect(pastedInto(newGame(), copy).units[1]).not.toHaveProperty("player");
+    const onlySeat2 = withPlayers({ ...newGame(), units: [], stands: [] }, [
+      { seat: 2, name: "Ann", colour: "red" },
+    ]);
+    expect(pastedInto(onlySeat2, copy).units.map(({ player }) => player)).toEqual([2]);
+  });
 });
 
 /** A Triumph! game whose unit "Knights" has a 40 × 30 mm general's stand at (0, 0). */
@@ -253,7 +312,7 @@ function knightsGeneral(): GameState {
 }
 
 describe("copying troops", () => {
-  it("[troop.follow#paste] a moved and turned general pastes as a general named Knights 2", () => {
+  it("[troop.follow#paste] a moved and turned general pastes as an ordinary stand named Knights 2", () => {
     const moves: Command[] = [
       { type: "units.move", args: { unitIds: [id("Knights")], by: { x: 100, y: 0 } } },
       { type: "unit.rotate", args: { unitId: id("Knights"), facing: 900 } },
@@ -262,15 +321,50 @@ describe("copying troops", () => {
       (state, command) => okState(applyCommand(state, command)),
       knightsGeneral(),
     );
-    const plan = planned(game, copied(game, units([id("Knights")])), 0, 200);
-    const pasted = okState(applyCommand(game, { type: "table.paste", args: plan }));
+    const pasted = pastedInto(game, copied(game, units([id("Knights")])));
 
     expect(pasted.stands.map(({ troop }) => troop)).toEqual([
       { type: "knights", general: true },
-      { type: "knights", general: true },
+      { type: "knights" },
     ]);
     expect(pasted.stands[0]).toMatchObject({ position: { x: 100, y: 0 }, facing: 900 });
     expect(pasted.units.map(({ name }) => name)).toEqual(["Knights", "Knights 2"]);
+  });
+});
+
+describe("pasting generals", () => {
+  it("[troop.paste-general#cut] the only general, cut and pasted twice, is a general once", () => {
+    const game = knightsGeneral();
+    const clipboard = copied(game, units([id("Knights")]));
+    const cut = okState(
+      applyCommand(game, { type: "units.remove", args: { unitIds: [id("Knights")] } }),
+    );
+    const newId = newIds();
+    const twice = pastedInto(pastedInto(cut, clipboard, newId), clipboard, newId);
+
+    expect(twice.stands.map(({ troop }) => troop)).toEqual([
+      { type: "knights", general: true },
+      { type: "knights" },
+    ]);
+    expect(clipboard.units[0]?.stands[0]?.troop).toEqual({ type: "knights", general: true });
+  });
+
+  it("keeps one general per player within one paste, and a general for a player without one", () => {
+    const game = knightsGeneral();
+    const [knights] = copied(game, units([id("Knights")])).units;
+    if (knights === undefined) {
+      throw new Error("expected a copy");
+    }
+    const theirs = { ...knights, unit: withPlayer(knights.unit, 2) };
+    const adapted = adaptedCopies(
+      { ...game, units: [], stands: [] },
+      { units: [knights, knights, theirs], terrain: [], looseTokens: [] },
+    );
+    expect(adapted.units.map(({ stands }) => stands[0]?.troop?.general)).toEqual([
+      true,
+      undefined,
+      true,
+    ]);
   });
 });
 

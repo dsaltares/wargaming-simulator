@@ -7,6 +7,7 @@ import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import { findFreeOffset } from "@wargaming/core/model/placement.ts";
+import { playersOf, seatOfUnit, withPlayer } from "@wargaming/core/model/players.ts";
 import { clampTableOffset } from "@wargaming/core/model/table-offset.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
@@ -14,6 +15,7 @@ import { z } from "zod";
 import { nextObjectiveNumber, objectiveNumbers } from "./loose-panel.ts";
 import { type Selection, unitHolding } from "./selection.ts";
 import type { TerrainSelection } from "./terrain-selection.ts";
+import { withoutSecondGenerals } from "./triumph/generals.ts";
 import { DEFAULT_SKIRMISH_MM } from "./unit-form.ts";
 import { pastedName } from "./unit-names.ts";
 
@@ -97,7 +99,7 @@ function selectedUnits(game: GameState, ids: readonly EntityId[]): PastedUnit[] 
 }
 
 // req: clip.stands
-/** One skirmish unit holding the stands, named and spaced as the first stand's unit. */
+/** One skirmish unit holding the stands, named, owned and spaced as the first stand's unit. */
 function selectedStands(game: GameState, ids: readonly EntityId[]): PastedUnit[] {
   const stands = standsById(game, ids);
   const [first] = stands;
@@ -113,7 +115,7 @@ function selectedStands(game: GameState, ids: readonly EntityId[]): PastedUnit[]
     formation: { type: "skirmish", chain, spread },
     standIds: stands.map(({ id }) => id),
   };
-  return [{ unit, stands }];
+  return [{ unit: withPlayer(unit, seatOfUnit(owner)), stands }];
 }
 
 // req: clip.copy
@@ -130,6 +132,22 @@ function selectedPieces(game: GameState, ids: TerrainSelection): TerrainPiece[] 
 function standsById(game: GameState, ids: readonly EntityId[]): Stand[] {
   const byId = new Map(game.stands.map((stand) => [stand.id, stand]));
   return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+// req: player.paste, troop.paste-general
+/**
+ * The copies as `game` pastes them: each unit kept by the player of its seat, or given to the
+ * game's first player when nobody has it, and no player given a second general.
+ */
+export function adaptedCopies(game: GameState, copies: TablePasteArgs): TablePasteArgs {
+  const players = playersOf(game);
+  const first = players[0]?.seat ?? 1;
+  const units = copies.units.map(({ unit, stands }) => {
+    const seat = seatOfUnit(unit);
+    const kept = players.some((player) => player.seat === seat);
+    return { unit: kept ? unit : withPlayer(unit, first), stands };
+  });
+  return { ...copies, units: withoutSecondGenerals(game, units) };
 }
 
 // req: clip.paste
