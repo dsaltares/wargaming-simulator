@@ -7,6 +7,7 @@ import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import {
   DEFAULT_PLAYERS,
   PLAYER_COLOURS,
+  type Player,
   PlayersSchema,
   playerOfUnit,
   playersOf,
@@ -258,5 +259,40 @@ describe("player.limits", () => {
 
     expect(state.game).toBe("triumph");
     expect(playersOf(state).map(({ name }) => name)).toEqual(["Ann", "Bo", "Cy"]);
+  });
+});
+
+describe("faction.state", () => {
+  const Factions =
+    '[{"seat":1,"name":"Player 1","colour":"red","faction":"73c"},{"seat":2,"name":"Player 2","colour":"blue","faction":"73c"}],"game":"triumph"';
+
+  it("[faction.state#json] decodes two players with the same faction and encodes them back to the same text", () => {
+    const text = withPlayersJson(Factions);
+
+    expect(roundTrip(text)).toBe(text);
+    expect(playersOf(decoded(text)).map((player) => player.faction)).toEqual(["73c", "73c"]);
+  });
+
+  it("[faction.state#json] stores default players with a faction", () => {
+    const players: Player[] = [
+      { seat: 1, name: "Player 1", colour: "red", faction: "73c" },
+      { seat: 2, name: "Player 2", colour: "blue" },
+    ];
+
+    expect(withPlayers(newTriumphGame(), players).players).toEqual(players);
+  });
+
+  it("[faction.state#json] decodes a faction in a Generic game", () => {
+    const text = withPlayersJson(Factions.replace(',"game":"triumph"', ""));
+
+    expect(roundTrip(text)).toBe(text);
+  });
+
+  it("[faction.state#invalid] rejects an unknown army list at the player's faction", () => {
+    const text = withPlayersJson(
+      replaced(Factions, '"blue","faction":"73c"', '"blue","faction":"999z"'),
+    );
+
+    expect(decodeError(text)).toEqual({ code: "invalid-shape", path: "players.1.faction" });
   });
 });
