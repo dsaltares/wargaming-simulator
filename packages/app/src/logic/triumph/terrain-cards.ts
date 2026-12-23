@@ -1,3 +1,4 @@
+import type { Table } from "@wargaming/core/model/game-state.ts";
 import { unitMm } from "#/logic/units.ts";
 
 export const CARD_BOXES = ["NW", "N", "NE", "SW", "S", "SE"] as const;
@@ -600,7 +601,8 @@ export const TERRAIN_CARDS: readonly TerrainCard[] = [
   },
 ];
 
-const TABLE = { width: 960, depth: 640 } as const;
+/** The table the cards are drawn for. */
+export const CARD_TABLE: Table = { width: 960, depth: 640, mat: "grass" };
 const BOX_MM = 16 * unitMm("mu");
 const MARKER_MM = 6 * unitMm("mu");
 const HALF_DISC_LOCATIONS: readonly number[] = [1, 5];
@@ -649,8 +651,8 @@ export function cardOf({ number, turned: isTurned }: CurrentCard): TerrainCard {
 export function boxRect(box: CardBox): CardRect {
   const column = CARD_BOXES.indexOf(box) % 3;
   const far = CARD_BOXES.indexOf(box) < 3;
-  const minX = -TABLE.width / 2 + column * BOX_MM;
-  const minY = far ? 0 : -TABLE.depth / 2;
+  const minX = -CARD_TABLE.width / 2 + column * BOX_MM;
+  const minY = far ? 0 : -CARD_TABLE.depth / 2;
   return { minX, minY, maxX: minX + BOX_MM, maxY: minY + BOX_MM };
 }
 
