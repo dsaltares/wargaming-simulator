@@ -3,6 +3,7 @@ import { terrainCardText } from "#/logic/triumph/terrain-card-text.ts";
 import {
   boxRect,
   CARD_BOXES,
+  CARD_TABLE_RECT,
   type CardRect,
   type CardSide,
   type CurrentCard,
@@ -12,7 +13,7 @@ import {
   type TerrainCard,
 } from "#/logic/triumph/terrain-cards.ts";
 
-const TABLE = { minX: -480, minY: -320, maxX: 480, maxY: 320 } as const satisfies CardRect;
+const TABLE = CARD_TABLE_RECT;
 const MARGIN = 100;
 const COAST_MM = 48;
 const BAR_MM = 14;

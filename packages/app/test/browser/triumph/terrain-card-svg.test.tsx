@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import {
   boxRect,
+  CARD_TABLE_RECT,
   type CardRect,
   type CardSide,
   type CurrentCard,
@@ -12,7 +13,7 @@ import {
 import { TerrainCardSvg } from "#/shell/triumph/terrain-card-svg.tsx";
 
 const TOLERANCE = 0.5;
-const TABLE = { minX: -480, minY: -320, maxX: 480, maxY: 320 };
+const TABLE = CARD_TABLE_RECT;
 
 function svg(): SVGSVGElement {
   const found = page.getByRole("img").element();
