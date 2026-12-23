@@ -9,7 +9,9 @@ import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { categoryOf } from "@wargaming/core/model/terrain-kinds.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { useCallback, useRef, useSyncExternalStore } from "react";
+import { standPlayerColour } from "#/logic/player-colours.ts";
 import { isStandWarned } from "#/logic/unit-coherency.ts";
+import { STAND_COLOUR } from "./colours.ts";
 
 // Each selector returns a value that keeps its identity until the part it reads changes
 // (applyCommand shares structure), so a component re-renders only for its own slice.
@@ -91,6 +93,16 @@ export function useStand(store: GameStore, id: EntityId): Stand | undefined {
 /** Whether the stand's unit is a skirmish unit out of coherency in the game state. */
 export function useIsWarned(store: GameStore, id: EntityId): boolean {
   const select = useCallback(() => isStandWarned(store.getState(), id), [store, id]);
+  return useSyncExternalStore(store.subscribe, select);
+}
+
+// req: player.base-colour
+/** The colour of the stand's player, a string, so the stand re-renders only when it changes. */
+export function usePlayerColour(store: GameStore, standId: EntityId): string {
+  const select = useCallback(
+    () => standPlayerColour(store.getState(), standId) ?? STAND_COLOUR,
+    [store, standId],
+  );
   return useSyncExternalStore(store.subscribe, select);
 }
 
