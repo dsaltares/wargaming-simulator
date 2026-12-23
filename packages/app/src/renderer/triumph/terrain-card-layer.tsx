@@ -31,19 +31,25 @@ export const CARD_NUMBER_PREFIX = "terrain-card-number:";
 const CARD_LIFT = 0.4;
 const COLOURS = {
   border: "#f4f1e8",
-  coast: "#0ea5e9",
+  coast: "#5b9bbf",
   wave: "#0369a1",
   stream: "#0284c7",
   marker: "#059669",
   bar: "#065f46",
   number: "#ffffff",
 } as const;
-const COAST_OPACITY = 0.35;
 /**
- * Drawn in this order, each over the last, after the deployment zones' translucent fills: all are
- * in the transparent pass, and none writes depth.
+ * Drawn in this order, each over the last, in the opaque pass after the table (0) and before the
+ * stand outlines (from 0.5), which test no depth; none writes depth.
  */
-const LAYER = { coast: 1, border: 2, stream: 3, bar: 4, marker: 5, number: 6 } as const;
+export const CARD_LAYERS = {
+  coast: 0.1,
+  border: 0.15,
+  stream: 0.2,
+  bar: 0.25,
+  marker: 0.3,
+  number: 0.35,
+} as const;
 const NUMBER_MM = { full: 60, half: 46 } as const;
 const FONT_PX = 96;
 const ALPHA_TEST = 0.5;
@@ -56,27 +62,24 @@ type MeshProps = {
   colour: string;
   layer: number;
   planes: Plane[];
-  opacity?: number;
 };
 
 // req: card.overlay
 /** A plan mesh flat just above the table, in one unlit colour, cut at the table's edges. */
-function CardMesh({ name, mesh, colour, layer, planes, opacity = 1 }: MeshProps) {
+function CardMesh({ name, mesh, colour, layer, planes }: MeshProps) {
   const geometry: BufferGeometry = useMemo(() => drapedGeometry(mesh, flat), [mesh]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const material = useMemo(
     () =>
       new MeshBasicMaterial({
         color: colour,
-        opacity,
-        transparent: true,
         depthWrite: false,
         clippingPlanes: planes,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       }),
-    [colour, opacity, planes],
+    [colour, planes],
   );
   useEffect(() => () => material.dispose(), [material]);
   return <mesh name={name} geometry={geometry} material={material} renderOrder={layer} />;
@@ -127,7 +130,6 @@ function MarkerNumber({ marker, planes }: { marker: MarkerMeshes; planes: Plane[
       new MeshBasicMaterial({
         map: art.texture,
         alphaTest: ALPHA_TEST,
-        transparent: true,
         depthWrite: false,
         clippingPlanes: planes,
         polygonOffset: true,
@@ -149,7 +151,7 @@ function MarkerNumber({ marker, planes }: { marker: MarkerMeshes; planes: Plane[
       name={`${CARD_NUMBER_PREFIX}${marker.number}`}
       geometry={geometry}
       material={material}
-      renderOrder={LAYER.number}
+      renderOrder={CARD_LAYERS.number}
       userData={{ shown: String(marker.number) }}
     />
   );
@@ -176,29 +178,33 @@ const CardDrawing = memo(function CardDrawingView({
       <CardMesh
         mesh={coast.band}
         colour={COLOURS.coast}
-        opacity={COAST_OPACITY}
-        layer={LAYER.coast}
+        layer={CARD_LAYERS.coast}
         planes={planes}
       />
-      <CardMesh mesh={coast.wave} colour={COLOURS.wave} layer={LAYER.coast} planes={planes} />
-      <CardMesh mesh={borders} colour={COLOURS.border} layer={LAYER.border} planes={planes} />
+      <CardMesh mesh={coast.wave} colour={COLOURS.wave} layer={CARD_LAYERS.coast} planes={planes} />
+      <CardMesh mesh={borders} colour={COLOURS.border} layer={CARD_LAYERS.border} planes={planes} />
       {arrows.map((arrow, i) => (
         <CardMesh
           key={String(i)}
           mesh={arrow}
           colour={COLOURS.stream}
-          layer={LAYER.stream}
+          layer={CARD_LAYERS.stream}
           planes={planes}
         />
       ))}
       {markers.map((marker) => (
         <group key={marker.number}>
-          <CardMesh mesh={marker.bars} colour={COLOURS.bar} layer={LAYER.bar} planes={planes} />
+          <CardMesh
+            mesh={marker.bars}
+            colour={COLOURS.bar}
+            layer={CARD_LAYERS.bar}
+            planes={planes}
+          />
           <CardMesh
             name={`${CARD_MARKER_PREFIX}${marker.number}`}
             mesh={marker.disc}
             colour={COLOURS.marker}
-            layer={LAYER.marker}
+            layer={CARD_LAYERS.marker}
             planes={planes}
           />
           <MarkerNumber marker={marker} planes={planes} />

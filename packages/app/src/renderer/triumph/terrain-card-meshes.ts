@@ -38,7 +38,7 @@ export type MarkerMeshes = {
   half: boolean;
 };
 
-export function merged(meshes: readonly PlanMesh[]): PlanMesh {
+function merged(meshes: readonly PlanMesh[]): PlanMesh {
   const out: PlanMesh = { points: [], triangles: [] };
   for (const mesh of meshes) {
     const base = out.points.length;
@@ -57,7 +57,7 @@ export function rectOutline(rect: CardRect): PlanePoint[] {
   ];
 }
 
-export function rectCentre(rect: CardRect): PlanePoint {
+function rectCentre(rect: CardRect): PlanePoint {
   return { x: (rect.minX + rect.maxX) / 2, y: (rect.minY + rect.maxY) / 2 };
 }
 

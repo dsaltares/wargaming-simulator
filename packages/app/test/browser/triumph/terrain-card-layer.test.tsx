@@ -1,6 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { Box3, type Mesh, type Object3D } from "three";
+import { Box3, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -45,6 +45,22 @@ function planRect(name: string): PlanRect {
   }
   const box = new Box3().setFromObject(object);
   return { minX: box.min.x, maxX: box.max.x, minY: -box.max.z, maxY: -box.min.z };
+}
+
+/** The lowest render order of the stand outlines, which test no depth and must draw over the card. */
+const FIRST_OUTLINE_ORDER = 0.5;
+
+/** Every mesh of the card: whether it is in the opaque pass, and its render order. */
+function cardPasses(): { transparent: boolean; renderOrder: number }[] {
+  const found: { transparent: boolean; renderOrder: number }[] = [];
+  cardGroup()?.traverse((object) => {
+    const mesh = object as Mesh;
+    if (mesh.isMesh) {
+      const material = mesh.material as MeshBasicMaterial;
+      found.push({ transparent: material.transparent, renderOrder: mesh.renderOrder });
+    }
+  });
+  return found;
 }
 
 const centre = (rect: PlanRect) => ({
@@ -94,6 +110,11 @@ describe("a terrain card on the table", () => {
     expect(Math.abs(centre(planRect(`${CARD_MARKER_PREFIX}2`)).y - 60)).toBeLessThan(0.5);
     expect(Math.abs(centre(planRect(`${CARD_MARKER_PREFIX}3`)).x + 100)).toBeLessThan(0.5);
     expect(Math.abs(centre(planRect(`${CARD_MARKER_PREFIX}3`)).y + 60)).toBeLessThan(0.5);
+    expect(cardPasses().length).toBeGreaterThan(0);
+    for (const pass of cardPasses()) {
+      expect(pass.transparent).toBe(false);
+      expect(pass.renderOrder).toBeLessThan(FIRST_OUTLINE_ORDER);
+    }
 
     await userEvent.click(showOnTable());
 
