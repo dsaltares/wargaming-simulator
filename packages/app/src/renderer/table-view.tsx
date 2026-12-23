@@ -55,6 +55,8 @@ import { attachTerrainLabel, TerrainLabel } from "./terrain-label.tsx";
 import type { TerrainStore } from "./terrain-store.ts";
 import { TokenLayer } from "./token-layer.tsx";
 import type { TokensStore } from "./tokens-store.ts";
+import { TerrainCardLayer } from "./triumph/terrain-card-layer.tsx";
+import type { TerrainCardStore } from "./triumph/terrain-card-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
 import type { UnitsStore } from "./units-store.ts";
 
@@ -96,6 +98,7 @@ type SceneProps = {
   units: UnitsStore;
   snap: SnapStore;
   showDeployment: ShowDeploymentStore;
+  terrainCard: TerrainCardStore;
   hover: HoverStore;
   labelRef: RefObject<HTMLDivElement | null>;
   unitLabelRef: RefObject<HTMLDivElement | null>;
@@ -403,7 +406,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
   return edges;
 }
 
-// req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray
+// req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray, card.overlay
 // req: terrain.render, terrain-turn.handle, path-draw.points, token.discs, loose.cover-outline
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover, tokens } = props;
@@ -425,6 +428,7 @@ function GameScene(props: SceneProps) {
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
       <DeploymentLayer store={store} showDeployment={props.showDeployment} />
+      <TerrainCardLayer store={store} cards={props.terrainCard} />
       <DiceTrayMesh table={table} />
       <DiceMeshes store={store} />
       <TokenLayer store={store} />

@@ -646,6 +646,7 @@ function Workspace(props: WorkspaceProps) {
             units={units}
             snap={snap}
             showDeployment={props.showDeployment}
+            terrainCard={terrainCard}
             platform={props.platform}
             prefersReducedMotion={props.prefersReducedMotion}
             onSave={gameMenu.onSave}
