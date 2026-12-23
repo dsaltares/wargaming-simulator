@@ -35,6 +35,7 @@ import {
   unitCountText,
 } from "#/logic/players-form.ts";
 import { packOf } from "#/renderer/pack-hooks.ts";
+import { FactionField, FactionSummary } from "#/shell/triumph/faction-field.tsx";
 
 export type PlayersDialogProps = {
   open: boolean;
@@ -48,7 +49,7 @@ export type PlayersDialogProps = {
 export function PlayersDialog({ open, onOpenChange, store }: PlayersDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className={packOf(store).factions ? "sm:max-w-2xl" : "sm:max-w-xl"}>
         <PlayersForm store={store} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -58,7 +59,8 @@ export function PlayersDialog({ open, onOpenChange, store }: PlayersDialogProps)
 // req: player.dialog, player.dialog-save
 function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void }) {
   const [game] = useState(() => store.getState());
-  const [form, setForm] = useState(() => initialForm(game, packOf(store)));
+  const [pack] = useState(() => packOf(store));
+  const [form, setForm] = useState(() => initialForm(game, pack));
   const change = (event: PlayersFormEvent) => setForm((current) => reduceForm(current, event));
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -78,7 +80,11 @@ function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void
     <form className="grid gap-4" onSubmit={submit}>
       <DialogHeader>
         <DialogTitle>Players</DialogTitle>
-        <DialogDescription>Name the players and choose their colours.</DialogDescription>
+        <DialogDescription>
+          {pack.factions
+            ? "Name the players and choose their colours and factions."
+            : "Name the players and choose their colours."}
+        </DialogDescription>
       </DialogHeader>
       <ul aria-label="Players" className="-mx-1 grid max-h-[55vh] gap-3 overflow-y-auto px-1 py-1">
         {form.rows.map((row, index) => {
@@ -90,6 +96,7 @@ function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void
               error={errors[index]}
               units={units}
               removable={editable ? canRemove(form, units) : undefined}
+              factions={pack.factions}
               change={change}
             />
           );
@@ -129,11 +136,13 @@ type PlayerRowFieldsProps = {
   units: number;
   /** Whether "Remove" is enabled; undefined when it is absent. */
   removable: boolean | undefined;
+  /** Whether the pack has factions, so the row shows Faction. */
+  factions: boolean;
   change: (event: PlayersFormEvent) => void;
 };
 
-// req: player.dialog, player.dialog-add, player.dialog-names
-function PlayerRowFields({ row, error, units, removable, change }: PlayerRowFieldsProps) {
+// req: player.dialog, player.dialog-add, player.dialog-names, faction.field, faction.summary
+function PlayerRowFields({ row, error, units, removable, factions, change }: PlayerRowFieldsProps) {
   const id = useId();
   const { seat } = row;
   return (
@@ -151,6 +160,12 @@ function PlayerRowFields({ row, error, units, removable, change }: PlayerRowFiel
           value={row.colour}
           onChange={(colour) => change({ type: "colour", seat, colour })}
         />
+        {factions ? (
+          <FactionField
+            value={row.faction}
+            onChange={(faction) => change({ type: "faction", seat, faction })}
+          />
+        ) : null}
         <span className="w-16 shrink-0 text-muted-foreground text-sm">{unitCountText(units)}</span>
         {removable === undefined ? null : (
           <Button
@@ -168,6 +183,7 @@ function PlayerRowFields({ row, error, units, removable, change }: PlayerRowFiel
           {error}
         </p>
       )}
+      {factions ? <FactionSummary value={row.faction} /> : null}
     </li>
   );
 }

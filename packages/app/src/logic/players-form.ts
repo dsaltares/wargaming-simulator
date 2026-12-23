@@ -8,6 +8,7 @@ import {
   seatOfUnit,
 } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
+import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import type { Pack } from "./packs/pack.ts";
 
 export const NAME_LENGTH_ERROR = "Enter a name of 1 to 40 characters.";
@@ -27,7 +28,8 @@ export type PlayersFormEvent =
   | { type: "add" }
   | { type: "remove"; seat: Seat }
   | { type: "name"; seat: Seat; text: string }
-  | { type: "colour"; seat: Seat; colour: PlayerColour };
+  | { type: "colour"; seat: Seat; colour: PlayerColour }
+  | { type: "faction"; seat: Seat; faction: Faction | undefined };
 
 // req: player.dialog
 /** The game's players, one row each, in order. */
@@ -35,7 +37,7 @@ export function initialForm(game: GameState, pack: Pack): PlayersForm {
   return { rows: playersOf(game), limits: pack.players };
 }
 
-// req: player.dialog-add, player.dialog-colour
+// req: player.dialog-add, player.dialog-colour, faction.field
 export function reduceForm(form: PlayersForm, event: PlayersFormEvent): PlayersForm {
   switch (event.type) {
     case "add":
@@ -46,7 +48,16 @@ export function reduceForm(form: PlayersForm, event: PlayersFormEvent): PlayersF
       return withRow(form, event.seat, (row) => ({ ...row, name: event.text }));
     case "colour":
       return withColour(form, event.seat, event.colour);
+    case "faction":
+      return withRow(form, event.seat, (row) => withFaction(row, event.faction));
   }
+}
+
+// req: faction.field
+/** The row with the list chosen; "No faction" removes the field. */
+function withFaction(row: PlayerRow, faction: Faction | undefined): PlayerRow {
+  const { faction: _old, ...rest } = row;
+  return faction === undefined ? rest : { ...rest, faction };
 }
 
 function withRow(form: PlayersForm, seat: Seat, change: (row: PlayerRow) => PlayerRow) {
