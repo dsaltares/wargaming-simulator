@@ -1,0 +1,397 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import { type Dispatch, useId, useReducer } from "react";
+import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog.tsx";
+import { Label } from "#/components/ui/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "#/components/ui/select.tsx";
+import type { RandomSource } from "#/logic/dice-draw.ts";
+import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
+import {
+  type Army,
+  advantage,
+  advantageLines,
+  armiesFixed,
+  battlefieldOptions,
+  type Contest,
+  canGoNext,
+  canRoll,
+  contestLines,
+  type Dice,
+  higher,
+  invaded,
+  RATINGS,
+  SIDE_EDGES,
+  SIDE_NAMES,
+  SIDES,
+  type Side,
+  STEP_NAMES,
+  scoreOptions,
+  scoreSummary,
+  startWizard,
+  TIE_TEXT,
+  terrainScore,
+  WIZARD_STEPS,
+  type WizardAction,
+  type WizardState,
+  wizardReducer,
+} from "#/logic/triumph/terrain-wizard.ts";
+import { rollTwoD6 } from "./terrain-rolls.ts";
+
+export type TerrainWizardDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The game whose dice log the rolls go to. */
+  store: GameStore;
+  /** Where the rolls' dice are drawn from. */
+  random: RandomSource;
+};
+
+// req: tgen.open
+/** The "Generate terrain" wizard; it starts afresh each time it opens. */
+export function TerrainWizardDialog({
+  open,
+  onOpenChange,
+  store,
+  random,
+}: TerrainWizardDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-3xl"
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>Generate terrain</DialogTitle>
+          <DialogDescription>
+            Roll for the battlefield and its terrain, step by step.
+          </DialogDescription>
+        </DialogHeader>
+        <Wizard onRoll={() => rollTwoD6(store, random)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Wizard({ onRoll }: { onRoll: () => Dice }) {
+  const [state, dispatch] = useReducer(wizardReducer, undefined, () => startWizard());
+  const roll = () => dispatch({ type: "roll", dice: onRoll() });
+  return (
+    <>
+      <div className="grid gap-6 sm:grid-cols-[10rem_1fr]">
+        <StepList current={state.step} />
+        <CurrentStep state={state} dispatch={dispatch} onRoll={roll} />
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline">
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button
+          type="button"
+          disabled={!canGoNext(state)}
+          onClick={() => dispatch({ type: "next" })}
+        >
+          Next
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+// req: tgen.open
+function StepList({ current }: { current: WizardState["step"] }) {
+  const id = useId();
+  return (
+    <nav aria-labelledby={id}>
+      <h3 id={id} className="sr-only">
+        Steps
+      </h3>
+      <ol className="grid gap-1 text-sm">
+        {WIZARD_STEPS.map((step, index) => (
+          <li
+            key={step}
+            aria-current={step === current ? "step" : undefined}
+            className="rounded-md px-2 py-1 text-muted-foreground aria-[current=step]:bg-accent aria-[current=step]:font-medium aria-[current=step]:text-accent-foreground"
+          >
+            {index + 1}. {STEP_NAMES[step]}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+type StepProps = {
+  state: WizardState;
+  dispatch: Dispatch<WizardAction>;
+  onRoll: () => void;
+};
+
+function CurrentStep(props: StepProps) {
+  switch (props.state.step) {
+    case "topography":
+      return <TopographyStep {...props} />;
+    case "advantage":
+      return <AdvantageStep {...props} />;
+    case "score":
+      return <ScoreStep {...props} />;
+    default:
+      return <section aria-label={STEP_NAMES[props.state.step]} />;
+  }
+}
+
+// req: tgen.armies, tgen.topography
+function TopographyStep({ state, dispatch, onRoll }: StepProps) {
+  const fixed = armiesFixed(state);
+  return (
+    <section aria-label="Topography" className="grid content-start gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {SIDES.map((side) => (
+          <ArmyFields
+            key={side}
+            side={side}
+            army={state.armies[side]}
+            disabled={fixed}
+            onChange={(army) => dispatch({ type: "army", side, army })}
+          />
+        ))}
+      </div>
+      <RollButton state={state} onRoll={onRoll} />
+      <RollResult rolls={state.topography.rolls} />
+      <Battlefield state={state} dispatch={dispatch} />
+    </section>
+  );
+}
+
+type ArmyFieldsProps = {
+  side: Side;
+  army: Army;
+  disabled: boolean;
+  onChange: (army: Army) => void;
+};
+
+// req: tgen.armies
+function ArmyFields({ side, army, disabled, onChange }: ArmyFieldsProps) {
+  const toggle = (topography: Topography, checked: boolean) => {
+    const rest = army.topographies.filter((each) => each !== topography);
+    onChange({ ...army, topographies: checked ? [...rest, topography] : rest });
+  };
+  return (
+    <fieldset className="grid content-start gap-3 rounded-md border p-3">
+      <legend className="px-1 font-medium text-sm">{SIDE_EDGES[side]}</legend>
+      <NumberSelect
+        label="Invasion rating"
+        value={army.invasion}
+        options={RATINGS}
+        disabled={disabled}
+        onChange={(invasion) => onChange({ ...army, invasion })}
+      />
+      <NumberSelect
+        label="Maneuver rating"
+        value={army.maneuver}
+        options={RATINGS}
+        disabled={disabled}
+        onChange={(maneuver) => onChange({ ...army, maneuver })}
+      />
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-medium text-sm">Home topography</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {TOPOGRAPHIES.map((topography) => (
+            <TopographyBox
+              key={topography}
+              topography={topography}
+              checked={army.topographies.includes(topography)}
+              disabled={disabled}
+              onChange={(checked) => toggle(topography, checked)}
+            />
+          ))}
+        </div>
+      </fieldset>
+    </fieldset>
+  );
+}
+
+type TopographyBoxProps = {
+  topography: Topography;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+function TopographyBox({ topography, checked, disabled, onChange }: TopographyBoxProps) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(state) => onChange(state === true)}
+      />
+      <Label htmlFor={id}>{TOPOGRAPHY_NAMES[topography]}</Label>
+    </div>
+  );
+}
+
+type NumberSelectProps = {
+  label: string;
+  value: number | null;
+  options: readonly number[];
+  disabled?: boolean;
+  onChange: (value: number) => void;
+};
+
+function NumberSelect({ label, value, options, disabled, onChange }: NumberSelectProps) {
+  const id = useId();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select
+        value={value === null ? "" : String(value)}
+        disabled={disabled}
+        onValueChange={(chosen) => onChange(Number(chosen))}
+      >
+        <SelectTrigger id={id}>
+          <SelectValue>{value}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option} value={String(option)}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function RollButton({ state, onRoll }: { state: WizardState; onRoll: () => void }) {
+  return (
+    <div>
+      <Button type="button" variant="outline" disabled={!canRoll(state)} onClick={onRoll}>
+        Roll
+      </Button>
+    </div>
+  );
+}
+
+// req: tgen.topography, tgen.advantage
+/** The step's last roll: both dice and both scores, and whether it was a tie. */
+function RollResult({ rolls }: { rolls: readonly Contest[] }) {
+  const last = rolls.at(-1);
+  if (last === undefined) {
+    return null;
+  }
+  return (
+    <div className="grid gap-1 text-sm">
+      {contestLines(last).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {higher(last) === null && <p className="font-medium">{TIE_TEXT}</p>}
+    </div>
+  );
+}
+
+// req: tgen.topography
+function Battlefield({ state, dispatch }: Omit<StepProps, "onRoll">) {
+  const id = useId();
+  const side = invaded(state);
+  const options = battlefieldOptions(state);
+  const battlefield = state.topography.battlefield;
+  if (side === null) {
+    return null;
+  }
+  return (
+    <div className="grid gap-2 text-sm">
+      <p>{`The battle is in ${SIDE_NAMES[side]}'s homeland.`}</p>
+      {options.length === 1 ? (
+        <p>{`The battlefield is ${TOPOGRAPHY_NAMES[options[0] as Topography]}.`}</p>
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor={id}>Battlefield</Label>
+          <Select
+            value={battlefield ?? ""}
+            onValueChange={(chosen) =>
+              dispatch({ type: "battlefield", topography: chosen as Topography })
+            }
+          >
+            <SelectTrigger id={id}>
+              <SelectValue placeholder="Choose the battlefield">
+                {battlefield === null ? null : TOPOGRAPHY_NAMES[battlefield]}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((topography) => (
+                <SelectItem key={topography} value={topography}>
+                  {TOPOGRAPHY_NAMES[topography]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// req: tgen.advantage
+function AdvantageStep({ state, onRoll }: StepProps) {
+  return (
+    <section aria-label="Tactical advantage" className="grid content-start gap-4">
+      <p className="text-sm">Roll for each player, adding their maneuver rating.</p>
+      <RollButton state={state} onRoll={onRoll} />
+      <RollResult rolls={state.advantage.rolls} />
+      <div className="grid gap-1 text-sm">
+        {advantageLines(state).map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// req: tgen.score
+function ScoreStep({ state, dispatch, onRoll }: StepProps) {
+  const roll = state.score.roll;
+  const score = terrainScore(state);
+  const battlefield = state.topography.battlefield as Topography;
+  const won = advantage(state);
+  return (
+    <section aria-label="Terrain score" className="grid content-start gap-4">
+      <p className="text-sm">
+        {`The battlefield is ${TOPOGRAPHY_NAMES[battlefield]}.`}
+        {won !== null && ` ${SIDE_NAMES[won.side]} may change the score by up to ${won.score}.`}
+      </p>
+      <RollButton state={state} onRoll={onRoll} />
+      {roll !== null && score !== null && (
+        <>
+          <p className="text-sm">{`Rolled ${roll[0]} and ${roll[1]}, for ${roll[0] + roll[1]}.`}</p>
+          <NumberSelect
+            label="Change the score"
+            value={score}
+            options={scoreOptions(state)}
+            onChange={(chosen) => dispatch({ type: "score", score: chosen })}
+          />
+          <p className="font-medium text-sm">{scoreSummary(battlefield, score)}</p>
+        </>
+      )}
+    </section>
+  );
+}
