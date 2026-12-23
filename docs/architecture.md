@@ -14,7 +14,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
-[Triumph! troops] (TRP), [Triumph! camps] (CMP).
+[Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -44,6 +44,7 @@ itself is in [add-software-factory] and
 [game packs]: ../openspec/changes/archive/2026-12-22-game-packs/design.md
 [Triumph! troops]: ../openspec/changes/archive/2026-12-22-triumph-troops/design.md
 [Triumph! camps]: ../openspec/changes/archive/2026-12-22-triumph-camps/design.md
+[Triumph! terrain]: ../openspec/changes/archive/2026-12-22-triumph-terrain/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -147,22 +148,30 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     moves, refills, swaps and formation changes. `unit.group` refuses `tokens` in its args and
     gives the new unit `sumTokens` of the units it absorbs whole; `unit.ungroup` copies the old
     unit's tokens to every new unit.
-- **Terrain.** (TER §1–§3)
-  - `model/terrain-kinds.ts`: `TERRAIN_KINDS`, a `const` record of the 33 kinds keyed by ID,
+- **Terrain.** (TER §1–§3; TTR §1–§3)
+  - `model/terrain-kinds.ts`: `TERRAIN_KINDS`, a `const` record of the 42 kinds keyed by ID,
     each `{ theme, type, category, size }` (four `THEMES`, nine `CATEGORIES`; `size` is the
     default area or path size or the model footprint). Names live in the app, as mat names do.
   - `model/terrain.ts`: `TerrainPieceSchema` (ID, kind, position, facing, `size`), with `size`
     a union on `type`: `area` (outline, width, depth, a height for hills), `path` (points as
     offsets at facing 0, and a width) or `model` (fixed footprint). A `superRefine` checks the
-    size type and height against the kind and rejects repeated points. Storing the category on
-    the piece and absolute path points were rejected.
+    size type, height and outline against the kind (a coast is a `shore` and nothing else is) and
+    rejects repeated points. Areas are 20–3600 mm, up to the longest table edge. Storing the
+    category on the piece and absolute path points were rejected.
   - `model/terrain-outline.ts`: `outlinePolygon(size)` (ovals of 360 vertices, rounded
-    rectangles, three Chaikin-rounded blobs) and `chaikin`, shared with path centre lines.
+    rectangles, three Chaikin-rounded blobs, and two with a flat side at the back: `half-oval`
+    and `shore`) and `chaikin`, shared with path centre lines. `hasFlatSide(outline)`
+    (`terrain-kinds.ts`) is the only test for an edge piece.
     `model/terrain-footprint.ts`: `terrainFootprint(piece)`, a turned and placed polygon or a
     path line with a half-width, with `containsPoint` and `distanceToEdge`. Only the trig table
     and `+ − × ÷ √`, so no determinism exception.
+  - `model/terrain-edge.ts`: `edgePose(table, edge, size, along)`, where a piece with a flat side
+    lies on a table edge, and `EDGE_FACINGS`. Half millimetres round towards the edge, so no gap
+    shows. `terrain.resize` keeps a flat side on its line by moving the piece half the change in
+    depth. An `edge` field on the piece was rejected: it could disagree with the facing.
   - `model/ground.ts`: `groundHeight(terrain, point)` (hills have a straight slope and a flat
-    top; overlapping hills take the higher ground) and `groundNormal` by central differences,
+    top, and are cut off at full height at a flat side; overlapping hills take the higher ground),
+    `groundNormal` by central differences and `hillCrest(piece)`, the ends of a hill's crest line,
     with a per-piece cache of each hill's polygon and box. Drawing only: positions, distances
     and moves stay flat.
   - Only a piece's centre must be on the table. `terrain.move` clamps each axis to the range
@@ -358,6 +367,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     Generic has none; Triumph! has all 26, the four `camps` and no `bases`.
   - The dice panel, terrain gallery and table setup dialog filter their catalogues by the
     pack's IDs. Terrain already in a game is shown and edited whatever its kind.
+  - A kind's name, type and limits aren't in the pack. Shared code asks one function per question
+    with the game's ID (`kindLabel`, `terrainLimits`, `coastEdges`, `usesTriumphAreaForm`,
+    `showsCrestLines`). Names in the pack's schema and a second set of kinds for Triumph! were
+    rejected. (TTR §1)
 - **Triumph! troops in the app.** (TRP §2, §3)
   - `logic/triumph/troops.ts`: `TROOPS`, a `Record<TroopTypeId, { name, group, depth }>`,
     `troopBase(type)` (40 mm wide) and `troopArtUrl(troop)`. The type is stored once, on the
@@ -373,6 +386,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   Depth (1–4 MU) into whole mm, and `camp-row.ts`'s `campRow` builds `table.paste` args for one
   one-stand unit, which `add-troops.ts` adds exactly as it adds troops. A separate "Add camp" item
   and a fixed base were rejected.
+- **Triumph! terrain in the app.** (TTR §1)
+  - `logic/triumph/terrain.ts`: the 15 kinds Triumph! offers with its names and types, the limits
+    and starting values of streams, roads, coasts and areas (Small or Large, Ordinary or Edge) as
+    data in MU, and `legalAreaSize`. Irregular outlines don't fill their Width × Depth, so
+    `smallestAcross` measures the outline's convex hull.
+  - `logic/triumph/terrain-form.ts` is the form model of a Triumph! area and
+    `shell/triumph/terrain-form.tsx` its fields, used by the gallery and "Edit terrain". Pieces of
+    kinds Triumph! doesn't offer, and coasts, keep the shared form.
 - **Tokens in the app.** (TOK §4–§8)
   - `logic/token-catalog.ts`: `TOKEN_CATALOG`, a `Record<TokenKind, { name, colour, glyph }>`,
     where `glyph` is SVG path data in a 24 × 24 view box drawn for this repo. The panel draws it
@@ -453,18 +474,24 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/show-deployment.ts` (`readShowDeployment`: anything but JSON `false` means on) and
     `renderer/show-deployment-store.ts` hold "Show deployment" in
     `localStorage["wargaming.show-deployment"]`; applying a deployment turns it on.
-- **Terrain in the app.** (TER §4–§7)
+- **Terrain in the app.** (TER §4–§7; TTR §2, §4)
   - `logic/terrain-catalog.ts`: per kind its name, theme order, thumbnail URL and model recipe
     (CC0 parts `{ file, offset, turn, scale }`, or a builder from `terrain-builders.ts`: ruined
-    temple, standing stones, comms tower, containers, bridge lengths); per category its name
+    temple, standing stones, comms tower, containers, ford, bridge lengths); per category its name
     and placeholder colour. A `Record` keyed by the core kind, so a missing kind is a type error.
   - `logic/terrain-form.ts`: the form model shared by the gallery and "Edit terrain" (parsing
     in the chosen units, `Math.round` to mm, range messages, defaults from the kind, `changed`).
-  - `logic/terrain-scatter.ts`: `scatter(piece)`, the trees, crops, rocks and fence posts of an
-    area or path, from a mulberry32 PRNG seeded by the FNV-1a hash of the piece ID, so every
-    player sees the same scatter.
+    A coast asks for its edge and depth only.
+  - `logic/terrain-edge-place.ts`: where the gallery puts a half oval (`halfOvalPose`, on the edge
+    nearest the camera's focus) and a coast (`coastPlacement`, along a whole edge), both through
+    core's `edgePose`.
+  - `logic/terrain-scatter.ts`: `scatter(piece)`, the trees, crops, rocks, reeds, houses and fence
+    posts of an area or path, from a mulberry32 PRNG seeded by the FNV-1a hash of the piece ID, so
+    every player sees the same scatter. A village's houses keep a minimum distance; those that
+    don't fit are left out. `terrain-water.ts` shapes an oasis's pool and a coast's water.
   - Pure reducers for terrain mode: `terrain-selection.ts` (click, Shift+click, clear, select
-    all), `terrain-drag.ts` (clamped with the core's `terrain.move` range), `terrain-turn.ts`,
+    all), `terrain-drag.ts` (clamped with the core's `terrain.move` range; with Snap on, a
+    single edge piece within 10 mm of its edge's line lands on it), `terrain-turn.ts`,
     `path-draw.ts` (points 5 mm apart, at most 100, finished to `{ position, points }`),
     `terrain-label.ts`, `terrain-highlight.ts` and `terrain-thumbnail.ts`.
   - `logic/terrain-mode.ts`: `switchTerrainMode(stores, on)` clears the stand selection and
@@ -693,12 +720,17 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `useMatTexture`; `App` takes an optional `matTextures` prop, so browser tests pass a fake
   loader and never wait on the network. R3F's `useLoader` with Suspense was rejected: it hides
   the table and throws on a failed load. (MAT §4; TRP §5)
-- **Terrain on screen.** (TER §6, §7)
+- **Terrain on screen.** (TER §6, §7; TTR §3, §4)
   - `renderer/terrain/terrain-layer.tsx` draws one `terrain:<id>` group per piece in `terrain`
     order, each subscribing to its own piece.
   - Hills (`hill-geometry.ts`) are a heightfield on a 5 mm grid (10 mm past 300 mm wide) over
-    the hill's box, using the table top's mat material and world-space UVs, so they blend into
-    the mat; overlapping hills draw the higher surface by depth testing.
+    the hill's box at facing 0, turned with the piece, using the table top's mat material and
+    world-space UVs, so they blend into the mat; overlapping hills draw the higher surface by
+    depth testing. A vertical face closes the cut of an edge hill. A steep hill's sides are bare
+    rock, and hills carry scatter as flat areas do.
+  - `renderer/triumph/hill-crest.tsx` draws `terrain-crest:<id>`, a dark 2 mm strip along
+    `hillCrest`, in Triumph! games only. The rules' hills slope up to a crest, but stands need a
+    flat top, so the crest is a drawn line.
   - Flat areas and paths (`drape-geometry.ts`, `flat-piece.tsx`) are triangulated footprints
     lifted to `groundHeight + 0.5 + 0.05 × index` mm, so they drape over hills and keep their
     order without z-fighting. Scatter (`scatter-geometry.ts`) is one `InstancedMesh` per item
@@ -728,9 +760,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `stand-swap-target:<id>`, `stand-ghost:<id>`, `rotate-handle`, `wheel-handle:left`,
   `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
-  `terrain-pick:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`,
+  `terrain-pick:<id>`, `terrain-crest:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`,
   `loose:<id>`, `stand-covered:<id>`, `stand-art:<id>`.
-  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8; TRP §5)
+  (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8; TRP §5;
+  TTR §3)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`: a `role="toolbar"` row of 32 px icon `ToolbarButton`s
@@ -770,8 +803,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the general", or Width and Depth for a camp, and an `<img>` of the art on `STAND_COLOUR`) and "Add
     terrain" (`terrain-gallery-dialog.tsx`: one `Tabs` tab per theme and a thumbnail tile per
     kind; a model goes straight onto the table at the view's centre, an area asks for an
-    outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, a path
-    asks for a width, then the player clicks its points). (TER §5; TBR §4; TRP §2, §5; CMP §3)
+    outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, or for
+    Triumph!'s own fields in a Triumph! game, a coast for an edge and a depth, a path
+    for a width, then the player clicks its points). (TER §5; TBR §4; TRP §2, §5; CMP §3; TTR §1)
   - `edit-menu.tsx` ("Edit"): the "Clipboard" section ("Cut", "Copy", "Paste", with shortcut
     hints; Cut and Copy need something `copySelection` can copy, Paste a clipboard
     usable in this game's pack,

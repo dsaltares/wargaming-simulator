@@ -48,8 +48,7 @@ generic tabletop. You install nothing, and it's played on desktop.
 ## Now: Triumph! as the first game pack
 
 The sandbox is taking its first real game. The pack, its troops, camps and terrain are built.
-Three changes are left. The first two can run in parallel, and setup needs both. The details
-below are for whoever runs `/intent`: what is settled doesn't need asking again.
+Three changes are left. The first two can run in parallel, and setup needs both.
 
 ### Triumph! terrain wizard (`triumph-terrain-wizard`)
 
@@ -57,36 +56,18 @@ The dice for topography, tactical advantage and terrain, choosing or auto-pickin
 terrain cards to place them by. **The spec is written** and waits for review in #472; once it is
 merged, run `/breakdown triumph-terrain-wizard`.
 
-### Players and factions (`players-and-factions`)
+### Players and factions (`players-factions`)
 
-Next to spec: `/intent players-and-factions`. Two players, each with a colour and a faction (a
-Triumph! army list), and every unit belongs to one of them.
-
-Settled:
-- The repo holds the list of armies, with only what setup needs of each: name, dates, invasion and
-  maneuver ratings, and home topography. No troop options or battle cards. The source is the
-  Triumph! army builder's private data (656 lists).
-- The troop art is transparent and no colour is stored with it, so a unit's player shows as the
-  colour of its bases.
-- An army has one general. Today nothing limits them (`troop.set-general`), and a copy of a general
-  is a general (`troop.follow`), so both change.
-- "Player A" has the far edge and "Player B" the near one, as in `deploy.triumph-zones` and the
-  terrain wizard.
-
-To decide in `/intent`:
-- Do Generic games get players too? Suggested: Triumph! only, with a game state that lets Generic
-  have them later.
-- 112 of the lists have more than one rating or topography, each with a short note ("Coastal
-  cities"). Suggested: the player picks which applies from the notes, which then have to be
-  published too. Otherwise they pick between bare values, or the first one counts.
-- When armies are chosen. Suggested: in the "New game" dialog, where they can be left out, and
-  later from a "Players…" item in the "Game" menu, with undo.
-- What happens to units saved without a player, and how a unit changes player.
+Players with a colour in every game, two in Triumph!, each with a faction. Every unit belongs to a
+player. The repo holds only what setup needs of each army list: name, dates, ratings and home
+topography, with the notes saying when each applies. **The spec is merged**; next is
+`/breakdown players-factions`.
 
 ### Triumph! setup (`triumph-setup`)
 
-Last, because it joins the other two: `/intent triumph-setup`. A new game wizard that goes from
-two factions to two armies ready for the first turn.
+Last, because it joins the other two, and the only one without a spec: `/intent triumph-setup`. A
+new game wizard that goes from two factions to two armies ready for the first turn. What is settled
+here doesn't need asking again.
 
 Settled:
 - It starts by choosing the factions, which fill in the terrain wizard's ratings and home
@@ -99,6 +80,10 @@ Settled:
   wholly in the centre third.
 
 To decide in `/intent`:
+- Which rating or home topography applies when a list has several. The lists carry short notes
+  ("Coastal cities"); `players-factions` shows them and leaves the choice to this change.
+- Which player has which table edge. The terrain wizard says "Player A (far edge)" and "Player B
+  (near edge)", while players have a seat and their own names.
 - Whether the wizard only says whose turn it is to place what, or also refuses a wrong placement.
 - Whether it checks the 24 points of centre troops (article 27) and the 16 points a flank march may
   hold back. The app knows neither points nor which troops are battle line.
