@@ -160,7 +160,7 @@ function StreamArrow({ end }: { end: StreamEnd }) {
     at(ARROW.to + ARROW.head, ARROW.head / 2),
     at(ARROW.to + ARROW.head, -ARROW.head / 2),
   ];
-  const label = out.x === 0 ? at((ARROW.from + ARROW.to) / 2, -18) : at(ARROW.from - 6, 0);
+  const label = streamLabel(edge, end.side);
   return (
     <g
       data-stream-end={`${end.box}:${end.side}`}
@@ -170,8 +170,8 @@ function StreamArrow({ end }: { end: StreamEnd }) {
       <polygon points={head.map(({ x, y }) => `${x},${svgY(y)}`).join(" ")} strokeWidth={0} />
       <text
         x={label.x}
-        y={svgY(label.y) - (out.x === 0 ? 0 : 30)}
-        textAnchor={out.x === 0 ? "start" : "middle"}
+        y={label.y}
+        textAnchor={label.anchor}
         dominantBaseline="central"
         fontSize={28}
         strokeWidth={0}
@@ -181,6 +181,21 @@ function StreamArrow({ end }: { end: StreamEnd }) {
       </text>
     </g>
   );
+}
+
+/** Where "Stream" stands, in the drawing: beside an arrow on n or s, over one on e or w, inside the margin. */
+function streamLabel(edge: Point, side: CardSide): Point & { anchor: "start" | "end" } {
+  const middle = (ARROW.from + ARROW.to) / 2;
+  switch (side) {
+    case "n":
+      return { x: edge.x + 18, y: svgY(edge.y + middle), anchor: "start" };
+    case "s":
+      return { x: edge.x + 18, y: svgY(edge.y - middle), anchor: "start" };
+    case "e":
+      return { x: edge.x + 6, y: svgY(edge.y) - 34, anchor: "start" };
+    case "w":
+      return { x: edge.x - 6, y: svgY(edge.y) - 34, anchor: "end" };
+  }
 }
 
 function Marker({ card, number }: { card: TerrainCard; number: number }) {
