@@ -8,6 +8,7 @@ import { render } from "vitest-browser-react";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
 import { storedUnits } from "./units-helpers.ts";
@@ -57,6 +58,12 @@ async function openDialog() {
   await expect.element(dialog()).toBeVisible();
 }
 
+async function choosePlayer(name: string) {
+  await userEvent.click(field("Player"));
+  await userEvent.click(page.getByRole("option", { name, exact: true }));
+  await expect.element(field("Player")).toHaveTextContent(name);
+}
+
 async function chooseBase(label: string) {
   await userEvent.click(field("Base"));
   await userEvent.click(page.getByRole("menuitem", { name: label, exact: true }));
@@ -93,11 +100,12 @@ describe("the Add unit dialog", () => {
     bridge().setCamera({ ...bridge().getCamera(), focus: { x, y } });
   }
 
-  it("[unit.add-dialog#defaults] shows Unit 2, Square 25 mm, 10 stands, close order in 5 files, Add enabled", async () => {
+  it("[unit.add-dialog#defaults] shows Unit 2, Player 1, Square 25 mm, 10 stands, close order in 5 files, Add enabled", async () => {
     await show();
     await openDialog();
 
     await expect.element(field("Name")).toHaveValue("Unit 2");
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
     await expect.element(field("Base")).toHaveTextContent("Square 25 mm");
     await expect.element(field("Stands")).toHaveValue("10");
     await expect.element(dialog().getByRole("radio", { name: "Close order" })).toBeChecked();
@@ -130,6 +138,39 @@ describe("the Add unit dialog", () => {
     await expect.element(dialog()).not.toBeInTheDocument();
 
     expect(bridge().commandCount()).toBe(0);
+  });
+
+  it("[player.add-field#remember] offers the players in order and starts at the last one added for, until a new game", async () => {
+    await show();
+    await openDialog();
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
+    await userEvent.click(field("Player"));
+    const options = page.getByRole("option").elements();
+    expect(options.map((option) => option.textContent)).toEqual(["Player 1", "Player 2"]);
+    await userEvent.click(page.getByRole("option", { name: "Player 2", exact: true }));
+    await userEvent.click(addButton());
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    expect(store.getState().units.at(-1)?.player).toBe(2);
+    await openDialog();
+    await expect.element(field("Player")).toHaveTextContent("Player 2");
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+
+    store.markSaved();
+    await startNewGame(page, "Triumph!");
+    await openDialog();
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
+  });
+
+  it("[player.add-field#cancel] Cancel doesn't keep the choice", async () => {
+    await show();
+    await openDialog();
+    await choosePlayer("Player 2");
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    await openDialog();
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
   });
 
   it("[unit.formation-fields#centimetres] Chain and Spread read 2.5 and 22.9 cm; Spread 2 disables Add", async () => {

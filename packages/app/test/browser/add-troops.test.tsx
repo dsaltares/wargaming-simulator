@@ -20,6 +20,8 @@ const STANDS_ERROR = "Enter a whole number from 1 to 24.";
 const NO_ROOM = "No free space on the table for this unit.";
 const WIDTH_ERROR = "Enter a width from 4 to 16 MU.";
 const DEPTH_ERROR = "Enter a depth from 1 to 4 MU.";
+const PLAYER_1_RED = "rgb(214, 69, 69)";
+const PLAYER_2_BLUE = "rgb(61, 111, 214)";
 
 const TROOP_MENU = [
   "Open order foot",
@@ -103,8 +105,18 @@ describe("the Add unit dialog in Triumph!", () => {
 
   const typeStands = (count: string) => typeIn("Stands", count);
 
-  it("[pack.add-unit#fields] shows Troop type Archers, Stands 1 and the general unchecked, and no unit fields", async () => {
+  async function choosePlayer(name: string) {
+    await userEvent.click(field("Player"));
+    await userEvent.click(page.getByRole("option", { name, exact: true }));
+    await expect.element(field("Player")).toHaveTextContent(name);
+  }
+
+  it("[pack.add-unit#fields] shows Player 1, Troop type Archers, Stands 1 and the general unchecked, and no unit fields", async () => {
     await showTriumph();
+
+    const labels = dialog().element().querySelectorAll('[data-slot="label"]');
+    expect([...labels].map((label) => label.textContent)[0]).toBe("Player");
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
 
     await expect.element(field("Troop type")).toHaveTextContent("Archers");
     await expect.element(field("Stands")).toHaveValue("1");
@@ -193,7 +205,7 @@ describe("the Add unit dialog in Triumph!", () => {
     await expect
       .element(preview())
       .toHaveAttribute("src", troopArtUrl({ type: "knights", general: true }));
-    expect(getComputedStyle(preview().element()).backgroundColor).toBe("rgb(138, 143, 152)");
+    expect(getComputedStyle(preview().element()).backgroundColor).toBe(PLAYER_1_RED);
   });
 
   it("[troop.add#row] four Spear with the general are added in one paste, all selected", async () => {
@@ -317,6 +329,38 @@ describe("the Add unit dialog in Triumph!", () => {
     expect(store.getState().units).toHaveLength(1);
   });
 
+  it("[troop.preview#player] the colour behind the art follows Player", async () => {
+    await showTriumph();
+    expect(getComputedStyle(preview().element()).backgroundColor).toBe(PLAYER_1_RED);
+
+    await choosePlayer("Player 2");
+
+    expect(getComputedStyle(preview().element()).backgroundColor).toBe(PLAYER_2_BLUE);
+  });
+
+  it("[player.add-field#triumph] 3 Spear for Player 2, then a Camp with Player left as it is, are all Player 2's", async () => {
+    await showTriumph();
+    await choosePlayer("Player 2");
+    await chooseType("Spear");
+    await typeStands("3");
+    await userEvent.click(addButton());
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    await openDialog();
+    await expect.element(field("Player")).toHaveTextContent("Player 2");
+    await chooseType("Camp");
+    await userEvent.click(addButton());
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    const { units } = store.getState();
+    expect(units.map(({ name, player }) => [name, player])).toEqual([
+      ["Spear", 2],
+      ["Spear 2", 2],
+      ["Spear 3", 2],
+      ["Camp", 2],
+    ]);
+  });
+
   it("[camp.preview#follows] the preview shows the camp's art, then the general's", async () => {
     await showTriumph();
     await userEvent.click(general());
@@ -324,7 +368,7 @@ describe("the Add unit dialog in Triumph!", () => {
 
     await expect.element(preview()).toHaveAttribute("alt", "Pack Trains (camels)");
     await expect.element(preview()).toHaveAttribute("src", campArtUrl("pack-camels"));
-    expect(getComputedStyle(preview().element()).backgroundColor).toBe("rgb(138, 143, 152)");
+    expect(getComputedStyle(preview().element()).backgroundColor).toBe(PLAYER_1_RED);
     await chooseType("Knights");
     await expect.element(preview()).toHaveAttribute("alt", "Knights, general");
     await expect

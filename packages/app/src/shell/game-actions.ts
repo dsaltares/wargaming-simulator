@@ -7,6 +7,7 @@ import { gameFileName } from "#/logic/game-file-name.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import type { DiceStore } from "#/renderer/dice-store.ts";
+import type { LastPlayerStore } from "#/renderer/last-player-store.ts";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
@@ -20,15 +21,16 @@ export type GameActionStores = {
   measure: MeasureStore;
   terrain: TerrainStore;
   dice: DiceStore;
+  lastPlayer: LastPlayerStore;
 };
 
-// req: file.new-game, terrain-mode.switch, pack.dice
+// req: file.new-game, terrain-mode.switch, pack.dice, player.add-field
 /**
  * Swaps in the replayed game, then resets the camera, the selection, measure and terrain modes,
- * and the dice controls when the pack changes.
+ * the last player added for, and the dice controls when the pack changes.
  */
 export function replaceGame(stores: GameActionStores, replayed: Replayed): void {
-  const { store, camera, selection, measure, dice } = stores;
+  const { store, camera, selection, measure, dice, lastPlayer } = stores;
   const before = gameOf(store.getState());
   store.load(replayed);
   if (gameOf(store.getState()) !== before) {
@@ -37,6 +39,7 @@ export function replaceGame(stores: GameActionStores, replayed: Replayed): void 
   camera.requestReset();
   selection.dispatch({ type: "cleared" });
   measure.dispatch({ type: "off" });
+  lastPlayer.clear();
   switchTerrainMode(stores, false);
 }
 

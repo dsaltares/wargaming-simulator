@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import type { Pack } from "#/logic/packs/pack.ts";
+import type { PlayerChoice } from "#/logic/player-field.ts";
 import {
   readTroopForm,
   type TroopFormFields,
@@ -25,6 +26,7 @@ import {
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
+import { PlayerField } from "./player-field.tsx";
 import { TroopFields } from "./triumph/troop-form.tsx";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 
@@ -35,6 +37,8 @@ type AddUnitDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The name the Name field starts with when the dialog opens. */
   defaultName: () => string;
+  /** The players the Player field offers and the one it starts at when the dialog opens. */
+  playerChoice: () => PlayerChoice;
   /** The units Chain and Spread are typed in. */
   units: UnitsChoice;
   /** The game's pack: its bases, or its troop types. */
@@ -56,11 +60,15 @@ function defaultBase(pack: Pack) {
 }
 
 // req: unit.add-dialog, pack.add-unit
-/** The "Add unit" dialog: Name, Base, Stands and Formation; the troop fields in a pack with troop types. */
+/**
+ * The "Add unit" dialog: Name, Player, Base, Stands and Formation; Player and the troop fields in a
+ * pack with troop types.
+ */
 export function AddUnitDialog({
   open,
   onOpenChange,
   defaultName,
+  playerChoice,
   units,
   pack,
   onAdd,
@@ -76,10 +84,11 @@ export function AddUnitDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         {pack.troops.length > 0 ? (
-          <AddTroopsForm pack={pack} onAdd={closeThen(onAddTroops)} />
+          <AddTroopsForm playerChoice={playerChoice} pack={pack} onAdd={closeThen(onAddTroops)} />
         ) : (
           <AddUnitForm
-            initial={() => unitFormDefaults(defaultName(), defaultBase(pack), units)}
+            playerChoice={playerChoice}
+            initial={(seat) => unitFormDefaults(defaultName(), seat, defaultBase(pack), units)}
             units={units}
             pack={pack}
             onAdd={closeThen(onAdd)}
@@ -91,14 +100,18 @@ export function AddUnitDialog({
 }
 
 type FormProps = {
-  initial: () => UnitFormFields;
+  playerChoice: () => PlayerChoice;
+  initial: (seat: PlayerChoice["seat"]) => UnitFormFields;
   pack: Pack;
   onAdd: (unit: UnitSpec) => void;
 };
 
-function useUnitForm(initial: () => UnitFormFields) {
-  const [fields, setFields] = useState(initial);
+// The content unmounts when the dialog closes, so each opening reads the players afresh.
+function useUnitForm(playerChoice: () => PlayerChoice, initial: FormProps["initial"]) {
+  const [{ players, seat }] = useState(playerChoice);
+  const [fields, setFields] = useState(() => initial(seat));
   return {
+    players,
     fields,
     onChange: (changes: Partial<UnitFormFields>) => setFields({ ...fields, ...changes }),
   };
@@ -141,9 +154,14 @@ function AddUnitFormShell<T>({
   );
 }
 
-// req: pack.add-unit, camp.fields
-function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (adds: TroopOrCamp) => void }) {
-  const [fields, setFields] = useState(() => troopFormDefaults(pack.troops));
+// req: pack.add-unit, camp.fields, player.add-field
+function AddTroopsForm({
+  playerChoice,
+  pack,
+  onAdd,
+}: Pick<FormProps, "playerChoice" | "pack"> & { onAdd: (adds: TroopOrCamp) => void }) {
+  const [{ players, seat }] = useState(playerChoice);
+  const [fields, setFields] = useState(() => troopFormDefaults(seat, pack.troops));
   const { errors, adds } = readTroopForm(fields);
   return (
     <AddUnitFormShell value={adds} onAdd={onAdd}>
@@ -151,6 +169,7 @@ function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (adds: TroopOrCamp)
         fields={fields}
         errors={errors}
         onChange={(changes: Partial<TroopFormFields>) => setFields({ ...fields, ...changes })}
+        players={players}
         troops={pack.troops}
         camps={pack.camps}
       />
@@ -158,16 +177,28 @@ function AddTroopsForm({ pack, onAdd }: { pack: Pack; onAdd: (adds: TroopOrCamp)
   );
 }
 
-function AddUnitForm({ initial, units, pack, onAdd }: FormProps & { units: UnitsChoice }) {
-  const { fields, onChange } = useUnitForm(initial);
+// req: unit.add-dialog, player.add-field
+function AddUnitForm(props: FormProps & { units: UnitsChoice }) {
+  const { playerChoice, initial, units, pack, onAdd } = props;
+  const { players, fields, onChange } = useUnitForm(playerChoice, initial);
   const { errors, unit } = readUnitForm(fields, units);
-  const props = { fields, errors, onChange };
+  const fieldsProps = { fields, errors, onChange };
   return (
     <AddUnitFormShell value={unit} onAdd={onAdd}>
-      <TextField field="name" label="Name" props={props} />
-      <BaseFields props={props} pack={pack} />
-      <TextField field="stands" label="Stands" props={props} />
-      <FormationFields props={props} units={units} layoutSkirmish filesDefaults={NEW_UNIT_FILES} />
+      <TextField field="name" label="Name" props={fieldsProps} />
+      <PlayerField
+        players={players}
+        seat={fields.player}
+        onChange={(player) => onChange({ player })}
+      />
+      <BaseFields props={fieldsProps} pack={pack} />
+      <TextField field="stands" label="Stands" props={fieldsProps} />
+      <FormationFields
+        props={fieldsProps}
+        units={units}
+        layoutSkirmish
+        filesDefaults={NEW_UNIT_FILES}
+      />
     </AddUnitFormShell>
   );
 }

@@ -10,6 +10,7 @@ import type { RandomSource } from "#/logic/dice-draw.ts";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { isMac } from "#/logic/platform.ts";
+import { playerChoice } from "#/logic/player-field.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
@@ -31,6 +32,7 @@ import {
   useHistory,
   useTerrainPiece,
 } from "#/renderer/game-store-hooks.ts";
+import { createLastPlayerStore, type LastPlayerStore } from "#/renderer/last-player-store.ts";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
 import { createMatTextures, type MatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
@@ -505,18 +507,25 @@ function addTroopsOrWarn(
   }
 }
 
-// req: unit.add-place, troop.add
-/** What "Add" in the "Add unit" dialog does: leaves terrain mode, then adds the unit or the troops. */
+// req: unit.add-place, troop.add, player.add-field
+/**
+ * What the "Add unit" dialog offers and what its "Add" does: keeps the chosen player, leaves
+ * terrain mode, then adds the unit or the troops.
+ */
 function addUnitActions(
-  stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
+  stores: Pick<WorkspaceProps, "store" | "camera" | "selection"> & { lastPlayer: LastPlayerStore },
   leaveTerrainMode: () => void,
 ) {
+  const { lastPlayer } = stores;
   return {
+    playerChoice: () => playerChoice(stores.store.getState(), lastPlayer.getSeat()),
     onAddUnit: (unit: UnitSpec) => {
+      lastPlayer.setSeat(unit.player);
       leaveTerrainMode();
       addUnitOrWarn(stores, unit);
     },
     onAddTroops: (adds: TroopOrCamp) => {
+      lastPlayer.setSeat(adds.player);
       leaveTerrainMode();
       addTroopsOrWarn(stores, adds);
     },
@@ -527,12 +536,16 @@ function addUnitActions(
 /** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
+  const [lastPlayer] = useState(createLastPlayerStore);
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useSelectedStandCount(selection, store) >= 2 && tool === null;
   const editUnit = useEditUnit({ store, selection }, tool !== null);
   const history = useHistory(store);
-  const gameMenu = useGameMenu({ store, camera, selection, measure, terrain, dice }, props);
+  const gameMenu = useGameMenu(
+    { store, camera, selection, measure, terrain, dice, lastPlayer },
+    props,
+  );
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const edit = useEditMenu(props, terrainMode.on, tool !== null);
   return (
@@ -543,7 +556,7 @@ function Workspace(props: WorkspaceProps) {
         {...edit}
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
-        {...addUnitActions({ store, camera, selection }, terrainMode.leave)}
+        {...addUnitActions({ store, camera, selection, lastPlayer }, terrainMode.leave)}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
