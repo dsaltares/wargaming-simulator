@@ -112,7 +112,7 @@ room, no command is applied and the message "No free space on the table for this
 
 ### Requirement: [camp.preview] The dialog shows the camp's art
 While a camp is chosen in Troop type, the "Add unit" dialog's preview (`troop.preview`) SHALL show
-that kind's art (`camp.art-files`), on the colour stands are drawn in, with the kind's name as its
+that kind's art (`camp.art-files`), on the chosen player's colour, with the kind's name as its
 text alternative.
 
 #### Scenario: [camp.preview#follows] From a troop to a camp and back

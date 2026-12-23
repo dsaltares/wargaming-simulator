@@ -70,7 +70,7 @@ was.
 ### Requirement: [clip.stands] Copying single stands
 When stands are selected (`select.click` with Alt), Copy SHALL put one skirmish unit on the
 clipboard: the selected stands in selection order, each as the game holds it, named as the unit
-of the first of them, with that unit's coherency distances (chain 25 mm and spread 229 mm if
+of the first of them, with that unit's player and coherency distances (chain 25 mm and spread 229 mm if
 it is in close order) and no unit tokens.
 
 #### Scenario: [clip.stands#skinks] Two stands of a skirmish unit
@@ -88,6 +88,12 @@ it is in close order) and no unit tokens.
 - **WHEN** "Paste" is chosen in the "Edit" menu
 - **THEN** the pasted unit is a skirmish unit "Spearmen 2" with chain 25 and spread 229 and one
   stand, a copy of `S2`
+
+#### Scenario: [clip.stands#player] A stand of the second player
+- **GIVEN** the 7-stand regiment of `state.close-order#layout`, belonging to "Player 2", with `S2`
+  selected with Alt and copied
+- **WHEN** "Paste" is chosen in the "Edit" menu
+- **THEN** the pasted unit belongs to "Player 2"
 
 ### Requirement: [clip.cut] Cutting the selection
 "Cut" SHALL do what "Copy" does, then apply one `units.remove`, `stands.remove` or
@@ -116,8 +122,8 @@ clears the selection. Undoing it restores the game and leaves the clipboard as i
 ### Requirement: [clip.paste] Pasting
 "Paste" SHALL apply one `table.paste` holding a copy of everything on the clipboard, in its
 order, with a new ID for every unit, stand, piece and token. The copies keep everything else
-except their positions (`clip.place`), unit names (`clip.names`) and objective numbers
-(`clip.numbers`). They become the only selection. The clipboard is unchanged, so it can be
+except their positions (`clip.place`), unit names (`clip.names`), objective numbers
+(`clip.numbers`), a missing player (`player.paste`) and generals (`troop.paste-general`). They become the only selection. The clipboard is unchanged, so it can be
 pasted again.
 
 #### Scenario: [clip.paste#twice] Paste the new game's unit twice

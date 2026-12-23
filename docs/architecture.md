@@ -14,7 +14,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [wheeling] (WHL), [tokens] (TOK), [tenth-mm positions] (TMP), [wheeling feedback] (WHF),
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
-[Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR).
+[Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
+[players and factions] (PF).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -45,6 +46,7 @@ itself is in [add-software-factory] and
 [Triumph! troops]: ../openspec/changes/archive/2026-12-22-triumph-troops/design.md
 [Triumph! camps]: ../openspec/changes/archive/2026-12-22-triumph-camps/design.md
 [Triumph! terrain]: ../openspec/changes/archive/2026-12-22-triumph-terrain/design.md
+[players and factions]: ../openspec/changes/archive/2026-12-23-players-factions/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -88,7 +90,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
   mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`,
-  optional `game`; `terrain` and `rolls` default to `[]` and
+  optional `players`, optional `game`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
   always writes them; an ID is unique across stands, units, terrain pieces, loose tokens and deployment zones and lines,
   and `idsInUse(state)` is the one list every adding command checks against),
@@ -100,29 +102,48 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `dice-reroll`, `table-set-mat`, `table-setup`, `terrain-add`, `terrain-move`, `terrain-rotate`,
   `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
   `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
-  `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`), and `table-paste`
+  `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`), `players-set`,
+  `units-set-player`, and `table-paste`
   (lists of `unit.add` args, terrain pieces and loose tokens, at least one non-empty; `apply`
   folds the `apply` of `unit-add`, `terrain-add` and `loose-add` over them in that order and
   returns the first error, so a paste is one command and one undo step and does no placement).
   Triumph!'s own `stand-set-general` is in `triumph/`.
   `apply-command.ts` dispatches with an exhaustive switch. Commands carry intent only; new IDs,
   names and random results travel in `args`, never generated inside `apply`. (WS §2, §2b; SOT
-  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1; TRP §1)
+  §1; UAF §3; REG §3; DICE §2, §3; MAT §1; TER §3; TOK §2; LT §2; TS §2; CP §1; TRP §1; PF §2)
 - **The game's pack.** Core knows only its ID: `model/game-id.ts` has `GAME_IDS` and
   `gameOf(state)`. `game` is `"triumph"` or **absent, never `undefined`**, for Generic, so
   Generic JSON and older files are unchanged. No command changes it, and core applies every
   command in any game. `new-game.ts` has `createNewGame` (the Generic sandbox) and
   `createEmptyGame({ game, table, deployment })`. (GP §1)
-- **Triumph! troops.** (TRP §1) Code only Triumph! uses lives in a `triumph/` folder, in core and
+- **Players.** (PF §1, §2) A player is a seat, a number from 1 to 8 (`model/seat.ts`), with a name, a
+  colour ID and, in Triumph!, a faction.
+  - `model/players.ts`: `PLAYER_COLOURS`, `PlayersSchema` (1–8 players, no seat, name or colour
+    twice), `DEFAULT_PLAYERS`, `playersOf(state)`, `seatOfUnit(unit)` and `playerOfUnit(state, unit)`.
+    The state's `players` is absent for the default two players, and a unit's `player` is absent for
+    seat 1; `withPlayers` and `withPlayer` keep it so, and decoding refuses either written out. Every
+    unit's seat must be taken.
+  - `players.set` replaces the whole list, so a dialog's "Save" is one undo step, and refuses to
+    drop a player who has units (`player-has-units`). `units.set-player` hands units over.
+    `unit.add`, and so `table.paste`, refuses a seat nobody has (`player-not-found`). Core knows only
+    the limits 1 to 8; a pack's own limits are the dialog's.
+  - `unit.group` refuses `player` in its args and stands of two players (`mixed-players`), and takes
+    the player from the stands' units; `unit.ungroup` copies it.
+  - Rejected: random player IDs (an old file would have to invent them), always writing the fields,
+    the colour as the identity, an owner per stand, and separate add, rename and recolour commands.
+- **Triumph! troops.** (TRP §1; PF §3) Code only Triumph! uses lives in a `triumph/` folder, in core and
   in each layer of the app.
   - `triumph/troop.ts`: `TROOP_TYPE_IDS` (the 26 types in catalogue order) and `TroopSchema`
     `{ type, general? }`. `StandSchema` has an optional `troop`, absent when the
     stand has no type; `general` is `true` or absent, kept so by `withGeneral`. Core knows only
-    the IDs: it checks neither a stand's base against its type nor the number of generals.
-  - `stand.set-general { standId, general }` fails with `stand-not-found` or `no-troop` and
-    leaves other generals alone. Every other command spreads the stands it changes, so the troop
-    rides along, and a general's copy is a general.
-  - Rejected: the type on the unit (players will be on the unit), a free-form art ID and colour,
+    the IDs: it doesn't check a stand's base against its type.
+  - `stand.set-general { standId, general }` fails with `stand-not-found` or `no-troop`. Every other
+    command spreads the stands it changes, so the troop rides along.
+  - `triumph/generals.ts` keeps each player to one general. The newest wins in `stand.set-general`
+    and `unit.add` (`withOnlyGeneral`); units handed over by `units.set-player` lose theirs when the
+    player has one (`withArrivingGenerals`). The state's schema doesn't count generals, so old files
+    load. Refusing a second general was rejected.
+  - Rejected: the type on the unit (the player is on the unit), a free-form art ID and colour,
     and deriving the type from the unit's name.
 - **Triumph! camps.** (CMP §1) A camp is a stand with an optional `camp`, its last field, holding
   its kind's ID (`triumph/camp.ts`: `CAMP_KIND_IDS`, `CampSchema`). `StandSchema` refuses a stand
@@ -131,6 +152,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   as `troop` does, and `stand.set-general` answers `no-troop`. Rejected: a 27th troop type (a camp
   has no fixed base and can't be the general), a terrain piece (no stand may overlap a camp), and
   recognising a camp by its unit's name.
+- **Triumph! army lists.** (PF §4) `triumph/army-lists.json` holds the 656 lists: ID, name, years,
+  ratings, topographies and notes, and nothing else from their private source. `army-lists.ts` parses
+  it once with a strict schema and exports `ARMY_LISTS`, `armyList(id)` and `FactionSchema`, a known
+  list's ID, which a player's optional `faction` holds. It is in core because decoding checks the ID.
+  IDs must never be dropped, or games naming them stop loading. Rejected: fetching the lists at
+  runtime, and checking only the ID's pattern.
 - **Tokens.** (TOK §1–§3)
   - `model/tokens.ts`: `TOKEN_KINDS` (a `const` tuple in catalogue order, so a kind is data),
     `UnitTokensSchema` (a non-empty list of `{ kind, count }`, count 1–99, one entry per kind
@@ -336,8 +363,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 - **Stack.** Vite 8, React 19, React Three Fiber 9 on Three r187 (no drei), Tailwind 4, and
   shadcn/ui vendored in `src/components/ui/` (`button`, `dropdown-menu`, `dialog`,
-  `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`, `tooltip`). Icons come from
-  `lucide-react`. (WS §3, §4; SOT §7; TER §5; TBR §2, §3)
+  `radio-group`, `input`, `label`, `sonner`, `select`, `tabs`, `tooltip`, `popover`, and `command`,
+  which is built on `cmdk`). Icons come from
+  `lucide-react`. (WS §3, §4; SOT §7; TER §5; TBR §2, §3; PF §8)
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
@@ -352,9 +380,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   terrain modules below. (WS §7; SOT §5; MEA §2, §5; UAF §7; UR §4, §6; BOX §1; DICE §4–§7;
   MAT §1; TER §4–§7; TOK §4–§8)
 - **Game packs.** A pack is data that says what a game offers. Components ask the pack; none
-  tests for `"triumph"`. (GP §2, §5, §6; TRP §2; CMP §2)
+  tests for `"triumph"`. (GP §2, §5, §6; TRP §2; CMP §2; PF §5)
   - `logic/packs/pack.ts`: `PackSchema` (units, `formations`, how a new game starts, sizes, map
-    groups, dice, terrain, bases, troop types, camps). It names sizes, maps, dice, terrain, troops
+    groups, dice, terrain, bases, troop types, camps, fewest and most `players`, `factions`). It names sizes, maps, dice, terrain, troops
     and camps by catalogue ID, through `z.enum`s built from the catalogues. `generic.ts` and
     `logic/triumph/pack.ts` hold one constant each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
     `newGameFor(pack, newId)`. Packs are bundled; JSON files and packs in core were rejected.
@@ -365,6 +393,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and box reducers don't know about packs.
   - A pack with `troops` gets the troop form in "Add unit" and "General" in "Edit unit".
     Generic has none; Triumph! has all 26, the four `camps` and no `bases`.
+  - Generic allows 1 to 8 players without factions; Triumph! has exactly 2, with factions.
   - The dice panel, terrain gallery and table setup dialog filter their catalogues by the
     pack's IDs. Terrain already in a game is shown and edited whatever its kind.
   - A kind's name, type and limits aren't in the pack. Shared code asks one function per question
@@ -394,6 +423,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/triumph/terrain-form.ts` is the form model of a Triumph! area and
     `shell/triumph/terrain-form.tsx` its fields, used by the gallery and "Edit terrain". Pieces of
     kinds Triumph! doesn't offer, and coasts, keep the shared form.
+- **Players in the app.** (PF §3, §6–§8)
+  - `logic/player-colours.ts`: `PLAYER_COLOUR_CATALOG`, each colour's name and value. Red and blue are
+    `SIDE_COLOURS`, so the default players match deployment zones A and B. White and black were
+    rejected: they hide the front marker and the troop art's ink.
+  - `logic/players-form.ts` is the form model of the "Players" dialog; its `playersCommand` is `null`
+    when nothing changed. `logic/player-field.ts` gives the Player field of "Add unit" its players
+    and starting seat, and `logic/player-menu.ts` the "Player" submenu its marked seat and command.
+  - `logic/triumph/factions.ts`: `searchLists` (every word typed, ignoring case and accents),
+    `listLabel` and `listSummary`. `cmdk`'s own fuzzy filter is off.
 - **Tokens in the app.** (TOK §4–§8)
   - `logic/token-catalog.ts`: `TOKEN_CATALOG`, a `Record<TokenKind, { name, colour, glyph }>`,
     where `glyph` is SVG path data in a 24 × 24 view box drawn for this repo. The panel draws it
@@ -404,7 +442,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     unit, centred on `unitCentre` and turned to `unitFacing`, unrounded (drawing only).
   - `logic/token-panel.ts`: `panelUnit` (the one selected unit, or null), `tokenRows` and
     `woundRows` (counts, enabled states and each button's next count).
-  - `logic/unit-label.ts` adds the tokens, the hovered stand's wounds and "Under …" for each
+  - `logic/unit-label.ts` joins the unit's and its player's names, then adds the tokens, the hovered stand's wounds and "Under …" for each
     area token covering the stand (`coveringTokens`). (LT §10)
 - **Loose tokens in the app.** (LT §4–§10)
   - `logic/loose-catalog.ts`: `LOOSE_CATALOG`, a `Record<LooseKind, { name, colour, glyph }>`
@@ -414,7 +452,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     runs it for `drag-input-edge.ts`.
   - `logic/loose-panel.ts`: `nextObjectiveNumber` (lowest free 1–99), `addLooseArgs` (at the
     view's centre, rounded, clamped, numbered) and the Number row model.
-- **Clipboard in the app.** (CP §2–§7; GP §7)
+- **Clipboard in the app.** (CP §2–§7; GP §7; PF §3)
   - `logic/clipboard.ts`: `ClipboardSchema` (`{ format: "wargaming-clipboard", version: 1,
     game?, paste }`, the paste being `table.paste` args stored as copied, old IDs and positions
     included), `readClipboard` (never throws; anything unreadable is an empty clipboard),
@@ -427,6 +465,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     as one block (`"no-room"` when it fails), `clampTableOffset` for pieces and tokens, new IDs
     everywhere, `pastedName` (`logic/unit-names.ts`: "Spearmen" → "Spearmen 2", at most 40
     characters) and the lowest free objective numbers.
+  - `adaptedCopies(game, copies)` gives copies whose seat nobody has to the first player, and makes a
+    copied general ordinary when its player already has one. `pasteClipboard` calls it before
+    `pastePlan`, not in it: "Add unit" in Triumph! also uses `pastePlan`, and there the new general
+    wins.
   - The shell's `pasteClipboard(target)` switches terrain mode to match what is pasted,
     dispatches one `table.paste` and selects the copies; `cutSelection()` stores the copy and
     then dispatches the remove "Delete" uses. The menu item pastes at the camera's focus,
@@ -643,18 +685,23 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `clipboard-store.ts` (`createClipboardStore(storage, window)`: `get`, `set`, `subscribe`
   over `localStorage["wargaming.clipboard"]`, re-read on the window's `storage` event so a
   copy in another tab enables "Paste"; a failed write keeps the old clipboard, shows a toast
-  and stops a Cut before its remove). A measurement keeps its anchors (a point or a stand), not its ends, and is
+  and stops a Cut before its remove), and `last-player-store.ts` (the seat last added for in
+  "Add unit", cleared when the game is replaced; not saved; PF §7). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
   0.5 mm above the table in the theme's `measure` colour. The label is a DOM element
   (`measure-label.tsx`, `data-testid="measure-label"`) projected over the canvas each frame,
   so it stays crisp and tests can read it. (MEA §4)
-- **Units on screen.** Hovering a stand shows its unit's name in `unit-label.tsx`
+- **Units on screen.** Hovering a stand shows its unit's and player's names in `unit-label.tsx`
   (`data-testid="unit-label"`), projected like the measure label. A stand of an
   out-of-coherency skirmish unit gets a `stand-warning:<id>` outline in `WARNING_COLOUR`
   (`colours.ts`), distinct from the selection's amber. A swap target gets a thinner
   `stand-swap-target:<id>` outline in the selection colour. (UAF §7; REG §5)
+- **Player colours on screen.** (PF §6) `stand-mesh.tsx` draws the base in its player's colour, from
+  `usePlayerColour(store, standId)`, which returns a string, so a stand renders again only when its
+  own colour changes. The front marker is off-white (`STAND_FRONT_COLOUR`); ghosts keep `STAND_COLOUR`.
+  A coloured rim on a grey base was rejected.
 - **Move feedback on screen.** `logic/move-feedback.ts`'s `moveFeedback(drag, game)` derives
   the ghosts (the dragged stands as the game state still has them), the line from the grabbed
   stand's start to `start + delta`, and its length. It is null when idle, before the drag
@@ -777,7 +824,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `TerrainGalleryDialog` and `EditTerrainDialog` take `open` and `onOpenChange`, and the
     Rename and Formation dialogs open from the "Edit unit" submenu's state; all render outside
     the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
-  - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", then the "Table"
+  - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", "Players…"
+    (`players-dialog.tsx`, with a pack's factions in `triumph/faction-field.tsx`), then the "Table"
     (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, the Mat radio group and the
     "Show deployment" checkbox item), "Units" (`units-menu.tsx`,
     absent when the pack fixes its units) and "Theme" (`theme-menu.tsx`) submenus,
@@ -788,37 +836,38 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `new-game-dialog.tsx`, whose open state `app.tsx` owns: a "Game" `Select` starting on the
     current pack, and "Create", which starts `newGameFor` that pack and turns "Show deployment"
     on if the game has one. Without an autosave the app starts on a Generic game, with no
-    dialog. Replacing the game loads the store, resets the camera, clears the selection, turns measuring `off`
+    dialog. Replacing the game loads the store, resets the camera, clears the selection and the last player added for, turns measuring `off`
     and, when the pack changes, resets the dice controls. Messages are
     `sonner` toasts. "Undo" and "Redo" are enabled by `useHistory`
-    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4; GP §4, §6)
+    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4; GP §4, §6; PF §7, §8)
   - File I/O is injected: `App` takes optional `files: { download, pick, now }`, defaulting to
     `file-io.ts` (`downloadText` through a `Blob` and a temporary `<a download>`;
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
     tests pass fakes. The File System Access API was rejected: Firefox and Safari lack it.
     (UR §6)
-  - `add-menu.tsx` ("Add"): "Add unit" (`add-unit-dialog.tsx`, fields in
-    `unit-form-fields.tsx`, presets in the pack (`logic/packs/`), placement in `add-unit.ts`; for a pack with troop
+  - `add-menu.tsx` ("Add"): "Add unit" (`add-unit-dialog.tsx`, Player in
+    `player-field.tsx`, other fields in `unit-form-fields.tsx`, presets in the pack (`logic/packs/`), placement in `add-unit.ts`; for a pack with troop
     types, `triumph/troop-form.tsx`: Troop type (the types, then "Camps"), Stands and "First stand is
-    the general", or Width and Depth for a camp, and an `<img>` of the art on `STAND_COLOUR`) and "Add
+    the general", or Width and Depth for a camp, and an `<img>` of the art on the player's colour) and "Add
     terrain" (`terrain-gallery-dialog.tsx`: one `Tabs` tab per theme and a thumbnail tile per
     kind; a model goes straight onto the table at the view's centre, an area asks for an
     outline, a width, a depth and, for hills, a height in `terrain-form-fields.tsx`, or for
     Triumph!'s own fields in a Triumph! game, a coast for an edge and a depth, a path
-    for a width, then the player clicks its points). (TER §5; TBR §4; TRP §2, §5; CMP §3; TTR §1)
+    for a width, then the player clicks its points). (TER §5; TBR §4; TRP §2, §5; CMP §3; TTR §1; PF §7)
   - `edit-menu.tsx` ("Edit"): the "Clipboard" section ("Cut", "Copy", "Paste", with shortcut
     hints; Cut and Copy need something `copySelection` can copy, Paste a clipboard
     usable in this game's pack,
     and all three are off in measure mode or while a path is drawn), the "Select" section ("Select all", "Deselect all", with
-    shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`), the "Edit unit"
+    shortcut hints), "Group" (`group-dialog.tsx`, `group-selected.ts`; for stands of one player), the "Edit unit"
     submenu (`edit-unit-submenu.tsx`: "Rename…" with `rename-unit-dialog.tsx`, the "General"
     checkbox item in a pack with troop types, "Reform…" with
     `reform-dialog.tsx` (Face and Redress), "Remove a casualty", "Remove casualties…" with
-    `casualties-dialog.tsx`, and "Ungroup"; `edit-unit.ts`), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
+    `casualties-dialog.tsx`, and "Ungroup"; `edit-unit.ts`), the "Player" submenu
+    (`player-submenu.tsx`, for any number of selected units), "Edit terrain" (`edit-terrain-dialog.tsx`, `terrain.resize`) and
     "Delete", which deletes the selected pieces in terrain mode and the selected loose
     tokens (`loose.remove`) otherwise. The unit dialogs share
     `logic/unit-form.ts`: `filesRange` bounds Files by the bases, and Files is asked in
-    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3; CP §6; TRP §6)
+    skirmish too. (BOX §7; UAF §7; REG §6; TER §5; TBR §4; RC §3; CP §6; TRP §6; PF §7)
   - Panels overlay the view: `app.tsx` puts `<main aria-label="3D view">` in a `relative` box
     and the panels in an `absolute inset-y-0 right-0` column, so the canvas never resizes.
     `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a

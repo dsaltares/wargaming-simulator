@@ -19,12 +19,12 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 - **THEN** they are (-914.5, -609.5), (914.5, -609.5), (914.5, 609.5) and (-914.5, 609.5)
 
 ### Requirement: [state.model] The game state has a fixed shape
-The game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`, sizes above
+A game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`, sizes above
 0, `mat` as in `mat.catalog`; `terrain` (`terrain.piece`); `stands`, each
 `{ id, base, position: { x, y }, facing, wounds?, troop?, camp? }` (`state.bases`,
 `token.wounds`, `troop.state`, `camp.state`), `facing` 0–3599 tenths of a degree; `units`
 (`state.unit-shape`); `rolls` (`dice.state`); optionally `loose.state`, `deploy.state`,
-`pack.state`. All else fails with `invalid-shape` at the offending path.
+`player.state`, `pack.state`. Else `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -84,12 +84,12 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 - **AND** its ID matches `^[A-Za-z0-9_-]{21}$` and differs from the stand's
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
-A command SHALL be exactly `type`, a string `<entity>.<verb>`, and `args`, shaped exactly
-by it. The stand commands are `stand.move` `{ standId, to: { x, y }
+A command SHALL be exactly `type`, a string `<entity>.<verb>`, and `args`, shaped
+by it. The stand ones are `stand.move` `{ standId, to: { x, y }
 }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{ standIds, by: { x, y } }` and
 `stands.remove` `{ standIds }`. The rest are unit (`state.unit-commands`), dice
 (`dice.commands`), table (`state.set-mat`, `setup.command`, `clip.command`), terrain, token
-(`token.commands`), loose (`loose.commands`) and troop (`troop.command`) ones.
+(`token.commands`), loose (`loose.commands`), troop (`troop.command`) and `player.commands`.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON
@@ -640,7 +640,8 @@ point on or inside a footprint, are 0 apart. Distances and points are exact with
 - **THEN** it is 0, and the closest point on `A` is (5, 5)
 
 ### Requirement: [state.unit-shape] A unit has a name, a formation and stands
-A unit SHALL be exactly `{ id, name, formation, standIds, tokens? }` (`token.unit-tokens`): `id` is an entity ID; `name` is 1
+A unit SHALL be exactly `{ id, name, formation, standIds, tokens?, player? }`
+(`token.unit-tokens`, `player.unit`): `id` is an entity ID; `name` is 1
 to 40 characters that neither start nor end with whitespace; `formation` is
 `{ type: "close-order", files }`, with `files` from 1 to 100, or
 `{ type: "skirmish", chain, spread }`, each from 1 to 3048 mm, with `spread` at least `chain`;
