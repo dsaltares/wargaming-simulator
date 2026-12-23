@@ -3,6 +3,7 @@ import { DEFAULT_PLAYERS } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   canAdd,
   canRemove,
@@ -209,6 +210,38 @@ describe("players form", () => {
     });
 
     expect(playersCommand(form, game)?.players[0]).toEqual(players[0]);
+  });
+
+  it("[faction.field#choose] sets the first row's faction and saves it, the second row without one", () => {
+    const game = newGameFor(PACKS.triumph, counter());
+    const form = reduceForm(initialForm(game, PACKS.triumph), {
+      type: "faction",
+      seat: 1,
+      faction: "73c",
+    });
+
+    expect(playersCommand(form, game)).toEqual({
+      players: [
+        { seat: 1, name: "Player 1", colour: "red", faction: "73c" },
+        { seat: 2, name: "Player 2", colour: "blue" },
+      ],
+    });
+  });
+
+  it("[faction.field#none] No faction removes the field, so the default players are saved", () => {
+    const players = [
+      { seat: 1, name: "Player 1", colour: "red" as const, faction: "73c" },
+      { seat: 2, name: "Player 2", colour: "blue" as const },
+    ];
+    const game = { ...NO_UNITS, game: "triumph" as const, players };
+    const form = reduceForm(initialForm(game, PACKS.triumph), {
+      type: "faction",
+      seat: 1,
+      faction: undefined,
+    });
+
+    expect(form.rows[0]).not.toHaveProperty("faction");
+    expect(playersCommand(form, game)).toEqual({ players: DEFAULT_PLAYERS });
   });
 
   it("[player.dialog-save#nothing] chooses no command when nothing changed", () => {
