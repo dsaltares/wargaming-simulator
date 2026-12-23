@@ -6,7 +6,7 @@ import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
 import { useCallback, useSyncExternalStore } from "react";
-import { copySelection, pastePlan, usableClipboard } from "#/logic/clipboard.ts";
+import { adaptedCopies, copySelection, pastePlan, usableClipboard } from "#/logic/clipboard.ts";
 import type { MeasureEvent } from "#/logic/measure.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { ClipboardStore } from "#/renderer/clipboard-store.ts";
@@ -73,7 +73,7 @@ export function cutSelected(stores: ClipboardStores): CopyOutcome {
   return outcome;
 }
 
-// req: clip.paste, clip.place, clip.place-units, clip.place-clamp, clip.mode, pack.clipboard
+// req: clip.paste, clip.place, clip.place-units, clip.place-clamp, clip.mode, pack.clipboard, player.paste, troop.paste-general
 /**
  * Applies one `table.paste` of the clipboard about `target`, switching terrain mode on for
  * pieces and off for units or tokens, and makes the copies the only selection; applies
@@ -90,7 +90,8 @@ export function pasteClipboard(
     return "empty";
   }
   const at = { x: roundMm(target.x), y: roundMm(target.y) };
-  const args = pastePlan(store.getState(), copies, at, newId);
+  const game = store.getState();
+  const args = pastePlan(game, adaptedCopies(game, copies), at, newId);
   if (args === "no-room") {
     return "no-room";
   }
