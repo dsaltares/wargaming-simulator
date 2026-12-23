@@ -1,3 +1,4 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import { unitMm } from "#/logic/units.ts";
 
@@ -603,6 +604,14 @@ export const TERRAIN_CARDS: readonly TerrainCard[] = [
 
 /** The table the cards are drawn for. */
 export const CARD_TABLE: Table = { width: 960, depth: 640, mat: "grass" };
+
+/** The card's table as a rectangle in table mm, centred on the origin. */
+export const CARD_TABLE_RECT: CardRect = {
+  minX: -CARD_TABLE.width / 2,
+  minY: -CARD_TABLE.depth / 2,
+  maxX: CARD_TABLE.width / 2,
+  maxY: CARD_TABLE.depth / 2,
+};
 const BOX_MM = 16 * unitMm("mu");
 const MARKER_MM = 6 * unitMm("mu");
 const HALF_DISC_LOCATIONS: readonly number[] = [1, 5];
@@ -690,4 +699,20 @@ function against(rect: CardRect, box: CardRect, side: CardSide, depth: number): 
     case "w":
       return { ...rect, minX: box.minX, maxX: box.minX + depth };
   }
+}
+
+// req: pack.table-menu
+/** Whether the game has terrain cards, and its table is the one they are drawn for. */
+export function terrainCardsFit(
+  gameId: GameId,
+  table: { width: number; depth: number },
+): {
+  offered: boolean;
+  enabled: boolean;
+} {
+  const offered = gameId === "triumph";
+  return {
+    offered,
+    enabled: offered && table.width === CARD_TABLE.width && table.depth === CARD_TABLE.depth,
+  };
 }

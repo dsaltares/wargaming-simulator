@@ -11,6 +11,7 @@ import type { LastPlayerStore } from "#/renderer/last-player-store.ts";
 import type { MeasureStore } from "#/renderer/measure-store.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import type { TerrainStore } from "#/renderer/terrain-store.ts";
+import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { GameFiles } from "./file-io.ts";
 
 /** The stores replacing the game resets, alongside the game itself. */
@@ -22,15 +23,16 @@ export type GameActionStores = {
   terrain: TerrainStore;
   dice: DiceStore;
   lastPlayer: LastPlayerStore;
+  terrainCard: TerrainCardStore;
 };
 
-// req: file.new-game, terrain-mode.switch, pack.dice, player.add-field
+// req: file.new-game, terrain-mode.switch, pack.dice, player.add-field, card.dialog
 /**
  * Swaps in the replayed game, then resets the camera, the selection, measure and terrain modes,
- * the last player added for, and the dice controls when the pack changes.
+ * the last player added for, the terrain card, and the dice controls when the pack changes.
  */
 export function replaceGame(stores: GameActionStores, replayed: Replayed): void {
-  const { store, camera, selection, measure, dice, lastPlayer } = stores;
+  const { store, camera, selection, measure, dice, lastPlayer, terrainCard } = stores;
   const before = gameOf(store.getState());
   store.load(replayed);
   if (gameOf(store.getState()) !== before) {
@@ -40,6 +42,7 @@ export function replaceGame(stores: GameActionStores, replayed: Replayed): void 
   selection.dispatch({ type: "cleared" });
   measure.dispatch({ type: "off" });
   lastPlayer.clear();
+  terrainCard.clear();
   switchTerrainMode(stores, false);
 }
 

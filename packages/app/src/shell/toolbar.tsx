@@ -13,6 +13,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
+import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { Tool } from "#/logic/measure.ts";
 import type { PlayerChoice } from "#/logic/player-field.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
@@ -23,6 +24,7 @@ import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
+import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
 import { AddMenu } from "./add-menu.tsx";
@@ -89,6 +91,10 @@ type ToolbarProps = {
   showDeployment: ShowDeploymentStore;
   /** The units distances are shown in. */
   units: UnitsStore;
+  /** The current terrain card, which the "Table" menu's "Terrain card…" shows and sets. */
+  terrainCard: TerrainCardStore;
+  /** Where the "Terrain card" dialog's dice are drawn from. */
+  random: RandomSource;
   /** Whether "Undo" and "Redo" are enabled. */
   history: HistoryControls;
   onUndo: () => void;
@@ -147,6 +153,8 @@ export function Toolbar(props: ToolbarProps) {
           units={units}
           showDeployment={props.showDeployment}
           onResetView={onResetView}
+          terrainCard={props.terrainCard}
+          random={props.random}
         />
         <GroupSeparator />
         <HistoryButtons {...props} />
