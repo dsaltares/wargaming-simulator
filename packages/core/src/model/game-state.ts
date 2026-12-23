@@ -9,6 +9,7 @@ import { PositionSchema, SizeSchema } from "./geometry.ts";
 import { type EntityId, EntityIdSchema } from "./ids.ts";
 import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
+import { DEFAULT_PLAYERS, type Player, StatePlayersSchema } from "./players.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { WoundsSchema } from "./tokens.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
@@ -41,13 +42,15 @@ export const GameStateSchema = z
     rolls: z.array(RollSchema).default([]), // req: dice.state
     looseTokens: LooseTokensSchema.optional(), // req: loose.state
     deployment: DeploymentSchema.optional(), // req: deploy.state
+    players: StatePlayersSchema.optional(), // req: player.state
     game: z.literal("triumph").optional(), // req: pack.state
   })
-  .superRefine(({ terrain, stands, units, looseTokens = [], deployment }, ctx) => {
+  .superRefine(({ terrain, stands, units, looseTokens = [], deployment, players }, ctx) => {
     const issues = [
       ...repeatedIds({ terrain, stands, units, looseTokens, deployment }),
       ...membershipIssues(stands, units),
       ...closeOrderIssues(stands, units),
+      ...seatIssues(units, players),
     ];
     for (const issue of issues) {
       ctx.addIssue({ code: "custom", ...issue });
@@ -142,4 +145,14 @@ function closeOrderIssues(stands: readonly Stand[], units: readonly Unit[]): Iss
     const path = ["stands", indexById.get(standId) ?? 0, field];
     return [{ path, message: `Stand ${standId} is not at its slot's ${field}` }];
   });
+}
+
+// req: player.unit
+function seatIssues(units: readonly Unit[], players: readonly Player[] = DEFAULT_PLAYERS): Issue[] {
+  const seats = new Set(players.map(({ seat }) => seat));
+  return units.flatMap(({ player = 1 }, i) =>
+    seats.has(player)
+      ? []
+      : [{ path: ["units", i, "player"], message: `No player has seat ${player}` }],
+  );
 }
