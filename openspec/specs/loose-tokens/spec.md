@@ -329,7 +329,7 @@ or none; others get none. The new token becomes the only one selected.
 - **WHEN** "Add Objective" is clicked
 - **THEN** the new objective has number 2
 
-#### Scenario: [loose.panel-add#off-table] A focus past the near edge
+#### Scenario: [loose.panel-add#off-table] A focus off the table
 - **GIVEN** a new game with the panel open and the camera's focus at (0, -700)
 - **WHEN** "Add Marker" is clicked
 - **THEN** the new marker is at (0, -609)
