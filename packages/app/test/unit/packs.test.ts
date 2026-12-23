@@ -54,6 +54,20 @@ describe("packs", () => {
     });
   });
 
+  it("[pack.data#players] allows Generic 1 to 8 players without factions, and Triumph! 2 to 2 with them", () => {
+    expect([PACKS.generic.players, PACKS.generic.factions]).toEqual([{ min: 1, max: 8 }, false]);
+    expect([PACKS.triumph.players, PACKS.triumph.factions]).toEqual([{ min: 2, max: 2 }, true]);
+  });
+
+  it.each([
+    ["more fewest than most players", { min: 3, max: 2 }, "players.min"],
+    ["nine players", { min: 1, max: 9 }, "players.max"],
+  ])("[pack.data#players] refuses %s at its path", (_, players, path) => {
+    const text = encodeJson(z.unknown(), { ...PACKS.generic, players });
+    const decoded = decodeJson(PackSchema, text);
+    expect(decoded.ok ? undefined : decoded.error).toMatchObject({ code: "invalid-shape", path });
+  });
+
   it("[pack.data#valid] gives the Generic pack every size, map group, die and terrain kind", () => {
     expect(PACKS.generic.sizes).toHaveLength(7);
     expect(PACKS.generic.mapGroups).toEqual(["the-old-world", "battle-march", "triumph", "grids"]);

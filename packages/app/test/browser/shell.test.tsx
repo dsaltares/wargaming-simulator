@@ -127,7 +127,7 @@ describe("app shell", () => {
 });
 
 describe("the toolbar menus", () => {
-  it("[shell.toolbar-menus#game] Game holds New game, Save game, Load game…, then the Table, Units and Theme submenus", async () => {
+  it("[shell.toolbar-menus#game] Game holds New game, Save game, Load game…, Players…, then the Table, Units and Theme submenus", async () => {
     await resetTheme();
     await renderApp();
 
@@ -137,6 +137,7 @@ describe("the toolbar menus", () => {
       "New game",
       "Save game",
       "Load game…",
+      "Players…",
       "Table",
       "Units",
       "Theme",

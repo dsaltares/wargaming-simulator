@@ -10,6 +10,7 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   name: "Generic",
   units: "choice",
   formations: true,
+  factions: false,
   newGame: { type: "sandbox" },
   sizes: SIZE_PRESETS.map(({ id }) => id),
   customSize: true,
@@ -39,4 +40,6 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   customBase: true,
   troops: [],
   camps: [],
+  // req: player.limits
+  players: { min: 1, max: 8 },
 };
