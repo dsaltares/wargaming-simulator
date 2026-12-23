@@ -11,9 +11,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { RandomSource } from "#/logic/dice-draw.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
+import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { PlayersDialog } from "./players-dialog.tsx";
 import { useTableMenu } from "./table-menu.tsx";
@@ -38,6 +40,10 @@ export type GameMenuProps = GameMenuActions & {
   showDeployment: ShowDeploymentStore;
   /** Returns the camera to the initial overview, after a table setup that changes the size. */
   onResetView: () => void;
+  /** The current terrain card, which the "Table" submenu's "Terrain card…" shows and sets. */
+  terrainCard: TerrainCardStore;
+  /** Where the "Terrain card" dialog's dice are drawn from. */
+  random: RandomSource;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {
@@ -55,9 +61,8 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
  * "Units" and "Theme" submenus; "Units" is left out where the pack fixes the units.
  */
 export function GameMenu(props: GameMenuProps) {
-  const { onNewGame, onSaveGame, onLoadGame, mac, store, units, showDeployment, onResetView } =
-    props;
-  const table = useTableMenu({ store, units, showDeployment, onResetView });
+  const { onNewGame, onSaveGame, onLoadGame, mac, store, units } = props;
+  const table = useTableMenu(props);
   const choosesUnits = usePack(store).units === "choice";
   const [playersOpen, setPlayersOpen] = useState(false);
   return (

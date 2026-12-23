@@ -9,13 +9,18 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { RandomSource } from "#/logic/dice-draw.ts";
 import { MAT_ORDER, MATS } from "#/logic/mats.ts";
+import { terrainCardsFit } from "#/logic/triumph/terrain-cards.ts";
 import { useTable } from "#/renderer/game-store-hooks.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import { useShowDeployment } from "#/renderer/show-deployment-store-hooks.ts";
+import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
 import { TableSetupDialog } from "./table-setup-dialog.tsx";
+import { TerrainCardDialog } from "./triumph/terrain-card-dialog.tsx";
 
 export type TableMenuProps = {
   /** The game whose table the submenu sets up. */
@@ -26,21 +31,35 @@ export type TableMenuProps = {
   showDeployment: ShowDeploymentStore;
   /** Returns the camera to the initial overview, after a setup that changes the size. */
   onResetView: () => void;
+  /** The current terrain card, which the "Terrain card" dialog shows and sets. */
+  terrainCard: TerrainCardStore;
+  /** Where the "Terrain card" dialog's dice are drawn from. */
+  random: RandomSource;
 };
 
-/** The "Table" submenu's items, and its "Table setup" dialog, which lives outside the menu. */
+/** The "Table" submenu's items, and its dialogs, which live outside the menu. */
 export type TableMenu = { items: ReactNode; dialog: ReactNode };
 
-// req: setup.dialog, mat.menu, deploy.show, setup.view
-/** The "Table" submenu: "Setup…", which opens the "Table setup" dialog, the mats, then "Show deployment". */
+// req: setup.dialog, mat.menu, deploy.show, setup.view, pack.table-menu, card.dialog
+/**
+ * The "Table" submenu: "Setup…", which opens the "Table setup" dialog, "Terrain card…" in a
+ * Triumph! game, the mats, then "Show deployment".
+ */
 export function useTableMenu(props: TableMenuProps): TableMenu {
   const { store, units, showDeployment, onResetView } = props;
   const [setupOpen, setSetupOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const currentUnits = useUnits(units);
+  const cards = terrainCardsFit(usePack(store).id, useTable(store));
   return {
     items: (
       <>
         <DropdownMenuItem onSelect={() => setSetupOpen(true)}>Setup…</DropdownMenuItem>
+        {cards.offered && (
+          <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setCardOpen(true)}>
+            Terrain card…
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <MatRadioGroup store={store} />
         <DropdownMenuSeparator />
@@ -48,14 +67,23 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
       </>
     ),
     dialog: (
-      <TableSetupDialog
-        open={setupOpen}
-        onOpenChange={setSetupOpen}
-        store={store}
-        units={currentUnits}
-        onDeploymentApplied={() => showDeployment.setShown(true)}
-        onResize={onResetView}
-      />
+      <>
+        <TableSetupDialog
+          open={setupOpen}
+          onOpenChange={setSetupOpen}
+          store={store}
+          units={currentUnits}
+          onDeploymentApplied={() => showDeployment.setShown(true)}
+          onResize={onResetView}
+        />
+        <TerrainCardDialog
+          open={cardOpen}
+          onOpenChange={setCardOpen}
+          store={store}
+          cards={props.terrainCard}
+          random={props.random}
+        />
+      </>
     ),
   };
 }

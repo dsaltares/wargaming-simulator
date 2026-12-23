@@ -77,6 +77,7 @@ import {
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
 import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
+import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { TroopTexturesProvider } from "#/renderer/triumph/troop-texture-context.tsx";
 import { createTroopTextures, type TroopTextures } from "#/renderer/triumph/troop-textures.ts";
 import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
@@ -590,6 +591,7 @@ function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: App
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const [lastPlayer] = useState(createLastPlayerStore);
+  const [terrainCard] = useState(createTerrainCardStore);
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useCanGroup({ store, selection }, tool !== null);
@@ -597,7 +599,7 @@ function Workspace(props: WorkspaceProps) {
   const player = usePlayerSubmenu({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu(
-    { store, camera, selection, measure, terrain, dice, lastPlayer },
+    { store, camera, selection, measure, terrain, dice, lastPlayer, terrainCard },
     props,
   );
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
@@ -623,6 +625,8 @@ function Workspace(props: WorkspaceProps) {
         snap={snap}
         showDeployment={props.showDeployment}
         units={units}
+        terrainCard={terrainCard}
+        random={props.random}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
         onUndo={store.undo}
