@@ -9,6 +9,9 @@ export type TerrainFootprint =
   | { kind: "polygon"; points: PlanePoint[] }
   | { kind: "path"; line: PlanePoint[]; halfWidth: number };
 
+/** Where a piece lies: all `placer` and `areaPolygon` need of it. */
+export type TerrainPose = Pick<TerrainPiece, "position" | "facing">;
+
 const SMOOTH_PATH_ROUNDS = 3;
 
 // req: terrain.footprint
@@ -32,7 +35,7 @@ export function terrainFootprint(piece: TerrainPiece): TerrainFootprint {
 
 // req: terrain.footprint
 /** An area's outline turned to the piece's facing about its position. */
-export function areaPolygon(piece: TerrainPiece, size: AreaSize): PlanePoint[] {
+export function areaPolygon(piece: TerrainPose, size: AreaSize): PlanePoint[] {
   return outlinePolygon(size).map(placer(piece));
 }
 
@@ -55,7 +58,7 @@ function modelRectangle(kind: TerrainPiece["kind"]): PlanePoint[] {
 
 // req: terrain.footprint
 /** Local (x across the facing, y along it) to table coordinates, as a stand's base turns. */
-export function placer({ position, facing }: TerrainPiece): (local: PlanePoint) => PlanePoint {
+export function placer({ position, facing }: TerrainPose): (local: PlanePoint) => PlanePoint {
   const cos = cosF(facing);
   const sin = sinF(facing);
   return ({ x, y }) => ({

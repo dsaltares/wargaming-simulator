@@ -86,13 +86,17 @@ export function triumphAreaDefaults(kind: TerrainKind): TriumphAreaFields {
     width: "",
     depth: "",
   });
+  const height = startHeight(kind);
+  return height === undefined ? fields : { ...fields, height: text(height) };
+}
+
+// req: pack.terrain-fields
+/** A hill's starting Height in MU, or undefined for a kind with no height. */
+export function startHeight(kind: TerrainKind): number | undefined {
   if (categoryOf(kind) !== "hill") {
-    return fields;
+    return undefined;
   }
-  return {
-    ...fields,
-    height: text(kind === "steep-hill" ? STEEP_HILL_START_HEIGHT : START_HEIGHT),
-  };
+  return kind === "steep-hill" ? STEEP_HILL_START_HEIGHT : START_HEIGHT;
 }
 
 function withStartSize(fields: TriumphAreaFields): TriumphAreaFields {
