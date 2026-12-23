@@ -11,25 +11,31 @@ import {
 
 export type RandomSource = () => number;
 
-const FACE_LIMIT = 4294967292;
-const HEADING_LIMIT = 4294965600;
+const SOURCE_RANGE = 2 ** 32;
 
-function drawBelow(limit: number, next: RandomSource): number {
+// req: dice.draw
+/** A whole number from 0 to count - 1, redrawing the source's values that would bias it. */
+export function drawInteger(count: number, next: RandomSource): number {
+  const limit = SOURCE_RANGE - (SOURCE_RANGE % count);
   let u = next();
   while (u >= limit) {
     u = next();
   }
-  return u;
+  return u % count;
+}
+
+export function drawItem<T>(items: readonly T[], next: RandomSource): T {
+  return items[drawInteger(items.length, next)] as T;
 }
 
 function drawFace(next: RandomSource): Face {
-  return 1 + (drawBelow(FACE_LIMIT, next) % 6);
+  return 1 + drawInteger(6, next);
 }
 
 function drawDie(kind: DieKind, next: RandomSource): Die {
   const face = drawFace(next);
   if (kind === "scatter") {
-    return { kind, face, heading: drawBelow(HEADING_LIMIT, next) % 3600 };
+    return { kind, face, heading: drawInteger(3600, next) };
   }
   return { kind, face };
 }
