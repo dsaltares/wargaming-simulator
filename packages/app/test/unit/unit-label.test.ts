@@ -1,6 +1,7 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
+import { DEFAULT_PLAYERS } from "@wargaming/core/model/players.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { newGame, standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
@@ -34,7 +35,7 @@ describe("the unit label's text", () => {
   it("[unit.label#hover] reads the unit's name alone without tokens or wounds", () => {
     const game = newGame();
 
-    expect(textOver(game, game.stands[0]?.id)).toBe("Unit 1");
+    expect(textOver(game, game.stands[0]?.id)).toBe("Unit 1 — Player 1");
     expect(hoverLabel(game, null)).toBeNull();
   });
 
@@ -45,20 +46,22 @@ describe("the unit label's text", () => {
     ];
     const game = withWoundsOn(withTokens(newGame(), tokens), 0, 1);
 
-    expect(textOver(game, game.stands[0]?.id)).toBe("Unit 1 · Activated · Pinned 2 · Wounds 1");
+    expect(textOver(game, game.stands[0]?.id)).toBe(
+      "Unit 1 — Player 1 · Activated · Pinned 2 · Wounds 1",
+    );
   });
 
   it("[token.label#full] shows only the hovered stand's wounds", () => {
     const game = withWoundsOn(skinks(), 1, 3);
 
-    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — out of coherency");
-    expect(textOver(game, SKIRMISH_IDS[1])).toBe("Skinks — out of coherency · Wounds 3");
+    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — Player 1 — out of coherency");
+    expect(textOver(game, SKIRMISH_IDS[1])).toBe("Skinks — Player 1 — out of coherency · Wounds 3");
   });
 
   it("[token.label#incoherent] puts the tokens after the coherency warning", () => {
     const game = withTokens(skinks(), [{ kind: "fleeing", count: 1 }]);
 
-    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — out of coherency · Fleeing");
+    expect(textOver(game, SKIRMISH_IDS[0])).toBe("Skinks — Player 1 — out of coherency · Fleeing");
   });
 
   it("[token.label#covered] appends each covering area token in list order", () => {
@@ -70,7 +73,7 @@ describe("the unit label's text", () => {
     const game = { ...withTokens(newGame(), [{ kind: "pinned", count: 2 }]), looseTokens };
 
     expect(textOver(game, game.stands[0]?.id)).toBe(
-      "Unit 1 · Pinned 2 · Under Blast 2 · Under Smoke",
+      "Unit 1 — Player 1 · Pinned 2 · Under Blast 2 · Under Smoke",
     );
   });
 
@@ -79,10 +82,26 @@ describe("the unit label's text", () => {
       { id: "B1astXXXXXXXXXXXXXXXX", kind: "blast", position: { x: 200, y: 0 } },
     ];
 
-    expect(textOver({ ...newGame(), looseTokens }, newGame().stands[0]?.id)).toBe("Unit 1");
+    expect(textOver({ ...newGame(), looseTokens }, newGame().stands[0]?.id)).toBe(
+      "Unit 1 — Player 1",
+    );
   });
 
   it("[unit.label#incoherent] reads the warning for an out-of-coherency unit", () => {
-    expect(textOver(skinks(), SKIRMISH_IDS[0])).toBe("Skinks — out of coherency");
+    expect(textOver(skinks(), SKIRMISH_IDS[0])).toBe("Skinks — Player 1 — out of coherency");
+  });
+
+  it("[unit.label#player] names the player in the unit's seat", () => {
+    const game = newGame();
+    const players = DEFAULT_PLAYERS.map((player) =>
+      player.seat === 2 ? { ...player, name: "Ann" } : player,
+    );
+    const handedOver = {
+      ...game,
+      players,
+      units: game.units.map((unit) => ({ ...unit, player: 2 as const })),
+    };
+
+    expect(textOver(handedOver, game.stands[0]?.id)).toBe("Unit 1 — Ann");
   });
 });

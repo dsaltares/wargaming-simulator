@@ -3,6 +3,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { coveringTokens } from "@wargaming/core/model/loose-tokens.ts";
+import { playerOfUnit } from "@wargaming/core/model/players.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { looseTokenName } from "./loose-catalog.ts";
@@ -32,8 +33,11 @@ export function hoverLabel(state: GameState, standId: EntityId | null): UnitLabe
   return { text: parts.join(" · "), at: unitCentre(unit, state.stands) };
 }
 
+// req: unit.label
 function nameText(unit: Unit, state: GameState): string {
-  return isOutOfCoherency(unit, state.stands) ? `${unit.name} — out of coherency` : unit.name;
+  const player = playerOfUnit(state, unit);
+  const owned = player === undefined ? unit.name : `${unit.name} — ${player.name}`;
+  return isOutOfCoherency(unit, state.stands) ? `${owned} — out of coherency` : owned;
 }
 
 // req: token.label
