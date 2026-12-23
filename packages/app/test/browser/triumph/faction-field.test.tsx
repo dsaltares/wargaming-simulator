@@ -158,7 +158,7 @@ describe('the Faction field of the "Players" dialog', () => {
       .toHaveTextContent("Gilgamesh Era Sumerian (2799–2334 BC)");
   });
 
-  it("[faction.field#keys] the wheel scrolls the list inside the modal dialog", async () => {
+  it("[faction.field#choose] the wheel scrolls the list inside the modal dialog, to choose from by mouse", async () => {
     await show();
     await openFaction(0);
     const list = listbox().element();
