@@ -53,9 +53,9 @@ needs terrain, players and factions wait for camps, and setup comes last.
 
 - **Triumph! camps** (`triumph-camps`). The four kinds of camp as one-stand units, with a size and
   the mod's art.
-- **Players and factions** (`players-and-factions`). Two players, each with a colour and a
-  faction. Every unit belongs to a player. The repo holds only what setup needs of each army
-  list: name, dates, ratings and home topography.
+- **Players and factions** (`players-factions`). Players with a colour in every game, two in
+  Triumph!, each with a faction. Every unit belongs to a player. The repo holds only what setup
+  needs of each army list: name, dates, ratings and home topography.
 - **Triumph! terrain** (`triumph-terrain`). Every terrain type, the legal sizes, and edge
   pieces.
 - **Triumph! terrain wizard** (`triumph-terrain-wizard`). The dice for topography, tactical
