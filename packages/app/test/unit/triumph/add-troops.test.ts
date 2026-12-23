@@ -116,7 +116,7 @@ describe("adding troops", () => {
     } as const;
     const before = triumphWith({ name: "Spear", stand: general });
     const { store, commands, add } = setUp(before);
-    add({ kind: "troop", type: "knights", count: 2, general: true });
+    add({ kind: "troop", type: "knights", count: 2, general: true, player: 1 });
 
     expect(commands.map(({ type }) => type)).toEqual(["table.paste"]);
     const { units, stands } = store.getState();
