@@ -25,6 +25,7 @@ import {
 import { GroupDialog } from "./group-dialog.tsx";
 import { PlayerSubmenu, type PlayerSubmenuProps } from "./player-submenu.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
+import { TakeOffSubmenu, type TakeOffSubmenuProps } from "./triumph/take-off-submenu.tsx";
 
 export type SelectMenuProps = {
   /** Whether there is something to select: a unit, or a piece in terrain mode. */
@@ -58,6 +59,8 @@ export type EditMenuProps = {
   editUnit: EditUnitSubmenuProps;
   /** The players and the selected units' one, and what hands the units over. */
   player: PlayerSubmenuProps;
+  /** Whether "Take off the table" is enabled, and what takes the selected units off. */
+  takeOff: TakeOffSubmenuProps;
   /** The one selected area or path, and what resizes it. */
   editTerrain: Omit<EditTerrainDialogProps, "units" | "gameId">;
   /** Whether "Delete" is enabled. */
@@ -71,7 +74,7 @@ export type EditMenuProps = {
   unitsChoice: UnitsChoice;
   /** Whether the game's pack has formations: "Group" and the formation items show only then. */
   formations: boolean;
-  /** Whether the game's pack has troop types: "General" shows only then. */
+  /** Whether the game's pack has troop types: "General" and "Take off the table" show only then. */
   troops: boolean;
 };
 
@@ -148,13 +151,14 @@ function ClipboardItems({ clipboard, mac }: { clipboard: ClipboardMenuProps; mac
 }
 
 // req: select.menu, terrain-select.all, unit.group-dialog, unit.edit-menu, terrain-edit.dialog
-// req: delete.selected, pack.hidden, player.menu
+// req: delete.selected, pack.hidden, player.menu, army.menu
 function EditMenuItems({
   clipboard,
   select,
   group,
   editUnit,
   player,
+  takeOff,
   editTerrain,
   canDelete,
   onDelete,
@@ -192,6 +196,7 @@ function EditMenuItems({
         onOpenDialog={onOpenDialog}
       />
       <PlayerSubmenu {...player} />
+      {troops && <TakeOffSubmenu {...takeOff} />}
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Terrain</DropdownMenuLabel>
       <DropdownMenuItem

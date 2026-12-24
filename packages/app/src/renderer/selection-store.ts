@@ -1,5 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import { removeSelected } from "#/logic/delete-selected.ts";
+import { removeCommand, removeSelected } from "#/logic/delete-selected.ts";
 import {
   NOTHING_SELECTED,
   reduceSelection,
@@ -70,10 +70,19 @@ export function followGame(selection: SelectionStore, game: GameStore): () => vo
   return game.subscribe(prune);
 }
 
-// req: delete.selected
-/** Applies one `units.remove`, `stands.remove` or `loose.remove` for the selection; pruning then empties it. */
+// req: delete.selected, army.delete
+/** Applies what "Delete" applies for the selection; pruning then empties it. */
 export function deleteSelected(selection: SelectionStore, game: GameStore): void {
-  const command = removeSelected(selection.getSelection());
+  const command = removeSelected(selection.getSelection(), game.getState());
+  if (command !== null) {
+    game.dispatch(command);
+  }
+}
+
+// req: clip.cut
+/** Applies one `units.remove`, `stands.remove` or `loose.remove` for the selection, never an `army.take-off`. */
+export function removeSelection(selection: SelectionStore, game: GameStore): void {
+  const command = removeCommand(selection.getSelection());
   if (command !== null) {
     game.dispatch(command);
   }

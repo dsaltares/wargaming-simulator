@@ -13,7 +13,7 @@ import { panelUnit } from "#/logic/token-panel.ts";
 import { type SelectionStore, type SelectionView, shownSelection } from "./selection-store.ts";
 
 /** What `select` reads from the selection and the game; re-renders only when that changes. */
-function useSelectionInGame<T>(
+export function useSelectionInGame<T>(
   selection: SelectionStore,
   game: GameStore,
   select: (view: SelectionView, game: GameState) => T,

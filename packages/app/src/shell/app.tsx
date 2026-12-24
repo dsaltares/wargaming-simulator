@@ -136,6 +136,7 @@ import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
 import { addTroopsInPlace } from "./triumph/add-troops.ts";
 import { DeploymentCard } from "./triumph/deployment-card.tsx";
+import { useTakeOffSubmenu } from "./triumph/take-off-submenu.tsx";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
@@ -244,6 +245,16 @@ function usePlayerSubmenu(
     players: usePlayers(store),
     marked: useMarkedSeat(selection, store),
     onChoose: (seat) => handOverSelected(stores, seat),
+  };
+}
+
+// req: unit.edit-menu, player.menu, army.menu
+/** The "Edit" menu's "Edit unit", "Player" and "Take off the table" submenus. */
+function useUnitMenus(stores: Pick<WorkspaceProps, "store" | "selection">, measureOn: boolean) {
+  return {
+    editUnit: useEditUnit(stores, measureOn),
+    player: usePlayerSubmenu(stores, measureOn),
+    takeOff: useTakeOffSubmenu(stores, measureOn),
   };
 }
 
@@ -617,8 +628,7 @@ function Workspace(props: WorkspaceProps) {
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useCanGroup({ store, selection }, tool !== null);
-  const editUnit = useEditUnit({ store, selection }, tool !== null);
-  const player = usePlayerSubmenu({ store, selection }, tool !== null);
+  const unitMenus = useUnitMenus({ store, selection }, tool !== null);
   const history = useHistory(store);
   const gameMenu = useGameMenu(
     { store, camera, selection, measure, terrain, dice, lastPlayer, terrainCard },
@@ -640,8 +650,7 @@ function Workspace(props: WorkspaceProps) {
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
-        editUnit={editUnit}
-        player={player}
+        {...unitMenus}
         tool={tool}
         onToggleTool={(next) => measure.dispatch({ type: "toggle", tool: next })}
         terrainMode={terrainMode}
