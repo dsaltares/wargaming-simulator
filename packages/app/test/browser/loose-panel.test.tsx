@@ -97,13 +97,13 @@ describe("the On the table section of the Tokens panel", () => {
     expect(store.getState().looseTokens?.at(-1)).toMatchObject({ kind: "objective", number: 2 });
   });
 
-  it("[loose.panel-add#off-table] a marker added with the focus past the near edge goes to (0, -609)", async () => {
+  it("[loose.panel-add#off-table] a marker added with the focus past the west edge goes to (-914, 0)", async () => {
     await show(newGameWith());
-    focusOn(0, -700);
+    focusOn(-1100, 0);
 
     await userEvent.click(sectionButton("Add Marker"));
 
-    expect(store.getState().looseTokens?.at(-1)?.position).toEqual({ x: 0, y: -609 });
+    expect(store.getState().looseTokens?.at(-1)?.position).toEqual({ x: -914, y: 0 });
   });
 
   it("[loose.panel-number#raise-lower] Raise then Lower three times renumbers the objective down to none", async () => {

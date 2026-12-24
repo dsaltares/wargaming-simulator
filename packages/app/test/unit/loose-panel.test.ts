@@ -52,13 +52,13 @@ describe("the On the table section's logic", () => {
     ).not.toHaveProperty("number");
   });
 
-  it("[loose.panel-add#off-table] a focus at (0, -700) puts the marker at (0, -609)", () => {
-    expect(addLooseArgs("marker", { x: 0, y: -700 }, game.table, "M", game).token.position).toEqual(
-      {
-        x: 0,
-        y: -609,
-      },
-    );
+  it("[loose.panel-add#off-table] a focus at (-1100, 0) puts the marker at (-914, 0)", () => {
+    expect(
+      addLooseArgs("marker", { x: -1100, y: 0 }, game.table, "M", game).token.position,
+    ).toEqual({
+      x: -914,
+      y: 0,
+    });
   });
 
   it("[loose.panel-add#objective] the added token becomes the only one selected", () => {

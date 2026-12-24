@@ -10,7 +10,7 @@ export type DiePose = { position: Vec3; rotation: Quaternion };
 // req: dice.tray
 export const TRAY_WIDTH = 300;
 export const TRAY_DEPTH = 200;
-export const TRAY_GAP = 130;
+export const TRAY_GAP = 30;
 export const DIE_SIZE = 16;
 export const TRAY_FLOOR = 0;
 const CELL = 28;
@@ -26,7 +26,7 @@ const RADIANS = Math.PI / 180;
 // req: dice.tray
 export function trayRect(table: Size): TrayRect {
   return {
-    centre: { x: 0, y: -table.depth / 2 - TRAY_GAP },
+    centre: { x: -table.width / 2 - TRAY_GAP - TRAY_WIDTH / 2, y: 0 },
     width: TRAY_WIDTH,
     depth: TRAY_DEPTH,
   };

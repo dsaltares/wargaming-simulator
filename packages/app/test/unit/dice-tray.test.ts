@@ -50,18 +50,18 @@ function rollOf(dice: Die[]): DiePose[] {
 }
 
 describe("dice tray", () => {
-  it("is 300 × 200 mm, centred 130 mm south of the table's south edge", () => {
-    expect(trayRect(TABLE)).toEqual({ centre: { x: 0, y: -739.5 }, width: 300, depth: 200 });
+  it("is 300 × 200 mm, centred 180 mm west of the table's west edge", () => {
+    expect(trayRect(TABLE)).toEqual({ centre: { x: -1094.5, y: 0 }, width: 300, depth: 200 });
   });
 
   it("lays cells 28 mm apart from (−126, +56), ten to a row, going south", () => {
-    expect(cellCentre(TABLE, 0)).toEqual({ x: -126, y: -683.5 });
-    expect(cellCentre(TABLE, 9)).toEqual({ x: 126, y: -683.5 });
-    expect(cellCentre(TABLE, 10)).toEqual({ x: -126, y: -711.5 });
-    expect(cellCentre(TABLE, 49)).toEqual({ x: 126, y: -795.5 });
+    expect(cellCentre(TABLE, 0)).toEqual({ x: -1220.5, y: 56 });
+    expect(cellCentre(TABLE, 9)).toEqual({ x: -968.5, y: 56 });
+    expect(cellCentre(TABLE, 10)).toEqual({ x: -1220.5, y: 28 });
+    expect(cellCentre(TABLE, 49)).toEqual({ x: -968.5, y: -56 });
   });
 
-  it("[dice.tray#rest] puts die:11 of twelve D6s near (−98, −711.5) with face 5 up, no overlaps", () => {
+  it("[dice.tray#rest] puts die:11 of twelve D6s near (−1192.5, 28) with face 5 up, no overlaps", () => {
     const dice: Die[] = Array.from({ length: 12 }, (_, i) => ({
       kind: "d6",
       face: i === 11 ? 5 : (((i % 6) + 1) as Die["face"]),
@@ -72,7 +72,7 @@ describe("dice tray", () => {
     if (!eleven || !lastDie) {
       throw new Error("missing die:11");
     }
-    expect(Math.hypot(eleven.position.x + 98, eleven.position.y + 711.5)).toBeLessThanOrEqual(2);
+    expect(Math.hypot(eleven.position.x + 1192.5, eleven.position.y - 28)).toBeLessThanOrEqual(2);
     expect(angleUp(eleven, lastDie)).toBeLessThan(0.1);
     poses.forEach((a, i) => {
       for (const b of poses.slice(i + 1)) {
