@@ -6,12 +6,13 @@ import {
   campSeatOf,
   garrisonOf,
   OffTablePlaceSchema,
+  offTableListError,
   offTableStandOf,
   withArmy,
   withGarrisonToken,
+  withoutGarrisonTokens,
   withPlace,
 } from "./army.ts";
-import { offTableListError, withoutGarrisonTokens } from "./army-discard.ts";
 
 // req: army.commands
 export const ArmySetPlaceSchema = z.strictObject({
