@@ -1,4 +1,7 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
+import type { ArmyImport } from "@wargaming/core/triumph/army-import.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import { type Battle, SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import {
@@ -11,6 +14,8 @@ import {
   withEntry,
 } from "#/logic/triumph/army-fields.ts";
 import type { SideNames } from "#/logic/triumph/battle-edges.ts";
+import type { BuilderList } from "#/logic/triumph/builder-list.ts";
+import { armyImportCommand } from "#/logic/triumph/import-list.ts";
 import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { LaidOutPiece, LayoutPieces } from "#/logic/triumph/terrain-layout.ts";
@@ -36,6 +41,8 @@ export const RATINGS = [0, 1, 2, 3, 4] as const;
 
 export type Armies = Record<Side, Army>;
 export type SideFactions = Partial<Record<Side, Faction>>;
+/** The lists imported in the wizard, applied on the first "Roll". */
+export type SideImports = Partial<Record<Side, BuilderList>>;
 
 /** Two D6: the first the far player's, the second the near player's. */
 export type Dice = readonly [Face, Face];
@@ -62,6 +69,7 @@ export type WizardState = {
   step: WizardStep;
   names: SideNames;
   armies: Record<Side, ArmyInput>;
+  imports: SideImports;
   topography: { rolls: readonly Contest[]; battlefield: Topography | null };
   advantage: { rolls: readonly Contest[] };
   score: { roll: Dice | null; chosen: number | null };
@@ -71,6 +79,7 @@ export type WizardState = {
 
 export type WizardAction =
   | { type: "faction"; side: Side; faction: Faction | undefined }
+  | { type: "import"; side: Side; list: BuilderList }
   | { type: "entry"; side: Side; field: ArmyFieldName; index: number }
   | { type: "army"; side: Side; army: Army }
   | { type: "roll"; dice: Dice }
@@ -93,6 +102,7 @@ export function startWizard(names: SideNames, factions: SideFactions = {}): Wiza
     step: "topography",
     names,
     armies: { a: startingInput(factions.a), b: startingInput(factions.b) },
+    imports: {},
     topography: { rolls: [], battlefield: null },
     advantage: { rolls: [] },
     score: { roll: null, chosen: null },
@@ -390,12 +400,14 @@ function piecesReducer(state: WizardState, action: PiecesAction): WizardState {
   return step === null ? state : { ...state, pieces: changePieces(step, action) };
 }
 
-type ArmyAction = Extract<WizardAction, { type: "faction" | "entry" | "army" }>;
+type ArmyAction = Extract<WizardAction, { type: "faction" | "import" | "entry" | "army" }>;
 
 function changedInput(input: ArmyInput, action: ArmyAction): ArmyInput {
   switch (action.type) {
     case "faction":
       return startingInput(action.faction);
+    case "import":
+      return startingInput(action.list.faction);
     case "entry":
       return withEntry(input, action.field, action.index);
     case "army":
@@ -403,20 +415,54 @@ function changedInput(input: ArmyInput, action: ArmyAction): ArmyInput {
   }
 }
 
-// req: tgen.armies, tgen.faction
+// req: army.wizard
+/** An import replaces the player's earlier one; another faction forgets it. */
+function changedImports(imports: SideImports, action: ArmyAction): SideImports {
+  const { [action.side]: kept, ...others } = imports;
+  if (action.type === "import") {
+    return { ...others, [action.side]: action.list };
+  }
+  if (action.type === "faction" && kept?.faction !== action.faction) {
+    return others;
+  }
+  return imports;
+}
+
+// req: tgen.armies, tgen.faction, army.wizard
 /** Changing the faction starts the player's fields anew; nothing changes after the first roll. */
 function armyReducer(state: WizardState, action: ArmyAction): WizardState {
   if (armiesFixed(state)) {
     return state;
   }
   const input = changedInput(state.armies[action.side], action);
-  return { ...state, armies: { ...state.armies, [action.side]: input } };
+  const imports = changedImports(state.imports, action);
+  return { ...state, armies: { ...state.armies, [action.side]: input }, imports };
+}
+
+// req: army.wizard
+/** "List: <list name>" under the player's Faction: their import's, or else their list's. */
+export function sideListName(state: WizardState, side: Side, listed?: string): string | undefined {
+  return state.imports[side]?.name ?? listed;
+}
+
+// req: army.wizard
+/** One `army.import` for each player with an import, the far player's first. */
+export function wizardImportCommands(
+  state: WizardState,
+  seats: Record<Side, Seat>,
+  newId: () => EntityId,
+): ArmyImport[] {
+  return SIDES.flatMap((side) => {
+    const list = state.imports[side];
+    return list === undefined ? [] : [armyImportCommand(seats[side], list, newId)];
+  });
 }
 
 // req: tgen.open, tgen.armies, tgen.topography, tgen.advantage, tgen.score
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
     case "faction":
+    case "import":
     case "entry":
     case "army":
       return armyReducer(state, action);
