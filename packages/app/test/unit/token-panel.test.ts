@@ -1,5 +1,5 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { UnitToken } from "@wargaming/core/model/tokens.ts";
+import { TOKEN_KINDS, type UnitToken } from "@wargaming/core/model/tokens.ts";
 import {
   NEW_GAME_UNIT_ID,
   newGame,
@@ -10,9 +10,18 @@ import {
   tableWith,
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
+import { PACKS } from "#/logic/packs/index.ts";
 import type { Selection } from "#/logic/selection.ts";
-import { panelUnit, type TokenRow, tokenRows, woundRows } from "#/logic/token-panel.ts";
+import {
+  panelUnit,
+  showsWounds,
+  type TokenRow,
+  tokenRows,
+  woundRows,
+} from "#/logic/token-panel.ts";
 
+const GENERIC = PACKS.generic.tokens;
+const TRIUMPH = PACKS.triumph.tokens;
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const [S1 = "", S2 = ""] = REGIMENT_STAND_IDS;
 
@@ -78,7 +87,7 @@ describe("the Tokens panel's unit", () => {
 describe("the Tokens panel's rows", () => {
   it("[token.panel-rows#add-remove] gives a row per kind in catalogue order, with counts and next counts", () => {
     const game = withTokens(newGame(), [{ kind: "pinned", count: 1 }]);
-    const rows = tokenRows(game.units[0] ?? null, game.units);
+    const rows = tokenRows(game.units[0] ?? null, game.units, GENERIC);
 
     expect(rows.map(({ kind }) => kind)).toEqual([
       "activated",
@@ -106,7 +115,7 @@ describe("the Tokens panel's rows", () => {
 
   it("[token.panel-unit#none] disables every Add and Remove without a panel unit", () => {
     const game = withTokens(newGame(), [{ kind: "pinned", count: 3 }]);
-    const rows = tokenRows(null, game.units);
+    const rows = tokenRows(null, game.units, GENERIC);
 
     expect(rows.every(({ count, canAdd, canRemove }) => count === 0 && !canAdd && !canRemove)).toBe(
       true,
@@ -116,7 +125,7 @@ describe("the Tokens panel's rows", () => {
   it("[token.panel-rows#cap] disables Add at 99 and keeps Remove enabled", () => {
     const game = withTokens(newGame(), [{ kind: "pinned", count: 99 }]);
 
-    expect(row(tokenRows(game.units[0] ?? null, game.units), "pinned")).toMatchObject({
+    expect(row(tokenRows(game.units[0] ?? null, game.units, GENERIC), "pinned")).toMatchObject({
       count: 99,
       canAdd: false,
       canRemove: true,
@@ -134,12 +143,68 @@ describe("the Tokens panel's rows", () => {
       [{ kind: "shaken", count: 1 }],
     );
     const canClear = (unit: GameState["units"][number] | null) =>
-      tokenRows(unit, game.units)
+      tokenRows(unit, game.units, GENERIC)
         .filter((each) => each.canClear)
         .map(({ kind }) => kind);
 
     expect(canClear(null)).toEqual(["activated", "pinned", "shaken"]);
     expect(canClear(game.units[1] ?? null)).toEqual(["activated", "pinned", "shaken"]);
+  });
+});
+
+describe("the Tokens panel's rows per pack", () => {
+  const kinds = (rows: TokenRow[]) => rows.map(({ kind }) => kind);
+
+  it("[pack.tokens#panels] gives Generic its twelve kinds and Triumph! its four", () => {
+    const game = newGame();
+    const unit = game.units[0] ?? null;
+
+    expect(kinds(tokenRows(unit, game.units, GENERIC))).toEqual(TOKEN_KINDS.slice(0, 12));
+    expect(kinds(tokenRows(unit, game.units, TRIUMPH))).toEqual([
+      "supported",
+      "screened",
+      "garrisoned",
+      "moved",
+    ]);
+  });
+
+  it("[pack.tokens#earlier] adds another game's kind that some unit has, in catalogue order", () => {
+    const game = threeUnits(
+      undefined,
+      [{ kind: "pinned", count: 1 }],
+      [{ kind: "moved", count: 2 }],
+    );
+
+    expect(kinds(tokenRows(game.units[0] ?? null, game.units, TRIUMPH))).toEqual([
+      "pinned",
+      "supported",
+      "screened",
+      "garrisoned",
+      "moved",
+    ]);
+    expect(kinds(tokenRows(null, game.units, GENERIC)).slice(-2)).toEqual(["objective", "moved"]);
+  });
+
+  it("[token.panel-rows#add-remove] drops another game's kind once no unit has it", () => {
+    const game = threeUnits();
+
+    expect(kinds(tokenRows(game.units[0] ?? null, game.units, TRIUMPH))).not.toContain("pinned");
+  });
+});
+
+describe("the Tokens panel's Wounds section", () => {
+  const [stand] = regimentOfSeven().stands;
+  const rows = (wounds: number) =>
+    woundRows(stand === undefined ? [] : [wounds > 0 ? { ...stand, wounds } : stand]);
+
+  it("[pack.tokens#panels] shows with the pack's wounds, and without them only for a wounded stand", () => {
+    expect(showsWounds(true, rows(0))).toBe(true);
+    expect(showsWounds(false, rows(0))).toBe(false);
+    expect(showsWounds(false, rows(2))).toBe(true);
+  });
+
+  it("[token.panel-wounds#add] does not show without a panel unit", () => {
+    expect(showsWounds(true, [])).toBe(false);
   });
 });
 

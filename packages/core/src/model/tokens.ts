@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Stand } from "./game-state.ts";
 import type { Unit } from "./unit.ts";
 
-// req: token.unit-tokens
+// req: token.unit-tokens, token.kinds
 export const TOKEN_KINDS = [
   "activated",
   "pinned",
@@ -16,6 +16,10 @@ export const TOKEN_KINDS = [
   "hidden",
   "fatigue",
   "objective",
+  "supported",
+  "screened",
+  "garrisoned",
+  "moved",
 ] as const;
 export const TokenKindSchema = z.enum(TOKEN_KINDS);
 export type TokenKind = z.infer<typeof TokenKindSchema>;

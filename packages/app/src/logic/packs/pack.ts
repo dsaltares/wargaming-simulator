@@ -3,6 +3,7 @@ import { DieKindSchema } from "@wargaming/core/model/dice.ts";
 import { GAME_IDS } from "@wargaming/core/model/game-id.ts";
 import { SeatSchema } from "@wargaming/core/model/seat.ts";
 import { TerrainKindSchema } from "@wargaming/core/model/terrain-kinds.ts";
+import { TokenKindSchema } from "@wargaming/core/model/tokens.ts";
 import { CampSchema } from "@wargaming/core/triumph/camp.ts";
 import { TroopTypeSchema } from "@wargaming/core/triumph/troop.ts";
 import { z } from "zod";
@@ -50,6 +51,9 @@ export const PackSchema = z.strictObject({
   mapGroups: z.array(MapGroupIdSchema),
   dice: z.array(DieKindSchema),
   terrain: z.array(TerrainKindSchema),
+  // req: pack.tokens
+  tokens: z.array(TokenKindSchema),
+  wounds: z.boolean(),
   bases: z.array(BasePresetSchema),
   troops: z.array(TroopTypeSchema),
   camps: z.array(CampSchema),

@@ -1,4 +1,5 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import { TOKEN_KINDS } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -66,6 +67,23 @@ describe("packs", () => {
     const text = encodeJson(z.unknown(), { ...PACKS.generic, players });
     const decoded = decodeJson(PackSchema, text);
     expect(decoded.ok ? undefined : decoded.error).toMatchObject({ code: "invalid-shape", path });
+  });
+
+  it("[pack.tokens#panels] offers Generic the first twelve kinds and Wounds, Triumph! the last four and none", () => {
+    expect([PACKS.generic.tokens, PACKS.generic.wounds]).toEqual([TOKEN_KINDS.slice(0, 12), true]);
+    expect([PACKS.triumph.tokens, PACKS.triumph.wounds]).toEqual([
+      ["supported", "screened", "garrisoned", "moved"],
+      false,
+    ]);
+  });
+
+  it("[pack.data#invalid] refuses an unknown token kind at its path", () => {
+    const text = encodeJson(z.unknown(), { ...PACKS.triumph, tokens: ["banner"] });
+    const decoded = decodeJson(PackSchema, text);
+    expect(decoded.ok ? undefined : decoded.error).toMatchObject({
+      code: "invalid-shape",
+      path: "tokens.0",
+    });
   });
 
   it("[pack.data#valid] gives the Generic pack every size, map group, die and terrain kind", () => {

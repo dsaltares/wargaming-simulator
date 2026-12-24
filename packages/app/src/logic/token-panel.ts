@@ -44,10 +44,17 @@ export type TokenRow = {
   canClear: boolean;
 };
 
-// req: token.panel-rows, token.panel-clear
-/** One row per token kind, in catalogue order. */
-export function tokenRows(unit: Unit | null, units: readonly Unit[]): TokenRow[] {
-  return TOKEN_KINDS.map((kind) => {
+// req: token.panel-rows, token.panel-clear, pack.tokens
+/** A row per kind the pack offers or some unit has, in catalogue order. */
+export function tokenRows(
+  unit: Unit | null,
+  units: readonly Unit[],
+  offered: readonly TokenKind[],
+): TokenRow[] {
+  const shown = TOKEN_KINDS.filter(
+    (kind) => offered.includes(kind) || units.some((other) => tokenCount(other, kind) > 0),
+  );
+  return shown.map((kind) => {
     const count = unit === null ? 0 : tokenCount(unit, kind);
     return {
       kind,
@@ -71,6 +78,12 @@ export type WoundRow = {
   canAdd: boolean;
   canRemove: boolean;
 };
+
+// req: token.panel-wounds, pack.tokens
+/** Whether the panel shows the "Wounds" section: the pack has wounds or one of the rows does. */
+export function showsWounds(packWounds: boolean, rows: readonly WoundRow[]): boolean {
+  return rows.length > 0 && (packWounds || rows.some(({ wounds }) => wounds > 0));
+}
 
 // req: token.panel-wounds
 /** One row per stand of the panel unit, given its stands in `standIds` order. */

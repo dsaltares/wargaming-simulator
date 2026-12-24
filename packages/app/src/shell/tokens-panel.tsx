@@ -7,9 +7,16 @@ import { Button } from "#/components/ui/button.tsx";
 import { LOOSE_CATALOG, looseTokenName } from "#/logic/loose-catalog.ts";
 import { numberRow } from "#/logic/loose-panel.ts";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
-import { type TokenRow, tokenRows, type WoundRow, woundRows } from "#/logic/token-panel.ts";
+import {
+  showsWounds,
+  type TokenRow,
+  tokenRows,
+  type WoundRow,
+  woundRows,
+} from "#/logic/token-panel.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { useGameUnits, useUnitStands } from "#/renderer/game-store-hooks.ts";
+import { usePack } from "#/renderer/pack-hooks.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import { usePanelUnit, useSelectedLooseToken } from "#/renderer/selection-store-hooks.ts";
 import type { TokensStore } from "#/renderer/tokens-store.ts";
@@ -219,12 +226,13 @@ function OnTheTable({ store, selection, camera }: TokensPanelProps) {
   );
 }
 
-// req: token.panel, token.panel-close, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds
+// req: token.panel, token.panel-close, token.panel-unit, token.panel-rows, token.panel-clear, token.panel-wounds, pack.tokens
 /** The right-hand panel editing the panel unit's tokens, left of the dice panel when both are open. */
 export function TokensPanel(props: TokensPanelProps) {
   const { store, selection, tokens } = props;
   const unit = usePanelUnit(selection, store);
-  const rows = tokenRows(unit, useGameUnits(store));
+  const pack = usePack(store);
+  const rows = tokenRows(unit, useGameUnits(store), pack.tokens);
   const wounds = woundRows(useUnitStands(store, unit ?? undefined));
   return (
     <aside
@@ -244,14 +252,14 @@ export function TokensPanel(props: TokensPanelProps) {
           <TokenRowControls key={row.kind} row={row} unit={unit} store={store} />
         ))}
       </div>
-      {wounds.length === 0 ? null : (
+      {showsWounds(pack.wounds, wounds) ? (
         <section className="grid gap-3">
           <h3 className="font-medium">Wounds</h3>
           {wounds.map((row) => (
             <WoundRowControls key={row.standId} row={row} store={store} tokens={tokens} />
           ))}
         </section>
-      )}
+      ) : null}
       <OnTheTable {...props} />
     </aside>
   );

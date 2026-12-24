@@ -17,6 +17,9 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   mapGroups: ["triumph"],
   dice: ["d6"],
   terrain: [...TRIUMPH_TERRAIN_KINDS],
+  // req: pack.tokens
+  tokens: ["supported", "screened", "garrisoned", "moved"],
+  wounds: false,
   bases: [],
   customBase: false,
   troops: [...TROOP_TYPE_IDS],
