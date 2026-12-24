@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { architectureLength } from "./checks/architecture.ts";
 import { checkCode, loadSources, loadTests } from "./checks/code.ts";
 import { checkCoverage, loadCoverage } from "./checks/coverage.ts";
 import { checkEpic } from "./checks/epic.ts";
@@ -38,7 +39,7 @@ import { buildStatus, formatStatus } from "./status.ts";
 const USAGE = `factory: gates and state for the software factory
 
 Usage:
-  factory check spec [--skip-openspec]          IDs, uniqueness, clarifications; openspec validate --strict
+  factory check spec [--skip-openspec]          IDs, clarifications, architecture length; openspec validate --strict
   factory check code                            copied helpers, too many imports, long comments,
                                                 repeated browser tests
   factory check coverage                        what all the test runs cover together
@@ -118,12 +119,13 @@ function openspecValidate(root: string): Finding[] {
 
 function cmdCheckSpec(ctx: Context, { skipOpenspec }: { skipOpenspec: boolean }): number {
   const result = checkSpec(loadSpecRepo(ctx.root));
-  if (!skipOpenspec) {
-    const extra = openspecValidate(ctx.root);
-    if (extra.length > 0) {
-      result.findings.push(...extra);
-      result.outcome = "fail";
-    }
+  const extra = [
+    ...architectureLength(ctx.root),
+    ...(skipOpenspec ? [] : openspecValidate(ctx.root)),
+  ];
+  if (extra.length > 0) {
+    result.findings.push(...extra);
+    result.outcome = "fail";
   }
   return report(ctx, result);
 }

@@ -22,7 +22,7 @@ How you drive a change from idea to `main`. Formats and the review protocol agen
    `/loop /build <epic>` once you trust it. Implementation PRs auto-merge when CI and
    `factory/review` pass.
 6. **Try it.** When every scenario is proved, `/build` opens the archive PR with the command that
-   runs the change, and with `docs/architecture.md` updated from the change's design. Check out `main`, run it, then merge the archive PR yourself.
+   runs the change, and with `docs/architecture.md` updated if the modules or their rules changed. Check out `main`, run it, then merge the archive PR yourself.
 7. **Feedback** goes into the next `/intent` (bugs, behaviour changes, new ideas), and into the
    roadmap.
 
