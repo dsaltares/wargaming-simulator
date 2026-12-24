@@ -6,15 +6,16 @@ import {
   type Army,
   armyOf,
   BATTLE_CARDS,
+  garrisonOf,
   halfPointsOf,
   type OffTablePlace,
   type OffTableStand,
 } from "@wargaming/core/triumph/army.ts";
-import type { Troop } from "@wargaming/core/triumph/troop.ts";
+import { TROOP_COSTS, type Troop, type TroopTypeId } from "@wargaming/core/triumph/troop.ts";
 import { pointsText, standsText } from "./points.ts";
 import { TROOPS } from "./troops.ts";
 
-/** Equal stands of one place: the next tickets choose and move them by their IDs. */
+/** Equal stands of one place, chosen and moved by their IDs. */
 export type ArmyRow = {
   name: string;
   count: number;
@@ -22,6 +23,10 @@ export type ArmyRow = {
   /** What each of its stands is worth. */
   halfPoints: number;
   standIds: EntityId[];
+  /** A garrison's "in <camp's unit>". */
+  camp?: string;
+  /** A set aside bowmen's "Each can support <n> stands.". */
+  support?: string;
 };
 
 export type ArmySection = { place: OffTablePlace; heading: string; rows: ArmyRow[] };
@@ -140,8 +145,38 @@ export function choiceOf(rows: readonly ArmyRow[], chosen: ChosenCounts): Choice
   return { standIds, text: `${standIds.length} chosen, ${pointsText(halfPoints)}` };
 }
 
+const SUPPORTING_TYPES: readonly TroopTypeId[] = ["skirmishers", "archers", "bow-levy"];
+
+// req: army.aside-button
+function supportText(stand: OffTableStand | undefined): string | undefined {
+  if (stand?.place !== "aside" || !SUPPORTING_TYPES.includes(stand.troop.type)) {
+    return undefined;
+  }
+  return `Each can support ${TROOP_COSTS[stand.troop.type]} stands.`;
+}
+
+// req: army.garrison-button
+function campText(game: GameState, stand: OffTableStand | undefined): string | undefined {
+  const campId = stand?.camp;
+  const unit =
+    campId === undefined ? undefined : game.units.find(({ standIds }) => standIds.includes(campId));
+  return unit === undefined ? undefined : `in ${unit.name}`;
+}
+
+// req: army.aside-button, army.garrison-button
+function withPlaceTexts(game: GameState, stands: readonly OffTableStand[], row: ArmyRow): ArmyRow {
+  const first = stands.find(({ id }) => id === rowKey(row));
+  const camp = campText(game, first);
+  const support = supportText(first);
+  return {
+    ...row,
+    ...(camp === undefined ? {} : { camp }),
+    ...(support === undefined ? {} : { support }),
+  };
+}
+
 // req: army.panel-army
-function armySections(army: Army | undefined): ArmySection[] {
+function armySections(game: GameState, army: Army | undefined): ArmySection[] {
   const offTable = army?.offTable ?? [];
   return (["reserve", "aside", "garrison"] as const)
     .map((place) => {
@@ -152,7 +187,7 @@ function armySections(army: Army | undefined): ArmySection[] {
           PLACE_LABELS[place],
           stands.map(({ troop }) => troop),
         ),
-        rows: armyRows(stands),
+        rows: armyRows(stands).map((row) => withPlaceTexts(game, stands, row)),
       };
     })
     .filter(({ place, rows }) => place === "reserve" || rows.length > 0);
@@ -189,7 +224,7 @@ function armyPart(game: GameState, { seat, name }: Player): ArmyPart {
     ...(listName === undefined ? {} : { listName }),
     ...(cards === undefined ? {} : { cards }),
     onTable: countText("On the table", onTable),
-    sections: armySections(army),
+    sections: armySections(game, army),
   };
 }
 
@@ -197,4 +232,15 @@ function armyPart(game: GameState, { seat, name }: Player): ArmyPart {
 /** Each player's part of the "Armies" panel, in the players' order. */
 export function armyParts(game: GameState): ArmyPart[] {
   return playersOf(game).map((player) => armyPart(game, player));
+}
+
+// req: army.garrison-button
+/** The player's first camp on the table, in the order of the game's stands, without a garrison. */
+export function campToGarrison(game: GameState, seat: Seat): EntityId | undefined {
+  const theirs = new Set(
+    game.units.filter((unit) => seatOfUnit(unit) === seat).flatMap(({ standIds }) => standIds),
+  );
+  return game.stands.find(
+    ({ id, camp }) => camp !== undefined && theirs.has(id) && garrisonOf(game, id) === undefined,
+  )?.id;
 }

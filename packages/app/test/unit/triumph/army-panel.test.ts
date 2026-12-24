@@ -1,9 +1,19 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
-import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { okState } from "@wargaming/core/test/fixtures.ts";
+import type { Command } from "@wargaming/core/commands/command.ts";
+import { encodeGameFile, readGameFile } from "@wargaming/core/game-file.ts";
+import { record, startHistory } from "@wargaming/core/history.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import { okState, standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Army } from "@wargaming/core/triumph/army.ts";
 import { describe, expect, it } from "vitest";
-import { type ArmyPart, armyParts, armyRows, NO_ARMY_TEXT } from "#/logic/triumph/army-panel.ts";
+import {
+  type ArmyPart,
+  type ArmyRow,
+  armyParts,
+  armyRows,
+  campToGarrison,
+  NO_ARMY_TEXT,
+} from "#/logic/triumph/army-panel.ts";
 import { annAndBo } from "#test/fixtures/triumph-armies.ts";
 import { importSample, newTriumphGame, placeGeneral } from "#test/fixtures/triumph-sample.ts";
 
@@ -124,6 +134,137 @@ describe('the "Armies" panel', () => {
       [2, "4 points each"],
       [1, "Ally · 4 points each"],
       [1, "Hoplites · 4 points each"],
+    ]);
+  });
+});
+
+const C0 = `C${"0".repeat(20)}`;
+const C1 = `C${"0".repeat(19)}1`;
+const R = (index: number) => `R${String(index).padStart(20, "0")}`;
+
+/** `annAndBo` with a second camp for "Ann", "Camp 2", and one for "Bo". */
+function twoCamps(): GameState {
+  const game = annAndBo();
+  const base = { shape: "rect", width: 80, depth: 40 } as const;
+  const second: Stand = { ...standAt(C1, base, 900, 400), camp: "camp" };
+  const bos: Stand = { ...standAt(`D${"0".repeat(20)}`, base, 900, -400), camp: "camp" };
+  return {
+    ...game,
+    stands: [...game.stands, second, bos],
+    units: [
+      ...game.units,
+      unitOf(`U${"0".repeat(19)}8`, [second.id], undefined, "Camp 2"),
+      { ...unitOf(`U${"0".repeat(19)}9`, [bos.id], undefined, "Camp"), player: 2 },
+    ],
+  };
+}
+
+function garrison(game: GameState, stand: string, camp: string): GameState {
+  return okState(
+    applyCommand(game, {
+      type: "army.set-place",
+      args: { standIds: [stand], place: "garrison", camp },
+    }),
+  );
+}
+
+function rowsOf(game: GameState, place: string): ArmyRow[] {
+  const part = partOf(game, 0);
+  return part.kind === "army"
+    ? (part.sections.find((section) => section.place === place)?.rows ?? [])
+    : [];
+}
+
+describe('"Set aside" and "Garrison camp" in the panel', () => {
+  it("[army.garrison-button#camp] the second garrison goes to the second camp, and each row names its camp's unit", () => {
+    const game = twoCamps();
+    expect(campToGarrison(game, 1)).toBe(C0);
+
+    const first = garrison(game, R(0), C0);
+    expect(campToGarrison(first, 1)).toBe(C1);
+    const both = garrison(first, R(1), C1);
+
+    expect(campToGarrison(both, 1)).toBeUndefined();
+    expect(rowsOf(both, "garrison").map(({ name, camp }) => [name, camp])).toEqual([
+      ["Spear", "in Camp"],
+      ["Spear", "in Camp 2"],
+    ]);
+    expect(campToGarrison(both, 2)).toBe(`D${"0".repeat(20)}`);
+  });
+
+  it("[army.garrison-button#camp] a player without a camp on the table has none to garrison", () => {
+    expect(campToGarrison(annAndBo(), 2)).toBeUndefined();
+  });
+
+  it("[army.garrison-button#camp] deleting a garrisoned camp puts its garrison back under Reserve", () => {
+    const game = garrison(annAndBo(), R(0), C0);
+    expect(headings(partOf(game, 0))).toEqual([
+      "Reserve: 10 stands, 40 points",
+      "Garrison: 1 stand, 4 points",
+    ]);
+
+    const removed = okState(
+      applyCommand(game, { type: "units.remove", args: { unitIds: [`U${"0".repeat(19)}3`] } }),
+    );
+
+    expect(headings(partOf(removed, 0))).toEqual(["Reserve: 11 stands, 44 points"]);
+    expect(rowsOf(removed, "reserve").flatMap(({ standIds }) => standIds)).toContain(R(0));
+  });
+
+  it("[army.aside-button#bowmen] set aside Skirmishers, Archers and Bow Levy can support their type's cost in stands", () => {
+    const aside = (type: "skirmishers" | "archers" | "bow-levy" | "spear", halfPoints?: number) =>
+      ({
+        id: type,
+        place: "aside",
+        troop: halfPoints === undefined ? { type } : { type, halfPoints },
+      }) as const;
+    const game: GameState = {
+      ...annAndBo(),
+      armies: [
+        {
+          seat: 1,
+          offTable: [
+            aside("skirmishers", 9),
+            aside("archers"),
+            aside("bow-levy"),
+            aside("spear"),
+            { id: "reserve", place: "reserve", troop: { type: "skirmishers" } },
+          ],
+        },
+      ],
+    };
+
+    expect(rowsOf(game, "aside").map(({ support }) => support)).toEqual([
+      "Each can support 3 stands.",
+      "Each can support 4 stands.",
+      "Each can support 2 stands.",
+      undefined,
+    ]);
+    expect(rowsOf(game, "reserve")[0]).not.toHaveProperty("support");
+  });
+});
+
+describe("an army saved and loaded", () => {
+  it("keeps stands in reserve, set aside and in a garrison, in the commands and in the initial state", () => {
+    const commands: Command[] = [
+      { type: "army.set-place", args: { standIds: [R(0)], place: "garrison", camp: C0 } },
+      { type: "army.set-place", args: { standIds: [R(1), R(2)], place: "aside" } },
+    ];
+    const history = commands.reduce(record, startHistory(annAndBo()));
+    const final = commands.reduce(
+      (game, command) => okState(applyCommand(game, command)),
+      annAndBo(),
+    );
+
+    const read = readGameFile(encodeGameFile(history));
+    const fromFinal = readGameFile(encodeGameFile(startHistory(final)));
+
+    expect(read.ok && read.replayed.states.at(-1)).toEqual(final);
+    expect(fromFinal.ok && fromFinal.replayed.states.at(-1)).toEqual(final);
+    expect(headings(partOf(final, 0))).toEqual([
+      "Reserve: 8 stands, 32 points",
+      "Set aside: 2 stands, 8 points",
+      "Garrison: 1 stand, 4 points",
     ]);
   });
 });
