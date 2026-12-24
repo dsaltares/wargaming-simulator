@@ -1,4 +1,14 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
+import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
+import {
+  type Army,
+  type ArmyFieldName,
+  type ArmyInput,
+  chosenArmy,
+  inputFaction,
+  startingInput,
+  withEntry,
+} from "#/logic/triumph/army-fields.ts";
 import { SIDES, type Side, type SideNames } from "#/logic/triumph/battle-edges.ts";
 import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
@@ -24,8 +34,8 @@ import {
 
 export const RATINGS = [0, 1, 2, 3, 4] as const;
 
-export type Army = { invasion: number; maneuver: number; topographies: readonly Topography[] };
 export type Armies = Record<Side, Army>;
+export type SideFactions = Partial<Record<Side, Faction>>;
 
 /** Two D6: the first the far player's, the second the near player's. */
 export type Dice = readonly [Face, Face];
@@ -51,7 +61,7 @@ export type CardStep = { current: CurrentCard; layout: Layout };
 export type WizardState = {
   step: WizardStep;
   names: SideNames;
-  armies: Armies;
+  armies: Record<Side, ArmyInput>;
   topography: { rolls: readonly Contest[]; battlefield: Topography | null };
   advantage: { rolls: readonly Contest[] };
   score: { roll: Dice | null; chosen: number | null };
@@ -60,6 +70,8 @@ export type WizardState = {
 };
 
 export type WizardAction =
+  | { type: "faction"; side: Side; faction: Faction | undefined }
+  | { type: "entry"; side: Side; field: ArmyFieldName; index: number }
   | { type: "army"; side: Side; army: Army }
   | { type: "roll"; dice: Dice }
   | { type: "battlefield"; topography: Topography }
@@ -75,18 +87,13 @@ export type WizardAction =
   | { type: "card"; card: CardStep }
   | { type: "layout"; layout: Layout };
 
-const NO_ARMY: Army = { invasion: 0, maneuver: 0, topographies: [] };
-
-// req: tgen.open, tgen.armies, battle.edges
-/** The wizard at "Topography", for the players read when it opens. */
-export function startWizard(
-  names: SideNames,
-  armies: Armies = { a: NO_ARMY, b: NO_ARMY },
-): WizardState {
+// req: tgen.open, tgen.armies, tgen.faction, battle.edges
+/** The wizard at "Topography", for the players and factions read when it opens. */
+export function startWizard(names: SideNames, factions: SideFactions = {}): WizardState {
   return {
     step: "topography",
     names,
-    armies,
+    armies: { a: startingInput(factions.a), b: startingInput(factions.b) },
     topography: { rolls: [], battlefield: null },
     advantage: { rolls: [] },
     score: { roll: null, chosen: null },
@@ -132,10 +139,26 @@ export function invaded(state: WizardState): Side | null {
   return winner === null ? null : other(winner);
 }
 
-// req: tgen.topography
+// req: tgen.faction, tgen.armies
+/** Both players' armies, or null while a field is still to be answered. */
+export function chosenArmies(state: WizardState): Armies | null {
+  const a = chosenArmy(state.armies.a);
+  const b = chosenArmy(state.armies.b);
+  return a === null || b === null ? null : { a, b };
+}
+
+// req: tgen.save-factions
+export function wizardFactions(state: WizardState): SideFactions {
+  const a = inputFaction(state.armies.a);
+  const b = inputFaction(state.armies.b);
+  return { ...(a === undefined ? {} : { a }), ...(b === undefined ? {} : { b }) };
+}
+
+// req: tgen.topography, tgen.faction
 export function battlefieldOptions(state: WizardState): Topography[] {
   const side = invaded(state);
-  return side === null ? [] : sortedTopographies(state.armies[side].topographies);
+  const armies = chosenArmies(state);
+  return side === null || armies === null ? [] : sortedTopographies(armies[side].topographies);
 }
 
 export type Advantage = { side: Side; score: number };
@@ -156,12 +179,13 @@ export function advantage(state: WizardState): Advantage | null {
 /** The players whose die in the step's first roll was 1 or less than their maneuver rating. */
 export function flankMarches(state: WizardState): Side[] {
   const first = state.advantage.rolls[0];
-  if (first === undefined || advantage(state) === null) {
+  const armies = chosenArmies(state);
+  if (first === undefined || armies === null || advantage(state) === null) {
     return [];
   }
   return SIDES.filter((side, index) => {
     const die = first.dice[index] as Face;
-    return die === 1 || die < state.armies[side].maneuver;
+    return die === 1 || die < armies[side].maneuver;
   });
 }
 
@@ -204,14 +228,11 @@ function rollAgain(rolls: readonly Contest[]): boolean {
   return rolls.length === 0 || decided(rolls) === null;
 }
 
-// req: tgen.armies, tgen.topography, tgen.advantage, tgen.score
+// req: tgen.armies, tgen.faction, tgen.topography, tgen.advantage, tgen.score
 export function canRoll(state: WizardState): boolean {
   switch (state.step) {
     case "topography":
-      return (
-        SIDES.every((side) => state.armies[side].topographies.length > 0) &&
-        rollAgain(state.topography.rolls)
-      );
+      return chosenArmies(state) !== null && rollAgain(state.topography.rolls);
     case "advantage":
       return rollAgain(state.advantage.rolls);
     case "score":
@@ -238,12 +259,12 @@ export function canGoNext(state: WizardState): boolean {
   }
 }
 
-function ratingsOf(state: WizardState, rating: "invasion" | "maneuver"): Record<Side, number> {
-  return { a: state.armies.a[rating], b: state.armies.b[rating] };
+function ratingsOf(armies: Armies, rating: "invasion" | "maneuver"): Record<Side, number> {
+  return { a: armies.a[rating], b: armies.b[rating] };
 }
 
-function rollTopography(state: WizardState, dice: Dice): WizardState {
-  const rolls = [...state.topography.rolls, contest(dice, ratingsOf(state, "invasion"))];
+function rollTopography(state: WizardState, armies: Armies, dice: Dice): WizardState {
+  const rolls = [...state.topography.rolls, contest(dice, ratingsOf(armies, "invasion"))];
   const rolled = { ...state, topography: { rolls, battlefield: null } };
   const options = battlefieldOptions(rolled);
   const only = options.length === 1 ? (options[0] as Topography) : null;
@@ -251,14 +272,15 @@ function rollTopography(state: WizardState, dice: Dice): WizardState {
 }
 
 function applyRoll(state: WizardState, dice: Dice): WizardState {
-  if (!canRoll(state)) {
+  const armies = chosenArmies(state);
+  if (!canRoll(state) || armies === null) {
     return state;
   }
   switch (state.step) {
     case "topography":
-      return rollTopography(state, dice);
+      return rollTopography(state, armies, dice);
     case "advantage": {
-      const rolls = [...state.advantage.rolls, contest(dice, ratingsOf(state, "maneuver"))];
+      const rolls = [...state.advantage.rolls, contest(dice, ratingsOf(armies, "maneuver"))];
       return { ...state, advantage: { rolls } };
     }
     default:
@@ -370,13 +392,36 @@ function piecesReducer(state: WizardState, action: PiecesAction): WizardState {
   return step === null ? state : { ...state, pieces: changePieces(step, action) };
 }
 
+type ArmyAction = Extract<WizardAction, { type: "faction" | "entry" | "army" }>;
+
+function changedInput(input: ArmyInput, action: ArmyAction): ArmyInput {
+  switch (action.type) {
+    case "faction":
+      return startingInput(action.faction);
+    case "entry":
+      return withEntry(input, action.field, action.index);
+    case "army":
+      return input.type === "typed" ? { type: "typed", army: action.army } : input;
+  }
+}
+
+// req: tgen.armies, tgen.faction
+/** Changing the faction starts the player's fields anew; nothing changes after the first roll. */
+function armyReducer(state: WizardState, action: ArmyAction): WizardState {
+  if (armiesFixed(state)) {
+    return state;
+  }
+  const input = changedInput(state.armies[action.side], action);
+  return { ...state, armies: { ...state.armies, [action.side]: input } };
+}
+
 // req: tgen.open, tgen.armies, tgen.topography, tgen.advantage, tgen.score
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
+    case "faction":
+    case "entry":
     case "army":
-      return armiesFixed(state)
-        ? state
-        : { ...state, armies: { ...state.armies, [action.side]: action.army } };
+      return armyReducer(state, action);
     case "roll":
       return applyRoll(state, action.dice);
     case "battlefield":

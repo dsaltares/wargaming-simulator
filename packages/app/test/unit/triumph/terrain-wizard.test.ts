@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { type Army, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import {
   allowedKinds,
@@ -9,7 +10,6 @@ import {
   type Topography,
 } from "#/logic/triumph/terrain-rules.ts";
 import {
-  type Army,
   advantageLines,
   battlefieldOptions,
   canGoNext,
@@ -41,12 +41,21 @@ function play(state: WizardState, ...actions: WizardAction[]): WizardState {
   return actions.reduce(wizardReducer, state);
 }
 
+/** A wizard at "Topography" with both players' fields typed, without factions. */
+function typed(armies: { a: Army; b: Army }): WizardState {
+  return play(
+    startWizard(NAMES),
+    { type: "army", side: "a", army: armies.a },
+    { type: "army", side: "b", army: armies.b },
+  );
+}
+
 const roll = (a: number, b: number): WizardAction => ({ type: "roll", dice: [a, b] as Dice });
 const next: WizardAction = { type: "next" };
 
 /** A wizard at "Tactical advantage", the far player invaded and the battlefield Arable. */
 function atAdvantage(maneuverA: number, maneuverB: number): WizardState {
-  const state = startWizard(NAMES, {
+  const state = typed({
     a: army(["arable"], 0, maneuverA),
     b: army(["dry"], 0, maneuverB),
   });
@@ -55,7 +64,7 @@ function atAdvantage(maneuverA: number, maneuverB: number): WizardState {
 
 /** A wizard at "Pieces" on `topography`, the terrain score rolled as `a` and `b`. */
 function atPieces(topography: Topography, a: number, b: number): WizardState {
-  const state = startWizard(NAMES, { a: army([topography]), b: army(["dry"]) });
+  const state = typed({ a: army([topography]), b: army(["dry"]) });
   return play(state, roll(1, 6), next, roll(2, 1), next, roll(a, b), next);
 }
 
@@ -74,8 +83,8 @@ describe("the terrain wizard", () => {
     const state = startWizard(NAMES);
     expect(state.step).toBe("topography");
     expect(state.armies).toEqual({
-      a: { invasion: 0, maneuver: 0, topographies: [] },
-      b: { invasion: 0, maneuver: 0, topographies: [] },
+      a: { type: "typed", army: { invasion: 0, maneuver: 0, topographies: [] } },
+      b: { type: "typed", army: { invasion: 0, maneuver: 0, topographies: [] } },
     });
     expect(canGoNext(state)).toBe(false);
   });
@@ -90,16 +99,16 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.armies#ready] the armies can't be changed after the first roll", () => {
-    const state = play(startWizard(NAMES, { a: army(["arable"]), b: army(["dry"]) }), roll(3, 3), {
+    const state = play(typed({ a: army(["arable"]), b: army(["dry"]) }), roll(3, 3), {
       type: "army",
       side: "a",
       army: army(["forest"], 4),
     });
-    expect(state.armies.a).toEqual(army(["arable"]));
+    expect(chosenArmy(state.armies.a)).toEqual(army(["arable"]));
   });
 
   it("[tgen.topography#lower] a tie at 5, then 6 and 5, and the battlefield asked for from Arable and Hilly", () => {
-    let state = startWizard(NAMES, { a: army(["steppe"], 3), b: army(["hilly", "arable"], 1) });
+    let state = typed({ a: army(["steppe"], 3), b: army(["hilly", "arable"], 1) });
 
     state = play(state, roll(2, 4));
     expect(contestLines(state.topography.rolls[0] ?? fail(), NAMES)).toEqual([
@@ -123,20 +132,16 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.topography#lower] a single home topography is the battlefield at once", () => {
-    const state = play(startWizard(NAMES, { a: army(["steppe"]), b: army(["dry"]) }), roll(5, 2));
+    const state = play(typed({ a: army(["steppe"]), b: army(["dry"]) }), roll(5, 2));
     expect(state.topography.battlefield).toBe("dry");
     expect(canGoNext(state)).toBe(true);
   });
 
   it("[tgen.topography#lower] a battlefield the invaded player doesn't have is refused", () => {
-    const state = play(
-      startWizard(NAMES, { a: army(["steppe"]), b: army(["dry", "marsh"]) }),
-      roll(5, 2),
-      {
-        type: "battlefield",
-        topography: "steppe",
-      },
-    );
+    const state = play(typed({ a: army(["steppe"]), b: army(["dry", "marsh"]) }), roll(5, 2), {
+      type: "battlefield",
+      topography: "steppe",
+    });
     expect(state.topography.battlefield).toBeNull();
   });
 

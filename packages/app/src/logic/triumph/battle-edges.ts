@@ -1,4 +1,6 @@
 import type { Player } from "@wargaming/core/model/players.ts";
+import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
+import { withFaction } from "#/logic/players-form.ts";
 
 // req: battle.edges
 /** `a` is the far player, `b` the near one. */
@@ -27,4 +29,20 @@ export function sideNames(players: readonly Player[]): SideNames | null {
 /** "Ann (far edge)". */
 export function edgeLabel(names: SideNames, side: Side): string {
   return `${names[side]} (${SIDE_EDGES[side]} edge)`;
+}
+
+// req: tgen.save-factions
+/** The players with the sides' factions, all else unchanged, or null when no faction changed. */
+export function withSideFactions(
+  players: readonly Player[],
+  factions: Partial<Record<Side, Faction>>,
+): Player[] | null {
+  const sides = sidePlayers(players);
+  if (sides === null || SIDES.every((side) => sides[side].faction === factions[side])) {
+    return null;
+  }
+  return players.map((player, index) => {
+    const side = SIDES[index];
+    return side === undefined ? player : withFaction(player, factions[side]);
+  });
 }

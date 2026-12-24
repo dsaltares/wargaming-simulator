@@ -55,7 +55,7 @@ export function reduceForm(form: PlayersForm, event: PlayersFormEvent): PlayersF
 
 // req: faction.field
 /** The row with the list chosen; "No faction" removes the field. */
-function withFaction(row: PlayerRow, faction: Faction | undefined): PlayerRow {
+export function withFaction(row: PlayerRow, faction: Faction | undefined): PlayerRow {
   const { faction: _old, ...rest } = row;
   return faction === undefined ? rest : { ...rest, faction };
 }
