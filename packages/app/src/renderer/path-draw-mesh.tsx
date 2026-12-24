@@ -1,6 +1,7 @@
 import type { Point } from "@wargaming/core/model/geometry.ts";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial } from "three";
+import { useStore } from "zustand/react";
 import { SELECTION_COLOUR } from "./colours.ts";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 import type { TerrainStore } from "./terrain-store.ts";
@@ -40,10 +41,7 @@ function dispose(line: Line): void {
 }
 
 function useDrawnPoints(terrain: TerrainStore): readonly Point[] {
-  return useSyncExternalStore(
-    terrain.subscribe,
-    () => terrain.getTerrain().drawing?.points ?? NO_POINTS,
-  );
+  return useStore(terrain, ({ drawing }) => drawing?.points ?? NO_POINTS);
 }
 
 // req: path-draw.points

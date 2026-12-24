@@ -22,7 +22,7 @@ describe("switchTerrainMode", () => {
 
     switchTerrainMode(modes, true);
 
-    expect(modes.terrain.getTerrain().mode).toBe(true);
+    expect(modes.terrain.getState().mode).toBe(true);
     expect(modes.selectionEvents).toEqual([{ type: "cleared" }]);
     expect(modes.measureEvents).toEqual([{ type: "off" }]);
   });
@@ -33,7 +33,7 @@ describe("switchTerrainMode", () => {
 
     switchTerrainMode(modes, false);
 
-    expect(modes.terrain.getTerrain()).toEqual(TERRAIN_OFF);
+    expect(modes.terrain.getState()).toEqual(TERRAIN_OFF);
     expect(modes.selectionEvents).toEqual([]);
     expect(modes.measureEvents).toEqual([]);
   });

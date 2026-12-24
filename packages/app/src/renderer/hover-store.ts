@@ -1,69 +1,33 @@
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { createViewStore, type ReadableStore } from "./view-store.ts";
 
 /**
- * The stand under the pointer, or null: view state, fed by the drag edge's hit test; and in
- * terrain mode the piece under it, fed by the terrain input edge.
+ * What is under the pointer: view state, fed by the drag edge's hit test, and in terrain mode by
+ * the terrain input edge.
  */
-export type HoverStore = {
-  getHovered(): EntityId | null;
-  setHovered(standId: EntityId | null): void;
-  /** The stand a swap drag would swap with on release, or null. */
-  getSwapTarget(): EntityId | null;
-  setSwapTarget(standId: EntityId | null): void;
+export type HoverView = {
+  standId: EntityId | null;
   /** The loose token under the pointer when no stand is, or null. */
-  getHoveredLoose(): EntityId | null;
-  setHoveredLoose(looseId: EntityId | null): void;
+  looseId: EntityId | null;
   /** The terrain piece under the pointer in terrain mode, or null. */
-  getHoveredPiece(): EntityId | null;
-  setHoveredPiece(pieceId: EntityId | null): void;
-  /** Called when the hovered stand or piece or the swap target changes; returns the unsubscriber. */
-  subscribe(listener: () => void): () => void;
+  pieceId: EntityId | null;
+  /** The stand a swap drag would swap with on release, or null. */
+  swapTargetId: EntityId | null;
+};
+
+export type HoverStore = ReadableStore<HoverView> & {
+  set(change: Partial<HoverView>): void;
+};
+
+const NOTHING_HOVERED: HoverView = {
+  standId: null,
+  looseId: null,
+  pieceId: null,
+  swapTargetId: null,
 };
 
 // req: unit.label, drag.swap, terrain-label.hover, loose.select
 export function createHoverStore(): HoverStore {
-  let hovered: EntityId | null = null;
-  let hoveredLoose: EntityId | null = null;
-  let hoveredPiece: EntityId | null = null;
-  let swapTarget: EntityId | null = null;
-  const listeners = new Set<() => void>();
-  const notify = () => {
-    for (const listener of [...listeners]) {
-      listener();
-    }
-  };
-  return {
-    getHovered: () => hovered,
-    setHovered(standId) {
-      if (standId !== hovered) {
-        hovered = standId;
-        notify();
-      }
-    },
-    getSwapTarget: () => swapTarget,
-    setSwapTarget(standId) {
-      if (standId !== swapTarget) {
-        swapTarget = standId;
-        notify();
-      }
-    },
-    getHoveredLoose: () => hoveredLoose,
-    setHoveredLoose(looseId) {
-      if (looseId !== hoveredLoose) {
-        hoveredLoose = looseId;
-        notify();
-      }
-    },
-    getHoveredPiece: () => hoveredPiece,
-    setHoveredPiece(pieceId) {
-      if (pieceId !== hoveredPiece) {
-        hoveredPiece = pieceId;
-        notify();
-      }
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
+  const { read, set } = createViewStore(NOTHING_HOVERED);
+  return { ...read, set };
 }

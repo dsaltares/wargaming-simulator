@@ -41,7 +41,7 @@ export function attachUnitLabel(options: UnitLabelEdgeOptions): FrameEdge {
       if (element === null) {
         return;
       }
-      const shown = hidden() ? null : hoverLabel(store.getState(), hover.getHovered());
+      const shown = hidden() ? null : hoverLabel(store.getState(), hover.getState().standId);
       element.hidden = shown === null;
       if (shown === null) {
         return;

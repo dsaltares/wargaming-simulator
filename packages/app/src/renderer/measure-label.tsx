@@ -62,7 +62,7 @@ export function attachMeasureLabel(options: MeasureLabelEdgeOptions): FrameEdge 
       if (element === null) {
         return;
       }
-      const spot = shownLabel(measure.getMeasure(), store.getState());
+      const spot = shownLabel(measure.getState(), store.getState());
       element.hidden = spot === null;
       if (spot === null) {
         return;

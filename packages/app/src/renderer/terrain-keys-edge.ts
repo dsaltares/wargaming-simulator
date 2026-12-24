@@ -46,7 +46,7 @@ function keyTaken(event: KeyboardEvent, options: TerrainKeysOptions): boolean {
   if (keyBelongsElsewhere(event)) {
     return true;
   }
-  const drawing = options.terrain.getTerrain().drawing !== null;
+  const drawing = options.terrain.getState().drawing !== null;
   if (drawing) {
     onDrawingKey(event, options);
   }
@@ -56,7 +56,7 @@ function keyTaken(event: KeyboardEvent, options: TerrainKeysOptions): boolean {
 // req: terrain-turn.keys
 /** Q or E, by physical position, turns the only selected piece; whether the key was one of them. */
 function turnPiece(event: KeyboardEvent, { terrain, store }: TerrainKeysOptions): boolean {
-  const piece = turnedPiece(terrain.getTerrain().selection, store.getState());
+  const piece = turnedPiece(terrain.getState().selection, store.getState());
   const turn = pieceTurnForKey({ code: event.code, shift: event.shiftKey }, piece);
   if (turn !== null) {
     store.dispatch(turn);
@@ -77,15 +77,15 @@ export function attachTerrainKeys(options: TerrainKeysOptions): () => void {
     if (keyTaken(event, options) || busy()) {
       return;
     }
-    if (terrain.getTerrain().mode && turnPiece(event, options)) {
+    if (terrain.getState().mode && turnPiece(event, options)) {
       return;
     }
     if (event.repeat) {
       return;
     }
     if (event.code === "KeyT" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      switchTerrainMode(options, !terrain.getTerrain().mode);
-    } else if (terrain.getTerrain().mode) {
+      switchTerrainMode(options, !terrain.getState().mode);
+    } else if (terrain.getState().mode) {
       onTerrainModeKey(event, options);
     }
   };

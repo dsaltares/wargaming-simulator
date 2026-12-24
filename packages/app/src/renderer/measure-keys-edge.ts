@@ -27,7 +27,7 @@ export function attachMeasureKeys({ measure, busy }: MeasureKeysOptions): () => 
       measure.dispatch({ type: "toggle", tool });
       return;
     }
-    if (event.key === "Escape" && measure.getMeasure().tool !== null) {
+    if (event.key === "Escape" && measure.getState().tool !== null) {
       measure.dispatch({ type: "escape" });
     }
   };

@@ -1,4 +1,5 @@
 import { type ClipboardContents, encodeClipboard, readClipboard } from "#/logic/clipboard.ts";
+import { createViewStore, type ReadableStore } from "./view-store.ts";
 
 export const CLIPBOARD_KEY = "wargaming.clipboard";
 
@@ -8,14 +9,15 @@ export type ClipboardStorage = Pick<Storage, "getItem" | "setItem">;
 /** Where another tab's writes to the storage are announced: the page's `window`. */
 export type StorageEvents = Pick<Window, "addEventListener" | "removeEventListener">;
 
+/** What was copied last, and in which pack, or null with an empty clipboard. */
+export type ClipboardView = { contents: ClipboardContents | null };
+
 /** The copies "Paste" adds, kept in the browser's storage so they outlive the page. */
-export type ClipboardStore = {
-  /** What was copied last, and in which pack, or null with an empty clipboard. */
-  get(): ClipboardContents | null;
+export type ClipboardStore = ReadableStore<ClipboardView> & {
   /** Replaces the clipboard with `contents` and stores it; false, changing nothing, when storing fails. */
   set(contents: ClipboardContents): boolean;
-  /** Called when the clipboard changes, here or in another tab; returns the unsubscribe function. */
-  subscribe(listener: () => void): () => void;
+  /** Follows other tabs' copies, announced on `events`; returns the unfollow function. */
+  follow(events: StorageEvents): () => void;
 };
 
 /** Storage that lives as long as the page, for an `App` given none. */
@@ -39,46 +41,30 @@ function tryStore(storage: ClipboardStorage, contents: ClipboardContents): boole
 }
 
 // req: clip.storage, clip.storage-full, pack.clipboard
-export function createClipboardStore(
-  storage: ClipboardStorage,
-  events?: StorageEvents,
-): ClipboardStore {
-  let clipboard = readClipboard(storage.getItem(CLIPBOARD_KEY));
-  const listeners = new Set<() => void>();
-  const notify = () => {
-    for (const listener of [...listeners]) {
-      listener();
-    }
-  };
-  const onStorage = (event: Event) => {
-    const { key } = event as StorageEvent;
-    if (key === CLIPBOARD_KEY || key === null) {
-      clipboard = readClipboard(storage.getItem(CLIPBOARD_KEY));
-      notify();
-    }
-  };
+export function createClipboardStore(storage: ClipboardStorage): ClipboardStore {
+  const stored = (): ClipboardView => ({
+    contents: readClipboard(storage.getItem(CLIPBOARD_KEY)),
+  });
+  const { read, set } = createViewStore(stored());
   return {
-    get: () => clipboard,
+    ...read,
     set(contents) {
       if (!tryStore(storage, contents)) {
         return false;
       }
-      clipboard = contents;
-      notify();
+      set({ contents });
       return true;
     },
-    subscribe(listener) {
-      if (listeners.size === 0) {
-        events?.addEventListener("storage", onStorage);
-        clipboard = readClipboard(storage.getItem(CLIPBOARD_KEY));
-      }
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          events?.removeEventListener("storage", onStorage);
+    follow(events) {
+      const onStorage = (event: Event) => {
+        const { key } = event as StorageEvent;
+        if (key === CLIPBOARD_KEY || key === null) {
+          set(stored());
         }
       };
+      set(stored());
+      events.addEventListener("storage", onStorage);
+      return () => events.removeEventListener("storage", onStorage);
     },
   };
 }

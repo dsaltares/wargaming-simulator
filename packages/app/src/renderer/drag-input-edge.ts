@@ -237,7 +237,7 @@ function moveEvent(
     type: "move",
     point,
     shift: keys.shift,
-    snap: snap.getSnap() && !keys.snapKeys,
+    snap: snap.getState() && !keys.snapKeys,
     hoverStandId,
   };
 }
@@ -246,8 +246,8 @@ function moveEvent(
 /** Publishes a drag step: the drag state, the swap target, and the selection change to apply. */
 function publish({ dragStore, hover, selection }: ControllerOptions, result: DragResult) {
   const { state, select } = result;
-  dragStore.set(state);
-  hover.setSwapTarget(state.kind === "dragging" ? (state.swap?.targetId ?? null) : null);
+  dragStore.setDrag(state);
+  hover.set({ swapTargetId: state.kind === "dragging" ? (state.swap?.targetId ?? null) : null });
   if (select !== undefined) {
     selection.dispatch(select);
   }
@@ -519,8 +519,8 @@ function listenToHover(
   const track = (point: ScreenPoint | null) => {
     const at = busy() ? null : point;
     const standId = at === null ? null : picker.standAt(at);
-    hover.setHovered(standId);
-    hover.setHoveredLoose(at === null || standId !== null ? null : picker.looseAt(at));
+    const looseId = at === null || standId !== null ? null : picker.looseAt(at);
+    hover.set({ standId, looseId });
   };
   const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
   return [
@@ -590,10 +590,10 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     ...listenToAltRelease(canvas),
     // Registered after the gestures, so a press that starts a drag or turn already counts as busy.
     ...listenToHover(canvas, picker, hover, busy),
-    hover.subscribe(invalidate),
+    hover.subscribe(() => invalidate()),
     listen(canvas, "pointerdown", invalidate),
     listen(canvas, "pointerup", invalidate),
-    selection.subscribe(invalidate),
+    selection.subscribe(() => invalidate()),
     // Registered after the gestures, so it sees the drag a press started or Escape cancelled.
     ...listenToEdgeDrag(canvas, edgeDrag),
   ];
@@ -615,7 +615,7 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
         remove();
       }
       edgeDrag.dispose();
-      options.dragStore.set(IDLE_DRAG);
+      options.dragStore.setDrag(IDLE_DRAG);
       options.dragStore.setWheel(null);
       options.dragStore.setLoose([]);
       box.dispose();

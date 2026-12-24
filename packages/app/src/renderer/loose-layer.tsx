@@ -3,8 +3,9 @@ import type { Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { LOOSE_DIAMETER, type LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import { memo, useCallback, useSyncExternalStore } from "react";
+import { memo } from "react";
 import { CircleGeometry, CylinderGeometry, MeshStandardMaterial } from "three";
+import { useStore } from "zustand/react";
 import { LOOSE_CATALOG } from "#/logic/loose-catalog.ts";
 import { isLooseSelected } from "#/logic/selection.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
@@ -12,7 +13,7 @@ import { useHills, useLooseToken, useLooseTokenIds } from "./game-store-hooks.ts
 import { groundPose } from "./ground-pose.ts";
 import { looseDiscTexture, shownNumber } from "./loose-disc-art.ts";
 import { STAND_RENDER_ORDER } from "./overlay.ts";
-import type { SelectionStore } from "./selection-store.ts";
+import { type SelectionStore, shownSelection } from "./selection-store.ts";
 
 // req: loose.render
 export const LOOSE_PREFIX = "loose:";
@@ -66,8 +67,7 @@ type DiscProps = { store: GameStore; selection: SelectionStore; id: EntityId; in
 
 // req: loose.highlight
 function useIsLooseSelected(selection: SelectionStore, id: EntityId): boolean {
-  const select = useCallback(() => isLooseSelected(selection.getShown(), id), [selection, id]);
-  return useSyncExternalStore(selection.subscribe, select);
+  return useStore(selection, (view) => isLooseSelected(shownSelection(view), id));
 }
 
 // req: loose.highlight

@@ -54,11 +54,11 @@ function turnDrawn(scene: Scene, game: GameState, { pieceId, by }: Turned): bool
 export function pieceTurns({ scene, terrain, dragging }: PieceTurnsOptions) {
   let drawn: Turned = NO_TURN;
   const shown = () => {
-    const { mode, drawing } = terrain.getTerrain();
+    const { mode, drawing } = terrain.getState();
     return mode && drawing === null && !dragging();
   };
   const piece = (game: GameState) =>
-    shown() ? turnedPiece(terrain.getTerrain().selection, game) : null;
+    shown() ? turnedPiece(terrain.getState().selection, game) : null;
   const drawAt = (game: GameState, next: Turned) => {
     const reset = drawn.pieceId !== null && drawn.pieceId !== next.pieceId;
     const changed = reset && turnDrawn(scene, game, { pieceId: drawn.pieceId, by: 0 });

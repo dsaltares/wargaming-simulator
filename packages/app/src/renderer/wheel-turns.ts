@@ -51,7 +51,7 @@ export function wheelTurns({
         : reduceWheel(IDLE_WHEEL, { type: "press", unitIds, handle: pressed, point }, game).state;
     },
     move: (state, point, shift, game) =>
-      reduceWheel(state, { type: "move", point, shift, units: units.getUnits() }, game).state,
+      reduceWheel(state, { type: "move", point, shift, units: units.getState().units }, game).state,
     end: (state, how, game) => reduceWheel(state, { type: how }, game),
     handle(state, game) {
       if (state.kind === "wheeling") {

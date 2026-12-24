@@ -53,7 +53,7 @@ describe("adding an edge piece at the focus", () => {
     };
     expect(commands).toEqual([{ type: "terrain.add", args: { piece } }]);
     expect(store.getState().terrain).toEqual([piece]);
-    expect(terrain.getTerrain().selection).toEqual([NEW_ID]);
+    expect(terrain.getState().selection).toEqual([NEW_ID]);
   });
 
   it("[gallery.place-edge#corner] a half oval Marsh with the focus at (-470, 250) is added at (-430, 200) facing 900", () => {
@@ -83,7 +83,7 @@ describe("adding an edge piece at the focus", () => {
         size: { type: "area", outline: "shore", width: 640, depth: 60 },
       },
     ]);
-    expect(terrain.getTerrain().selection).toEqual([NEW_ID]);
+    expect(terrain.getState().selection).toEqual([NEW_ID]);
   });
 
   it("[gallery.place] a piece without a flat side still goes at the rounded focus, facing 0", () => {

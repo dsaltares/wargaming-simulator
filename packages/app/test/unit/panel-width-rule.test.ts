@@ -1,20 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_CONTROLS } from "#/logic/dice-controls.ts";
 import {
   attachPanelWidthRule,
-  type DicePanelStore,
+  type PanelStore,
   type PanelWindow,
-  type TokensPanelStore,
 } from "#/shell/panel-width-rule.ts";
 
-type FakePanel = DicePanelStore & TokensPanelStore & { open: boolean };
+type FakePanel = PanelStore & { open: boolean };
 
 function fakePanel(open = false): FakePanel {
   const listeners = new Set<() => void>();
   const panel: FakePanel = {
     open,
-    getDice: () => ({ open: panel.open, controls: INITIAL_CONTROLS }),
-    getTokens: () => ({ open: panel.open, focus: null }),
+    getState: () => ({ open: panel.open }),
     toggle() {
       panel.open = !panel.open;
       for (const listener of [...listeners]) {

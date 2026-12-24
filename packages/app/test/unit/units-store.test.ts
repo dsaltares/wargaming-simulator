@@ -26,9 +26,9 @@ describe("the units store", () => {
     const { get, writes } = storage('"cm"');
     const units = createUnitsStore(game, get);
 
-    expect([units.getUnits(), units.getChoice()]).toEqual(["mu", "cm"]);
+    expect([units.getState().units, units.getState().choice]).toEqual(["mu", "cm"]);
     game.replace(createNewGame());
-    expect([units.getUnits(), units.getChoice()]).toEqual(["cm", "cm"]);
+    expect([units.getState().units, units.getState().choice]).toEqual(["cm", "cm"]);
     expect(writes).toEqual([]);
   });
 
@@ -58,7 +58,7 @@ describe("the units store", () => {
 
     units.setUnits("cm");
 
-    expect([units.getUnits(), units.getChoice()]).toEqual(["mu", "cm"]);
+    expect([units.getState().units, units.getState().choice]).toEqual(["mu", "cm"]);
     expect(writes).toEqual(['"cm"']);
   });
 });

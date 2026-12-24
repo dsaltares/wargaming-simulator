@@ -1,6 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
+import { useStore } from "zustand/react";
 import {
   type MeasureLabelSpot,
   type MeasureState,
@@ -11,13 +12,13 @@ import {
   shownRuler,
   type Tool,
 } from "#/logic/measure.ts";
+import { useGame } from "./game-store-hooks.ts";
 import type { MeasureStore } from "./measure-store.ts";
 
 // req: measure.mode
 /** The current tool, or null with measure mode off. */
 export function useMeasureTool(measure: MeasureStore): Tool | null {
-  const select = useCallback(() => measure.getMeasure().tool, [measure]);
-  return useSyncExternalStore(measure.subscribe, select);
+  return useStore(measure, ({ tool }) => tool);
 }
 
 /** The shown measurement resolved against the game state on each render. */
@@ -26,8 +27,8 @@ function useShown<T>(
   store: GameStore,
   resolve: (state: MeasureState, game: GameState) => T,
 ): T {
-  const state = useSyncExternalStore(measure.subscribe, measure.getMeasure);
-  const game = useSyncExternalStore(store.subscribe, store.getState);
+  const state = useStore(measure);
+  const game = useGame(store);
   return useMemo(() => resolve(state, game), [resolve, state, game]);
 }
 

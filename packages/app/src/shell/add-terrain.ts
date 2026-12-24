@@ -14,7 +14,7 @@ import { selectPieces, type TerrainStore } from "#/renderer/terrain-store.ts";
 export type AddTerrainStores = {
   store: GameStore;
   camera: Pick<CameraStore, "getParams">;
-  terrain: Pick<TerrainStore, "getTerrain" | "setTerrain">;
+  terrain: Pick<TerrainStore, "getState" | "setTerrain">;
 };
 
 /** A coast's edge and depth in mm; its width is the edge's length on the table. */

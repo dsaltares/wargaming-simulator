@@ -96,7 +96,7 @@ function WoundRowControls({
   // A row unmounting under the pointer gets no pointerleave: let go of its stand then too.
   useEffect(
     () => () => {
-      if (tokens.getTokens().focus === row.standId) {
+      if (tokens.getState().focus === row.standId) {
         tokens.setFocus(null);
       }
     },

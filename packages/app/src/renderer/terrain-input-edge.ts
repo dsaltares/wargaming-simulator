@@ -65,7 +65,7 @@ function getTable(store: GameStore) {
 
 /** Whether the left button picks and drags pieces: terrain mode on, no path being drawn. */
 function piecesLive(terrain: TerrainStore): boolean {
-  const { mode, drawing } = terrain.getTerrain();
+  const { mode, drawing } = terrain.getState();
   return mode && drawing === null;
 }
 
@@ -105,7 +105,7 @@ function listenToClicks(
     }),
     listen(canvas, "pointerleave", forget),
     terrain.subscribe(() => {
-      if (!terrain.getTerrain().mode) {
+      if (!terrain.getState().mode) {
         forget();
       }
     }),
@@ -118,7 +118,7 @@ function listenToHover(options: TerrainInputOptions, picker: Picker, busy: () =>
   const { canvas, terrain, hover, store } = options;
   const track = (point: ScreenPoint | null) => {
     const on = point !== null && piecesLive(terrain) && !busy();
-    hover.setHoveredPiece(on ? picker.pieceAt(point, getTable(store)) : null);
+    hover.set({ pieceId: on ? picker.pieceAt(point, getTable(store)) : null });
   };
   const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
   return [
@@ -127,7 +127,7 @@ function listenToHover(options: TerrainInputOptions, picker: Picker, busy: () =>
     listen(canvas, "pointerup", trackEvent),
     listen(canvas, "pointerleave", () => track(null)),
     terrain.subscribe(() => {
-      if (!terrain.getTerrain().mode) {
+      if (!terrain.getState().mode) {
         track(null);
       }
     }),
@@ -215,7 +215,7 @@ function createDragController(
   let pointer: ScreenPoint | null = null;
   let followed: TablePoint | null = null;
   const reduce = (event: TerrainDragEvent) => {
-    const view = terrain.getTerrain();
+    const view = terrain.getState();
     const result = reduceTerrainDrag(state, event, store.getState(), view.selection);
     state = result.state;
     if (result.select !== undefined) {
@@ -230,7 +230,7 @@ function createDragController(
     const at = pointer === null || state.kind !== "dragging" ? null : picker.tableAt(pointer);
     if (at !== null && (followed === null || at.x !== followed.x || at.y !== followed.y)) {
       followed = at;
-      reduce({ type: "move", point: at, snap: options.snap.getSnap() });
+      reduce({ type: "move", point: at, snap: options.snap.getState() });
     }
   };
   // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.
@@ -310,7 +310,7 @@ function listenToDrag(
       }
     }),
     terrain.subscribe(() => {
-      if (!terrain.getTerrain().mode) {
+      if (!terrain.getState().mode) {
         drag.cancel();
       }
       drag.hover();
@@ -350,7 +350,7 @@ function listenToTurn(options: TerrainInputOptions, rotate: RotateController): R
     }),
     listenOnWindow("keyup", shift),
     terrain.subscribe(() => {
-      if (!terrain.getTerrain().mode) {
+      if (!terrain.getState().mode) {
         rotate.cancel();
       }
       // Selecting, or switching the mode, shows or hides the handle: draw a frame to place it.
@@ -385,7 +385,7 @@ function drawPointerLine(options: TerrainInputOptions, pointer: TablePoint | nul
   if (!(line instanceof Line)) {
     return;
   }
-  const last = options.terrain.getTerrain().drawing?.points.at(-1);
+  const last = options.terrain.getState().drawing?.points.at(-1);
   const shown = pointer !== null && last !== undefined;
   if (shown) {
     const position = line.geometry.getAttribute("position");
@@ -409,7 +409,7 @@ type DrawingInput = { removers: Remove[]; frame(): void };
  */
 function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingInput {
   const { canvas, terrain, store, invalidate } = options;
-  const drawing = () => terrain.getTerrain().drawing !== null;
+  const drawing = () => terrain.getState().drawing !== null;
   let pressed: ScreenPoint | null = null;
   let pointer: TablePoint | null = null;
   const track = (point: ScreenPoint | null) => {
@@ -469,7 +469,7 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
   const rotate = createPieceRotate(options, picker, () => drag);
   const drag = createDragController(options, picker, rotate.busy);
   const drawing = listenToDrawing(options, picker);
-  const busy = () => drag.busy() || rotate.busy() || options.terrain.getTerrain().drawing !== null;
+  const busy = () => drag.busy() || rotate.busy() || options.terrain.getState().drawing !== null;
   const edgeDrag = createEdgeDragSync(drag.busy, options.edgeDrag);
   const removers = [
     ...drawing.removers,
