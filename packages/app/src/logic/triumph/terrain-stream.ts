@@ -155,10 +155,10 @@ function cheapestRoutes(
 ): number[] {
   const cost = new Array<number>(free.length).fill(Number.POSITIVE_INFINITY);
   const previous = new Array<number>(free.length).fill(-1);
-  const queue = new NodeQueue();
+  const queue: NodeQueue = [];
   cost[start] = 0;
-  queue.push(start, 0);
-  for (let next = queue.pop(); next !== null; next = queue.pop()) {
+  pushNode(queue, start, 0);
+  for (let next = popNode(queue); next !== null; next = popNode(queue)) {
     const [node, reached] = next;
     if (reached > (cost[node] as number)) {
       continue;
@@ -169,7 +169,7 @@ function cheapestRoutes(
       if (free[other] && through < (cost[other] as number)) {
         cost[other] = through;
         previous[other] = node;
-        queue.push(other, through);
+        pushNode(queue, other, through);
       }
     }
   }
@@ -187,57 +187,51 @@ function neighbours(grid: Grid, node: number): [number, number][] {
   });
 }
 
-/** A binary min-heap of nodes by cost. */
-class NodeQueue {
-  private readonly items: [number, number][] = [];
+/** A binary min-heap of [node, cost]. */
+type NodeQueue = [number, number][];
 
-  push(node: number, cost: number): void {
-    const items = this.items;
-    items.push([node, cost]);
-    let i = items.length - 1;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if ((items[parent] as [number, number])[1] <= cost) {
-        break;
-      }
-      [items[i], items[parent]] = [items[parent] as [number, number], items[i] as [number, number]];
-      i = parent;
-    }
+function costAt(queue: NodeQueue, i: number): number {
+  return queue[i]?.[1] ?? Number.POSITIVE_INFINITY;
+}
+
+function swap(queue: NodeQueue, i: number, j: number): void {
+  [queue[i], queue[j]] = [queue[j] as [number, number], queue[i] as [number, number]];
+}
+
+function pushNode(queue: NodeQueue, node: number, cost: number): void {
+  queue.push([node, cost]);
+  let i = queue.length - 1;
+  while (i > 0 && costAt(queue, (i - 1) >> 1) > cost) {
+    swap(queue, i, (i - 1) >> 1);
+    i = (i - 1) >> 1;
   }
+}
 
-  pop(): [number, number] | null {
-    const items = this.items;
-    const top = items[0];
-    const last = items.pop();
-    if (top === undefined || last === undefined) {
-      return null;
-    }
-    if (items.length > 0) {
-      items[0] = last;
-      this.sinkFromTop();
-    }
-    return top;
+function popNode(queue: NodeQueue): [number, number] | null {
+  const top = queue[0];
+  const last = queue.pop();
+  if (top === undefined || last === undefined) {
+    return null;
   }
-
-  private sinkFromTop(): void {
-    const items = this.items;
-    let i = 0;
-    for (;;) {
-      const smallest = this.smallestOf(i, 2 * i + 1, 2 * i + 2);
-      if (smallest === i) {
-        return;
-      }
-      [items[i], items[smallest]] = [
-        items[smallest] as [number, number],
-        items[i] as [number, number],
-      ];
-      i = smallest;
-    }
+  if (queue.length > 0) {
+    queue[0] = last;
+    sinkFromTop(queue);
   }
+  return top;
+}
 
-  private smallestOf(...indices: number[]): number {
-    const costOf = (i: number) => this.items[i]?.[1] ?? Number.POSITIVE_INFINITY;
-    return indices.reduce((best, i) => (costOf(i) < costOf(best) ? i : best));
+function sinkFromTop(queue: NodeQueue): void {
+  let i = 0;
+  for (;;) {
+    const smallest = [2 * i + 1, 2 * i + 2].reduce(
+      (best, child) => (costAt(queue, child) < costAt(queue, best) ? child : best),
+      i,
+    );
+    if (smallest === i) {
+      return;
+    }
+    swap(queue, i, smallest);
+    i = smallest;
   }
 }
 

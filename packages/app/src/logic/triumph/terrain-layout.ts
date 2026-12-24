@@ -13,10 +13,12 @@ import { coastPlacement } from "#/logic/terrain-edge-place.ts";
 import { toWholeMm } from "#/logic/units.ts";
 import {
   areaLimits,
+  type MuLimit,
   TRIUMPH_TERRAIN,
   type TriumphAreaShape,
   type TriumphAreaSize,
   type TriumphTerrainKind,
+  wideEnoughAcross,
 } from "./terrain.ts";
 import {
   boxRect,
@@ -42,6 +44,8 @@ export type LaidOutPiece = Omit<TerrainPiece, "id">;
 
 const LAYOUT_TRIES = 500;
 const POSITION_TRIES = 30;
+const SIZE_DRAWS = 100;
+const SIZE_STEP_MM = toWholeMm(0.1, "mu");
 const OVERLAP_MM = 1;
 /** The longest step between the points an outline is tested at. */
 const SAMPLE_MM = 4;
@@ -59,11 +63,16 @@ export function layOut(
   pieces: LayoutPieces,
   random: RandomSource,
 ): LaidOutPiece[] | null {
+  let largest = pieces.areas.map((area) => largestSize(area, random));
   for (let i = 0; i < LAYOUT_TRIES; i++) {
-    const laid = tryLayOut(card, pieces, random);
+    const sizes = pieces.areas.map((area, index) =>
+      drawAreaSize(area, largest[index] as AreaSize, random),
+    );
+    const laid = tryLayOut(card, pieces, sizes, random);
     if (laid !== null) {
       return laid;
     }
+    largest = sizes;
   }
   return null;
 }
@@ -71,13 +80,15 @@ export function layOut(
 function tryLayOut(
   card: TerrainCard,
   pieces: LayoutPieces,
+  sizes: readonly AreaSize[],
   random: RandomSource,
 ): LaidOutPiece[] | null {
   const water = pieces.water === "coast" ? [laidOut(coastPiece(card))] : [];
   const laid = [...water];
   const areas: LaidOutPiece[] = [];
   for (const [index, area] of pieces.areas.entries()) {
-    const placed = placeArea(locationOf(card, index), area, laid, random);
+    const size = sizes[index] as AreaSize;
+    const placed = placeArea(locationOf(card, index), area, size, laid, random);
     if (placed === null) {
       return null;
     }
@@ -110,11 +121,11 @@ function coastPiece(card: TerrainCard): LaidOutPiece {
 function placeArea(
   location: CardLocation,
   area: LayoutArea,
+  size: AreaSize,
   laid: readonly Laid[],
   random: RandomSource,
 ): Laid | null {
   for (let i = 0; i < POSITION_TRIES; i++) {
-    const size = areaSize(area, random);
     const pose =
       area.shape === "edge"
         ? edgeAreaPose(location, size, random)
@@ -130,16 +141,43 @@ function placeArea(
 }
 
 // req: tgen.layout-sizes
-export function areaSize(area: LayoutArea, random: RandomSource): AreaSize {
+/** The area at the largest Width and Depth of its Size and Shape, with an outline drawn for it. */
+export function largestSize(area: LayoutArea, random: RandomSource): AreaSize {
   const { width, depth } = areaLimits(area);
   const height = startHeight(area.kind);
   const size: AreaSize = {
     type: "area",
     outline: outlineOf(area, random),
-    width: toWholeMm(width.start, "mu"),
-    depth: toWholeMm(depth.start, "mu"),
+    width: toWholeMm(width.max, "mu"),
+    depth: toWholeMm(depth.max, "mu"),
   };
   return height === undefined ? size : { ...size, height: toWholeMm(height, "mu") };
+}
+
+// req: tgen.layout-sizes, pack.terrain-across
+/**
+ * A Width and Depth drawn from the area's minimum up to those of `upTo`, wide enough across; `upTo`
+ * itself when 100 draws are not.
+ */
+export function drawAreaSize(area: LayoutArea, upTo: AreaSize, random: RandomSource): AreaSize {
+  const { width, depth } = areaLimits(area);
+  for (let i = 0; i < SIZE_DRAWS; i++) {
+    const size = {
+      ...upTo,
+      width: drawUpTo(width, upTo.width, random),
+      depth: drawUpTo(depth, upTo.depth, random),
+    };
+    if (wideEnoughAcross(size, area.size)) {
+      return size;
+    }
+  }
+  return upTo;
+}
+
+// Steps of 0.1 MU, so an Edge piece's flat side lies on the edge and the fields show it exactly.
+function drawUpTo(limit: MuLimit, upTo: number, random: RandomSource): number {
+  const min = toWholeMm(limit.min, "mu");
+  return min + SIZE_STEP_MM * drawInteger(Math.floor((upTo - min) / SIZE_STEP_MM) + 1, random);
 }
 
 // req: tgen.layout-sizes
