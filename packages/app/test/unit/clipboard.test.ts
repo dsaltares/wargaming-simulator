@@ -19,6 +19,7 @@ import {
   tableWithUnits,
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
+import type { Troop } from "@wargaming/core/triumph/troop.ts";
 import { describe, expect, it } from "vitest";
 import {
   adaptedCopies,
@@ -329,6 +330,33 @@ describe("copying troops", () => {
     ]);
     expect(pasted.stands[0]).toMatchObject({ position: { x: 100, y: 0 }, facing: 900 });
     expect(pasted.units.map(({ name }) => name)).toEqual(["Knights", "Knights 2"]);
+  });
+
+  it("keeps what the stand keeps of its list, through the stored clipboard", () => {
+    const listed: Troop = {
+      type: "knights",
+      halfPoints: 7,
+      ally: true,
+      battleLine: "half",
+      note: "Noble knights",
+    };
+    const game = knightsGeneral();
+    const stands = game.stands.map((stand) => ({
+      ...stand,
+      troop: listed,
+    }));
+    const listedGame: GameState = { ...game, stands };
+    const text = encodeClipboard({
+      game: "triumph",
+      paste: copied(listedGame, units([id("Knights")])),
+    });
+    const stored = readClipboard(text);
+    if (stored === null) {
+      throw new Error("expected the copy back");
+    }
+    const pasted = pastedInto(listedGame, stored.paste);
+
+    expect(pasted.stands.map(({ troop }) => troop)).toEqual([listed, listed]);
   });
 });
 

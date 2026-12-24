@@ -11,6 +11,8 @@ const DEFAULT_GAME_JSON =
   '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]}],"rolls":[]}';
 const SET_GENERAL_JSON =
   '{"type":"stand.set-general","args":{"standId":"V1StGXR8_Z5jdHi6B-myT","general":false}}';
+const LISTED_TROOP =
+  ',"troop":{"type":"knights","general":true,"halfPoints":7,"ally":true,"battleLine":"half","note":"Noble knights"}';
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
 const KNIGHTS: Troop = { type: "knights" };
@@ -18,6 +20,12 @@ const KNIGHTS_GENERAL: Troop = { type: "knights", general: true };
 
 function withAfterFacing(fields: string): string {
   return DEFAULT_GAME_JSON.replace('"facing":0}', `"facing":0${fields}}`);
+}
+
+/** The text of `troop.listed#json` with one of its troop's fields replaced. */
+function listedWith(field: string): string {
+  const key = field.slice(0, field.indexOf(":"));
+  return withAfterFacing(LISTED_TROOP.replace(new RegExp(`${key}:[^,}]*`), field));
 }
 
 function setGeneral(standId: string, general: boolean) {
@@ -75,6 +83,32 @@ describe("a stand's troop", () => {
     const text = withAfterFacing(`,"troop":${troop}`);
 
     expect(decodeJson(GameStateSchema, text)).toEqual(invalidAt(path));
+  });
+
+  it("[troop.listed#json] decodes and encodes back a stand with what it keeps of its list", () => {
+    const text = withAfterFacing(LISTED_TROOP);
+    const decoded = decodeJson(GameStateSchema, text);
+    if (!decoded.ok) {
+      throw new Error(decoded.error.message);
+    }
+
+    expect(encodeJson(GameStateSchema, decoded.value)).toBe(text);
+  });
+
+  it.each([
+    ['"halfPoints":8', "stands.0.troop.halfPoints"],
+    ['"halfPoints":0', "stands.0.troop.halfPoints"],
+    ['"ally":false', "stands.0.troop.ally"],
+    ['"battleLine":"none"', "stands.0.troop.battleLine"],
+    ['"note":""', "stands.0.troop.note"],
+  ])("[troop.listed#invalid] rejects %s at %s", (field, path) => {
+    expect(decodeJson(GameStateSchema, listedWith(field))).toEqual(invalidAt(path));
+  });
+
+  it("rejects a note with spaces at its ends and halfPoints over 20", () => {
+    for (const field of ['"note":"Noble knights "', '"halfPoints":21']) {
+      expect(decodeJson(GameStateSchema, listedWith(field))).toMatchObject({ ok: false });
+    }
   });
 
   it("leaves the troop field out of a game without troops", () => {

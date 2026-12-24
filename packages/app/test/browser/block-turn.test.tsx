@@ -38,6 +38,10 @@ function rankOf(unitId: string, x: number, y: number): { unit: Unit; stands: Sta
   return { unit, stands };
 }
 
+/** Where the block's rotate handle of `line()` is, and of `column()`. */
+const LINE_HANDLE: TablePoint = { x: 75, y: -27.5 };
+const COLUMN_HANDLE: TablePoint = { x: 25, y: -52.5 };
+
 /** The units `U1` and `U2` of `state.wheel-frame#group`. */
 function line(): GameState {
   return tableWithUnits(rankOf(U1, 0, 0), rankOf(U2, 100, 0));
@@ -113,14 +117,18 @@ describe("turning several units together", () => {
     }
   }
 
-  /** Shows the game and selects both of its units, as a click and a Shift+click. */
-  async function showSelected(game: GameState) {
+  /**
+   * Shows the game and selects both of its units, as a click and a Shift+click, then waits for
+   * the block's handle at `handleAt`: the first unit's own handle shows until it replaces it.
+   */
+  async function showSelected(game: GameState, handleAt = LINE_HANDLE) {
     await show(game);
     const [first, second] = game.units;
     await clickOn(first?.standIds[0] ?? "");
     await clickOn(second?.standIds[0] ?? "", "Shift");
     expect(selectedStands()).toHaveLength(6);
     await expect.poll(handlesShown).toBe(1);
+    await expect.poll(() => handleOffFrom(handleAt)).toBeLessThanOrEqual(0.5);
   }
 
   function overHandle(): ScreenPoint {
@@ -149,15 +157,13 @@ describe("turning several units together", () => {
   it("[rotate.block-handle#line] two units side by side show one rotate handle at (75, -27.5)", async () => {
     await showSelected(line());
 
-    // The first unit's own handle shows until the block's replaces it.
-    await expect.poll(() => handleOffFrom({ x: 75, y: -27.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom(LINE_HANDLE)).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.block-handle#column] a column of two ranks shows its rotate handle at (25, -52.5)", async () => {
-    await showSelected(column());
+    await showSelected(column(), COLUMN_HANDLE);
 
-    // The first unit's own handle shows until the block's replaces it.
-    await expect.poll(() => handleOffFrom({ x: 25, y: -52.5 })).toBeLessThanOrEqual(0.5);
+    expect(handleOffFrom(COLUMN_HANDLE)).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.block-drag#quarter] dragging the handle to (-25, 0) applies one units.turn of 900", async () => {

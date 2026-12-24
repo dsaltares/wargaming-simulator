@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ArmiesSchema, type Army } from "#/triumph/army.ts";
 import { BattleSchema } from "#/triumph/battle.ts";
 import { CampSchema } from "#/triumph/camp.ts";
 import { TroopSchema } from "#/triumph/troop.ts";
@@ -10,7 +11,7 @@ import { PositionSchema, SizeSchema } from "./geometry.ts";
 import { type EntityId, EntityIdSchema } from "./ids.ts";
 import { type LooseToken, LooseTokensSchema } from "./loose-tokens.ts";
 import { MatSchema } from "./mat.ts";
-import { DEFAULT_PLAYERS, type Player, StatePlayersSchema } from "./players.ts";
+import { DEFAULT_PLAYERS, type Player, StatePlayersSchema, seatOfUnit } from "./players.ts";
 import { type TerrainPiece, TerrainPieceSchema } from "./terrain.ts";
 import { WoundsSchema } from "./tokens.ts";
 import { type Unit, UnitSchema } from "./unit.ts";
@@ -45,14 +46,18 @@ export const GameStateSchema = z
     deployment: DeploymentSchema.optional(), // req: deploy.state
     players: StatePlayersSchema.optional(), // req: player.state
     battle: BattleSchema.optional(), // req: battle.state
+    armies: ArmiesSchema.optional(), // req: army.state
     game: z.literal("triumph").optional(), // req: pack.state
   })
-  .superRefine(({ terrain, stands, units, looseTokens = [], deployment, players }, ctx) => {
+  .superRefine((state, ctx) => {
+    const { terrain, stands, units, looseTokens = [], deployment, players, armies = [] } = state;
     const issues = [
-      ...repeatedIds({ terrain, stands, units, looseTokens, deployment }),
+      ...repeatedIds({ terrain, stands, units, looseTokens, deployment, armies }),
       ...membershipIssues(stands, units),
       ...closeOrderIssues(stands, units),
       ...seatIssues(units, players),
+      ...armySeatIssues(armies, players),
+      ...garrisonIssues(armies, stands, units),
     ];
     for (const issue of issues) {
       ctx.addIssue({ code: "custom", ...issue });
@@ -66,11 +71,15 @@ type Issue = { path: (string | number)[]; message: string };
 
 // req: loose.state
 // req: deploy.state
+// req: army.off-table
 export function idsInUse(state: GameState): ReadonlySet<EntityId> {
-  const { stands, units, terrain, looseTokens = [], deployment } = state;
+  const { stands, units, terrain, looseTokens = [], deployment, armies = [] } = state;
   const { zones = [], lines = [] } = deployment ?? {};
+  const offTable = armies.flatMap((army) => army.offTable);
   return new Set(
-    [...stands, ...units, ...terrain, ...looseTokens, ...zones, ...lines].map(({ id }) => id),
+    [...stands, ...units, ...terrain, ...looseTokens, ...zones, ...lines, ...offTable].map(
+      ({ id }) => id,
+    ),
   );
 }
 
@@ -80,13 +89,22 @@ type IdOwners = {
   units: readonly Unit[];
   looseTokens: readonly LooseToken[];
   deployment: Deployment | undefined;
+  armies: readonly Army[];
 };
 
 // req: state.membership
 // req: terrain.piece
 // req: loose.state
 // req: deploy.state
-function repeatedIds({ terrain, stands, units, looseTokens, deployment }: IdOwners): Issue[] {
+// req: army.off-table
+function repeatedIds({
+  terrain,
+  stands,
+  units,
+  looseTokens,
+  deployment,
+  armies,
+}: IdOwners): Issue[] {
   const seen = new Set<string>();
   const { zones = [], lines = [] } = deployment ?? {};
   const entities = [
@@ -96,6 +114,9 @@ function repeatedIds({ terrain, stands, units, looseTokens, deployment }: IdOwne
     ...looseTokens.map(({ id }, index) => ({ id, path: ["looseTokens", index, "id"] })),
     ...zones.map(({ id }, index) => ({ id, path: ["deployment", "zones", index, "id"] })),
     ...lines.map(({ id }, index) => ({ id, path: ["deployment", "lines", index, "id"] })),
+    ...armies.flatMap(({ offTable }, i) =>
+      offTable.map(({ id }, j) => ({ id, path: ["armies", i, "offTable", j, "id"] })),
+    ),
   ];
   return entities.flatMap(({ id, path }) => {
     const repeated = seen.has(id);
@@ -156,5 +177,48 @@ function seatIssues(units: readonly Unit[], players: readonly Player[] = DEFAULT
     seats.has(player)
       ? []
       : [{ path: ["units", i, "player"], message: `No player has seat ${player}` }],
+  );
+}
+
+// req: army.state
+function armySeatIssues(
+  armies: readonly Army[],
+  players: readonly Player[] = DEFAULT_PLAYERS,
+): Issue[] {
+  const seats = new Set(players.map(({ seat }) => seat));
+  return armies.flatMap(({ seat }, i) =>
+    seats.has(seat) ? [] : [{ path: ["armies", i, "seat"], message: `No player has seat ${seat}` }],
+  );
+}
+
+// req: army.off-table
+/** Each garrison's camp is a camp stand on the table, of its army's player, with no other garrison. */
+function garrisonIssues(
+  armies: readonly Army[],
+  stands: readonly Stand[],
+  units: readonly Unit[],
+): Issue[] {
+  const campSeats = campSeatsOf(stands, units);
+  const garrisoned = new Set<EntityId>();
+  return armies.flatMap(({ seat, offTable }, i) =>
+    offTable.flatMap(({ camp }, j): Issue[] => {
+      if (camp === undefined) {
+        return [];
+      }
+      const free = campSeats.get(camp) === seat && !garrisoned.has(camp);
+      garrisoned.add(camp);
+      const path = ["armies", i, "offTable", j, "camp"];
+      return free ? [] : [{ path, message: `${camp} isn't a free camp of seat ${seat}` }];
+    }),
+  );
+}
+
+/** The seat of the unit holding each camp stand on the table. */
+function campSeatsOf(stands: readonly Stand[], units: readonly Unit[]): Map<EntityId, number> {
+  const camps = new Set(stands.filter(({ camp }) => camp !== undefined).map(({ id }) => id));
+  return new Map(
+    units.flatMap((unit) =>
+      unit.standIds.filter((id) => camps.has(id)).map((id) => [id, seatOfUnit(unit)] as const),
+    ),
   );
 }
