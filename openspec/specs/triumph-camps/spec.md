@@ -93,9 +93,10 @@ mm). The new unit becomes the only selection.
 - **THEN** the new unit is named "Camp 2"
 
 ### Requirement: [camp.add-place] Where a new camp goes
-A new camp SHALL face 0 with its centre on the camera's focus rounded to whole mm. If it would be
-off the table or overlap a stand of the game, it moves as `clip.place-units` says. If there is no
-room, no command is applied and the message "No free space on the table for this unit." is shown.
+Except during deployment (`battle.place-camp`), a new camp SHALL face 0 with its centre on the camera's
+focus rounded to whole mm. If it would be off the table or overlap a stand of the game, it moves as
+`clip.place-units` says. If there is no room, no command is applied and the message "No free space on
+the table for this unit." is shown.
 
 #### Scenario: [camp.add-place#aside] The focus is taken
 - **GIVEN** a Triumph! game with one 40 × 15 mm stand at (0, 0) facing 0, and the camera's focus

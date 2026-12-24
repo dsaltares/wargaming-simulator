@@ -20,11 +20,11 @@ edge and `y` increasing toward the north (far) edge, as seen from the south long
 
 ### Requirement: [state.model] The game state has a fixed shape
 A game state SHALL have exactly, in order: `table`, `{ width, depth, mat }`, sizes above
-0, `mat` as in `mat.catalog`; `terrain` (`terrain.piece`); `stands`, each
+0, `mat` (`mat.catalog`); `terrain` (`terrain.piece`); `stands`, each
 `{ id, base, position: { x, y }, facing, wounds?, troop?, camp? }` (`state.bases`,
-`token.wounds`, `troop.state`, `camp.state`), `facing` 0–3599 tenths of a degree; `units`
+`token.wounds`, `troop.state`, `camp.state`), `facing` 0–3599 in 0.1°; `units`
 (`state.unit-shape`); `rolls` (`dice.state`); optionally `loose.state`, `deploy.state`,
-`player.state`, `pack.state`. Else `invalid-shape` at the offending path.
+`player.state`, `battle.state`, `pack.state`. Else `invalid-shape` at the offending path.
 
 #### Scenario: [state.model#example] Default game as JSON
 - **GIVEN** a new game whose stand ID is `V1StGXR8_Z5jdHi6B-myT` and whose unit ID is
@@ -85,11 +85,12 @@ skirmish formation with `chain` 25 and `spread` 229. The stand and the unit get 
 
 ### Requirement: [state.command-model] A command is a type and typed arguments
 A command SHALL be exactly `type`, a string `<entity>.<verb>`, and `args`, shaped
-by it. The stand ones are `stand.move` `{ standId, to: { x, y }
+by it. Stand ones: `stand.move` `{ standId, to: { x, y }
 }`, `stand.rotate` `{ standId, facing }`, `stands.move` `{ standIds, by: { x, y } }` and
-`stands.remove` `{ standIds }`. The rest are unit (`state.unit-commands`), dice
+`stands.remove` `{ standIds }`. The rest: unit (`state.unit-commands`), dice
 (`dice.commands`), table (`state.set-mat`, `setup.command`, `clip.command`), terrain, token
-(`token.commands`), loose (`loose.commands`), troop (`troop.command`) and `player.commands`.
+(`token.commands`), loose (`loose.commands`), `troop.command`, `player.commands`,
+`battle.command`.
 
 #### Scenario: [state.command-model#example] A move command as JSON
 - **WHEN** a command moving the stand `V1StGXR8_Z5jdHi6B-myT` to (300, -200) is encoded as JSON

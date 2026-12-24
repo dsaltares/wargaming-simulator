@@ -330,9 +330,9 @@ or none; others get none. The new token becomes the only one selected.
 - **THEN** the new objective has number 2
 
 #### Scenario: [loose.panel-add#off-table] A focus off the table
-- **GIVEN** a new game with the panel open and the camera's focus at (0, -700)
+- **GIVEN** a new game with the panel open and the camera's focus at (-1100, 0)
 - **WHEN** "Add Marker" is clicked
-- **THEN** the new marker is at (0, -609)
+- **THEN** the new marker is at (-914, 0)
 
 ### Requirement: [loose.panel-number] Changing a token's number from the panel
 With exactly one loose token selected, the "On the table" section SHALL show its label text
