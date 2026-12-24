@@ -701,6 +701,12 @@ function against(rect: CardRect, box: CardRect, side: CardSide, depth: number): 
   }
 }
 
+// req: pack.table-menu, pack.new-dialog-setup
+/** Whether the game has terrain cards, and so the "Set up battle" wizard. */
+export function terrainCardsOffered(gameId: GameId): boolean {
+  return gameId === "triumph";
+}
+
 // req: pack.table-menu
 /** Whether the game has terrain cards, and its table is the one they are drawn for. */
 export function terrainCardsFit(
@@ -710,7 +716,7 @@ export function terrainCardsFit(
   offered: boolean;
   enabled: boolean;
 } {
-  const offered = gameId === "triumph";
+  const offered = terrainCardsOffered(gameId);
   return {
     offered,
     enabled: offered && table.width === CARD_TABLE.width && table.depth === CARD_TABLE.depth,

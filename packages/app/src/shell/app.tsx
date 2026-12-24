@@ -77,6 +77,10 @@ import {
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
 import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
+import {
+  type BattleWizardStore,
+  createBattleWizardStore,
+} from "#/renderer/triumph/battle-wizard-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { TroopTexturesProvider } from "#/renderer/triumph/troop-texture-context.tsx";
 import { createTroopTextures, type TroopTextures } from "#/renderer/triumph/troop-textures.ts";
@@ -256,7 +260,7 @@ type GameMenuWiring = {
   game: GameMenuActions;
   newGameOpen: boolean;
   setNewGameOpen: (open: boolean) => void;
-  onCreate: (game: GameId) => void;
+  onCreate: (game: GameId, setUpBattle: boolean) => void;
   onSave: () => void;
   onLoad: () => void;
   /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
@@ -275,8 +279,11 @@ function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStor
   }
 }
 
-// req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog
-/** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open. */
+// req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog, pack.new-dialog-setup
+/**
+ * What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open;
+ * "Create" opens the "Set up battle" wizard on the new game when asked to.
+ */
 function useGameMenu(
   stores: GameActionStores,
   {
@@ -284,6 +291,7 @@ function useGameMenu(
     platform,
     showDeployment,
   }: Pick<WorkspaceProps, "files" | "platform" | "showDeployment">,
+  battleWizard: BattleWizardStore,
 ): GameMenuWiring {
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [newGameOpen, setNewGameOpen] = useState(false);
@@ -301,7 +309,10 @@ function useGameMenu(
     },
     newGameOpen,
     setNewGameOpen,
-    onCreate: (game) => createGame(stores, showDeployment, game),
+    onCreate: (game, setUpBattle) => {
+      createGame(stores, showDeployment, game);
+      battleWizard.setOpen(setUpBattle);
+    },
     onSave,
     onLoad,
     pending,
@@ -592,6 +603,7 @@ function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const [lastPlayer] = useState(createLastPlayerStore);
   const [terrainCard] = useState(createTerrainCardStore);
+  const [battleWizard] = useState(createBattleWizardStore);
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useCanGroup({ store, selection }, tool !== null);
@@ -601,6 +613,7 @@ function Workspace(props: WorkspaceProps) {
   const gameMenu = useGameMenu(
     { store, camera, selection, measure, terrain, dice, lastPlayer, terrainCard },
     props,
+    battleWizard,
   );
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const edit = useEditMenu(props, terrainMode.on, tool !== null);
@@ -628,6 +641,7 @@ function Workspace(props: WorkspaceProps) {
         terrainCard={terrainCard}
         random={props.random}
         terrainModes={{ terrain, selection, measure }}
+        battleWizard={battleWizard}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
         onUndo={store.undo}
