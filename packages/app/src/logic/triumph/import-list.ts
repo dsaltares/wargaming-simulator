@@ -7,7 +7,7 @@ import type { ArmyImport } from "@wargaming/core/triumph/army-import.ts";
 import { armyList } from "@wargaming/core/triumph/army-lists.ts";
 import { type BuilderList, type BuilderListError, readBuilderList } from "./builder-list.ts";
 import { listLabel } from "./factions.ts";
-import { pointsText } from "./points.ts";
+import { pointsText, standsText } from "./points.ts";
 
 // req: army.import-dialog
 export const IMPORT_LIST_HELP =
@@ -61,10 +61,6 @@ export function importErrorMessage(error: BuilderListError): string {
     case "no-troops":
       return "This list has no troops.";
   }
-}
-
-function standsText(count: number): string {
-  return count === 1 ? "1 stand" : `${count} stands`;
 }
 
 // req: army.import-dialog

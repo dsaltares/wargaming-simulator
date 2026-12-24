@@ -1,0 +1,156 @@
+import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { type Player, playersOf, seatOfUnit } from "@wargaming/core/model/players.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
+import {
+  type Army,
+  armyOf,
+  BATTLE_CARDS,
+  halfPointsOf,
+  type OffTablePlace,
+  type OffTableStand,
+} from "@wargaming/core/triumph/army.ts";
+import type { Troop } from "@wargaming/core/triumph/troop.ts";
+import { pointsText, standsText } from "./points.ts";
+import { TROOPS } from "./troops.ts";
+
+/** Equal stands of one place: the next tickets choose and move them by their IDs. */
+export type ArmyRow = {
+  name: string;
+  count: number;
+  details: string;
+  standIds: EntityId[];
+};
+
+export type ArmySection = { place: OffTablePlace; heading: string; rows: ArmyRow[] };
+
+/** A player's part of the "Armies" panel; `none` for a player with no army and no troops on the table. */
+export type ArmyPart =
+  | { kind: "none"; seat: Seat; name: string; text: string }
+  | {
+      kind: "army";
+      seat: Seat;
+      name: string;
+      listName?: string;
+      cards?: string;
+      onTable: string;
+      sections: ArmySection[];
+    };
+
+export const NO_ARMY_TEXT = 'No army. Import a list in "Players…".';
+
+const PLACE_LABELS: Readonly<Record<OffTablePlace, string>> = {
+  reserve: "Reserve",
+  aside: "Set aside",
+  garrison: "Garrison",
+};
+
+const BATTLE_LINE_TEXTS = { all: "Battle line", half: "Half battle line" } as const;
+
+function countText(label: string, troops: readonly Troop[]): string {
+  const halfPoints = troops.reduce((sum, troop) => sum + halfPointsOf(troop), 0);
+  return `${label}: ${standsText(troops.length)}, ${pointsText(halfPoints)}`;
+}
+
+const TROOP_FIELDS = ["type", "general", "halfPoints", "ally", "battleLine", "note"] as const;
+
+// req: army.panel-rows
+function sameTroop(a: Troop, b: Troop): boolean {
+  return TROOP_FIELDS.every((field) => a[field] === b[field]);
+}
+
+// req: army.panel-rows
+function rowName({ type, general }: Troop): string {
+  return general === true ? `${TROOPS[type].name}, general` : TROOPS[type].name;
+}
+
+// req: army.panel-rows
+function rowDetails(troop: Troop): string {
+  return [
+    troop.note,
+    troop.battleLine === undefined ? undefined : BATTLE_LINE_TEXTS[troop.battleLine],
+    troop.ally === true ? "Ally" : undefined,
+    `${pointsText(halfPointsOf(troop))} each`,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+// req: army.panel-rows
+/** Stands with equal troops share a row, in the order of their first; each garrison has its own. */
+export function armyRows(stands: readonly OffTableStand[]): ArmyRow[] {
+  const rows: { troop: Troop; row: ArmyRow }[] = [];
+  for (const { id, place, troop } of stands) {
+    const shared =
+      place === "garrison" ? undefined : rows.find((each) => sameTroop(each.troop, troop));
+    if (shared === undefined) {
+      rows.push({
+        troop,
+        row: { name: rowName(troop), count: 1, details: rowDetails(troop), standIds: [id] },
+      });
+    } else {
+      shared.row.count += 1;
+      shared.row.standIds.push(id);
+    }
+  }
+  return rows.map(({ row }) => row);
+}
+
+// req: army.panel-army
+function armySections(army: Army | undefined): ArmySection[] {
+  const offTable = army?.offTable ?? [];
+  return (["reserve", "aside", "garrison"] as const)
+    .map((place) => {
+      const stands = offTable.filter((stand) => stand.place === place);
+      return {
+        place,
+        heading: countText(
+          PLACE_LABELS[place],
+          stands.map(({ troop }) => troop),
+        ),
+        rows: armyRows(stands),
+      };
+    })
+    .filter(({ place, rows }) => place === "reserve" || rows.length > 0);
+}
+
+function troopsOnTable(game: GameState, seat: Seat): Troop[] {
+  const theirs = new Set(
+    game.units.filter((unit) => seatOfUnit(unit) === seat).flatMap(({ standIds }) => standIds),
+  );
+  return game.stands.flatMap(({ id, troop }) =>
+    theirs.has(id) && troop !== undefined ? [troop] : [],
+  );
+}
+
+function cardsText(army: Army | undefined): string | undefined {
+  const cards = army?.list?.cards ?? [];
+  const names = BATTLE_CARDS.filter(({ code }) => cards.includes(code)).map(({ name }) => name);
+  return names.length === 0 ? undefined : `Battle cards: ${names.join(", ")}`;
+}
+
+// req: army.panel-army
+function armyPart(game: GameState, { seat, name }: Player): ArmyPart {
+  const army = armyOf(game, seat);
+  const onTable = troopsOnTable(game, seat);
+  if (army === undefined && onTable.length === 0) {
+    return { kind: "none", seat, name, text: NO_ARMY_TEXT };
+  }
+  const listName = army?.list?.name;
+  const cards = cardsText(army);
+  return {
+    kind: "army",
+    seat,
+    name,
+    ...(listName === undefined ? {} : { listName }),
+    ...(cards === undefined ? {} : { cards }),
+    onTable: countText("On the table", onTable),
+    sections: armySections(army),
+  };
+}
+
+// req: army.panel-army
+/** Each player's part of the "Armies" panel, in the players' order. */
+export function armyParts(game: GameState): ArmyPart[] {
+  return playersOf(game).map((player) => armyPart(game, player));
+}

@@ -27,6 +27,7 @@ import { type HistoryControls, useGame } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
+import type { ArmiesStore } from "#/renderer/triumph/armies-store.ts";
 import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
@@ -94,6 +95,8 @@ type ToolbarProps = {
   tokensOpen: boolean;
   /** Opens or closes the Tokens panel. */
   onToggleTokens: () => void;
+  /** The "Armies" panel, which the "Game" menu opens in a Triumph! game. */
+  armies: ArmiesStore;
   /** Whether drags snap into contact. */
   snap: SnapStore;
   /** Whether the deployment is shown, which the "Table" menu shows and sets. */
@@ -170,6 +173,7 @@ export function Toolbar(props: ToolbarProps) {
           random={props.random}
           terrainModes={props.terrainModes}
           battleWizard={props.battleWizard}
+          armies={props.armies}
         />
         <GroupSeparator />
         <HistoryButtons {...props} />

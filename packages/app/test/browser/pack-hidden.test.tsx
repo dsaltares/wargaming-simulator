@@ -57,7 +57,7 @@ describe("what a Triumph! game hides", () => {
 
   const over = (point: TablePoint) => pixelOf(view, point);
 
-  it("[pack.hidden#game-menu] the Game menu has Players… and no Units submenu", async () => {
+  it("[pack.hidden#game-menu] the Game menu has Players… and Armies…, and no Units submenu", async () => {
     await show(triumphGame());
 
     const menu = await openToolbarMenu(page, "Game");
@@ -66,6 +66,7 @@ describe("what a Triumph! game hides", () => {
       "Save game",
       "Load game…",
       "Players…",
+      "Armies…",
       "Table",
       "Theme",
     ]);

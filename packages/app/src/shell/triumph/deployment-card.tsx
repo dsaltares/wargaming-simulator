@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import { campKindOf } from "@wargaming/core/triumph/army.ts";
 import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -10,10 +11,14 @@ import {
   deploymentAdd,
   deploymentShown,
   deploymentText,
+  placeTroopsSeat,
   type ShownDeployment,
 } from "#/logic/triumph/deployment-text.ts";
 import type { AddUnitStore } from "#/renderer/add-unit-store.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
+import type { ArmiesStore } from "#/renderer/triumph/armies-store.ts";
+
+type DeploymentCardProps = { store: GameStore; addUnit: AddUnitStore; armies: ArmiesStore };
 
 const ACTION_LABELS: Readonly<Record<DeploymentAction, string>> = {
   done: "Done",
@@ -53,10 +58,20 @@ function AddButton({
   );
 }
 
-// req: battle.card, battle.text, battle.flank, battle.advance, battle.late-camp, battle.add
+// req: army.card
+function PlaceTroopsButton({ seat, armies }: { seat: Seat | null; armies: ArmiesStore }) {
+  return seat === null ? null : (
+    <Button size="sm" variant="outline" onClick={() => armies.show(seat)}>
+      Place troops…
+    </Button>
+  );
+}
+
+// req: battle.card, battle.text, battle.flank, battle.advance, battle.late-camp, battle.add, army.card
 /** The "Deployment" card at the top left of the 3D view, while the game's deployment shows. */
-export function DeploymentCard({ store, addUnit }: { store: GameStore; addUnit: AddUnitStore }) {
-  const deployment = deploymentShown(useGame(store));
+export function DeploymentCard({ store, addUnit, armies }: DeploymentCardProps) {
+  const game = useGame(store);
+  const deployment = deploymentShown(game);
   if (deployment === null) {
     return null;
   }
@@ -73,6 +88,7 @@ export function DeploymentCard({ store, addUnit }: { store: GameStore; addUnit: 
         <p key={line}>{line}</p>
       ))}
       <div className="flex flex-wrap gap-2">
+        <PlaceTroopsButton seat={placeTroopsSeat(game)} armies={armies} />
         <AddButton
           add={deploymentAdd(battleStep)}
           camp={campKindOf(deployment.list)}

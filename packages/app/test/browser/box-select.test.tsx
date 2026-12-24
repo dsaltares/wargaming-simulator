@@ -28,6 +28,7 @@ import { createSnapStore } from "#/renderer/snap-store.ts";
 import { TableView } from "#/renderer/table-view.tsx";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTokensStore } from "#/renderer/tokens-store.ts";
+import { createArmiesStore } from "#/renderer/triumph/armies-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { App } from "#/shell/app.tsx";
@@ -262,6 +263,7 @@ describe("the selection box", () => {
             drag={drag}
             dice={dice}
             tokens={createTokensStore()}
+            armies={createArmiesStore()}
             units={createUnitsStore(store)}
             snap={createSnapStore()}
             showDeployment={createShowDeploymentStore()}

@@ -16,6 +16,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
+import type { ArmiesStore } from "#/renderer/triumph/armies-store.ts";
 import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
@@ -50,6 +51,8 @@ export type GameMenuProps = GameMenuActions & {
   terrainModes: TerrainModeStores;
   /** Whether the "Set up battle" wizard is open. */
   battleWizard: BattleWizardStore;
+  /** The "Armies" panel, which "Armies…" opens in a Triumph! game. */
+  armies: ArmiesStore;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {
@@ -62,14 +65,17 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden, shell.toolbar-menus, player.dialog
+// req: army.panel
 /**
- * The "Game" toolbar menu: "New game", "Save game", "Load game…" and "Players…", then the "Table",
- * "Units" and "Theme" submenus; "Units" is left out where the pack fixes the units.
+ * The "Game" toolbar menu: "New game", "Save game", "Load game…", "Players…" and, in Triumph!,
+ * "Armies…", then the "Table", "Units" and "Theme" submenus; "Units" is left out where the pack
+ * fixes the units.
  */
 export function GameMenu(props: GameMenuProps) {
   const { onNewGame, onSaveGame, onLoadGame, mac, store, units } = props;
   const table = useTableMenu(props);
-  const choosesUnits = usePack(store).units === "choice";
+  const pack = usePack(store);
+  const choosesUnits = pack.units === "choice";
   const [playersOpen, setPlayersOpen] = useState(false);
   return (
     <>
@@ -88,6 +94,9 @@ export function GameMenu(props: GameMenuProps) {
             <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setPlayersOpen(true)}>Players…</DropdownMenuItem>
+          {pack.id === "triumph" && (
+            <DropdownMenuItem onSelect={() => props.armies.show()}>Armies…</DropdownMenuItem>
+          )}
           <Submenu label="Table">{table.items}</Submenu>
           {choosesUnits && (
             <Submenu label="Units">

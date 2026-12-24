@@ -2,7 +2,12 @@ import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
-import { type ArmyList, armyOf, type BattleCardCode } from "@wargaming/core/triumph/army.ts";
+import {
+  type ArmyList,
+  armyOf,
+  type BattleCardCode,
+  reserveOf,
+} from "@wargaming/core/triumph/army.ts";
 import {
   type Battle,
   type BattleStep,
@@ -199,4 +204,15 @@ export function deploymentAdd(step: DeploymentStep): DeploymentAdd | null {
     return "camp";
   }
   return TROOP_STEPS.has(step) ? "troops" : null;
+}
+
+// req: army.card
+/** The player "Place troops…" scrolls to: at a troop step, the step's player while they have a reserve. */
+export function placeTroopsSeat(game: GameState): Seat | null {
+  const deployment = deploymentShown(game);
+  if (deployment === null || !TROOP_STEPS.has(deployment.battle.step)) {
+    return null;
+  }
+  const seat = deploymentSeat(game);
+  return seat !== null && reserveOf(game, seat).length > 0 ? seat : null;
 }

@@ -1,5 +1,5 @@
 import { Canvas, useThree } from "@react-three/fiber";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Camera, Scene } from "three";
 import { clampFocus, FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
@@ -55,6 +55,7 @@ import { attachTerrainLabel, TerrainLabel } from "./terrain-label.tsx";
 import type { TerrainStore } from "./terrain-store.ts";
 import { TokenLayer } from "./token-layer.tsx";
 import type { TokensStore } from "./tokens-store.ts";
+import type { ArmiesStore } from "./triumph/armies-store.ts";
 import { TerrainCardLayer } from "./triumph/terrain-card-layer.tsx";
 import type { TerrainCardStore } from "./triumph/terrain-card-store.ts";
 import { attachUnitLabel, UnitLabel } from "./unit-label.tsx";
@@ -95,6 +96,7 @@ type SceneProps = {
   drag: DragStore;
   dice: DiceStore;
   tokens: TokensStore;
+  armies: ArmiesStore;
   units: UnitsStore;
   snap: SnapStore;
   showDeployment: ShowDeploymentStore;
@@ -216,10 +218,15 @@ function onModeChange(
 }
 
 // req: dice.look
-/** The pixels the open Dice and Tokens panels cover on the 3D view's right. */
-function panelInset(dice: DiceStore, tokens: TokensStore): Inset {
-  const open = [dice.getState().open, tokens.getState().open].filter(Boolean).length;
+/** The pixels the open Dice, Tokens and Armies panels cover on the 3D view's right. */
+function panelInset(dice: DiceStore, tokens: TokensStore, armies: ArmiesStore): Inset {
+  const open = [dice, tokens, armies].filter((panel) => panel.getState().open).length;
   return { right: open * PANEL_WIDTH };
+}
+
+// req: dice.look
+function usePanelInset(dice: DiceStore, tokens: TokensStore, armies: ArmiesStore): () => Inset {
+  return useCallback(() => panelInset(dice, tokens, armies), [dice, tokens, armies]);
 }
 
 // req: setup.view, camera.pan-bounds
@@ -243,6 +250,7 @@ function useInputEdges({
   drag,
   dice,
   tokens,
+  armies,
   units,
   snap,
   hover,
@@ -254,11 +262,11 @@ function useInputEdges({
   const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);
   const [edges, setEdges] = useState<readonly FrameEdge[]>(NO_EDGES);
+  const getInset = usePanelInset(dice, tokens, armies);
   useEffect(() => {
     const getTable = () => store.getState().table;
     // req: camera.drag-pan
     const spaceHeld = () => cameraStore.getState().spaceHeld;
-    const getInset = () => panelInset(dice, tokens);
     const cameraInput = { canvas, camera, invalidate, store: cameraStore, getTable, getInset };
     const cameraEdge = attachCameraInput(cameraInput);
     // req: camera.edge-pan
@@ -308,8 +316,7 @@ function useInputEdges({
     measure,
     terrain,
     drag,
-    dice,
-    tokens,
+    getInset,
     units,
     snap,
     hover,
