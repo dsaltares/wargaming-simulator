@@ -50,4 +50,20 @@ export const TOKEN_CATALOG: Record<TokenKind, TokenKindInfo> = {
     colour: "#8d6e00",
     glyph: "M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z",
   },
+  supported: {
+    name: "Supported",
+    colour: "#558b2f",
+    glyph: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z",
+  },
+  screened: {
+    name: "Screened",
+    colour: "#212121",
+    glyph: "M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z",
+  },
+  garrisoned: {
+    name: "Garrisoned",
+    colour: "#9e1f86",
+    glyph: "M4 22V4h3v3h3V4h4v3h3V4h3v18h-6v-6h-4v6z",
+  },
+  moved: { name: "Moved", colour: "#00805a", glyph: "M3 10h11V5l7 7-7 7v-5H3z" },
 };

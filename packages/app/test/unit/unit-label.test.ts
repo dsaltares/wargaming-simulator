@@ -51,6 +51,21 @@ describe("the unit label's text", () => {
     );
   });
 
+  it("[token.kinds#catalogue] reads Triumph!'s kinds by name, after the others", () => {
+    const tokens: UnitToken[] = [
+      { kind: "pinned", count: 1 },
+      { kind: "supported", count: 1 },
+      { kind: "screened", count: 1 },
+      { kind: "garrisoned", count: 1 },
+      { kind: "moved", count: 2 },
+    ];
+    const game = withTokens(newGame(), tokens);
+
+    expect(textOver(game, game.stands[0]?.id)).toBe(
+      "Unit 1 — Player 1 · Pinned · Supported · Screened · Garrisoned · Moved 2",
+    );
+  });
+
   it("[token.label#full] shows only the hovered stand's wounds", () => {
     const game = withWoundsOn(skinks(), 1, 3);
 

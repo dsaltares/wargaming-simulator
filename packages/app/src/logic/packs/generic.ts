@@ -1,5 +1,6 @@
 import { DieKindSchema } from "@wargaming/core/model/dice.ts";
 import { TERRAIN_KIND_IDS } from "@wargaming/core/model/terrain-kinds.ts";
+import { TOKEN_KINDS } from "@wargaming/core/model/tokens.ts";
 import type { z } from "zod";
 import { MAP_GROUPS, SIZE_PRESETS } from "#/logic/table-setup.ts";
 import type { PackSchema } from "./pack.ts";
@@ -17,6 +18,9 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   mapGroups: MAP_GROUPS.map(({ id }) => id),
   dice: [...DieKindSchema.options],
   terrain: [...TERRAIN_KIND_IDS],
+  // req: pack.tokens
+  tokens: TOKEN_KINDS.slice(0, 12),
+  wounds: true,
   // req: unit.bases
   bases: [
     { group: "Square", label: "Square 20 mm", base: { shape: "rect", width: 20, depth: 20 } },

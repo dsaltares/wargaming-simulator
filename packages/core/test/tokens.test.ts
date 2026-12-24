@@ -107,9 +107,10 @@ describe("tokens in the game state", () => {
 
 describe("token helpers", () => {
   it("lists the kinds in catalogue order", () => {
-    expect(TOKEN_KINDS).toHaveLength(12);
+    expect(TOKEN_KINDS).toHaveLength(16);
     expect(TOKEN_KINDS[0]).toBe("activated");
     expect(TOKEN_KINDS[11]).toBe("objective");
+    expect(TOKEN_KINDS[15]).toBe("moved");
   });
 
   it("withToken keeps catalogue order and tokenCount reads it back", () => {

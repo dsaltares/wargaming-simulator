@@ -76,6 +76,25 @@ describe("token discs", () => {
     expect({ across: tenths(size.x), thick: tenths(size.y) }).toEqual({ across: 25, thick: 2 });
   });
 
+  it("[token.kinds#catalogue] draws Triumph!'s four kinds like the others", async () => {
+    const tokens: UnitToken[] = [
+      { kind: "supported", count: 1 },
+      { kind: "screened", count: 1 },
+      { kind: "garrisoned", count: 1 },
+      { kind: "moved", count: 2 },
+    ];
+    const game = { ...withTokens(createNewGame(), tokens), game: "triumph" as const };
+    await show(game);
+
+    await expect.poll(drawnDiscs).toEqual(expectedDiscs(game));
+    expect(drawnDiscs().map(({ kind, shown }) => [kind, shown])).toEqual([
+      ["supported", ""],
+      ["screened", ""],
+      ["garrisoned", ""],
+      ["moved", "2"],
+    ]);
+  });
+
   it("[token.discs#turned] draws the discs of a unit facing east beside its rear", async () => {
     const game = withTokens(createNewGame(), ACTIVATED_AND_PINNED);
     const turned = { ...game, stands: game.stands.map((stand) => ({ ...stand, facing: 900 })) };
