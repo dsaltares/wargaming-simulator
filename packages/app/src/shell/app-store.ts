@@ -1,20 +1,12 @@
-import type { Command } from "@wargaming/core/commands/command.ts";
-import {
-  createGameStore,
-  type GameStore,
-  type GameStoreListener,
-} from "@wargaming/core/game-store.ts";
+import { createGameStore, type GameStoreListener } from "@wargaming/core/game-store.ts";
 import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-
-export type CommandListener = (command: Command) => void;
+import type { AppliedStore, CommandListener } from "#/renderer/applied-store.ts";
 
 /** The app's game store: core's store, plus what the test bridge needs to watch and seed it. */
-export type AppStore = GameStore & {
+export type AppStore = AppliedStore & {
   /** Test-only: swaps in a whole game state, at step 0 of a fresh history, the way `setCamera` moves the view. */
   replace(state: GameState): void;
-  /** Calls `listener` with every command the store applies. Returns the unsubscribe function. */
-  onApplied(listener: CommandListener): () => void;
 };
 
 function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {

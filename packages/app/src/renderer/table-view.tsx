@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Camera, Scene } from "three";
 import { clampFocus, FIELD_OF_VIEW, type Inset, PANEL_WIDTH } from "#/logic/camera.ts";
 import { isMac } from "#/logic/platform.ts";
-import type { AppStore } from "#/shell/app-store.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { attachCameraInput } from "./camera-input-edge.ts";
 import type { CameraStore } from "./camera-store.ts";
 import { type Grab, showGrab } from "./canvas-cursor.ts";
@@ -87,7 +87,7 @@ function SceneBackground() {
 }
 
 type SceneProps = {
-  store: AppStore;
+  store: AppliedStore;
   camera: CameraStore;
   selection: SelectionStore;
   measure: MeasureStore;
@@ -224,7 +224,7 @@ function panelInset(dice: DiceStore, tokens: TokensStore): Inset {
 
 // req: setup.view, camera.pan-bounds
 /** A resize, undone or redone included, keeps the focus within the new table's limits. */
-function useFocusFollowsTable(store: AppStore, camera: CameraStore): void {
+function useFocusFollowsTable(store: AppliedStore, camera: CameraStore): void {
   const { width, depth } = useTable(store);
   useEffect(() => {
     camera.setParams(clampFocus(camera.getParams(), { width, depth }));

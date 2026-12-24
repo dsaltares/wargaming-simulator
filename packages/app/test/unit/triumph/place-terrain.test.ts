@@ -6,8 +6,9 @@ import type { MeasureEvent } from "#/logic/measure.ts";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { SelectionEvent } from "#/logic/selection.ts";
+import type { TerrainView } from "#/logic/terrain-mode.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
-import { createTerrainStore, TERRAIN_OFF, type TerrainView } from "#/renderer/terrain-store.ts";
+import { createTerrainStore, TERRAIN_OFF } from "#/renderer/terrain-store.ts";
 import { placeTerrain } from "#/shell/triumph/place-terrain.ts";
 
 const POND: TerrainPiece = {

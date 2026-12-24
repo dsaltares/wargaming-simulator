@@ -1,7 +1,7 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import type { ThemeChoice } from "#/logic/theme.ts";
 import { App } from "#/shell/app.tsx";
-import type { ThemeChoice } from "#/theme/theme-choice.ts";
 import { menuItem, openToolbarMenu } from "./toolbar.ts";
 
 declare module "vitest/browser" {

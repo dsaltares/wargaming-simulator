@@ -4,15 +4,9 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { nanoid } from "nanoid";
 import { addPathPoint, finishPathDraw, type PathDraw, startPathDraw } from "#/logic/path-draw.ts";
+import type { TerrainView } from "#/logic/terrain-mode.ts";
 import { reduceTerrainSelection, type TerrainSelectionEvent } from "#/logic/terrain-selection.ts";
 import { createViewStore, type ReadableStore } from "./view-store.ts";
-
-/** Terrain mode, the selected pieces in the order they were selected, and a path being drawn. */
-export type TerrainView = {
-  mode: boolean;
-  selection: readonly EntityId[];
-  drawing: PathDraw | null;
-};
 
 export const TERRAIN_OFF: TerrainView = { mode: false, selection: [], drawing: null };
 

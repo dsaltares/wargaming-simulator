@@ -8,8 +8,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { resolveTheme, type Theme } from "#/logic/theme.ts";
-import { loadThemeChoice, saveThemeChoice, type ThemeChoice } from "./theme-choice.ts";
+import { resolveTheme, type Theme, type ThemeChoice } from "#/logic/theme.ts";
+import { loadThemeChoice, saveThemeChoice } from "./theme-choice.ts";
 
 const getLocalStorage = (): Storage => localStorage;
 const DARK_QUERY = "(prefers-color-scheme: dark)";

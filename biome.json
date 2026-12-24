@@ -227,6 +227,31 @@
       }
     },
     {
+      "includes": [
+        "packages/app/src/renderer/**",
+        "packages/app/src/components/**",
+        "packages/app/src/theme/**",
+        "packages/app/src/lib/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["#/shell/**"],
+                    "message": "Imports point down: shell → renderer → logic → core. Move what you need to the lower layer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/app/src/logic/**"],
       "linter": {
         "rules": {
@@ -266,6 +291,10 @@
                       "@react-three/drei/**"
                     ],
                     "message": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/."
+                  },
+                  {
+                    "group": ["#/shell/**", "#/renderer/**", "#/components/**", "#/theme/**"],
+                    "message": "Imports point down: shell → renderer → logic → core. Move what you need to the lower layer."
                   }
                 ]
               }
