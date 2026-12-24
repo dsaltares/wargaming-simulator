@@ -1,6 +1,8 @@
+import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
-import { type BattleCardCode, withArmy } from "@wargaming/core/triumph/army.ts";
+import { okState } from "@wargaming/core/test/fixtures.ts";
+import { type BattleCardCode, reserveOf, withArmy } from "@wargaming/core/triumph/army.ts";
 import type { Battle, Side } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
@@ -12,8 +14,10 @@ import {
   deploymentSeat,
   deploymentShown,
   deploymentText,
+  placeTroopsSeat,
   type ShownDeployment,
 } from "#/logic/triumph/deployment-text.ts";
+import { importSample, newTriumphGame } from "#test/fixtures/triumph-sample.ts";
 
 const NAMES = { a: "Ann", b: "Bo" };
 const HOLD_BACK =
@@ -254,5 +258,31 @@ describe("what the card says of a list's camp", () => {
       NO_CAMP,
     ]);
     expect(linesOf(["NC"], { step: "centre" })).toHaveLength(1);
+  });
+});
+
+describe('"Place troops…" on the card', () => {
+  const imported = (step: Battle["step"]): GameState => ({
+    ...okState(applyCommand(newTriumphGame(), importSample())),
+    battle: { advantage: "b", flankMarches: [], lateCamps: [], step },
+  });
+
+  it("[army.card#open] at centre it is Player 1's, who has a reserve; at army Player 2 has none", () => {
+    expect(placeTroopsSeat(imported("centre"))).toBe(1);
+    expect(placeTroopsSeat(imported("army"))).toBeNull();
+  });
+
+  it("shows at the troop steps only, while the step's player has a stand in reserve", () => {
+    expect(placeTroopsSeat(imported("rest"))).toBe(1);
+    expect(placeTroopsSeat(imported("first-camp"))).toBeNull();
+    expect(placeTroopsSeat(imported("first-turn"))).toBeNull();
+    expect(placeTroopsSeat(imported("done"))).toBeNull();
+    const game = imported("centre");
+    const aside = (game.armies ?? []).map((army) => ({
+      ...army,
+      offTable: army.offTable.map((stand) => ({ ...stand, place: "aside" as const })),
+    }));
+    expect(reserveOf({ ...game, armies: aside }, 1)).toEqual([]);
+    expect(placeTroopsSeat({ ...game, armies: aside })).toBeNull();
   });
 });

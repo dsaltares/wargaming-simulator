@@ -79,6 +79,12 @@ import {
 } from "#/renderer/terrain-store-hooks.ts";
 import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
 import {
+  type ArmiesStore,
+  createArmiesStore,
+  followGame as followArmies,
+  useArmiesOpen,
+} from "#/renderer/triumph/armies-store.ts";
+import {
   type BattleWizardStore,
   createBattleWizardStore,
 } from "#/renderer/triumph/battle-wizard-store.ts";
@@ -129,12 +135,16 @@ import type { GameMenuActions } from "./game-menu.tsx";
 import { groupSelected, selectedStands } from "./group-selected.ts";
 import { NewGameDialog } from "./new-game-dialog.tsx";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
+
+type SidePanelStores = { dice: DiceStore; tokens: TokensStore; armies: ArmiesStore };
+
 import type { PlayerSubmenuProps } from "./player-submenu.tsx";
 import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
 import { addTroopsInPlace } from "./triumph/add-troops.ts";
+import { ArmiesPanel } from "./triumph/armies-panel.tsx";
 import { DeploymentCard } from "./triumph/deployment-card.tsx";
 import { useTakeOffSubmenu } from "./triumph/take-off-submenu.tsx";
 
@@ -187,6 +197,7 @@ type WorkspaceProps = {
   drag: DragStore;
   dice: DiceStore;
   tokens: TokensStore;
+  armies: ArmiesStore;
   clipboard: ClipboardStore;
   platform: string;
   files: GameFiles;
@@ -493,16 +504,25 @@ type PanelToggles = {
   onToggleDice: () => void;
   tokensOpen: boolean;
   onToggleTokens: () => void;
+  armiesOpen: boolean;
+  /** What "Armies…" opens. */
+  armies: ArmiesStore;
 };
 
-// req: dice.panel, token.panel
-/** Whether the dice and Tokens panels are open, and what opens or closes each. */
-function usePanelToggles({ dice, tokens }: Pick<WorkspaceProps, "dice" | "tokens">): PanelToggles {
+// req: dice.panel, token.panel, army.panel
+/** Whether the dice, Tokens and Armies panels are open, and what opens or closes each. */
+function usePanelToggles({
+  dice,
+  tokens,
+  armies,
+}: Pick<WorkspaceProps, "dice" | "tokens" | "armies">): PanelToggles {
   return {
     diceOpen: useDiceOpen(dice),
     onToggleDice: dice.toggle,
     tokensOpen: useTokensOpen(tokens),
     onToggleTokens: tokens.toggle,
+    armiesOpen: useArmiesOpen(armies),
+    armies,
   };
 }
 
@@ -521,15 +541,16 @@ function ViewLandmark({ dice, children }: { dice: DiceStore; children: ReactNode
   );
 }
 
-// req: dice.panel, token.panel
-/** Over the 3D view's right side: the Tokens panel, then the dice panel, each when open. */
+// req: dice.panel, token.panel, army.panel
+/** Over the 3D view's right side: the Tokens or Armies panel, then the dice panel, each when open. */
 function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
-  const { store, selection, tokens, dice, camera, random, panels } = props;
+  const { store, selection, tokens, armies, dice, camera, random, panels } = props;
   return (
     <div className="absolute inset-y-0 right-0 flex">
       {panels.tokensOpen ? (
         <TokensPanel store={store} selection={selection} tokens={tokens} camera={camera} />
       ) : null}
+      {panels.armiesOpen ? <ArmiesPanel store={store} armies={armies} /> : null}
       {panels.diceOpen ? (
         <DicePanel store={store} dice={dice} camera={camera} random={random} />
       ) : null}
@@ -678,6 +699,7 @@ function Workspace(props: WorkspaceProps) {
             drag={drag}
             dice={dice}
             tokens={tokens}
+            armies={props.armies}
             units={units}
             snap={snap}
             showDeployment={props.showDeployment}
@@ -691,7 +713,7 @@ function Workspace(props: WorkspaceProps) {
             {...clipboardKeys(props, edit.clipboard)}
           />
         </ViewLandmark>
-        <DeploymentCard store={store} addUnit={addUnit} />
+        <DeploymentCard store={store} addUnit={addUnit} armies={props.armies} />
         <SidePanels {...props} panels={panels} />
       </div>
       <GameDialogs gameMenu={gameMenu} store={store} />
@@ -724,6 +746,19 @@ function useClipboard(storage: ClipboardStorage | undefined): ClipboardStore {
   return clipboard;
 }
 
+// req: token.panel-narrow, army.panel
+/** The Dice, Tokens and Armies panels' view states, kept to the width rule and to the game shown. */
+function useSidePanels(store: AppStore): SidePanelStores {
+  const [panels] = useState(() => ({
+    dice: createDiceStore(),
+    tokens: createTokensStore(),
+    armies: createArmiesStore(),
+  }));
+  useEffect(() => attachPanelWidthRule(panels, window).dispose, [panels]);
+  useEffect(() => followArmies(panels.armies, store), [panels, store]);
+  return panels;
+}
+
 // req: table.webgl-missing, mat.render, terrain.models
 /** The page, inside the theme: the workspace, or the WebGL 2 message where it can't run. */
 export function App(props: AppProps) {
@@ -736,8 +771,7 @@ export function App(props: AppProps) {
   const [measure] = useState(() => props.measure ?? createMeasureStore(store.getState));
   const [terrain] = useState(() => createTerrainStore());
   const [drag] = useState(createDragStore);
-  const [dice] = useState(createDiceStore);
-  const [tokens] = useState(createTokensStore);
+  const { dice, tokens, armies } = useSidePanels(store);
   const clipboard = useClipboard(props.clipboard);
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
@@ -762,8 +796,6 @@ export function App(props: AppProps) {
     [measure, terrain, selection],
   );
   useAutosave(store, props);
-  // req: token.panel-narrow
-  useEffect(() => attachPanelWidthRule(dice, tokens, window).dispose, [dice, tokens]);
   useEffect(
     () => installTestBridge({ store, camera, selection, measure, terrain, drag, dice, clipboard }),
     [store, camera, selection, measure, terrain, drag, dice, clipboard],
@@ -787,6 +819,7 @@ export function App(props: AppProps) {
                 drag={drag}
                 dice={dice}
                 tokens={tokens}
+                armies={armies}
                 clipboard={clipboard}
                 platform={platform}
                 files={props.files ?? BROWSER_FILES}
