@@ -89,7 +89,7 @@ placing it uses. What shapes this change:
 
 ### 9. Order of work
 
-`triumph-setup` is archived first: this change modifies `state.model`, `state.command-model` and `battle.add` as
+`triumph-setup` is built and archived: this change modifies `state.model`, `state.command-model` and `battle.add` as
 that one leaves them. Then the core state and `troop.listed`, the reader, and the tokens are independent. The
 commands need the state, the dialog needs the reader and `army.import`, and the panel needs the commands.
 

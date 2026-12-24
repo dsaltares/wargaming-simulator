@@ -64,4 +64,4 @@ takes the list from the builder to the table: import it, deploy from it, and kee
   change load unchanged.
 - `packages/app`: a dialog, a panel, and buttons in the wizard, the "Players" dialog and the
   "Deployment" card. No new libraries.
-- Builds on `triumph-setup`, which is being built. This change is broken down after that one is archived.
+- Builds on `triumph-setup`, which is built and archived.
