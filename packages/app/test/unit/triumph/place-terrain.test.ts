@@ -1,5 +1,6 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import type { MeasureEvent } from "#/logic/measure.ts";
 import { PACKS } from "#/logic/packs/index.ts";
@@ -52,13 +53,17 @@ const newId = () => {
   return () => `new${String(next++).padStart(18, "0")}`;
 };
 
-describe("placeTerrain", () => {
-  it("[tgen.place#one-step] applies one terrain.set with the layout, in order, with new IDs, and turns terrain mode on", () => {
-    const placing = stores();
+const BATTLE: Battle = { advantage: "b", flankMarches: ["a"], lateCamps: [], step: "first-camp" };
+const PLACEMENT = { battle: BATTLE, layout: LAYOUT };
 
-    expect(placeTerrain(placing, LAYOUT, newId())).toBe(true);
+describe("placeTerrain", () => {
+  it("[tgen.place#one-step] applies a battle.set and then one terrain.set with the layout, in order, with new IDs, and turns terrain mode off", () => {
+    const placing = stores({ mode: true, selection: [POND.id], drawing: null });
+
+    expect(placeTerrain(placing, PLACEMENT, newId())).toBe(true);
 
     expect(placing.store.getHistory().commands).toEqual([
+      { type: "battle.set", args: { battle: BATTLE } },
       {
         type: "terrain.set",
         args: {
@@ -69,19 +74,34 @@ describe("placeTerrain", () => {
         },
       },
     ]);
-    expect(placing.terrain.getState()).toEqual({ mode: true, selection: [], drawing: null });
-    expect(placing.measureEvents).toEqual([{ type: "off" }]);
+    expect(placing.terrain.getState()).toEqual(TERRAIN_OFF);
+    expect(placing.selectionEvents).toEqual([{ type: "cleared" }]);
 
     placing.store.undo();
     expect(placing.store.getState().terrain).toEqual([POND]);
+    expect(placing.store.getState().battle).toEqual(BATTLE);
   });
 
-  it("[tgen.place#one-step] with terrain mode already on, nothing stays selected", () => {
-    const placing = stores({ mode: true, selection: [POND.id], drawing: null });
+  it("[tgen.place#one-step] with terrain mode off, it stays off and nothing is selected", () => {
+    const placing = stores();
 
-    placeTerrain(placing, LAYOUT, newId());
+    placeTerrain(placing, PLACEMENT, newId());
 
-    expect(placing.terrain.getState()).toEqual({ mode: true, selection: [], drawing: null });
+    expect(placing.terrain.getState()).toEqual(TERRAIN_OFF);
     expect(placing.selectionEvents).toEqual([{ type: "cleared" }]);
+    expect(placing.measureEvents).toEqual([]);
+  });
+
+  it("[tgen.deploy#start] replaces a deployment the game already has, and undo brings it back", () => {
+    const placing = stores();
+    const half = { ...BATTLE, advantage: "a", step: "army" } as const;
+    placing.store.dispatch({ type: "battle.set", args: { battle: half } });
+
+    placeTerrain(placing, PLACEMENT, newId());
+    expect(placing.store.getState().battle).toEqual(BATTLE);
+
+    placing.store.undo();
+    placing.store.undo();
+    expect(placing.store.getState().battle).toEqual(half);
   });
 });
