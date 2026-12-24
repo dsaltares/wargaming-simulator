@@ -279,16 +279,23 @@ ignored.
 - **THEN** every layout succeeds and obeys the rules of `tgen.layout` and `tgen.layout-water`
 
 ### Requirement: [tgen.layout-sizes] What the areas are like
-Laid-out areas SHALL have the starting Width, Depth and Height of `pack.terrain-sizes` and
-`pack.terrain-fields` for their Size and Shape. An Ordinary Ploughed field or Village is a
-`rounded-rect`, a hill of any kind or an Oasis an `oval`, and any other `blob-1`, `blob-2` or
-`blob-3`, at random.
+Laid-out areas SHALL have the starting Height of `pack.terrain-fields`, and a whole-mm Width and
+Depth drawn at random within `pack.terrain-sizes` and `pack.terrain-across`; after a failed try at the
+layout, each is drawn again from its minimum up to its last value. An Ordinary Ploughed field or
+Village is a `rounded-rect`, a hill of any kind or an Oasis an `oval`, and any other `blob-1`,
+`blob-2` or `blob-3`, at random.
 
 #### Scenario: [tgen.layout-sizes#examples] Three pieces
 - **WHEN** a Large Ordinary "Village", a Small Ordinary "Marsh" and a Small Edge "Steep hill" are laid
   out
-- **THEN** they are a `rounded-rect` 240 × 160 mm, a blob 140 × 120 mm, and a `half-oval` 180 × 60 mm
-  and 30 mm tall
+- **THEN** they are a `rounded-rect` 120 to 240 mm wide and 120 to 160 mm deep, a blob 80 to 160 mm
+  wide and 80 to 120 mm deep and at least 80 mm across, and a `half-oval` 120 to 240 mm wide, 40 to
+  80 mm deep and 30 mm tall
+
+#### Scenario: [tgen.layout-sizes#smaller] Smaller after a failed try
+- **GIVEN** a Large Ordinary "Village" 200 × 140 mm in a try at the layout that fails
+- **WHEN** the next try draws its size
+- **THEN** its Width is from 120 to 200 mm and its Depth from 120 to 140 mm
 
 ### Requirement: [tgen.layout-water] Laying out a stream or a coast
 A coast SHALL be 2 MU deep and lie on the card's coast edge (`gallery.coast`). A stream SHALL be a

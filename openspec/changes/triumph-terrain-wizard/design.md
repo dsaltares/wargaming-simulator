@@ -58,7 +58,8 @@ layer) and on `triumph-terrain`, which is built: it brought the kinds, the legal
 3. For a stream, search a 10 mm grid over its two boxes for a way round the pieces, widened by half
    the stream. Thin the route to at most 100 points, and check the smoothed footprint against the
    pieces, since smoothing cuts corners.
-4. If any step fails, start over, up to 500 times. Then the step reads "Couldn't lay out this card. Try
+4. If any step fails, start over, up to 500 times, each area drawing a Width and Depth from its
+   minimum up to its last ones. Then the step reads "Couldn't lay out this card. Try
    again." and "Place terrain" is disabled.
 
 - A simulation of this with six pieces (three large), with and without edge pieces, a coast or a
@@ -68,8 +69,12 @@ layer) and on `triumph-terrain`, which is built: it brought the kinds, the legal
 - Touching sides uses the outline's real extent, since irregular outlines don't fill their Width ×
   Depth.
 - Streams avoid woods and marshes too, though the rules let them overlap.
-- The sizes are fixed per class because they are known to fit. Players can resize a piece afterwards.
-- *Alternative:* an exact packing solver (rejected: tries are enough, and variety is wanted).
+- Sizes are drawn at random within the legal ranges, redrawn until wide enough across, and shrink
+  after each failed try. At the starting sizes card 33 can't take a stream: its Large pieces 2 and 3
+  share the stream's box SE, at least 160 mm across each, and always meet across it. At the minimum,
+  6 MU, it lays out every time. Players can resize a piece afterwards.
+- *Alternatives:* an exact packing solver (rejected: tries are enough, and variety is wanted); the
+  starting sizes (rejected: card 33); always the minimum (rejected: every layout alike).
 
 ### 4. Rolls (`tgen.topography`, `card.draw`)
 
