@@ -599,10 +599,7 @@ function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: App
 }
 
 // req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel, battle.card
-/**
- * The toolbar on top; below it the 3D view, the "Deployment" card over its top left, then the Tokens
- * and dice panels when open; and its messages.
- */
+/** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const [lastPlayer] = useState(createLastPlayerStore);

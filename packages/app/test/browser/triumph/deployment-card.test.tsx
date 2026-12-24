@@ -189,11 +189,13 @@ describe('the "Deployment" card', () => {
     await expect.element(card()).toBeVisible();
     await userEvent.click(toolbarButton("Redo"));
     await expect.poll(hasCard).toBe(false);
+    await userEvent.click(toolbarButton("Undo"));
+    await expect.element(card()).toBeVisible();
 
     await chooseToolbarItem(page, "Game", "New game");
     await page.getByRole("button", { name: "Discard", exact: true }).click();
     await createInNewGameDialog("Triumph!");
-    expect(hasCard()).toBe(false);
+    await expect.poll(hasCard).toBe(false);
   });
 
   it("[battle.card#follows] the canvas keeps its size, and an open panel covers the card at 480 px", async () => {
