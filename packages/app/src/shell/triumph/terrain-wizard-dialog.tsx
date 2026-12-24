@@ -1,7 +1,10 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
+import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
+import { nanoid } from "nanoid";
 import { type Dispatch, useId, useReducer, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -37,6 +40,7 @@ import {
   type ArmyFields as ListArmyFields,
 } from "#/logic/triumph/army-fields.ts";
 import { edgeLabel, type SideNames, sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
+import { replacesText } from "#/logic/triumph/import-list.ts";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
 import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
@@ -59,6 +63,7 @@ import {
   STEP_NAMES,
   scoreOptions,
   scoreSummary,
+  sideListName,
   startingBattle,
   startWizard,
   TIE_TEXT,
@@ -67,11 +72,13 @@ import {
   type WizardAction,
   type WizardState,
   wizardFactions,
+  wizardImportCommands,
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
 import { useTerrainIds } from "#/renderer/game-store-hooks.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { FactionField } from "./faction-field.tsx";
+import { ImportListButton } from "./import-list-dialog.tsx";
 import { placeTerrain } from "./place-terrain.ts";
 import { saveFactions } from "./save-factions.ts";
 import { TerrainCardStep } from "./terrain-card-step.tsx";
@@ -130,11 +137,16 @@ type Wizard = {
 
 type WizardProps = TerrainWizardDialogProps & { opening: WizardOpening };
 
-// req: tgen.save-factions
-/** The first roll saves the factions chosen; rolling again after a tie saves nothing more. */
-function saveFactionsBeforeFirstRoll(store: GameStore, state: WizardState): void {
-  if (state.step === "topography" && !armiesFixed(state)) {
-    saveFactions(store, wizardFactions(state));
+// req: tgen.save-factions, army.wizard
+/** The first roll saves the factions chosen, then imports the lists; rolling again after a tie applies nothing more. */
+function saveBeforeFirstRoll(props: WizardProps, state: WizardState): void {
+  const { store, opening, newId = nanoid } = props;
+  if (state.step !== "topography" || armiesFixed(state)) {
+    return;
+  }
+  saveFactions(store, wizardFactions(state));
+  for (const command of wizardImportCommands(state, opening.seats, newId)) {
+    store.dispatch(command);
   }
 }
 
@@ -155,7 +167,7 @@ function useWizard(props: WizardProps): Wizard {
     state,
     dispatch,
     roll: () => {
-      saveFactionsBeforeFirstRoll(store, state);
+      saveBeforeFirstRoll(props, state);
       dispatch({ type: "roll", dice: rollTwoD6(store, random) });
     },
     draw: () => show(drawCard(store, random)),
@@ -178,16 +190,34 @@ function useWizard(props: WizardProps): Wizard {
   };
 }
 
-type WizardOpening = { names: SideNames; factions: SideFactions };
+/** What each player's group shows of their army as the wizard opens. */
+type SideArmy = { listName: string | undefined; replaces: string | null };
+
+type WizardOpening = {
+  names: SideNames;
+  factions: SideFactions;
+  seats: Record<Side, Seat>;
+  armies: Record<Side, SideArmy>;
+};
 
 function openingOf(store: GameStore): WizardOpening | null {
-  const players = playersOf(store.getState());
+  const game = store.getState();
+  const players = playersOf(game);
   const names = sideNames(players);
   const sides = sidePlayers(players);
   if (names === null || sides === null) {
     return null;
   }
-  return { names, factions: { a: sides.a.faction, b: sides.b.faction } };
+  const armyAt = (side: Side): SideArmy => ({
+    listName: armyOf(game, sides[side].seat)?.list?.name,
+    replaces: replacesText(game, sides[side].seat, names[side]),
+  });
+  return {
+    names,
+    factions: { a: sides.a.faction, b: sides.b.faction },
+    seats: { a: sides.a.seat, b: sides.b.seat },
+    armies: { a: armyAt("a"), b: armyAt("b") },
+  };
 }
 
 // req: tgen.open, tgen.faction, battle.edges
@@ -204,7 +234,12 @@ function WizardSteps(props: WizardProps) {
     <>
       <div className="-mx-1 grid min-h-0 gap-6 overflow-y-auto px-1 sm:grid-cols-[10rem_1fr]">
         <StepList current={state.step} />
-        <CurrentStep wizard={wizard} store={props.store} random={props.random} />
+        <CurrentStep
+          wizard={wizard}
+          store={props.store}
+          random={props.random}
+          armies={props.opening.armies}
+        />
       </div>
       <DialogFooter>
         <DialogClose asChild>
@@ -264,9 +299,14 @@ type StepProps = {
   onRoll: () => void;
 };
 
-type CurrentStepProps = { wizard: Wizard; store: GameStore; random: RandomSource };
+type CurrentStepProps = {
+  wizard: Wizard;
+  store: GameStore;
+  random: RandomSource;
+  armies: Record<Side, SideArmy>;
+};
 
-function CurrentStep({ wizard, store, random }: CurrentStepProps) {
+function CurrentStep({ wizard, store, random, armies }: CurrentStepProps) {
   const replaces = useTerrainIds(store).length > 0;
   const props = { state: wizard.state, dispatch: wizard.dispatch, onRoll: wizard.roll };
   switch (props.state.step) {
@@ -283,7 +323,7 @@ function CurrentStep({ wizard, store, random }: CurrentStepProps) {
         />
       );
     case "topography":
-      return <TopographyStep {...props} />;
+      return <TopographyStep {...props} armies={armies} />;
     case "advantage":
       return <AdvantageStep {...props} />;
     case "score":
@@ -291,8 +331,13 @@ function CurrentStep({ wizard, store, random }: CurrentStepProps) {
   }
 }
 
-// req: tgen.armies, tgen.faction, tgen.topography
-function TopographyStep({ state, dispatch, onRoll }: StepProps) {
+// req: tgen.armies, tgen.faction, tgen.topography, army.wizard
+function TopographyStep({
+  state,
+  dispatch,
+  onRoll,
+  armies,
+}: StepProps & { armies: Record<Side, SideArmy> }) {
   const fixed = armiesFixed(state);
   return (
     <section aria-label="Topography" className="grid content-start gap-4">
@@ -303,6 +348,9 @@ function TopographyStep({ state, dispatch, onRoll }: StepProps) {
             side={side}
             legend={edgeLabel(state.names, side)}
             input={state.armies[side]}
+            player={state.names[side]}
+            listName={sideListName(state, side, armies[side].listName)}
+            replaces={armies[side].replaces}
             disabled={fixed}
             dispatch={dispatch}
           />
@@ -319,13 +367,17 @@ type ArmyFieldsProps = {
   side: Side;
   legend: string;
   input: ArmyInput;
+  player: string;
+  listName: string | undefined;
+  replaces: string | null;
   disabled: boolean;
   dispatch: Dispatch<WizardAction>;
 };
 
-// req: tgen.armies, tgen.faction
-/** A player's group: Faction, then the three fields it fills in, or that are typed without one. */
-function ArmyFields({ side, legend, input, disabled, dispatch }: ArmyFieldsProps) {
+// req: tgen.armies, tgen.faction, army.wizard
+/** A player's group: Faction and "Import list…", then the three fields it fills in, or that are typed without one. */
+function ArmyFields(props: ArmyFieldsProps) {
+  const { side, legend, input, disabled, dispatch } = props;
   const faction = inputFaction(input);
   return (
     <fieldset
@@ -342,6 +394,7 @@ function ArmyFields({ side, legend, input, disabled, dispatch }: ArmyFieldsProps
           onChange={(chosen) => dispatch({ type: "faction", side, faction: chosen })}
         />
       </div>
+      <ListImport {...props} />
       {input.type === "typed" ? (
         <TypedFields
           army={input.army}
@@ -357,6 +410,22 @@ function ArmyFields({ side, legend, input, disabled, dispatch }: ArmyFieldsProps
         />
       )}
     </fieldset>
+  );
+}
+
+// req: army.wizard
+/** "Import list…", which sets the player's Faction and keeps the list until the first roll, then "List: <list name>". */
+function ListImport({ side, player, listName, replaces, disabled, dispatch }: ArmyFieldsProps) {
+  return (
+    <div className="grid justify-items-start gap-2">
+      <ImportListButton
+        playerName={player}
+        replaces={replaces}
+        disabled={disabled}
+        onImport={(list) => dispatch({ type: "import", side, list })}
+      />
+      {listName === undefined ? null : <p className="break-words text-sm">List: {listName}</p>}
+    </div>
   );
 }
 
