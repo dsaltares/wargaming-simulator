@@ -25,6 +25,7 @@ import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
+import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
@@ -98,6 +99,8 @@ type ToolbarProps = {
   random: RandomSource;
   /** The stores the "Set up battle" wizard turns terrain mode on in. */
   terrainModes: TerrainModeStores;
+  /** Whether the "Set up battle" wizard is open. */
+  battleWizard: BattleWizardStore;
   /** Whether "Undo" and "Redo" are enabled. */
   history: HistoryControls;
   onUndo: () => void;
@@ -159,6 +162,7 @@ export function Toolbar(props: ToolbarProps) {
           terrainCard={props.terrainCard}
           random={props.random}
           terrainModes={props.terrainModes}
+          battleWizard={props.battleWizard}
         />
         <GroupSeparator />
         <HistoryButtons {...props} />

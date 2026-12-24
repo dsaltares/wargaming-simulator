@@ -24,6 +24,7 @@ async function newTriumphGame(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog", { name: "New game" });
   await dialog.getByLabel("Game", { exact: true }).click();
   await page.getByRole("option", { name: "Triumph!", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "Set up the battle", exact: true }).uncheck();
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await dialog.waitFor({ state: "detached" });
 }

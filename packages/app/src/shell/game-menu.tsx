@@ -16,6 +16,7 @@ import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
+import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { PlayersDialog } from "./players-dialog.tsx";
@@ -47,6 +48,8 @@ export type GameMenuProps = GameMenuActions & {
   random: RandomSource;
   /** The stores the "Set up battle" wizard turns terrain mode on in. */
   terrainModes: TerrainModeStores;
+  /** Whether the "Set up battle" wizard is open. */
+  battleWizard: BattleWizardStore;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {
