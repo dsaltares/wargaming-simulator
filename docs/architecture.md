@@ -15,7 +15,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
-[players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU).
+[players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
+[Triumph! card edges] (TCE).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -49,6 +50,7 @@ itself is in [add-software-factory] and
 [players and factions]: ../openspec/changes/archive/2026-12-23-players-factions/design.md
 [Triumph! terrain wizard]: ../openspec/changes/archive/2026-12-24-triumph-terrain-wizard/design.md
 [Triumph! setup]: ../openspec/changes/archive/2026-12-24-triumph-setup/design.md
+[Triumph! card edges]: ../openspec/changes/archive/2026-12-24-triumph-card-edges/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -456,7 +458,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     a coast side), `turned`, `cardNumber`, and `boxRect` and `locationRect` in table mm, which the SVG
     and the overlay share, so they can't disagree. `terrainCardsFit` offers the menu items in
     Triumph! and enables them at 960 × 640 mm. `terrain-card-text.ts` is the card in words. Images of
-    the published cards were rejected: they are the publisher's artwork.
+    the published cards were rejected: they are the publisher's artwork. `locationShape` makes the half
+    discs, locations 1 and 5, Edge and the others Ordinary, for the drawing and the layout alike, so the
+    player chooses no Shape. Rejected: a flag on each location (it is the same on every card), deriving
+    it from the sides (some full discs also touch only a table edge) and keeping the choice. (TCE §1)
   - `terrain-rules.ts`: the types, limits and piece counts of each topography, and `pickPieces`.
     `terrain-wizard.ts`: the steps as a reducer (`startWizard`, `wizardReducer`, `canRoll`,
     `canGoNext`). `startWizard` takes the two players' names and factions. (TSU §2)
