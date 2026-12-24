@@ -3,11 +3,14 @@ import { Button } from "#/components/ui/button.tsx";
 import {
   battleAfter,
   type DeploymentAction,
+  type DeploymentAdd,
   deploymentActions,
+  deploymentAdd,
   deploymentShown,
   deploymentText,
   type ShownDeployment,
 } from "#/logic/triumph/deployment-text.ts";
+import type { AddUnitStore } from "#/renderer/add-unit-store.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
 
 const ACTION_LABELS: Readonly<Record<DeploymentAction, string>> = {
@@ -17,19 +20,38 @@ const ACTION_LABELS: Readonly<Record<DeploymentAction, string>> = {
   finish: "Finish",
 };
 
+const ADD_LABELS: Readonly<Record<DeploymentAdd, string>> = {
+  camp: "Add camp…",
+  troops: "Add troops…",
+};
+
 // req: battle.advance, battle.late-camp
 function setBattle(store: GameStore, { battle }: ShownDeployment, action: DeploymentAction) {
   store.dispatch({ type: "battle.set", args: { battle: battleAfter(battle, action) } });
 }
 
-// req: battle.card, battle.text, battle.flank, battle.advance, battle.late-camp
+// req: battle.add
+function AddButton({ add, addUnit }: { add: DeploymentAdd | null; addUnit: AddUnitStore }) {
+  return add === null ? null : (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={(event) => addUnit.open(add === "camp" ? "camp" : "unit", event.currentTarget)}
+    >
+      {ADD_LABELS[add]}
+    </Button>
+  );
+}
+
+// req: battle.card, battle.text, battle.flank, battle.advance, battle.late-camp, battle.add
 /** The "Deployment" card at the top left of the 3D view, while the game's deployment shows. */
-export function DeploymentCard({ store }: { store: GameStore }) {
+export function DeploymentCard({ store, addUnit }: { store: GameStore; addUnit: AddUnitStore }) {
   const deployment = deploymentShown(useGame(store));
   if (deployment === null) {
     return null;
   }
   const { step, heading, lines } = deploymentText(deployment);
+  const { step: battleStep } = deployment.battle;
   return (
     <section
       aria-label="Deployment"
@@ -41,7 +63,8 @@ export function DeploymentCard({ store }: { store: GameStore }) {
         <p key={line}>{line}</p>
       ))}
       <div className="flex flex-wrap gap-2">
-        {deploymentActions(deployment.battle.step).map((action) => (
+        <AddButton add={deploymentAdd(battleStep)} addUnit={addUnit} />
+        {deploymentActions(battleStep).map((action) => (
           <Button
             key={action}
             size="sm"

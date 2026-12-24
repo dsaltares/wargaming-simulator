@@ -15,6 +15,7 @@ import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
+import { createAddUnitStore } from "#/renderer/add-unit-store.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import {
   type ClipboardStorage,
@@ -598,13 +599,21 @@ function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: App
   );
 }
 
-// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel, battle.card
+function useWorkspaceStores() {
+  const [stores] = useState(() => ({
+    lastPlayer: createLastPlayerStore(),
+    addUnit: createAddUnitStore(),
+    terrainCard: createTerrainCardStore(),
+    battleWizard: createBattleWizardStore(),
+  }));
+  return stores;
+}
+
+// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel, battle.card, battle.add
 /** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
-  const [lastPlayer] = useState(createLastPlayerStore);
-  const [terrainCard] = useState(createTerrainCardStore);
-  const [battleWizard] = useState(createBattleWizardStore);
+  const { lastPlayer, addUnit, terrainCard, battleWizard } = useWorkspaceStores();
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useCanGroup({ store, selection }, tool !== null);
@@ -627,6 +636,7 @@ function Workspace(props: WorkspaceProps) {
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         {...addUnitActions({ store, camera, selection, lastPlayer }, terrainMode.leave)}
+        addUnit={addUnit}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
@@ -672,7 +682,7 @@ function Workspace(props: WorkspaceProps) {
             {...clipboardKeys(props, edit.clipboard)}
           />
         </ViewLandmark>
-        <DeploymentCard store={store} />
+        <DeploymentCard store={store} addUnit={addUnit} />
         <SidePanels {...props} panels={panels} />
       </div>
       <GameDialogs gameMenu={gameMenu} store={store} />
