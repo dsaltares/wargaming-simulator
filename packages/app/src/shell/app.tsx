@@ -627,6 +627,7 @@ function Workspace(props: WorkspaceProps) {
         units={units}
         terrainCard={terrainCard}
         random={props.random}
+        terrainModes={{ terrain, selection, measure }}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
         onUndo={store.undo}

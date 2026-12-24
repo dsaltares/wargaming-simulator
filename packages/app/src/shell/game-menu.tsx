@@ -13,6 +13,7 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
+import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
@@ -44,6 +45,8 @@ export type GameMenuProps = GameMenuActions & {
   terrainCard: TerrainCardStore;
   /** Where the "Terrain card" dialog's dice are drawn from. */
   random: RandomSource;
+  /** The stores the "Generate terrain" wizard turns terrain mode on in. */
+  terrainModes: TerrainModeStores;
 };
 
 function Submenu({ label, children }: { label: string; children: ReactNode }) {

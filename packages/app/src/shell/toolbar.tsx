@@ -17,6 +17,7 @@ import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { Tool } from "#/logic/measure.ts";
 import type { PlayerChoice } from "#/logic/player-field.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
+import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
@@ -95,6 +96,8 @@ type ToolbarProps = {
   terrainCard: TerrainCardStore;
   /** Where the "Terrain card" dialog's dice are drawn from. */
   random: RandomSource;
+  /** The stores the "Generate terrain" wizard turns terrain mode on in. */
+  terrainModes: TerrainModeStores;
   /** Whether "Undo" and "Redo" are enabled. */
   history: HistoryControls;
   onUndo: () => void;
@@ -155,6 +158,7 @@ export function Toolbar(props: ToolbarProps) {
           onResetView={onResetView}
           terrainCard={props.terrainCard}
           random={props.random}
+          terrainModes={props.terrainModes}
         />
         <GroupSeparator />
         <HistoryButtons {...props} />

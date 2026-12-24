@@ -1,5 +1,7 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
 import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
+import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
+import type { LaidOutPiece, LayoutPieces } from "#/logic/triumph/terrain-layout.ts";
 import {
   allowedKinds,
   coastAllowed,
@@ -48,6 +50,11 @@ export const STEP_NAMES: Record<WizardStep, string> = {
   card: "Card",
 };
 
+/** The pieces laid out on the card, or null when the layout failed. */
+export type Layout = readonly LaidOutPiece[] | null;
+/** The card drawn in the wizard, as turned, and its layout. */
+export type CardStep = { current: CurrentCard; layout: Layout };
+
 export type WizardState = {
   step: WizardStep;
   armies: Armies;
@@ -55,6 +62,7 @@ export type WizardState = {
   advantage: { rolls: readonly Contest[] };
   score: { roll: Dice | null; chosen: number | null };
   pieces: PiecesChoices | null;
+  card: CardStep | null;
 };
 
 export type WizardAction =
@@ -68,7 +76,10 @@ export type WizardAction =
   | { type: "shape"; index: number; shape: TriumphAreaShape }
   | { type: "large"; large: number }
   | { type: "pick"; choices: PiecesChoices }
-  | { type: "next" };
+  | { type: "next" }
+  | { type: "back" }
+  | { type: "card"; card: CardStep }
+  | { type: "layout"; layout: Layout };
 
 const NO_ARMY: Army = { invasion: 0, maneuver: 0, topographies: [] };
 
@@ -82,6 +93,7 @@ export function startWizard(armies: Armies = { a: NO_ARMY, b: NO_ARMY }): Wizard
     advantage: { rolls: [] },
     score: { roll: null, chosen: null },
     pieces: null,
+    card: null,
   };
 }
 
@@ -332,9 +344,9 @@ function changePiece(step: PiecesStep, action: PieceAction): PiecesChoices {
   return { ...choices, pieces };
 }
 
-type PiecesAction = Exclude<
+type PiecesAction = Extract<
   WizardAction,
-  { type: "army" | "roll" | "battlefield" | "score" | "next" }
+  { type: "stream" | "coast" | "kind" | "shape" | "large" | "pick" }
 >;
 
 function changePieces(step: PiecesStep, action: PiecesAction): PiecesChoices {
@@ -379,9 +391,52 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         : state;
     case "next":
       return next(state);
+    case "back":
+    case "card":
+    case "layout":
+      return cardReducer(state, action);
     default:
       return state.step === "pieces" ? piecesReducer(state, action) : state;
   }
+}
+
+type CardAction = Extract<WizardAction, { type: "back" | "card" | "layout" }>;
+
+// req: tgen.open, tgen.card
+/** "Back" keeps the card; a card drawn or turned, or laid out again, replaces the layout. */
+function cardReducer(state: WizardState, action: CardAction): WizardState {
+  if (state.step !== "card") {
+    return state;
+  }
+  switch (action.type) {
+    case "back":
+      return { ...state, step: "pieces" };
+    case "card":
+      return { ...state, card: action.card };
+    case "layout":
+      return state.card === null
+        ? state
+        : { ...state, card: { ...state.card, layout: action.layout } };
+  }
+}
+
+// req: tgen.layout
+/** The step "Pieces"' choices as the areas to lay out, the first `large` of them Large. */
+export function layoutPieces(choices: PiecesChoices): LayoutPieces {
+  const areas = choices.pieces.map((piece, index) => {
+    if (piece.kind === null) {
+      throw new Error(`Piece ${index + 1} has no type`);
+    }
+    const size = index < choices.large ? ("large" as const) : ("small" as const);
+    return { kind: piece.kind, size, shape: piece.shape };
+  });
+  return { areas, water: choices.water };
+}
+
+// req: tgen.place
+/** The layout "Place terrain" places, or null while it is disabled. */
+export function placeable(state: WizardState): readonly LaidOutPiece[] | null {
+  return state.step === "card" ? (state.card?.layout ?? null) : null;
 }
 
 // req: tgen.topography, tgen.advantage
