@@ -1,5 +1,6 @@
 import type { PlayersSet } from "@wargaming/core/commands/players-set.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import {
   PLAYER_COLOURS,
   type Player,
@@ -8,15 +9,22 @@ import {
   seatOfUnit,
 } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
+import { armyOf } from "@wargaming/core/triumph/army.ts";
+import type { ArmyImport } from "@wargaming/core/triumph/army-import.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import type { Pack } from "./packs/pack.ts";
+import type { BuilderList } from "./triumph/builder-list.ts";
+import { armyImportCommand } from "./triumph/import-list.ts";
 
 export const NAME_LENGTH_ERROR = "Enter a name of 1 to 40 characters.";
 export const NAME_TAKEN_ERROR = "Another player has this name.";
 const MAX_NAME_LENGTH = 40;
 
 /** A row of the dialog: its player, with Name as the text typed; fields it doesn't show are kept. */
-export type PlayerRow = Player;
+export type PlayerRow = Player & {
+  /** A list imported in the dialog, applied on "Save". */
+  listImport?: BuilderList;
+};
 
 export type PlayersForm = {
   rows: readonly PlayerRow[];
@@ -29,7 +37,8 @@ export type PlayersFormEvent =
   | { type: "remove"; seat: Seat }
   | { type: "name"; seat: Seat; text: string }
   | { type: "colour"; seat: Seat; colour: PlayerColour }
-  | { type: "faction"; seat: Seat; faction: Faction | undefined };
+  | { type: "faction"; seat: Seat; faction: Faction | undefined }
+  | { type: "import"; seat: Seat; list: BuilderList };
 
 // req: player.dialog
 /** The game's players, one row each, in order. */
@@ -50,14 +59,29 @@ export function reduceForm(form: PlayersForm, event: PlayersFormEvent): PlayersF
       return withColour(form, event.seat, event.colour);
     case "faction":
       return withRow(form, event.seat, (row) => withFaction(row, event.faction));
+    case "import":
+      return withRow(form, event.seat, (row) => withListImport(row, event.list));
   }
 }
 
-// req: faction.field
-/** The row with the list chosen; "No faction" removes the field. */
+// req: faction.field, army.players-dialog
+/** The row with the list chosen; "No faction" removes the field. Another faction forgets the import. */
 export function withFaction(row: PlayerRow, faction: Faction | undefined): PlayerRow {
-  const { faction: _old, ...rest } = row;
-  return faction === undefined ? rest : { ...rest, faction };
+  const { faction: _old, listImport, ...rest } = row;
+  const kept = listImport !== undefined && listImport.faction === faction ? { listImport } : {};
+  return faction === undefined ? rest : { ...rest, faction, ...kept };
+}
+
+// req: army.players-dialog
+/** The row with the list's faction and the list, which replaces an earlier import. */
+function withListImport(row: PlayerRow, list: BuilderList): PlayerRow {
+  return { ...row, faction: list.faction, listImport: list };
+}
+
+// req: army.players-dialog
+/** The name the row shows under Faction: its import's, or else its player's list's. */
+export function rowListName(row: PlayerRow, game: GameState): string | undefined {
+  return row.listImport?.name ?? armyOf(game, row.seat)?.list?.name;
 }
 
 function withRow(form: PlayersForm, seat: Seat, change: (row: PlayerRow) => PlayerRow) {
@@ -164,7 +188,10 @@ export function playersCommand(form: PlayersForm, game: GameState): PlayersSet["
   if (!canSave(form)) {
     return null;
   }
-  const players = form.rows.map((row) => ({ ...row, name: row.name.trim() }));
+  const players = form.rows.map(({ listImport: _list, ...row }) => ({
+    ...row,
+    name: row.name.trim(),
+  }));
   return samePlayers(players, playersOf(game)) ? null : { players };
 }
 
@@ -180,5 +207,13 @@ function samePlayers(a: readonly Player[], b: readonly Player[]): boolean {
         player.faction === other.faction
       );
     })
+  );
+}
+
+// req: army.players-dialog
+/** One `army.import` for each row with an import, in the rows' order, applied after the `players.set`. */
+export function importCommands(form: PlayersForm, newId: () => EntityId): ArmyImport[] {
+  return form.rows.flatMap(({ seat, listImport }) =>
+    listImport === undefined ? [] : [armyImportCommand(seat, listImport, newId)],
   );
 }
