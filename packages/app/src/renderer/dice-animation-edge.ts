@@ -1,7 +1,7 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { restPose } from "#/logic/dice-tray.ts";
 import { TUMBLE_MS, tumblePose } from "#/logic/dice-tumble.ts";
-import type { AppStore } from "#/shell/app-store.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import type { DicePoseSource } from "./dice-poses.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 
@@ -13,7 +13,7 @@ export function browserPrefersReducedMotion(): boolean {
 }
 
 export type DiceAnimationOptions = {
-  store: AppStore;
+  store: AppliedStore;
   /** Asks for another frame while dice tumble. */
   invalidate: () => void;
   /** Whether the player prefers reduced motion: dice then rest at once. */
@@ -29,7 +29,7 @@ export type DiceAnimation = FrameEdge & {
 type Throw = { seed: number; indices: readonly number[] };
 
 /** The dice a roll or reroll throws, and its seed; null for any other command. */
-function throwOf(command: Command, store: AppStore): Throw | null {
+function throwOf(command: Command, store: AppliedStore): Throw | null {
   if (command.type === "dice.roll") {
     return { seed: command.args.seed, indices: command.args.dice.map((_, i) => i) };
   }

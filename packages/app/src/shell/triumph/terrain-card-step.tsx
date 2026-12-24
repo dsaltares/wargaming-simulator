@@ -2,10 +2,10 @@ import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { terrainFootprint } from "@wargaming/core/model/terrain-footprint.ts";
 import { categoryOf } from "@wargaming/core/model/terrain-kinds.ts";
 import { Button } from "#/components/ui/button.tsx";
+import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
 import { footprintOutline } from "#/logic/terrain-highlight.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
 import { advantage, type CardStep, type WizardState } from "#/logic/triumph/terrain-wizard.ts";
-import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
 import { TerrainCardSvg } from "./terrain-card-svg.tsx";
 
 export const REPLACES_TEXT = "This replaces the terrain on the table.";
@@ -106,7 +106,7 @@ function centre(points: readonly PlanePoint[]): PlanePoint {
 // req: tgen.card
 /** The piece's real footprint in its category's colour, with its number unless it is water. */
 function PieceOutline({ piece, number }: { piece: LaidOutPiece; number: number | null }) {
-  const colour = TERRAIN_CATEGORY_COLOURS[categoryOf(piece.kind)];
+  const colour = CATEGORIES_INFO[categoryOf(piece.kind)].colour;
   const at = centre(outline(piece));
   return (
     <g data-piece={number ?? piece.kind} data-kind={piece.kind}>

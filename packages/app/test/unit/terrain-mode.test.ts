@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MeasureEvent } from "#/logic/measure.ts";
 import type { SelectionEvent } from "#/logic/selection.ts";
-import { switchTerrainMode } from "#/logic/terrain-mode.ts";
-import { createTerrainStore, TERRAIN_OFF, type TerrainView } from "#/renderer/terrain-store.ts";
+import { switchTerrainMode, type TerrainView } from "#/logic/terrain-mode.ts";
+import { createTerrainStore, TERRAIN_OFF } from "#/renderer/terrain-store.ts";
 
 function stores(initial: TerrainView = TERRAIN_OFF) {
   const selectionEvents: SelectionEvent[] = [];

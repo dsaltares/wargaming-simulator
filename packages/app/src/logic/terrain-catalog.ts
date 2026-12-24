@@ -9,7 +9,6 @@ import {
   THEMES,
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
-import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
 import { HOUSES, PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
 import { triumphTerrain } from "./triumph/terrain.ts";
 
@@ -109,17 +108,17 @@ function kindsOf(theme: Theme): TerrainKind[] {
   return TERRAIN_KIND_IDS.filter((kind) => TERRAIN_KINDS[kind].theme === theme);
 }
 
-// req: terrain.categories
+// req: terrain.categories, terrain.models
 export const CATEGORIES_INFO: Record<Category, CategoryInfo> = {
-  hill: { name: "Hill", colour: TERRAIN_CATEGORY_COLOURS.hill },
-  wood: { name: "Wood", colour: TERRAIN_CATEGORY_COLOURS.wood },
-  field: { name: "Field", colour: TERRAIN_CATEGORY_COLOURS.field },
-  rough: { name: "Rough", colour: TERRAIN_CATEGORY_COLOURS.rough },
-  impassable: { name: "Impassable", colour: TERRAIN_CATEGORY_COLOURS.impassable },
-  water: { name: "Water", colour: TERRAIN_CATEGORY_COLOURS.water },
-  obstacle: { name: "Obstacle", colour: TERRAIN_CATEGORY_COLOURS.obstacle },
-  building: { name: "Building", colour: TERRAIN_CATEGORY_COLOURS.building },
-  road: { name: "Road", colour: TERRAIN_CATEGORY_COLOURS.road },
+  hill: { name: "Hill", colour: "#7a8b4a" },
+  wood: { name: "Wood", colour: "#2f5d34" },
+  field: { name: "Field", colour: "#b59a4f" },
+  rough: { name: "Rough", colour: "#6e5a43" },
+  impassable: { name: "Impassable", colour: "#5f5f5f" },
+  water: { name: "Water", colour: "#3b6e9e" },
+  obstacle: { name: "Obstacle", colour: "#8b6b45" },
+  building: { name: "Building", colour: "#a0522d" },
+  road: { name: "Road", colour: "#9c8a6c" },
 };
 
 // req: gallery.area

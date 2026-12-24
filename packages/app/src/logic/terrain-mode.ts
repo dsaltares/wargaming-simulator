@@ -1,6 +1,14 @@
-import type { TerrainView } from "#/renderer/terrain-store.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { MeasureEvent } from "./measure.ts";
+import type { PathDraw } from "./path-draw.ts";
 import type { SelectionEvent } from "./selection.ts";
+
+/** Terrain mode, the selected pieces in the order they were selected, and a path being drawn. */
+export type TerrainView = {
+  mode: boolean;
+  selection: readonly EntityId[];
+  drawing: PathDraw | null;
+};
 
 /** The stores switching terrain mode touches. */
 export type TerrainModeStores = {

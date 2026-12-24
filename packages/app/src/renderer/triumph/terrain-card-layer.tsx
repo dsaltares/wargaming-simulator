@@ -9,10 +9,10 @@ import {
   SRGBColorSpace,
 } from "three";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useTable } from "#/renderer/game-store-hooks.ts";
 import { drapedGeometry, type PlanMesh } from "#/renderer/terrain/drape-geometry.ts";
-import type { AppStore } from "#/shell/app-store.ts";
 import {
   boxBorders,
   coastMeshes,
@@ -214,7 +214,7 @@ const CardDrawing = memo(function CardDrawingView({
   );
 });
 
-type TerrainCardLayerProps = { store: AppStore; cards: TerrainCardStore };
+type TerrainCardLayerProps = { store: AppliedStore; cards: TerrainCardStore };
 
 // req: card.overlay
 /** The current terrain card flat on the table while "Show on the table" is on; never picked. */

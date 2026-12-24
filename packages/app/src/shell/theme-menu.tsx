@@ -1,5 +1,5 @@
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "#/components/ui/dropdown-menu.tsx";
-import { type ThemeChoice, ThemeChoiceSchema } from "#/theme/theme-choice.ts";
+import { type ThemeChoice, ThemeChoiceSchema } from "#/logic/theme.ts";
 import { useTheme } from "#/theme/theme-provider.tsx";
 
 const LABELS: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", system: "System" };

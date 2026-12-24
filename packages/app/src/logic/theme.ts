@@ -1,4 +1,8 @@
-import type { ThemeChoice } from "#/theme/theme-choice.ts";
+import { z } from "zod";
+
+// req: theme.storage
+export const ThemeChoiceSchema = z.enum(["light", "dark", "system"]);
+export type ThemeChoice = z.infer<typeof ThemeChoiceSchema>;
 
 export type Theme = "light" | "dark";
 

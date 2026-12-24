@@ -1,10 +1,8 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
-import { z } from "zod";
+import { type ThemeChoice, ThemeChoiceSchema } from "#/logic/theme.ts";
 
 // req: theme.storage
 export const THEME_STORAGE_KEY = "wargaming.theme";
-export const ThemeChoiceSchema = z.enum(["light", "dark", "system"]);
-export type ThemeChoice = z.infer<typeof ThemeChoiceSchema>;
 
 // req: theme.persist
 /**
