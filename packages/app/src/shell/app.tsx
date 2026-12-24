@@ -133,7 +133,7 @@ import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
-import { addTroopsAtFocus } from "./triumph/add-troops.ts";
+import { addTroopsInPlace } from "./triumph/add-troops.ts";
 import { DeploymentCard } from "./triumph/deployment-card.tsx";
 
 type AppProps = {
@@ -548,7 +548,7 @@ function addTroopsOrWarn(
   stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
   adds: TroopOrCamp,
 ): void {
-  if (!addTroopsAtFocus(stores, adds)) {
+  if (!addTroopsInPlace(stores, adds)) {
     toast(NO_ROOM_MESSAGE);
   }
 }

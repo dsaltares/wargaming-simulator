@@ -43,6 +43,8 @@ type AddUnitDialogProps = {
   units: UnitsChoice;
   /** The game's pack: its bases, or its troop types. */
   pack: Pack;
+  /** Whether the "Deployment" card shows: new units then go in their player's place, not at the centre of the view. */
+  deploying: boolean;
   /** Called with the unit once "Add" closes the dialog. */
   onAdd: (unit: UnitSpec) => void;
   /** Called with the troops or the camp once "Add" closes the dialog, in a pack with troop types. */
@@ -71,6 +73,7 @@ export function AddUnitDialog({
   playerChoice,
   units,
   pack,
+  deploying,
   onAdd,
   onAddTroops,
 }: AddUnitDialogProps) {
@@ -82,9 +85,18 @@ export function AddUnitDialog({
     };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent
+        className="sm:max-w-sm"
+        // Radix warns about a dialog without a description unless this is undefined.
+        {...(deploying ? { "aria-describedby": undefined } : {})}
+      >
         {pack.troops.length > 0 ? (
-          <AddTroopsForm playerChoice={playerChoice} pack={pack} onAdd={closeThen(onAddTroops)} />
+          <AddTroopsForm
+            playerChoice={playerChoice}
+            pack={pack}
+            deploying={deploying}
+            onAdd={closeThen(onAddTroops)}
+          />
         ) : (
           <AddUnitForm
             playerChoice={playerChoice}
@@ -119,11 +131,13 @@ function useUnitForm(playerChoice: () => PlayerChoice, initial: FormProps["initi
 
 function AddUnitFormShell<T>({
   value,
+  deploying = false,
   onAdd,
   children,
 }: {
   /** What "Add" adds; null disables it. */
   value: T | null;
+  deploying?: boolean;
   onAdd: (value: T) => void;
   children: ReactNode;
 }) {
@@ -137,7 +151,9 @@ function AddUnitFormShell<T>({
     <form className="grid gap-4" onSubmit={submit}>
       <DialogHeader>
         <DialogTitle>Add unit</DialogTitle>
-        <DialogDescription>Its stands go at the centre of the view.</DialogDescription>
+        {deploying ? null : (
+          <DialogDescription>Its stands go at the centre of the view.</DialogDescription>
+        )}
       </DialogHeader>
       {children}
       <DialogFooter>
@@ -158,13 +174,17 @@ function AddUnitFormShell<T>({
 function AddTroopsForm({
   playerChoice,
   pack,
+  deploying,
   onAdd,
-}: Pick<FormProps, "playerChoice" | "pack"> & { onAdd: (adds: TroopOrCamp) => void }) {
+}: Pick<FormProps, "playerChoice" | "pack"> & {
+  deploying: boolean;
+  onAdd: (adds: TroopOrCamp) => void;
+}) {
   const [{ players, seat }] = useState(playerChoice);
   const [fields, setFields] = useState(() => troopFormDefaults(seat, pack.troops));
   const { errors, adds } = readTroopForm(fields);
   return (
-    <AddUnitFormShell value={adds} onAdd={onAdd}>
+    <AddUnitFormShell value={adds} deploying={deploying} onAdd={onAdd}>
       <TroopFields
         fields={fields}
         errors={errors}

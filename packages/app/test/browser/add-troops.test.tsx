@@ -1,5 +1,6 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
+import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -18,6 +19,7 @@ import { mountedCamera } from "./view-helpers.ts";
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 const STANDS_ERROR = "Enter a whole number from 1 to 24.";
 const NO_ROOM = "No free space on the table for this unit.";
+const CENTRE_OF_VIEW = "Its stands go at the centre of the view.";
 const WIDTH_ERROR = "Enter a width from 4 to 16 MU.";
 const DEPTH_ERROR = "Enter a depth from 1 to 4 MU.";
 const PLAYER_1_RED = "rgb(214, 69, 69)";
@@ -374,5 +376,22 @@ describe("the Add unit dialog in Triumph!", () => {
     await expect
       .element(preview())
       .toHaveAttribute("src", troopArtUrl({ type: "knights", general: true }));
+  });
+  it("[battle.place-troops] while the Deployment card shows, the dialog doesn't say the centre of the view and Add puts the stand in the zone", async () => {
+    const battle: Battle = { advantage: "b", flankMarches: [], lateCamps: [], step: "centre" };
+    await showTriumph({ ...newGameFor(PACKS.triumph, nanoid), battle });
+    await expect.element(dialog().getByText(CENTRE_OF_VIEW)).not.toBeInTheDocument();
+    await chooseType("Spear");
+    await userEvent.click(addButton());
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    const [stand] = store.getState().stands;
+    expect(stand?.position).toEqual({ x: 0, y: 168 });
+    expect(stand?.facing).toBe(1800);
+  });
+
+  it("[troop.add-place] without a deployment, the dialog says the stands go at the centre of the view", async () => {
+    await showTriumph();
+    await expect.element(dialog().getByText(CENTRE_OF_VIEW)).toBeVisible();
   });
 });

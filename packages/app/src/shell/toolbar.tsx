@@ -18,10 +18,11 @@ import type { Tool } from "#/logic/measure.ts";
 import type { PlayerChoice } from "#/logic/player-field.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import { deploymentShown } from "#/logic/triumph/deployment-text.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
-import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
+import { type HistoryControls, useGame } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
@@ -191,6 +192,7 @@ export function Toolbar(props: ToolbarProps) {
 function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: UnitsChoice }) {
   const { terrainMode, currentUnits, unitsChoice } = props;
   const pack = usePack(props.store);
+  const deploying = useGame(props.store, (game) => deploymentShown(game) !== null);
   const { formations } = pack;
   const troops = pack.troops.length > 0;
   return (
@@ -206,6 +208,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         units={currentUnits}
         unitsChoice={unitsChoice}
         pack={pack}
+        deploying={deploying}
       />
       <EditMenu
         clipboard={props.clipboard}

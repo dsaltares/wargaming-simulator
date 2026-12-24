@@ -3,13 +3,14 @@ import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
+import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
-import { addTroopsAtFocus } from "#/shell/triumph/add-troops.ts";
+import { addTroopsInPlace } from "#/shell/triumph/add-troops.ts";
 
 const SKIRMISH = { type: "skirmish", chain: 25, spread: 229 };
 const SPEAR_BASE = { shape: "rect", width: 40, depth: 15 } as const;
@@ -47,8 +48,9 @@ function setUp(game: GameState, focus = { x: 0, y: 0 }) {
   };
   const camera = createCameraStore({ focus, distance: 1000, yaw: 0, pitch: 20 });
   const selection = createSelectionStore();
+  const newId = counter("new");
   const add = (adds: TroopOrCamp) =>
-    addTroopsAtFocus({ store: recording, camera, selection }, adds, counter("new"));
+    addTroopsInPlace({ store: recording, camera, selection }, adds, newId);
   return { store, commands, selection, add };
 }
 
@@ -249,17 +251,158 @@ describe("adding for a player", () => {
     const store = createGameStore(triumphGame());
     const stores = { store, camera: createCameraStore(), selection: createSelectionStore() };
     const newId = counter("new");
-    addTroopsAtFocus(
+    addTroopsInPlace(
       stores,
       { kind: "troop", type: "spear", count: 3, general: false, player: 2 },
       newId,
     );
-    addTroopsAtFocus(
+    addTroopsInPlace(
       stores,
       { kind: "camp", camp: "camp", width: 80, depth: 40, player: 2 },
       newId,
     );
 
     expect(store.getState().units.map(({ player }) => player)).toEqual([2, 2, 2, 2]);
+  });
+});
+
+const CENTRE: Battle = { advantage: "b", flankMarches: [], lateCamps: [], step: "centre" };
+const FIRST_CAMP: Battle = { ...CENTRE, step: "first-camp" };
+const CAMP_80 = { kind: "camp", camp: "camp", width: 80, depth: 40 } as const;
+
+function campOf(width: number) {
+  return {
+    ...standAt("C".repeat(21), { shape: "rect", width, depth: 40 }, 0),
+    position: { x: 0, y: 300 },
+    facing: 1800,
+    camp: "camp",
+  } as const;
+}
+
+describe("placing during deployment", () => {
+  it("[battle.place-troops#far] four Spear for each player at their edge, facing the enemy", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: CENTRE });
+    add({ kind: "troop", type: "spear", count: 4, general: false, player: 1 });
+    add({ kind: "troop", type: "spear", count: 4, general: false, player: 2 });
+
+    expect(positionsOf(store.getState())).toEqual([
+      { x: 60, y: 168, facing: 1800 },
+      { x: 20, y: 168, facing: 1800 },
+      { x: -20, y: 168, facing: 1800 },
+      { x: -60, y: 168, facing: 1800 },
+      { x: -60, y: -168, facing: 0 },
+      { x: -20, y: -168, facing: 0 },
+      { x: 20, y: -168, facing: 0 },
+      { x: 60, y: -168, facing: 0 },
+    ]);
+  });
+
+  it("[battle.place-troops#corner] two Knights stay on the table from a focus off to the side", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: CENTRE }, { x: 470, y: 300 });
+    add({ kind: "troop", type: "knights", count: 2, general: false, player: 1 });
+
+    expect(positionsOf(store.getState())).toEqual([
+      { x: 460, y: 300, facing: 1800 },
+      { x: 420, y: 300, facing: 1800 },
+    ]);
+  });
+
+  it("[battle.place-troops#over] after the deployment a Spear goes at the focus facing 0", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: { ...CENTRE, step: "done" } });
+    add({ kind: "troop", type: "spear", count: 1, general: false, player: 1 });
+
+    expect(positionsOf(store.getState())).toEqual([{ x: 0, y: 0, facing: 0 }]);
+  });
+
+  it("[battle.place-camp#third] each player's camp touches their edge within the centre third", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: FIRST_CAMP }, { x: 400, y: 0 });
+    add({ ...CAMP_80, player: 1 });
+    add({ ...CAMP_80, player: 2 });
+
+    expect(positionsOf(store.getState())).toEqual([
+      { x: 120, y: 300, facing: 1800 },
+      { x: 120, y: -300, facing: 0 },
+    ]);
+  });
+
+  it("[battle.place-camp#late] a pack train goes anywhere along the edge", () => {
+    const battle: Battle = { ...CENTRE, lateCamps: ["a"], step: "late-first-camp" };
+    const { store, add } = setUp({ ...triumphGame(), battle }, { x: 400, y: 0 });
+    add({ ...CAMP_80, camp: "pack-camels", player: 1 });
+
+    expect(positionsOf(store.getState())).toEqual([{ x: 400, y: 300, facing: 1800 }]);
+  });
+
+  it("[battle.place-aside#zone] a Spear moves aside and stays in the zone", () => {
+    const spear = { ...standAt("S".repeat(21), SPEAR_BASE, 0), position: { x: 0, y: 168 } };
+    const game = triumphWith({ name: "Spear", stand: { ...spear, facing: 1800 } });
+    const { store, add } = setUp({ ...game, battle: CENTRE });
+    add({ kind: "troop", type: "spear", count: 1, general: false, player: 1 });
+
+    expect(positionsOf(store.getState())[1]).toEqual({ x: 0, y: 183, facing: 1800 });
+  });
+
+  it("[battle.place-aside#camp] a camp moves aside along the edge", () => {
+    const game = triumphWith({ name: "Camp", stand: campOf(80) });
+    const { store, add } = setUp({ ...game, battle: FIRST_CAMP });
+    add({ ...CAMP_80, player: 1 });
+
+    expect(positionsOf(store.getState())[1]).toEqual({ x: -80, y: 300, facing: 1800 });
+  });
+
+  it("[battle.place-aside#full] with the centre third full, a camp goes to the nearest free place", () => {
+    const game = triumphWith({ name: "Camp", stand: campOf(320) });
+    const { store, add } = setUp({ ...game, battle: FIRST_CAMP });
+    add({ ...CAMP_80, player: 1 });
+
+    expect(positionsOf(store.getState())[1]).toEqual({ x: 0, y: 260, facing: 1800 });
+  });
+});
+
+describe("placing the widest units during deployment", () => {
+  const xs = Array.from({ length: 24 }, (_, i) => -460 + 40 * i);
+
+  it("[battle.place-troops] 24 Spear for each player fill their edge's width", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: CENTRE });
+    expect(add({ kind: "troop", type: "spear", count: 24, general: false, player: 1 })).toBe(true);
+    expect(add({ kind: "troop", type: "spear", count: 24, general: false, player: 2 })).toBe(true);
+
+    expect(positionsOf(store.getState())).toEqual([
+      ...xs.map((x) => ({ x: -x, y: 168, facing: 1800 })),
+      ...xs.map((x) => ({ x, y: -168, facing: 0 })),
+    ]);
+  });
+
+  it("[battle.place-camp] a 16 × 4 MU camp for each player fills the centre third of their edge", () => {
+    const { store, add } = setUp({ ...triumphGame(), battle: FIRST_CAMP }, { x: 400, y: 0 });
+    const wide = { kind: "camp", camp: "fortified-camp", width: 320, depth: 80 } as const;
+    expect(add({ ...wide, player: 1 })).toBe(true);
+    expect(add({ ...wide, player: 2 })).toBe(true);
+
+    expect(positionsOf(store.getState())).toEqual([
+      { x: 0, y: 280, facing: 1800 },
+      { x: 0, y: -280, facing: 0 },
+    ]);
+  });
+});
+
+describe("placing when the zone is full", () => {
+  it("[battle.place-aside] with the zone full, a Spear goes to the nearest free place on the table", () => {
+    const filler = { ...standAt("F".repeat(21), { shape: "rect", width: 960, depth: 160 }, 0) };
+    const game = triumphWith({ name: "Filler", stand: { ...filler, position: { x: 0, y: 240 } } });
+    const { store, add } = setUp({ ...game, battle: CENTRE });
+    add({ kind: "troop", type: "spear", count: 1, general: false, player: 1 });
+
+    expect(positionsOf(store.getState())[1]).toEqual({ x: 0, y: 148, facing: 1800 });
+  });
+
+  it("[battle.place-aside] with the table full, nothing is applied", () => {
+    const filler = standAt("F".repeat(21), { shape: "rect", width: 960, depth: 640 }, 0);
+    const game = { ...triumphWith({ name: "Filler", stand: filler }), battle: CENTRE };
+    const { store, commands, add } = setUp(game);
+
+    expect(add({ kind: "camp", camp: "camp", width: 80, depth: 40, player: 2 })).toBe(false);
+    expect(commands).toEqual([]);
+    expect(store.getState()).toEqual(game);
   });
 });

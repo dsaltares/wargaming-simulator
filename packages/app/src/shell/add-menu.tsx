@@ -38,6 +38,8 @@ export type AddMenuProps = {
   unitsChoice: UnitsChoice;
   /** The game's pack, which shapes the "Add unit" dialog and the "Add terrain" gallery. */
   pack: Pack;
+  /** Whether the "Deployment" card shows, so new units don't go at the centre of the view. */
+  deploying: boolean;
 };
 
 type OpenDialog = "unit" | "terrain";
@@ -46,7 +48,7 @@ type OpenDialog = "unit" | "terrain";
 /** The "Add" toolbar menu: "Add unit" and "Add terrain"; it owns the dialogs they open. */
 export function AddMenu(props: AddMenuProps) {
   const { defaultUnitName, onAddUnit, enterTerrainMode, onAddTerrain, onDrawTerrain } = props;
-  const { onAddTroops, playerChoice, units, unitsChoice, pack } = props;
+  const { onAddTroops, playerChoice, units, unitsChoice, pack, deploying } = props;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const onOpenChange = (open: boolean) => open || setDialog(null);
   return (
@@ -74,6 +76,7 @@ export function AddMenu(props: AddMenuProps) {
         playerChoice={playerChoice}
         units={unitsChoice}
         pack={pack}
+        deploying={deploying}
         onAdd={onAddUnit}
         onAddTroops={onAddTroops}
       />
