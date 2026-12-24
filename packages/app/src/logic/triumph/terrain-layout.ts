@@ -13,7 +13,6 @@ import { coastPlacement } from "#/logic/terrain-edge-place.ts";
 import { toWholeMm } from "#/logic/units.ts";
 import {
   areaLimits,
-  type MuLimit,
   TRIUMPH_TERRAIN,
   type TriumphAreaShape,
   type TriumphAreaSize,
@@ -44,7 +43,6 @@ export type LaidOutPiece = Omit<TerrainPiece, "id">;
 
 const LAYOUT_TRIES = 500;
 const POSITION_TRIES = 30;
-const SIZE_DRAWS = 100;
 const SIZE_STEP_MM = toWholeMm(0.1, "mu");
 const OVERLAP_MM = 1;
 /** The longest step between the points an outline is tested at. */
@@ -156,28 +154,56 @@ export function largestSize(area: LayoutArea, random: RandomSource): AreaSize {
 
 // req: tgen.layout-sizes, pack.terrain-across
 /**
- * A Width and Depth drawn from the area's minimum up to those of `upTo`, wide enough across; `upTo`
- * itself when 100 draws are not.
+ * A Width, then a Depth, drawn in 0.1 MU steps from the least that is wide enough across up to those
+ * of `upTo`, which must be. Stretching an outline never makes it narrower, so the least is searched.
  */
 export function drawAreaSize(area: LayoutArea, upTo: AreaSize, random: RandomSource): AreaSize {
   const { width, depth } = areaLimits(area);
-  for (let i = 0; i < SIZE_DRAWS; i++) {
-    const size = {
-      ...upTo,
-      width: drawUpTo(width, upTo.width, random),
-      depth: drawUpTo(depth, upTo.depth, random),
-    };
-    if (wideEnoughAcross(size, area.size)) {
-      return size;
+  const wide = (w: number, d: number) => wideEnough({ ...upTo, width: w, depth: d }, area.size);
+  const drawnWidth = drawFrom(
+    leastWideEnough(toWholeMm(width.min, "mu"), upTo.width, (w) => wide(w, upTo.depth)),
+    upTo.width,
+    random,
+  );
+  const drawnDepth = drawFrom(
+    leastWideEnough(toWholeMm(depth.min, "mu"), upTo.depth, (d) => wide(drawnWidth, d)),
+    upTo.depth,
+    random,
+  );
+  return wide(drawnWidth, drawnDepth) ? { ...upTo, width: drawnWidth, depth: drawnDepth } : upTo;
+}
+
+/** The least of low, low + 0.1 MU, … up to high that is wide enough, by bisection. */
+function leastWideEnough(low: number, high: number, isWide: (mm: number) => boolean): number {
+  let lowStep = 0;
+  let highStep = Math.floor((high - low) / SIZE_STEP_MM);
+  while (lowStep < highStep) {
+    const middle = (lowStep + highStep) >> 1;
+    if (isWide(low + middle * SIZE_STEP_MM)) {
+      highStep = middle;
+    } else {
+      lowStep = middle + 1;
     }
   }
-  return upTo;
+  return low + lowStep * SIZE_STEP_MM;
 }
 
 // Steps of 0.1 MU, so an Edge piece's flat side lies on the edge and the fields show it exactly.
-function drawUpTo(limit: MuLimit, upTo: number, random: RandomSource): number {
-  const min = toWholeMm(limit.min, "mu");
-  return min + SIZE_STEP_MM * drawInteger(Math.floor((upTo - min) / SIZE_STEP_MM) + 1, random);
+function drawFrom(low: number, high: number, random: RandomSource): number {
+  return low + SIZE_STEP_MM * drawInteger(Math.floor((high - low) / SIZE_STEP_MM) + 1, random);
+}
+
+// smallestAcross is slow, and the 0.1 MU steps give few sizes, so each is measured once.
+const WIDE_ENOUGH = new Map<string, boolean>();
+
+function wideEnough(size: AreaSize, areaSize: TriumphAreaSize): boolean {
+  const key = `${size.outline} ${size.width} ${size.depth} ${areaSize}`;
+  let wide = WIDE_ENOUGH.get(key);
+  if (wide === undefined) {
+    wide = wideEnoughAcross(size, areaSize);
+    WIDE_ENOUGH.set(key, wide);
+  }
+  return wide;
 }
 
 // req: tgen.layout-sizes

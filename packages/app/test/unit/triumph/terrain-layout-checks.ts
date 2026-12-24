@@ -203,16 +203,45 @@ export function streamOverlaps(stream: LaidOutPiece, area: LaidOutPiece): boolea
       y: p.y + ((q.y - p.y) * step) / steps,
     }));
   });
-  const reach = extent(line);
-  const near = ({ x, y }: PlanePoint) =>
-    x > reach.minX - halfWidth &&
-    x < reach.maxX + halfWidth &&
-    y > reach.minY - halfWidth &&
-    y < reach.maxY + halfWidth;
+  const nearby = segmentsByCell(line, halfWidth);
+  const outline = extent(points);
+  const under = (point: PlanePoint) =>
+    (nearby.get(cellOf(point)) ?? []).some(
+      (segment) => distanceToLine(segment, point) < halfWidth - EPSILON,
+    );
   return (
-    line.some((point) => insidePolygon(points, point)) ||
-    edge.some((point) => near(point) && distanceToLine(line, point) < halfWidth - EPSILON)
+    line.some((point) => inRect(point, outline) && insidePolygon(points, point)) || edge.some(under)
   );
+}
+
+const CELL_MM = 20;
+
+function cellOf({ x, y }: PlanePoint): string {
+  return `${Math.floor(x / CELL_MM)} ${Math.floor(y / CELL_MM)}`;
+}
+
+/** Each segment of the line under every cell within the reach of it. */
+function segmentsByCell(line: readonly PlanePoint[], reach: number): Map<string, PlanePoint[][]> {
+  const cells = new Map<string, PlanePoint[][]>();
+  line.slice(1).forEach((q, i) => {
+    const segment = [line[i] as PlanePoint, q];
+    const { minX, minY, maxX, maxY } = extent(segment);
+    for (
+      let x = Math.floor((minX - reach) / CELL_MM);
+      x <= Math.floor((maxX + reach) / CELL_MM);
+      x++
+    ) {
+      for (
+        let y = Math.floor((minY - reach) / CELL_MM);
+        y <= Math.floor((maxY + reach) / CELL_MM);
+        y++
+      ) {
+        const key = `${x} ${y}`;
+        cells.set(key, [...(cells.get(key) ?? []), segment]);
+      }
+    }
+  });
+  return cells;
 }
 
 export function expectStreamObeysCard(
@@ -261,19 +290,22 @@ export function expectLayoutObeysRules(
 }
 
 export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+const SEED_HALVES = [SEEDS.slice(0, 10), SEEDS.slice(10)];
 
-/** `tgen.layout#every-card` for one variant, a test per card and way round. */
+/** `tgen.layout#every-card` for one variant, a test per card, way round and half of the seeds. */
 export function everyCard(shape: LayoutArea["shape"], water: LayoutPieces["water"]) {
   const cases = TERRAIN_CARDS.flatMap(({ number }) =>
-    [false, true].map((isTurned) => ({ number, isTurned, shape, water })),
+    [false, true].flatMap((isTurned) =>
+      SEED_HALVES.map((seeds) => ({ number, isTurned, shape, water, seeds })),
+    ),
   );
   describe("Triumph! terrain layout, every card", () => {
     it.each(cases)(
-      "[tgen.layout#every-card] lays out card $number (turned: $isTurned) with $shape edges and water $water",
-      ({ number, isTurned }) => {
+      "[tgen.layout#every-card] lays out card $number (turned: $isTurned) with $shape edges and water $water, seeds $seeds.0 on",
+      ({ number, isTurned, seeds }) => {
         const card = cardOf({ number, turned: isTurned });
         const pieces = piecesFor(shape, water);
-        for (const seed of SEEDS) {
+        for (const seed of seeds) {
           const laid = layOut(card, pieces, seeded(number * 100 + seed));
           expect(laid).not.toBeNull();
           expectLayoutObeysRules(card, pieces, laid ?? []);

@@ -130,12 +130,19 @@ export function legalAreaSize(area: OutlineSize, choice: TriumphSizeChoice): boo
  */
 export function smallestAcross(points: readonly PlanePoint[]): number {
   const hull = convexHull(points);
-  return Math.min(
-    ...hull.map((p, i) => {
-      const q = hull[(i + 1) % hull.length] as PlanePoint;
-      return Math.max(...hull.map((r) => distanceToLine(r, p, q)));
-    }),
-  );
+  const at = (i: number) => hull[i % hull.length] as PlanePoint;
+  let least = Number.POSITIVE_INFINITY;
+  let far = 1;
+  // Rotating calipers: the farthest point from each edge moves on as the edge does.
+  for (let i = 0; i < hull.length; i++) {
+    const p = at(i);
+    const q = at(i + 1);
+    while (distanceToLine(at(far + 1), p, q) > distanceToLine(at(far), p, q)) {
+      far += 1;
+    }
+    least = Math.min(least, distanceToLine(at(far), p, q));
+  }
+  return least;
 }
 
 function distanceToLine(r: PlanePoint, p: PlanePoint, q: PlanePoint): number {

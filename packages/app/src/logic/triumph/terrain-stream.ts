@@ -23,7 +23,8 @@ type LaidOutStream = {
 const GRID_MM = 10;
 export const STREAM_WIDTH_MM = toWholeMm(TRIUMPH_TERRAIN.river.width?.min ?? 1, "mu");
 const HALF_WIDTH_MM = STREAM_WIDTH_MM / 2;
-const ROUTE_CLEARANCE_MM = HALF_WIDTH_MM;
+// Smoothing cuts corners towards the areas, so a route with room to spare fits more often.
+const ROUTE_CLEARANCES_MM = [HALF_WIDTH_MM + GRID_MM / 2, HALF_WIDTH_MM];
 /** Routes cost more in some cells than others, so two streams wind differently. */
 const COST_CELL_MM = 80;
 const COST_LEVELS = 4;
@@ -40,6 +41,7 @@ const STEPS: readonly [number, number, number][] = [
 ];
 
 type Grid = { minX: number; minY: number; columns: number; rows: number; boxes: CardRect[] };
+type Ringed = Obstacle & { ring: PlanePoint[] };
 
 // req: tgen.layout-water
 /** A stream from one of the card's sides to the other round the obstacles; null when none fits. */
@@ -48,9 +50,26 @@ export function layStream(
   obstacles: readonly Obstacle[],
   random: RandomSource,
 ): LaidOutStream | null {
+  const grid = streamGrid(card.stream[0], card.stream[1]);
+  const ringed = obstacles.map((other) => ({ ...other, ring: ringOf(other.polygon) }));
+  for (const clearance of ROUTE_CLEARANCES_MM) {
+    const route = streamRoute(card, grid, freeNodes(grid, ringed, clearance), random);
+    if (route !== null) {
+      const stream = streamPiece(thinned(route));
+      return stream !== null && streamFits(stream, grid.boxes, ringed) ? stream : null;
+    }
+  }
+  return null;
+}
+
+/** The cheapest route from a random free point of the first side to one of the second; null if none. */
+function streamRoute(
+  card: TerrainCard,
+  grid: Grid,
+  free: readonly boolean[],
+  random: RandomSource,
+): Point[] | null {
   const [from, to] = card.stream;
-  const grid = streamGrid(from, to);
-  const free = freeNodes(grid, obstacles);
   const starts = sideNodes(grid, from).filter((node) => free[node]);
   if (starts.length === 0) {
     return null;
@@ -61,9 +80,11 @@ export function layStream(
   if (ends.length === 0) {
     return null;
   }
-  const end = drawItem(ends, random);
-  const stream = streamPiece(thinned(routeTo(previous, end).map((node) => pointOf(grid, node))));
-  return stream !== null && streamFits(stream, grid.boxes, obstacles) ? stream : null;
+  return routeTo(previous, drawItem(ends, random)).map((node) => pointOf(grid, node));
+}
+
+function ringOf(polygon: readonly PlanePoint[]): PlanePoint[] {
+  return [...polygon, polygon[0] as PlanePoint];
 }
 
 function streamGrid(from: StreamEnd, to: StreamEnd): Grid {
@@ -94,27 +115,42 @@ function inBoxes(boxes: readonly CardRect[], { x, y }: PlanePoint): boolean {
   );
 }
 
-function freeNodes(grid: Grid, obstacles: readonly Obstacle[]): boolean[] {
-  return Array.from({ length: grid.columns * grid.rows }, (_, node) => {
-    const point = pointOf(grid, node);
-    return inBoxes(grid.boxes, point) && obstacles.every((other) => clearOf(point, other));
-  });
-}
-
-function clearOf(point: PlanePoint, { polygon, bounds }: Obstacle): boolean {
-  const outsideBounds =
-    point.x < bounds.minX - ROUTE_CLEARANCE_MM ||
-    point.x > bounds.maxX + ROUTE_CLEARANCE_MM ||
-    point.y < bounds.minY - ROUTE_CLEARANCE_MM ||
-    point.y > bounds.maxY + ROUTE_CLEARANCE_MM;
-  if (outsideBounds) {
-    return true;
+function freeNodes(grid: Grid, obstacles: readonly Ringed[], clearance: number): boolean[] {
+  const free = Array.from({ length: grid.columns * grid.rows }, (_, node) =>
+    inBoxes(grid.boxes, pointOf(grid, node)),
+  );
+  for (const { polygon, ring, bounds } of obstacles) {
+    for (const node of nodesNear(grid, bounds, 0)) {
+      free[node] = free[node] === true && !insidePolygon(polygon, pointOf(grid, node));
+    }
+    for (let i = 1; i < ring.length; i++) {
+      const segment = [ring[i - 1] as PlanePoint, ring[i] as PlanePoint];
+      for (const node of nodesNear(grid, boundsOf(segment), clearance)) {
+        free[node] =
+          free[node] === true && distanceToLine(segment, pointOf(grid, node)) >= clearance;
+      }
+    }
   }
-  return !insidePolygon(polygon, point) && distanceToRing(polygon, point) >= ROUTE_CLEARANCE_MM;
+  return free;
 }
 
-function distanceToRing(polygon: readonly PlanePoint[], point: PlanePoint): number {
-  return distanceToLine([...polygon, polygon[0] as PlanePoint], point);
+/** The grid nodes within the reach of the rectangle. */
+function nodesNear(grid: Grid, { minX, minY, maxX, maxY }: CardRect, reach: number): number[] {
+  const first = (mm: number, origin: number) =>
+    Math.max(0, Math.ceil((mm - reach - origin) / GRID_MM));
+  const last = (mm: number, origin: number, count: number) =>
+    Math.min(count - 1, Math.floor((mm + reach - origin) / GRID_MM));
+  const nodes: number[] = [];
+  for (let row = first(minY, grid.minY); row <= last(maxY, grid.minY, grid.rows); row++) {
+    for (
+      let column = first(minX, grid.minX);
+      column <= last(maxX, grid.minX, grid.columns);
+      column++
+    ) {
+      nodes.push(row * grid.columns + column);
+    }
+  }
+  return nodes;
 }
 
 /** The grid points on the end's side of its box, short of the box's corners. */
@@ -163,10 +199,13 @@ function cheapestRoutes(
     if (reached > (cost[node] as number)) {
       continue;
     }
-    for (const neighbour of neighbours(grid, node)) {
-      const [other, length] = neighbour;
+    for (const [dx, dy, length] of STEPS) {
+      const other = neighbour(grid, node, dx, dy);
+      if (other === -1 || !free[other]) {
+        continue;
+      }
       const through = reached + (length * ((costs[node] as number) + (costs[other] as number))) / 2;
-      if (free[other] && through < (cost[other] as number)) {
+      if (through < (cost[other] as number)) {
         cost[other] = through;
         previous[other] = node;
         pushNode(queue, other, through);
@@ -176,15 +215,11 @@ function cheapestRoutes(
   return previous;
 }
 
-function neighbours(grid: Grid, node: number): [number, number][] {
-  const column = node % grid.columns;
-  const row = Math.floor(node / grid.columns);
-  return STEPS.flatMap(([dx, dy, length]): [number, number][] => {
-    const x = column + dx;
-    const y = row + dy;
-    const inside = x >= 0 && x < grid.columns && y >= 0 && y < grid.rows;
-    return inside ? [[y * grid.columns + x, length]] : [];
-  });
+/** The node dx columns and dy rows away, or -1 off the grid. */
+function neighbour(grid: Grid, node: number, dx: number, dy: number): number {
+  const x = (node % grid.columns) + dx;
+  const y = Math.floor(node / grid.columns) + dy;
+  return x >= 0 && x < grid.columns && y >= 0 && y < grid.rows ? y * grid.columns + x : -1;
 }
 
 /** A binary min-heap of [node, cost]. */
@@ -297,7 +332,7 @@ function streamPiece(route: readonly Point[]): LaidOutStream | null {
 function streamFits(
   stream: LaidOutStream,
   boxes: readonly CardRect[],
-  obstacles: readonly Obstacle[],
+  obstacles: readonly Ringed[],
 ): boolean {
   const footprint = terrainFootprint({ id: "stream", ...stream });
   if (footprint.kind !== "path") {
@@ -310,7 +345,7 @@ function streamFits(
   );
 }
 
-function clearOfLine(line: readonly PlanePoint[], { polygon, bounds }: Obstacle): boolean {
+function clearOfLine(line: readonly PlanePoint[], { polygon, ring, bounds }: Ringed): boolean {
   const extent = boundsOf(line);
   const apart =
     extent.maxX + HALF_WIDTH_MM <= bounds.minX ||
@@ -320,7 +355,6 @@ function clearOfLine(line: readonly PlanePoint[], { polygon, bounds }: Obstacle)
   if (apart) {
     return true;
   }
-  const ring = [...polygon, polygon[0] as PlanePoint];
   return (
     !insidePolygon(polygon, line[0] as PlanePoint) &&
     !linesCross(line, ring) &&
