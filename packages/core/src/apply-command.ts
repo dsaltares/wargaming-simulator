@@ -37,6 +37,9 @@ import * as unitsSetPlayer from "./commands/units-set-player.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
+import * as armyImport from "./triumph/army-import.ts";
+import * as armyPlace from "./triumph/army-place.ts";
+import * as armyTakeOff from "./triumph/army-take-off.ts";
 import * as battleSet from "./triumph/battle-set.ts";
 import * as standSetGeneral from "./triumph/stand-set-general.ts";
 
@@ -97,6 +100,12 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return playersSet.apply(state, command.args);
     case "battle.set":
       return battleSet.apply(state, command.args);
+    case "army.import":
+      return armyImport.apply(state, command.args);
+    case "army.place":
+      return armyPlace.apply(state, command.args);
+    case "army.take-off":
+      return armyTakeOff.apply(state, command.args);
     default:
       return applyUnitCommand(state, command);
   }

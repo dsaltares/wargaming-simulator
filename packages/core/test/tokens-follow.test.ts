@@ -25,6 +25,7 @@ const NEW_UNIT = "NewUnitXXXXXXXXXXXXXX";
 const NEW_STAND = "NewStandXXXXXXXXXXXXX";
 const WOOD = "WoodXXXXXXXXXXXXXXXXX";
 const LOOSE = "LooseXXXXXXXXXXXXXXXX";
+const RESERVED = "ReservedXXXXXXXXXXXXX";
 const SQUARE: Base = { shape: "rect", width: 25, depth: 25 };
 
 function wood(id: string): TerrainPiece {
@@ -66,6 +67,7 @@ function markedGame(): GameState {
     ),
     rolls: [{ dice: [{ kind: "d6", face: 1 }], target: 4, reroll: null }],
     looseTokens: [{ id: LOOSE, kind: "objective", position: { x: 0, y: -300 }, number: 1 }],
+    armies: [{ seat: 1, offTable: [{ id: RESERVED, place: "reserve", troop: { type: "spear" } }] }],
   };
 }
 
@@ -148,6 +150,26 @@ const COMMANDS: Command[] = [
     type: "battle.set",
     args: { battle: { advantage: "a", flankMarches: [], lateCamps: [], step: "first-camp" } },
   },
+  {
+    type: "army.import",
+    args: {
+      seat: 1,
+      list: { name: "Kish at dawn", cards: [] },
+      stands: [{ id: NEW_STAND, troop: { type: "spear" } }],
+    },
+  },
+  {
+    type: "army.place",
+    args: {
+      units: [
+        {
+          unit: { ...unitOf(NEW_UNIT, [RESERVED]), player: 1 },
+          stands: [{ ...standAt(RESERVED, SQUARE, 600), troop: { type: "spear" } }],
+        },
+      ],
+    },
+  },
+  { type: "army.take-off", args: { unitIds: [LONER], place: "aside" } },
 ];
 
 /** The unit or stand a command sets the tokens, wounds or general of, left out of the comparison. */

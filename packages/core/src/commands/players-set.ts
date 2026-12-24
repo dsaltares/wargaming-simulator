@@ -22,5 +22,13 @@ export function apply(state: GameState, args: PlayersSet["args"]): CommandResult
       `The player in seat ${seatOfUnit(stranded)} has units, such as ${stranded.id}`,
     );
   }
+  // req: army.players
+  const armyLeft = state.armies?.find(({ seat }) => !seats.has(seat));
+  if (armyLeft !== undefined) {
+    return commandError(
+      "player-has-units",
+      `The player in seat ${armyLeft.seat} has an army off the table`,
+    );
+  }
   return { ok: true, state: withPlayers(state, args.players) };
 }

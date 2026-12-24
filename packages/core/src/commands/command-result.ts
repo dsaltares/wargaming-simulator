@@ -35,7 +35,8 @@ export type CommandErrorCode =
   | "no-troop"
   | "player-has-units"
   | "player-not-found"
-  | "mixed-players";
+  | "mixed-players"
+  | "not-in-reserve";
 export type CommandError = { code: CommandErrorCode; message: string };
 
 // req: state.commands
