@@ -1,6 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { type Dispatch, useId, useReducer } from "react";
+import { playersOf } from "@wargaming/core/model/players.ts";
+import { type Dispatch, useId, useReducer, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -22,6 +23,7 @@ import {
 } from "#/components/ui/select.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import { edgeLabel, SIDES, type SideNames, sideNames } from "#/logic/triumph/battle-edges.ts";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
 import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
@@ -41,10 +43,6 @@ import {
   layoutPieces,
   placeable,
   RATINGS,
-  SIDE_EDGES,
-  SIDE_NAMES,
-  SIDES,
-  type Side,
   STEP_NAMES,
   scoreOptions,
   scoreSummary,
@@ -80,7 +78,7 @@ export type TerrainWizardDialogProps = {
 };
 
 // req: tgen.open
-/** The "Generate terrain" wizard; it starts afresh each time it opens. */
+/** The "Set up battle" wizard; it starts afresh, with the game's players, each time it opens. */
 export function TerrainWizardDialog(props: TerrainWizardDialogProps) {
   const { open, onOpenChange } = props;
   return (
@@ -90,9 +88,10 @@ export function TerrainWizardDialog(props: TerrainWizardDialogProps) {
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>Generate terrain</DialogTitle>
+          <DialogTitle>Set up battle</DialogTitle>
           <DialogDescription>
-            Roll for the battlefield and its terrain, step by step.
+            Roll for the battlefield and its terrain, step by step, for the game's first two
+            players.
           </DialogDescription>
         </DialogHeader>
         <Wizard {...props} />
@@ -112,10 +111,12 @@ type Wizard = {
   place: () => void;
 };
 
+type WizardProps = TerrainWizardDialogProps & { names: SideNames };
+
 // req: tgen.card, tgen.place, tgen.layout
-function useWizard(props: TerrainWizardDialogProps): Wizard {
+function useWizard(props: WizardProps): Wizard {
   const { store, random, cards, layOut = layOutCard } = props;
-  const [state, dispatch] = useReducer(wizardReducer, undefined, () => startWizard());
+  const [state, dispatch] = useReducer(wizardReducer, props.names, startWizard);
   const lay = (current: CurrentCard): Layout =>
     state.pieces === null ? null : layOut(cardOf(current), layoutPieces(state.pieces), random);
   const show = (current: CurrentCard) => {
@@ -145,7 +146,14 @@ function useWizard(props: TerrainWizardDialogProps): Wizard {
   };
 }
 
+// req: tgen.open, battle.edges
+/** The players' names are read when the wizard opens. */
 function Wizard(props: TerrainWizardDialogProps) {
+  const [names] = useState(() => sideNames(playersOf(props.store.getState())));
+  return names === null ? null : <WizardSteps {...props} names={names} />;
+}
+
+function WizardSteps(props: WizardProps) {
   const wizard = useWizard(props);
   const { state } = wizard;
   return (
@@ -248,7 +256,7 @@ function TopographyStep({ state, dispatch, onRoll }: StepProps) {
         {SIDES.map((side) => (
           <ArmyFields
             key={side}
-            side={side}
+            legend={edgeLabel(state.names, side)}
             army={state.armies[side]}
             disabled={fixed}
             onChange={(army) => dispatch({ type: "army", side, army })}
@@ -256,28 +264,28 @@ function TopographyStep({ state, dispatch, onRoll }: StepProps) {
         ))}
       </div>
       <RollButton state={state} onRoll={onRoll} />
-      <RollResult rolls={state.topography.rolls} />
+      <RollResult rolls={state.topography.rolls} names={state.names} />
       <Battlefield state={state} dispatch={dispatch} />
     </section>
   );
 }
 
 type ArmyFieldsProps = {
-  side: Side;
+  legend: string;
   army: Army;
   disabled: boolean;
   onChange: (army: Army) => void;
 };
 
 // req: tgen.armies
-function ArmyFields({ side, army, disabled, onChange }: ArmyFieldsProps) {
+function ArmyFields({ legend, army, disabled, onChange }: ArmyFieldsProps) {
   const toggle = (topography: Topography, checked: boolean) => {
     const rest = army.topographies.filter((each) => each !== topography);
     onChange({ ...army, topographies: checked ? [...rest, topography] : rest });
   };
   return (
-    <fieldset className="grid content-start gap-3 rounded-md border p-3">
-      <legend className="px-1 font-medium text-sm">{SIDE_EDGES[side]}</legend>
+    <fieldset className="grid min-w-0 content-start gap-3 rounded-md border p-3">
+      <legend className="max-w-full break-words px-1 font-medium text-sm">{legend}</legend>
       <NumberSelect
         label="Invasion rating"
         value={army.invasion}
@@ -377,14 +385,14 @@ function RollButton({ state, onRoll }: { state: WizardState; onRoll: () => void 
 
 // req: tgen.topography, tgen.advantage
 /** The step's last roll: both dice and both scores, and whether it was a tie. */
-function RollResult({ rolls }: { rolls: readonly Contest[] }) {
+function RollResult({ rolls, names }: { rolls: readonly Contest[]; names: SideNames }) {
   const last = rolls.at(-1);
   if (last === undefined) {
     return null;
   }
   return (
-    <div className="grid gap-1 text-sm">
-      {contestLines(last).map((line) => (
+    <div className="grid gap-1 break-words text-sm">
+      {contestLines(last, names).map((line) => (
         <p key={line}>{line}</p>
       ))}
       {higher(last) === null && <p className="font-medium">{TIE_TEXT}</p>}
@@ -402,8 +410,8 @@ function Battlefield({ state, dispatch }: Omit<StepProps, "onRoll">) {
     return null;
   }
   return (
-    <div className="grid gap-2 text-sm">
-      <p>{`The battle is in ${SIDE_NAMES[side]}'s homeland.`}</p>
+    <div className="grid gap-2 break-words text-sm">
+      <p>{`The battle is in ${state.names[side]}'s homeland.`}</p>
       {options.length === 1 ? (
         <p>{`The battlefield is ${TOPOGRAPHY_NAMES[options[0] as Topography]}.`}</p>
       ) : (
@@ -440,8 +448,8 @@ function AdvantageStep({ state, onRoll }: StepProps) {
     <section aria-label="Tactical advantage" className="grid content-start gap-4">
       <p className="text-sm">Roll for each player, adding their maneuver rating.</p>
       <RollButton state={state} onRoll={onRoll} />
-      <RollResult rolls={state.advantage.rolls} />
-      <div className="grid gap-1 text-sm">
+      <RollResult rolls={state.advantage.rolls} names={state.names} />
+      <div className="grid gap-1 break-words text-sm">
         {advantageLines(state).map((line) => (
           <p key={line}>{line}</p>
         ))}
@@ -458,9 +466,9 @@ function ScoreStep({ state, dispatch, onRoll }: StepProps) {
   const won = advantage(state);
   return (
     <section aria-label="Terrain score" className="grid content-start gap-4">
-      <p className="text-sm">
+      <p className="break-words text-sm">
         {`The battlefield is ${TOPOGRAPHY_NAMES[battlefield]}.`}
-        {won !== null && ` ${SIDE_NAMES[won.side]} may change the score by up to ${won.score}.`}
+        {won !== null && ` ${state.names[won.side]} may change the score by up to ${won.score}.`}
       </p>
       <RollButton state={state} onRoll={onRoll} />
       {roll !== null && score !== null && (

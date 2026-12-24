@@ -17,10 +17,10 @@ import {
 } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
 
-const PLAYER_A = "Player A (far edge)";
-const PLAYER_B = "Player B (near edge)";
+const PLAYER_A = "Player 1 (far edge)";
+const PLAYER_B = "Player 2 (near edge)";
 
-const wizard = () => page.getByRole("dialog", { name: "Generate terrain" });
+const wizard = () => page.getByRole("dialog", { name: "Set up battle" });
 const button = (name: string) => wizard().getByRole("button", { name, exact: true });
 const player = (name: string) => wizard().getByRole("group", { name, exact: true });
 const text = (line: string) => wizard().getByText(line, { exact: true });
@@ -81,7 +81,7 @@ async function check(side: string, topography: string) {
   await userEvent.click(player(side).getByRole("checkbox", { name: topography, exact: true }));
 }
 
-describe('the "Generate terrain" wizard', () => {
+describe('the "Set up battle" wizard', () => {
   let store: AppStore;
 
   async function show(game: GameState, random = scripted()) {
@@ -92,11 +92,11 @@ describe('the "Generate terrain" wizard', () => {
   }
 
   async function openWizard() {
-    await chooseToolbarItem(page, "Game", "Table", "Generate terrain…");
+    await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
     await expect.element(wizard()).toBeVisible();
   }
 
-  /** Types Arable for Player A and Dry for Player B, rolls `topography` and goes on. */
+  /** Types Arable for Player 1 and Dry for Player 2, rolls `topography` and goes on. */
   async function toAdvantage() {
     await check(PLAYER_A, "Arable");
     await check(PLAYER_B, "Dry");
@@ -118,37 +118,37 @@ describe('the "Generate terrain" wizard', () => {
     }
   }
 
-  it("[pack.table-menu#items] a Triumph! game's Table menu starts with Setup…, Generate terrain… and Terrain card…, all enabled", async () => {
+  it("[pack.table-menu#items] a Triumph! game's Table menu starts with Setup…, Set up battle… and Terrain card…, all enabled", async () => {
     await show(newTriumphGame());
 
     const table = await openToolbarMenu(page, "Game", "Table");
 
-    expect(menuLabels(table).slice(0, 3)).toEqual(["Setup…", "Generate terrain…", "Terrain card…"]);
+    expect(menuLabels(table).slice(0, 3)).toEqual(["Setup…", "Set up battle…", "Terrain card…"]);
     for (const label of menuLabels(table).slice(0, 3)) {
       expect(isDisabled(menuItem(table, label))).toBe(false);
     }
   });
 
-  it("[pack.table-menu#items] a Generic game's Table menu has no Generate terrain… or Terrain card…", async () => {
+  it("[pack.table-menu#items] a Generic game's Table menu has no Set up battle… or Terrain card…", async () => {
     await show(createNewGame());
 
     const table = await openToolbarMenu(page, "Game", "Table");
 
-    expect(menuLabels(table)).not.toContain("Generate terrain…");
+    expect(menuLabels(table)).not.toContain("Set up battle…");
     expect(menuLabels(table)).not.toContain("Terrain card…");
   });
 
-  it("[pack.table-menu#size] on a 1200 × 640 mm table Generate terrain… and Terrain card… are disabled", async () => {
+  it("[pack.table-menu#size] on a 1200 × 640 mm table Set up battle… and Terrain card… are disabled", async () => {
     const triumph = newTriumphGame();
     await show({ ...triumph, table: { ...triumph.table, width: 1200 } });
 
     const table = await openToolbarMenu(page, "Game", "Table");
 
-    expect(isDisabled(menuItem(table, "Generate terrain…"))).toBe(true);
+    expect(isDisabled(menuItem(table, "Set up battle…"))).toBe(true);
     expect(isDisabled(menuItem(table, "Terrain card…"))).toBe(true);
   });
 
-  it("[tgen.open#cancel] Cancel at Tactical advantage keeps the roll, adds no terrain, and the wizard opens afresh", async () => {
+  it("[tgen.open#cancel] Cancel at Tactical advantage keeps the roll as the only command applied, and the wizard opens afresh", async () => {
     await show(newTriumphGame(), scripted([1, 6]));
     await openWizard();
     expect(currentStep()).toBe("1. Topography");
@@ -172,6 +172,7 @@ describe('the "Generate terrain" wizard', () => {
 
     expect(store.getState().terrain).toEqual([]);
     expect(store.getState().rolls).toHaveLength(1);
+    expect(store.getHistory().commands.map((command) => command.type)).toEqual(["dice.roll"]);
     expect(currentStep()).toBe("1. Topography");
     await expect
       .element(player(PLAYER_A).getByLabelText("Invasion rating", { exact: true }))
@@ -193,7 +194,7 @@ describe('the "Generate terrain" wizard', () => {
     await expect.element(wizard()).not.toBeInTheDocument();
   });
 
-  it("[tgen.armies#ready] Roll is disabled until Dry is chosen for Player B, and enabled after", async () => {
+  it("[tgen.armies#ready] Roll is disabled until Dry is chosen for Player 2, and enabled after", async () => {
     await show(newTriumphGame());
     await openWizard();
 
@@ -217,12 +218,12 @@ describe('the "Generate terrain" wizard', () => {
 
     await userEvent.click(button("Roll"));
     await expect.element(text("A tie. Roll again.")).toBeVisible();
-    await expect.element(text("Player A rolled 2, for a score of 5.")).toBeVisible();
-    await expect.element(text("Player B rolled 4, for a score of 5.")).toBeVisible();
+    await expect.element(text("Player 1 rolled 2, for a score of 5.")).toBeVisible();
+    await expect.element(text("Player 2 rolled 4, for a score of 5.")).toBeVisible();
 
     await userEvent.click(button("Roll"));
-    await expect.element(text("Player A rolled 3, for a score of 6.")).toBeVisible();
-    await expect.element(text("Player B rolled 4, for a score of 5.")).toBeVisible();
+    await expect.element(text("Player 1 rolled 3, for a score of 6.")).toBeVisible();
+    await expect.element(text("Player 2 rolled 4, for a score of 5.")).toBeVisible();
     await expect.element(button("Roll")).toBeDisabled();
     await expect.element(button("Next")).toBeDisabled();
     await expect
@@ -234,7 +235,7 @@ describe('the "Generate terrain" wizard', () => {
     expect(store.getState().rolls).toHaveLength(2);
   });
 
-  it("[tgen.advantage#clear] with maneuver ratings 3 and 1 and the dice 2 and 1, Player A has 3 and both may flank march", async () => {
+  it("[tgen.advantage#clear] with maneuver ratings 3 and 1 and the dice 2 and 1, Player 1 has 3 and both may flank march", async () => {
     await show(newTriumphGame(), scripted([1, 6], [2, 1]));
     await openWizard();
     await choose(player(PLAYER_A), "Maneuver rating", "3");
@@ -244,15 +245,15 @@ describe('the "Generate terrain" wizard', () => {
     await userEvent.click(button("Roll"));
 
     await expect
-      .element(text("Player A has the tactical advantage, with a score of 3."))
+      .element(text("Player 1 has the tactical advantage, with a score of 3."))
       .toBeVisible();
-    await expect.element(text("Player A may make a flank march.")).toBeVisible();
-    await expect.element(text("Player B may make a flank march.")).toBeVisible();
+    await expect.element(text("Player 1 may make a flank march.")).toBeVisible();
+    await expect.element(text("Player 2 may make a flank march.")).toBeVisible();
     await expect.element(button("Roll")).toBeDisabled();
     await expect.element(button("Next")).toBeEnabled();
   });
 
-  it("[tgen.advantage#tie] with maneuver ratings 3 and 1, the dice 3 and 5, then 1 and 6, Player B has 0 and no flank march", async () => {
+  it("[tgen.advantage#tie] with maneuver ratings 3 and 1, the dice 3 and 5, then 1 and 6, Player 2 has 0 and no flank march", async () => {
     await show(newTriumphGame(), scripted([1, 6], [3, 5], [1, 6]));
     await openWizard();
     await choose(player(PLAYER_A), "Maneuver rating", "3");
@@ -265,7 +266,7 @@ describe('the "Generate terrain" wizard', () => {
     await userEvent.click(button("Roll"));
 
     await expect
-      .element(text("Player B has the tactical advantage, with a score of 0."))
+      .element(text("Player 2 has the tactical advantage, with a score of 0."))
       .toBeVisible();
     expect(
       wizard()

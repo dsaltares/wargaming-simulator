@@ -1,4 +1,5 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
+import { SIDES, type Side, type SideNames } from "#/logic/triumph/battle-edges.ts";
 import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { LaidOutPiece, LayoutPieces } from "#/logic/triumph/terrain-layout.ts";
@@ -21,20 +22,12 @@ import {
   withWater,
 } from "#/logic/triumph/terrain-rules.ts";
 
-export type Side = "a" | "b";
-export const SIDES: readonly Side[] = ["a", "b"];
-export const SIDE_NAMES: Record<Side, string> = { a: "Player A", b: "Player B" };
-export const SIDE_EDGES: Record<Side, string> = {
-  a: "Player A (far edge)",
-  b: "Player B (near edge)",
-};
-
 export const RATINGS = [0, 1, 2, 3, 4] as const;
 
 export type Army = { invasion: number; maneuver: number; topographies: readonly Topography[] };
 export type Armies = Record<Side, Army>;
 
-/** Two D6: the first Player A's, the second Player B's. */
+/** Two D6: the first the far player's, the second the near player's. */
 export type Dice = readonly [Face, Face];
 
 /** One roll of the two players' dice, each die plus a rating. */
@@ -57,6 +50,7 @@ export type CardStep = { current: CurrentCard; layout: Layout };
 
 export type WizardState = {
   step: WizardStep;
+  names: SideNames;
   armies: Armies;
   topography: { rolls: readonly Contest[]; battlefield: Topography | null };
   advantage: { rolls: readonly Contest[] };
@@ -83,11 +77,15 @@ export type WizardAction =
 
 const NO_ARMY: Army = { invasion: 0, maneuver: 0, topographies: [] };
 
-// req: tgen.open, tgen.armies
-/** The wizard at "Topography"; `triumph-setup` may give the armies. */
-export function startWizard(armies: Armies = { a: NO_ARMY, b: NO_ARMY }): WizardState {
+// req: tgen.open, tgen.armies, battle.edges
+/** The wizard at "Topography", for the players read when it opens. */
+export function startWizard(
+  names: SideNames,
+  armies: Armies = { a: NO_ARMY, b: NO_ARMY },
+): WizardState {
   return {
     step: "topography",
+    names,
     armies,
     topography: { rolls: [], battlefield: null },
     advantage: { rolls: [] },
@@ -441,10 +439,10 @@ export function placeable(state: WizardState): readonly LaidOutPiece[] | null {
 
 // req: tgen.topography, tgen.advantage
 /** Each player's die and score in a roll. */
-export function contestLines(roll: Contest): string[] {
+export function contestLines(roll: Contest, names: SideNames): string[] {
   return SIDES.map(
     (side, index) =>
-      `${SIDE_NAMES[side]} rolled ${roll.dice[index]}, for a score of ${roll.scores[side]}.`,
+      `${names[side]} rolled ${roll.dice[index]}, for a score of ${roll.scores[side]}.`,
   );
 }
 
@@ -458,7 +456,7 @@ export function advantageLines(state: WizardState): string[] {
     return [];
   }
   return [
-    `${SIDE_NAMES[won.side]} has the tactical advantage, with a score of ${won.score}.`,
-    ...flankMarches(state).map((side) => `${SIDE_NAMES[side]} may make a flank march.`),
+    `${state.names[won.side]} has the tactical advantage, with a score of ${won.score}.`,
+    ...flankMarches(state).map((side) => `${state.names[side]} may make a flank march.`),
   ];
 }

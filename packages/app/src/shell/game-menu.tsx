@@ -45,7 +45,7 @@ export type GameMenuProps = GameMenuActions & {
   terrainCard: TerrainCardStore;
   /** Where the "Terrain card" dialog's dice are drawn from. */
   random: RandomSource;
-  /** The stores the "Generate terrain" wizard turns terrain mode on in. */
+  /** The stores the "Set up battle" wizard turns terrain mode on in. */
   terrainModes: TerrainModeStores;
 };
 
