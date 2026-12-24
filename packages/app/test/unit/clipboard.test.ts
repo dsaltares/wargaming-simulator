@@ -394,6 +394,21 @@ describe("pasting generals", () => {
       true,
     ]);
   });
+
+  it("pastes a general as ordinary when its player's general is in reserve", () => {
+    const game = knightsGeneral();
+    const clipboard = copied(game, units([id("Knights")]));
+    const inReserve = okState(
+      applyCommand(game, {
+        type: "army.take-off",
+        args: { unitIds: [id("Knights")], place: "reserve" },
+      }),
+    );
+
+    expect(pastedInto(inReserve, clipboard).stands.map(({ troop }) => troop)).toEqual([
+      { type: "knights" },
+    ]);
+  });
 });
 
 /** A Triumph! game whose unit "Camp" has an 80 × 40 mm stand at (0, 0) with the camp `camp`. */

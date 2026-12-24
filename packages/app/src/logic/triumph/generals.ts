@@ -31,7 +31,12 @@ export function withoutSecondGenerals(game: GameState, units: readonly PastedUni
 
 function seatsWithGenerals(game: GameState): Set<Seat> {
   const generals = new Set(game.stands.filter(isGeneral).map(({ id }) => id));
-  return new Set(
-    game.units.filter(({ standIds }) => standIds.some((id) => generals.has(id))).map(seatOfUnit),
-  );
+  const onTable = game.units
+    .filter(({ standIds }) => standIds.some((id) => generals.has(id)))
+    .map(seatOfUnit);
+  // req: army.general
+  const reserveLed = (game.armies ?? [])
+    .filter(({ offTable }) => offTable.some(isGeneral))
+    .map(({ seat }) => seat);
+  return new Set([...onTable, ...reserveLed]);
 }

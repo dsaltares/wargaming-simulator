@@ -1,10 +1,11 @@
-import type { GameState, Stand } from "#/model/game-state.ts";
+import type { GameState } from "#/model/game-state.ts";
 import type { EntityId } from "#/model/ids.ts";
 import { seatOfUnit } from "#/model/players.ts";
 import type { Seat } from "#/model/seat.ts";
+import { armyOf } from "#/triumph/army.ts";
 import { type Troop, withGeneral } from "#/triumph/troop.ts";
 
-export function isGeneral(stand: Stand): stand is Stand & { troop: Troop } {
+export function isGeneral<T extends { troop?: Troop }>(stand: T): stand is T & { troop: Troop } {
   return stand.troop?.general === true;
 }
 
@@ -31,11 +32,14 @@ export function withArrivingGenerals(
   return withOrdinary(state, arrivingGenerals.slice(kept));
 }
 
+// req: army.general
 function generalsOf(state: GameState, seat: Seat): EntityId[] {
-  return generalsAmong(
+  const onTable = generalsAmong(
     state,
     state.units.filter((unit) => seatOfUnit(unit) === seat),
   );
+  const offTable = (armyOf(state, seat)?.offTable ?? []).filter(isGeneral).map(({ id }) => id);
+  return [...onTable, ...offTable];
 }
 
 function generalsAmong(state: GameState, units: GameState["units"]): EntityId[] {
@@ -48,10 +52,17 @@ function withOrdinary(state: GameState, standIds: readonly EntityId[]): GameStat
     return state;
   }
   const ordinary = new Set(standIds);
+  const madeOrdinary = <T extends { id: EntityId; troop?: Troop }>(stand: T): T =>
+    ordinary.has(stand.id) && isGeneral(stand) ? withGeneral(stand, false) : stand;
+  const { armies } = state;
   return {
     ...state,
-    stands: state.stands.map((stand) =>
-      ordinary.has(stand.id) && isGeneral(stand) ? withGeneral(stand, false) : stand,
-    ),
+    stands: state.stands.map(madeOrdinary),
+    // req: army.general
+    ...(armies === undefined
+      ? {}
+      : {
+          armies: armies.map((army) => ({ ...army, offTable: army.offTable.map(madeOrdinary) })),
+        }),
   };
 }

@@ -129,6 +129,9 @@ describe("command model", () => {
       | "players.set"
       | "units.set-player"
       | "battle.set"
+      | "army.import"
+      | "army.place"
+      | "army.take-off"
     >();
     expectTypeOf<CommandArgs<"stand.move">>().toEqualTypeOf<{
       standId: string;
