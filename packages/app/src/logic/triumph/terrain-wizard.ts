@@ -1,6 +1,6 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
-import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
+import { type Battle, SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import {
   type Army,
   type ArmyFieldName,
@@ -188,6 +188,21 @@ export function flankMarches(state: WizardState): Side[] {
     const die = first.dice[index] as Face;
     return die === 1 || die < armies[side].maneuver;
   });
+}
+
+// req: tgen.deploy
+/** The deployment "Place terrain" starts: at its first camp, with no camp placed late. */
+export function startingBattle(state: WizardState): Battle | null {
+  const won = advantage(state);
+  if (won === null) {
+    return null;
+  }
+  return {
+    advantage: won.side,
+    flankMarches: flankMarches(state),
+    lateCamps: [],
+    step: "first-camp",
+  };
 }
 
 function rolledScore(state: WizardState): number | null {

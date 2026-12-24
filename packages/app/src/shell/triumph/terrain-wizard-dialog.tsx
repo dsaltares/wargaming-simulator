@@ -59,6 +59,7 @@ import {
   STEP_NAMES,
   scoreOptions,
   scoreSummary,
+  startingBattle,
   startWizard,
   TIE_TEXT,
   terrainScore,
@@ -86,7 +87,7 @@ export type TerrainWizardDialogProps = {
   random: RandomSource;
   /** The current card of the "Terrain card" dialog, which the card drawn becomes. */
   cards: TerrainCardStore;
-  /** The stores "Place terrain" turns terrain mode on in. */
+  /** The stores "Place terrain" turns terrain mode off in. */
   modes: TerrainModeStores;
   /** Lays the pieces out on a card; a test may make it fail. */
   layOut?: typeof layOutCard;
@@ -137,7 +138,7 @@ function saveFactionsBeforeFirstRoll(store: GameStore, state: WizardState): void
   }
 }
 
-// req: tgen.card, tgen.place, tgen.layout, tgen.save-factions
+// req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions
 function useWizard(props: WizardProps): Wizard {
   const { store, random, cards, layOut = layOutCard } = props;
   const [state, dispatch] = useReducer(wizardReducer, props.opening, ({ names, factions }) =>
@@ -168,7 +169,9 @@ function useWizard(props: WizardProps): Wizard {
     },
     place: () => {
       const layout = placeable(state);
-      if (layout !== null && placeTerrain({ ...props.modes, store }, layout, props.newId)) {
+      const battle = startingBattle(state);
+      const placement = layout === null || battle === null ? null : { battle, layout };
+      if (placement !== null && placeTerrain({ ...props.modes, store }, placement, props.newId)) {
         props.onOpenChange(false);
       }
     },

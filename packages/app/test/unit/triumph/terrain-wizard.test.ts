@@ -24,6 +24,7 @@ import {
   placeable,
   scoreOptions,
   scoreSummary,
+  startingBattle,
   startWizard,
   terrainScore,
   type WizardAction,
@@ -166,6 +167,17 @@ describe("the terrain wizard", () => {
     expect(advantageLines(state)).toEqual([
       "Player 2 has the tactical advantage, with a score of 0.",
     ]);
+  });
+
+  it("[tgen.deploy#start] with maneuver ratings of 1 and 2 and the dice 1 and 4, the near player has the advantage and the far one a flank march", () => {
+    expect(startingBattle(atAdvantage(1, 2))).toBeNull();
+
+    expect(startingBattle(play(atAdvantage(1, 2), roll(1, 4)))).toEqual({
+      advantage: "b",
+      flankMarches: ["a"],
+      lateCamps: [],
+      step: "first-camp",
+    });
   });
 
   it("[tgen.advantage#tie] only the step's first roll counts for flank marches", () => {
