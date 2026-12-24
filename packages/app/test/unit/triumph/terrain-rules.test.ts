@@ -5,7 +5,6 @@ import {
   allowedKinds,
   coastAllowed,
   coastBox,
-  hasShape,
   largeMost,
   numberedCount,
   type PiecesChoices,
@@ -92,13 +91,7 @@ describe("Triumph! topography types", () => {
 describe("Triumph! pieces step", () => {
   it("starts with piece 1 as the compulsory type, Marsh for Delta, and a fixed coast for Delta", () => {
     expect(startingChoices("arable", 10)).toEqual({
-      pieces: [
-        { kind: "village", shape: "ordinary" },
-        { kind: null, shape: "ordinary" },
-        { kind: null, shape: "ordinary" },
-        { kind: null, shape: "ordinary" },
-        { kind: null, shape: "ordinary" },
-      ],
+      pieces: [{ kind: "village" }, { kind: null }, { kind: null }, { kind: null }, { kind: null }],
       large: 0,
       water: null,
     });
@@ -134,10 +127,9 @@ describe("Triumph! pieces step", () => {
     expect(streamBox("arable", 3, startingChoices("arable", 3)).enabled).toBe(true);
   });
 
-  it("allows up to half of all the pieces to be Large, and a Shape for pieces 1 and 5", () => {
+  it("allows up to half of all the pieces to be Large", () => {
     expect(largeMost("arable", 10)).toBe(2);
     expect(largeMost("steppe", 2)).toBe(0);
-    expect([0, 1, 2, 3, 4, 5].filter(hasShape)).toEqual([0, 4]);
   });
 
   it("offers the topography's types but Stream and Coast to each piece", () => {
@@ -213,9 +205,7 @@ function pieceBreaks(topography: Topography, score: number, choices: PiecesChoic
     ),
     "Large pieces":
       choices.large >= 0 && choices.large <= Math.floor(piecesFor(topography, score) / 2),
-    "Shapes for pieces 1 and 5 only": choices.pieces.every(
-      (piece, i) => piece.shape === "ordinary" || i === 0 || i === 4,
-    ),
+    "no Shape": choices.pieces.every((piece) => !("shape" in piece)),
   };
   return Object.keys(legal).filter((rule) => !legal[rule]);
 }
@@ -249,14 +239,14 @@ describe("Pick for me", () => {
     },
   );
 
-  it("[tgen.pick#legal] brings up every count of Large pieces, each Shape and each water", () => {
+  it("[tgen.pick#legal] brings up every count of Large pieces and each water, and no Shape", () => {
     const random = seeded(99);
     const picks = Array.from({ length: 400 }, () => pickPieces("arable", 10, random));
     expect(new Set(picks.map((pick) => pick.large))).toEqual(new Set([0, 1, 2]));
     expect(new Set(picks.map((pick) => pick.water))).toEqual(new Set([null, "stream", "coast"]));
-    const shapes = (i: number) => new Set(picks.map((pick) => pick.pieces[i]?.shape));
-    expect(shapes(0)).toEqual(new Set(["ordinary", "edge"]));
-    expect(shapes(4)).toEqual(new Set(["ordinary", "edge", undefined]));
+    expect(picks.flatMap((pick) => pick.pieces.map(Object.keys))).not.toContainEqual(
+      expect.arrayContaining(["shape"]),
+    );
   });
 
   it("[tgen.pick#legal] with one piece, picks no stream and no Large piece, and the compulsory type or any of Delta's", () => {

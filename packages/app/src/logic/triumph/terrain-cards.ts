@@ -1,5 +1,6 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
+import type { TriumphAreaShape } from "#/logic/triumph/terrain.ts";
 import { unitMm } from "#/logic/units.ts";
 
 export const CARD_BOXES = ["NW", "N", "NE", "SW", "S", "SE"] as const;
@@ -616,6 +617,12 @@ const BOX_MM = 16 * unitMm("mu");
 const MARKER_MM = 6 * unitMm("mu");
 const HALF_DISC_LOCATIONS: readonly number[] = [1, 5];
 
+// req: tgen.layout
+/** An Edge piece at a half disc's location, else an Ordinary one. */
+export function locationShape(number: number): TriumphAreaShape {
+  return HALF_DISC_LOCATIONS.includes(number) ? "edge" : "ordinary";
+}
+
 const TURNED_SIDE = { n: "s", s: "n", e: "w", w: "e" } as const satisfies Record<
   CardSide,
   CardSide
@@ -673,7 +680,7 @@ export function locationRect(card: TerrainCard, number: number): CardRect {
     throw new Error(`There is no location ${number}`);
   }
   const box = boxRect(location.box);
-  const depth = HALF_DISC_LOCATIONS.includes(number) ? MARKER_MM / 2 : MARKER_MM;
+  const depth = locationShape(number) === "edge" ? MARKER_MM / 2 : MARKER_MM;
   const centre = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
   let rect: CardRect = {
     minX: centre.x - MARKER_MM / 2,

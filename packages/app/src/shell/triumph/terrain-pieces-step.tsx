@@ -10,16 +10,11 @@ import {
   SelectValue,
 } from "#/components/ui/select.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
-import {
-  TRIUMPH_TERRAIN,
-  type TriumphAreaShape,
-  type TriumphTerrainKind,
-} from "#/logic/triumph/terrain.ts";
+import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import {
   allowedKinds,
   type Checkbox as CheckboxState,
   coastBox,
-  hasShape,
   type PieceChoice,
   pickPieces,
   pieceKinds,
@@ -34,9 +29,6 @@ import {
   type WizardAction,
   type WizardState,
 } from "#/logic/triumph/terrain-wizard.ts";
-
-const SHAPE_NAMES: Record<TriumphAreaShape, string> = { ordinary: "Ordinary", edge: "Edge" };
-const SHAPES: readonly TriumphAreaShape[] = ["ordinary", "edge"];
 
 type PiecesStepProps = {
   state: WizardState;
@@ -144,7 +136,7 @@ function PieceRow({ step, piece, index, dispatch }: PieceRowProps) {
   const number = index + 1;
   const size = index < step.choices.large ? "Large" : "Small";
   return (
-    <li className="grid grid-cols-[5rem_1fr_9rem] items-center gap-3">
+    <li className="grid grid-cols-[5rem_1fr] items-center gap-3">
       <span className="grid text-sm">
         <span className="font-medium">{`Piece ${number}`}</span>
         <span className="text-muted-foreground">{size}</span>
@@ -156,13 +148,6 @@ function PieceRow({ step, piece, index, dispatch }: PieceRowProps) {
         allowed={allowedKinds(step.topography, step.choices, index)}
         onChange={(kind) => dispatch({ type: "kind", index, kind })}
       />
-      {hasShape(index) && (
-        <ShapeSelect
-          label={`Piece ${number} shape`}
-          value={piece.shape}
-          onChange={(shape) => dispatch({ type: "shape", index, shape })}
-        />
-      )}
     </li>
   );
 }
@@ -188,30 +173,6 @@ function KindSelect({ label, value, kinds, allowed, onChange }: KindSelectProps)
         {kinds.map((kind) => (
           <SelectItem key={kind} value={kind} disabled={!allowed.includes(kind)}>
             {TRIUMPH_TERRAIN[kind].name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-type ShapeSelectProps = {
-  label: string;
-  value: TriumphAreaShape;
-  onChange: (shape: TriumphAreaShape) => void;
-};
-
-// req: tgen.pieces
-function ShapeSelect({ label, value, onChange }: ShapeSelectProps) {
-  return (
-    <Select value={value} onValueChange={(chosen) => onChange(chosen as TriumphAreaShape)}>
-      <SelectTrigger aria-label={label}>
-        <SelectValue>{SHAPE_NAMES[value]}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {SHAPES.map((shape) => (
-          <SelectItem key={shape} value={shape}>
-            {SHAPE_NAMES[shape]}
           </SelectItem>
         ))}
       </SelectContent>

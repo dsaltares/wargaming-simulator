@@ -45,7 +45,7 @@ function scriptedThenCounting(...faces: [number, number][]): () => number {
 }
 
 const pieceTypes = () => wizard().getByLabelText(/^Piece \d+ type$/);
-const pieceShapes = () => wizard().getByLabelText(/^Piece \d+ shape$/);
+const shapeFields = () => wizard().getByLabelText(/shape/i);
 const waterBox = (name: string) => wizard().getByRole("checkbox", { name, exact: true });
 
 function optionNames(): (string | undefined)[] {
@@ -332,7 +332,7 @@ describe('the "Set up battle" wizard', () => {
       .toHaveTextContent("Marsh");
   });
 
-  it("[tgen.pieces#limits] on Arable with 5 pieces, only piece 1 can be Village, one Gentle hill, Large 0 to 2, and Shapes for 1 and 5", async () => {
+  it("[tgen.pieces#limits] on Arable with 5 pieces, only piece 1 can be Village, one Gentle hill, Large 0 to 2, and no Shape", async () => {
     await toPieces("Arable", [5, 5]);
     await expect
       .element(wizard().getByLabelText("Piece 1 type", { exact: true }))
@@ -358,11 +358,12 @@ describe('the "Set up battle" wizard', () => {
     await userEvent.click(wizard().getByLabelText("Large pieces", { exact: true }));
     expect(optionNames()).toEqual(["0", "1", "2"]);
     await userEvent.keyboard("{Escape}");
+    expect(shapeFields().elements()).toEqual([]);
     expect(
-      pieceShapes()
-        .elements()
-        .map((shape) => shape.getAttribute("aria-label")),
-    ).toEqual(["Piece 1 shape", "Piece 5 shape"]);
+      wizard()
+        .getByText(/^(Edge|Ordinary)$/)
+        .elements(),
+    ).toEqual([]);
   });
 
   it("[tgen.pieces#complete] on Forest with 3 pieces, Marsh, Marsh and Wooded hill ask for Woods; Woods enables Next, which leads to Card", async () => {
@@ -399,10 +400,10 @@ describe('the "Set up battle" wizard', () => {
     await expect.element(button("Next")).toBeEnabled();
   });
 
-  it("[tgen.pieces#limits] with six pieces, two with a Shape, the step fits 1280 × 800 with its buttons visible", async () => {
+  it("[tgen.pieces#limits] with six pieces and no Shape, the step fits 1280 × 800 with its buttons visible", async () => {
     await toPieces("Forest", [5, 5]);
     expect(pieceTypes().elements()).toHaveLength(6);
-    expect(pieceShapes().elements()).toHaveLength(2);
+    expect(shapeFields().elements()).toEqual([]);
 
     const box = wizard().element().getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(0);

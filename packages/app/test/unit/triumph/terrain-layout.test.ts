@@ -10,6 +10,7 @@ import {
   type LayoutArea,
   type LayoutPieces,
   layOut,
+  type ShapedArea,
 } from "#/logic/triumph/terrain-layout.ts";
 import {
   centreLine,
@@ -24,7 +25,7 @@ import {
 describe("Triumph! terrain layout", () => {
   it("gives the same layout for the same random numbers, and another for others", () => {
     const card = cardOf({ number: 7, turned: false });
-    const pieces: LayoutPieces = { areas: sixAreas("edge"), water: "coast" };
+    const pieces: LayoutPieces = { areas: sixAreas(), water: "coast" };
     expect(layOut(card, pieces, seeded(5))).toEqual(layOut(card, pieces, seeded(5)));
     expect(layOut(card, pieces, seeded(5))).not.toEqual(layOut(card, pieces, seeded(6)));
   });
@@ -32,9 +33,9 @@ describe("Triumph! terrain layout", () => {
   it("[tgen.layout-sizes#examples] lays out a Large Village, a Small Marsh and a Small Edge Steep hill", () => {
     const card = cardOf({ number: 1, turned: false });
     const areas: LayoutArea[] = [
-      { kind: "steep-hill", size: "small", shape: "edge" },
-      { kind: "village", size: "large", shape: "ordinary" },
-      { kind: "marsh", size: "small", shape: "ordinary" },
+      { kind: "steep-hill", size: "small" },
+      { kind: "village", size: "large" },
+      { kind: "marsh", size: "small" },
     ];
     const marshOutlines = new Set<string>();
     const villageWidths = new Set<number>();
@@ -56,7 +57,7 @@ describe("Triumph! terrain layout", () => {
   });
 
   it("[tgen.layout-sizes#smaller] draws a Large Village of 200 × 140 mm again within 120–200 × 120–140 mm", () => {
-    const village: LayoutArea = { kind: "village", size: "large", shape: "ordinary" };
+    const village: ShapedArea = { kind: "village", size: "large", shape: "ordinary" };
     const last: AreaSize = { type: "area", outline: "rounded-rect", width: 200, depth: 140 };
     const widths = new Set<number>();
     for (let seed = 1; seed <= 50; seed++) {
@@ -70,7 +71,7 @@ describe("Triumph! terrain layout", () => {
 
   it("[tgen.layout-water#stream] lays a stream on card 1 down its west column, clear of five pieces", () => {
     const card = cardOf({ number: 1, turned: false });
-    const pieces = piecesFor("ordinary", "stream");
+    const pieces = piecesFor("stream");
     const ends = new Set<string>();
     for (const seed of SEEDS) {
       const laid = layOut(card, pieces, seeded(seed)) ?? [];
@@ -104,7 +105,7 @@ describe("Triumph! terrain layout", () => {
       size: { type: "area", outline: "shore", width: 640, depth: 40 },
     };
     expect(layOut(card, { areas: [], water: "coast" }, seeded(1))).toEqual([coast]);
-    const areas = sixAreas("ordinary");
+    const areas = sixAreas();
     const laid = layOut(card, { areas, water: "coast" }, seeded(2));
     expect(laid?.at(-1)).toEqual(coast);
   });

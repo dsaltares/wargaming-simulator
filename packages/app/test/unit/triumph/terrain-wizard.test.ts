@@ -262,7 +262,7 @@ describe('the terrain wizard\'s step "Pieces"', () => {
     expect(stepOf(state).choices.water).toBe("coast");
   });
 
-  it("[tgen.pieces#limits] on Arable with 5 pieces, piece 1 is the only Village, one Gentle hill, Large 0 to 2, and Shapes for 1 and 5", () => {
+  it("[tgen.pieces#limits] on Arable with 5 pieces, piece 1 is the only Village, one Gentle hill, Large 0 to 2, and no Shape", () => {
     let state = atPieces("arable", 5, 5);
     let step = stepOf(state);
     expect(step.choices.pieces.map((piece) => piece.kind)).toEqual([
@@ -281,9 +281,7 @@ describe('the terrain wizard\'s step "Pieces"', () => {
     expect(step.choices.pieces[3]?.kind).toBeNull();
     expect(largeOptions(step)).toEqual([0, 1, 2]);
 
-    state = play(state, { type: "shape", index: 4, shape: "edge" });
-    expect(stepOf(state).choices.pieces[4]?.shape).toBe("edge");
-    expect(play(state, { type: "shape", index: 1, shape: "edge" })).toEqual(state);
+    expect(step.choices.pieces.every((piece) => !("shape" in piece))).toBe(true);
     expect(play(state, { type: "large", large: 3 })).toEqual(state);
   });
 
@@ -378,17 +376,14 @@ describe('the terrain wizard\'s step "Card"', () => {
 
   it("[tgen.place#one-step] the pieces to lay out are the chosen ones, the first Large, then the water", () => {
     const choices = {
-      pieces: [
-        { kind: "village" as const, shape: "edge" as const },
-        { kind: "marsh" as const, shape: "ordinary" as const },
-      ],
+      pieces: [{ kind: "village" as const }, { kind: "marsh" as const }],
       large: 1,
       water: "coast" as const,
     };
     expect(layoutPieces(choices)).toEqual({
       areas: [
-        { kind: "village", size: "large", shape: "edge" },
-        { kind: "marsh", size: "small", shape: "ordinary" },
+        { kind: "village", size: "large" },
+        { kind: "marsh", size: "small" },
       ],
       water: "coast",
     });
