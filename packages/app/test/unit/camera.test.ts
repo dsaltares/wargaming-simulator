@@ -224,11 +224,11 @@ describe("pan bounds", () => {
     expect(params.focus.y).toBeCloseTo(0, 6);
   });
 
-  it("[camera.pan-bounds#tray] panning south stops at the dice tray's far edge", () => {
-    const params = hold(camera({ x: 0, y: -700 }, 1000), inputAfter(keyDown("KeyS", "s")), 1);
+  it("[camera.pan-bounds#tray] panning west stops at the dice tray's far edge", () => {
+    const params = hold(camera({ x: -1100, y: 0 }, 1000), inputAfter(keyDown("KeyA", "a")), 1);
 
-    expect(params.focus.x).toBeCloseTo(0, 6);
-    expect(params.focus.y).toBeCloseTo(-839.5, 6);
+    expect(params.focus.x).toBeCloseTo(-1244.5, 6);
+    expect(params.focus.y).toBeCloseTo(0, 6);
   });
 });
 

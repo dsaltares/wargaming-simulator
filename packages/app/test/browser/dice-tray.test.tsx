@@ -48,13 +48,13 @@ describe("the dice tray", () => {
     await render(<App store={store} prefersReducedMotion={() => true} />);
   });
 
-  it("[dice.tray#place] a new game shows the 300 × 200 mm tray centred at (0, −739.5) and no die", async () => {
+  it("[dice.tray#place] a new game shows the 300 × 200 mm tray centred at (−1094.5, 0) and no die", async () => {
     const tray = await sceneObject("dice-tray");
     tray.updateWorldMatrix(true, true);
     const box = new Box3().setFromObject(tray);
 
-    expect((box.min.x + box.max.x) / 2).toBeCloseTo(0, 3);
-    expect(-(box.min.z + box.max.z) / 2).toBeCloseTo(-739.5, 3);
+    expect((box.min.x + box.max.x) / 2).toBeCloseTo(-1094.5, 3);
+    expect(-(box.min.z + box.max.z) / 2).toBeCloseTo(0, 3);
     expect(box.max.x - box.min.x).toBeCloseTo(300, 3);
     expect(box.max.z - box.min.z).toBeCloseTo(200, 3);
     expect(dieObjects()).toHaveLength(0);

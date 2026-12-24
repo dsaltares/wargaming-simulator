@@ -139,15 +139,15 @@ export function zoomAt(
 }
 
 // req: camera.pan-bounds
-/** Keeps the focus over a table centred on the origin, or the strip south of it to the tray. */
+/** Keeps the focus over a table centred on the origin, or the strip west of it to the tray. */
 export function clampFocus(params: CameraParams, table: Size): CameraParams {
   const east = table.width / 2;
   const north = table.depth / 2;
   const tray = trayRect(table);
-  const south = tray.centre.y - tray.depth / 2;
+  const west = tray.centre.x - tray.width / 2;
   return {
     ...params,
-    focus: { x: clamp(params.focus.x, -east, east), y: clamp(params.focus.y, south, north) },
+    focus: { x: clamp(params.focus.x, west, east), y: clamp(params.focus.y, -north, north) },
   };
 }
 

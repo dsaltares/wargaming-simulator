@@ -9,13 +9,13 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { canvasElement, drag, mountedCamera, pixelOf, type ScreenPoint } from "./view-helpers.ts";
 
 const TRAY_CORNERS = [
-  { x: -150, y: -839.5 },
-  { x: 150, y: -839.5 },
-  { x: -150, y: -639.5 },
-  { x: 150, y: -639.5 },
+  { x: -1244.5, y: -100 },
+  { x: -944.5, y: -100 },
+  { x: -1244.5, y: 100 },
+  { x: -944.5, y: 100 },
 ];
 
-const TRAY_CENTRE = { x: 0, y: -739.5 };
+const TRAY_CENTRE = { x: -1094.5, y: 0 };
 const VIEW_HEIGHT = 752;
 // The tray fits the uncovered part's height or width exactly, so a corner can land a rounding
 // error outside.

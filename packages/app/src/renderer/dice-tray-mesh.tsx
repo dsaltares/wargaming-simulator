@@ -23,7 +23,7 @@ function walls(width: number, depth: number): Wall[] {
 type DiceTrayMeshProps = { table: Table };
 
 // req: dice.tray
-/** The dice tray south of the table: a felt floor at the tray's height and a 10 mm rim. */
+/** The dice tray west of the table: a felt floor at the tray's height and a 10 mm rim. */
 export function DiceTrayMesh({ table }: DiceTrayMeshProps) {
   const { centre, width, depth } = trayRect(table);
   return (

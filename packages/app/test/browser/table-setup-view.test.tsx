@@ -47,7 +47,7 @@ describe("the view follows the table's size", () => {
     await page.viewport(1280, 800);
   });
 
-  it("[setup.view#apply] applying 2 × 2 ft frames the 610 × 610 table and moves the tray to (0, −435)", async () => {
+  it("[setup.view#apply] applying 2 × 2 ft frames the 610 × 610 table and moves the tray to (−485, 0)", async () => {
     const { store, camera } = await show();
     expect(canvasElement().getBoundingClientRect().width).toBe(1280);
     camera.setParams({ ...camera.getParams(), focus: { x: 500, y: 200 } });
@@ -69,8 +69,8 @@ describe("the view follows the table's size", () => {
       expect(Math.abs(corner.y)).toBeLessThanOrEqual(1);
       expect(corner.z).toBeLessThan(1);
     }
-    await expect.poll(() => trayCentre()?.y).toBeCloseTo(-435, 3);
-    expect(trayCentre()?.x).toBeCloseTo(0, 3);
+    await expect.poll(() => trayCentre()?.x).toBeCloseTo(-485, 3);
+    expect(trayCentre()?.y).toBeCloseTo(0, 3);
   });
 
   it("[setup.view#undo] redoing a resize to 610 × 610 clamps a focus at (900, 0) to (305, 0)", async () => {

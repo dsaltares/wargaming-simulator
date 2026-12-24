@@ -531,7 +531,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/camera.ts`: `frameRect` frames any rectangle (`initialCamera` uses it for the
     table) in the view left of an inset of covered pixels, `lookAtTray` frames the tray
     beside the open panels (`PANEL_WIDTH` each, from the dice and tokens stores), and
-    `clampFocus`'s south limit reaches the tray's far edge.
+    `clampFocus`'s west limit reaches the tray's far edge.
 - **Table setup in the app.** (TS §3, §4, §6, §7)
   - `logic/table-setup.ts`: `SIZE_PRESETS` (6 × 4, 4 × 4, 3 × 3, 3 × 2 and 2 × 2 ft, Battle
     March 44 × 30", Triumph! 960 × 640 mm), `MAP_GROUPS` (The Old World, Battle March,
