@@ -12,8 +12,9 @@ import {
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { MAT_ORDER, MATS } from "#/logic/mats.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import { sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { terrainCardsFit } from "#/logic/triumph/terrain-cards.ts";
-import { useTable } from "#/renderer/game-store-hooks.ts";
+import { usePlayers, useTable } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import { useShowDeployment } from "#/renderer/show-deployment-store-hooks.ts";
@@ -35,7 +36,7 @@ export type TableMenuProps = {
   onResetView: () => void;
   /** The current terrain card, which the "Terrain card" dialog shows and sets. */
   terrainCard: TerrainCardStore;
-  /** Where the "Terrain card" dialog's and the "Generate terrain" wizard's dice are drawn from. */
+  /** Where the "Terrain card" dialog's and the "Set up battle" wizard's dice are drawn from. */
   random: RandomSource;
   /** The stores the wizard's "Place terrain" turns terrain mode on in. */
   terrainModes: TerrainModeStores;
@@ -46,7 +47,7 @@ export type TableMenu = { items: ReactNode; dialog: ReactNode };
 
 // req: setup.dialog, mat.menu, deploy.show, setup.view, pack.table-menu, card.dialog, tgen.open
 /**
- * The "Table" submenu: "Setup…", which opens the "Table setup" dialog, "Generate terrain…" and
+ * The "Table" submenu: "Setup…", which opens the "Table setup" dialog, "Set up battle…" and
  * "Terrain card…" in a Triumph! game, the mats, then "Show deployment".
  */
 export function useTableMenu(props: TableMenuProps): TableMenu {
@@ -56,14 +57,18 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
   const [wizardOpen, setWizardOpen] = useState(false);
   const currentUnits = useUnits(units);
   const cards = terrainCardsFit(usePack(store).id, useTable(store));
+  const twoPlayers = sidePlayers(usePlayers(store)) !== null;
   return {
     items: (
       <>
         <DropdownMenuItem onSelect={() => setSetupOpen(true)}>Setup…</DropdownMenuItem>
         {cards.offered && (
           <>
-            <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setWizardOpen(true)}>
-              Generate terrain…
+            <DropdownMenuItem
+              disabled={!(cards.enabled && twoPlayers)}
+              onSelect={() => setWizardOpen(true)}
+            >
+              Set up battle…
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!cards.enabled} onSelect={() => setCardOpen(true)}>
               Terrain card…

@@ -23,8 +23,8 @@ import { resetTheme } from "#test/browser/theme-helpers.tsx";
 import { chooseToolbarItem } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
 
-const PLAYER_A = "Player A (far edge)";
-const PLAYER_B = "Player B (near edge)";
+const PLAYER_A = "Player 1 (far edge)";
+const PLAYER_B = "Player 2 (near edge)";
 
 const POND: TerrainPiece = {
   id: "PoNDAq8_Pw3rTz-k7Ld5x",
@@ -34,7 +34,7 @@ const POND: TerrainPiece = {
   size: { type: "area", outline: "oval", width: 200, depth: 150 },
 };
 
-const wizard = () => page.getByRole("dialog", { name: "Generate terrain" });
+const wizard = () => page.getByRole("dialog", { name: "Set up battle" });
 const button = (name: string) => wizard().getByRole("button", { name, exact: true });
 const player = (name: string) => wizard().getByRole("group", { name, exact: true });
 const text = (line: string) => wizard().getByText(line, { exact: true });
@@ -123,7 +123,7 @@ function pieceBoxes(): (CardBox | undefined)[] {
   });
 }
 
-describe('the "Generate terrain" wizard\'s step "Card"', () => {
+describe('the "Set up battle" wizard\'s step "Card"', () => {
   let store: AppStore;
 
   async function show(game: GameState, random: () => number) {
@@ -131,7 +131,7 @@ describe('the "Generate terrain" wizard\'s step "Card"', () => {
     store = createAppStore(game);
     await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
     await mountedCamera();
-    await chooseToolbarItem(page, "Game", "Table", "Generate terrain…");
+    await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
     await expect.element(wizard()).toBeVisible();
   }
 
@@ -148,7 +148,7 @@ describe('the "Generate terrain" wizard\'s step "Card"', () => {
     expect(drawnPieces().map(({ piece }) => piece)).toEqual(["1", "2", "3"]);
     expect(pieceBoxes()).toEqual(["NW", "NE", "S"]);
     await expect
-      .element(text("Player A may turn the card, to choose their base edge."))
+      .element(text("Player 1 may turn the card, to choose their base edge."))
       .toBeVisible();
     await expect.element(button("Place terrain")).toBeEnabled();
 

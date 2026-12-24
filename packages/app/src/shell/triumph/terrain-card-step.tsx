@@ -4,12 +4,7 @@ import { categoryOf } from "@wargaming/core/model/terrain-kinds.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { footprintOutline } from "#/logic/terrain-highlight.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
-import {
-  advantage,
-  type CardStep,
-  SIDE_NAMES,
-  type WizardState,
-} from "#/logic/triumph/terrain-wizard.ts";
+import { advantage, type CardStep, type WizardState } from "#/logic/triumph/terrain-wizard.ts";
 import { TERRAIN_CATEGORY_COLOURS } from "#/renderer/colours.ts";
 import { TerrainCardSvg } from "./terrain-card-svg.tsx";
 
@@ -63,7 +58,7 @@ function DrawnCard({ state, card, numbered, onTurn, onLayOutAgain }: DrawnCardPr
     <>
       <div className="flex flex-wrap items-center gap-2">
         {chooser !== undefined && (
-          <p className="text-sm">{`${SIDE_NAMES[chooser]} may turn the card, to choose their base edge.`}</p>
+          <p className="break-words text-sm">{`${state.names[chooser]} may turn the card, to choose their base edge.`}</p>
         )}
         <div className="flex gap-2 sm:ml-auto">
           <Button type="button" variant="outline" onClick={onTurn}>

@@ -31,6 +31,8 @@ import {
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
 
+const NAMES = { a: "Player 1", b: "Player 2" };
+
 function army(topographies: Topography[], invasion = 0, maneuver = 0): Army {
   return { invasion, maneuver, topographies };
 }
@@ -42,9 +44,9 @@ function play(state: WizardState, ...actions: WizardAction[]): WizardState {
 const roll = (a: number, b: number): WizardAction => ({ type: "roll", dice: [a, b] as Dice });
 const next: WizardAction = { type: "next" };
 
-/** A wizard at "Tactical advantage", A invaded and the battlefield Arable. */
+/** A wizard at "Tactical advantage", the far player invaded and the battlefield Arable. */
 function atAdvantage(maneuverA: number, maneuverB: number): WizardState {
-  const state = startWizard({
+  const state = startWizard(NAMES, {
     a: army(["arable"], 0, maneuverA),
     b: army(["dry"], 0, maneuverB),
   });
@@ -53,7 +55,7 @@ function atAdvantage(maneuverA: number, maneuverB: number): WizardState {
 
 /** A wizard at "Pieces" on `topography`, the terrain score rolled as `a` and `b`. */
 function atPieces(topography: Topography, a: number, b: number): WizardState {
-  const state = startWizard({ a: army([topography]), b: army(["dry"]) });
+  const state = startWizard(NAMES, { a: army([topography]), b: army(["dry"]) });
   return play(state, roll(1, 6), next, roll(2, 1), next, roll(a, b), next);
 }
 
@@ -69,7 +71,7 @@ const kind = (index: number, value: TriumphTerrainKind): WizardAction => ({
 
 describe("the terrain wizard", () => {
   it("[tgen.open#cancel] starts at Topography with ratings of 0 and no topography", () => {
-    const state = startWizard();
+    const state = startWizard(NAMES);
     expect(state.step).toBe("topography");
     expect(state.armies).toEqual({
       a: { invasion: 0, maneuver: 0, topographies: [] },
@@ -79,7 +81,7 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.armies#ready] Roll is disabled until both players have a topography", () => {
-    let state = startWizard();
+    let state = startWizard(NAMES);
     expect(canRoll(state)).toBe(false);
     state = play(state, { type: "army", side: "a", army: army(["arable", "hilly"]) });
     expect(canRoll(state)).toBe(false);
@@ -88,7 +90,7 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.armies#ready] the armies can't be changed after the first roll", () => {
-    const state = play(startWizard({ a: army(["arable"]), b: army(["dry"]) }), roll(3, 3), {
+    const state = play(startWizard(NAMES, { a: army(["arable"]), b: army(["dry"]) }), roll(3, 3), {
       type: "army",
       side: "a",
       army: army(["forest"], 4),
@@ -97,12 +99,12 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.topography#lower] a tie at 5, then 6 and 5, and the battlefield asked for from Arable and Hilly", () => {
-    let state = startWizard({ a: army(["steppe"], 3), b: army(["hilly", "arable"], 1) });
+    let state = startWizard(NAMES, { a: army(["steppe"], 3), b: army(["hilly", "arable"], 1) });
 
     state = play(state, roll(2, 4));
-    expect(contestLines(state.topography.rolls[0] ?? fail())).toEqual([
-      "Player A rolled 2, for a score of 5.",
-      "Player B rolled 4, for a score of 5.",
+    expect(contestLines(state.topography.rolls[0] ?? fail(), NAMES)).toEqual([
+      "Player 1 rolled 2, for a score of 5.",
+      "Player 2 rolled 4, for a score of 5.",
     ]);
     expect(invaded(state)).toBeNull();
     expect(canRoll(state)).toBe(true);
@@ -121,14 +123,14 @@ describe("the terrain wizard", () => {
   });
 
   it("[tgen.topography#lower] a single home topography is the battlefield at once", () => {
-    const state = play(startWizard({ a: army(["steppe"]), b: army(["dry"]) }), roll(5, 2));
+    const state = play(startWizard(NAMES, { a: army(["steppe"]), b: army(["dry"]) }), roll(5, 2));
     expect(state.topography.battlefield).toBe("dry");
     expect(canGoNext(state)).toBe(true);
   });
 
   it("[tgen.topography#lower] a battlefield the invaded player doesn't have is refused", () => {
     const state = play(
-      startWizard({ a: army(["steppe"]), b: army(["dry", "marsh"]) }),
+      startWizard(NAMES, { a: army(["steppe"]), b: army(["dry", "marsh"]) }),
       roll(5, 2),
       {
         type: "battlefield",
@@ -138,18 +140,18 @@ describe("the terrain wizard", () => {
     expect(state.topography.battlefield).toBeNull();
   });
 
-  it("[tgen.advantage#clear] with 3 and 1 and the dice 2 and 1, Player A has 3 and both may flank march", () => {
+  it("[tgen.advantage#clear] with 3 and 1 and the dice 2 and 1, Player 1 has 3 and both may flank march", () => {
     const state = play(atAdvantage(3, 1), roll(2, 1));
     expect(advantageLines(state)).toEqual([
-      "Player A has the tactical advantage, with a score of 3.",
-      "Player A may make a flank march.",
-      "Player B may make a flank march.",
+      "Player 1 has the tactical advantage, with a score of 3.",
+      "Player 1 may make a flank march.",
+      "Player 2 may make a flank march.",
     ]);
     expect(canRoll(state)).toBe(false);
     expect(canGoNext(state)).toBe(true);
   });
 
-  it("[tgen.advantage#tie] with 3 and 1, the dice 3 and 5, then 1 and 6, Player B has 0 and no one flank marches", () => {
+  it("[tgen.advantage#tie] with 3 and 1, the dice 3 and 5, then 1 and 6, Player 2 has 0 and no one flank marches", () => {
     let state = play(atAdvantage(3, 1), roll(3, 5));
     expect(advantageLines(state)).toEqual([]);
     expect(canRoll(state)).toBe(true);
@@ -157,14 +159,14 @@ describe("the terrain wizard", () => {
 
     state = play(state, roll(1, 6));
     expect(advantageLines(state)).toEqual([
-      "Player B has the tactical advantage, with a score of 0.",
+      "Player 2 has the tactical advantage, with a score of 0.",
     ]);
   });
 
   it("[tgen.advantage#tie] only the step's first roll counts for flank marches", () => {
     const state = play(atAdvantage(3, 1), roll(3, 5), roll(1, 1));
     expect(advantageLines(state)).toEqual([
-      "Player A has the tactical advantage, with a score of 0.",
+      "Player 1 has the tactical advantage, with a score of 0.",
     ]);
   });
 
