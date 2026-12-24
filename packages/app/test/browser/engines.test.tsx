@@ -10,7 +10,13 @@ import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { dragOver, showMeasuring } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf, wheelAt } from "./view-helpers.ts";
+import {
+  canvasElement,
+  mountedCamera,
+  pixelOf,
+  untilStandHovered,
+  wheelAt,
+} from "./view-helpers.ts";
 
 const TOLERANCE_MM = 2;
 const A = "stand-A-0000000000000";
@@ -46,6 +52,7 @@ describe("browser engines", () => {
     expect(canvasElement().getContext("webgl2")).not.toBeNull();
     const standId = store.getState().stands[0]?.id;
     await expect.poll(() => getScene()?.getObjectByName(`stand:${standId}`)).toBeTruthy();
+    await untilStandHovered(view, { x: 0, y: 0 });
 
     const target = canvasElement();
     await userEvent.pointer([
