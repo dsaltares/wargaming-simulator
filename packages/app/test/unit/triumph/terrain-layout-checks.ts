@@ -121,12 +121,10 @@ export function overlapDeeperThanTolerance(a: LaidOutPiece, b: LaidOutPiece): bo
 
 export const EDGE_FACING: Record<CardSide, number> = { s: 0, w: 900, n: 1800, e: 2700 };
 
-export function expectAreaObeysCard(
-  piece: LaidOutPiece,
-  area: LayoutArea,
-  card: TerrainCard,
-  index: number,
-) {
+/** The card's half discs: the pieces there are Edge pieces. */
+export const EDGE_LOCATIONS: readonly number[] = [1, 5];
+
+export function expectAreaObeysCard(piece: LaidOutPiece, card: TerrainCard, index: number) {
   const location = card.locations[index];
   if (location === undefined) {
     throw new Error("no location");
@@ -140,8 +138,9 @@ export function expectAreaObeysCard(
   for (const side of location.sides) {
     expect(gapToSide(outline, where, side)).toBeLessThanOrEqual(TOLERANCE_MM);
   }
-  if (area.shape === "edge") {
+  if (EDGE_LOCATIONS.includes(index + 1)) {
     const side = location.sides[0] as CardSide;
+    expect(piece.size).toMatchObject({ outline: "half-oval" });
     expect(piece.facing).toBe(EDGE_FACING[side]);
     expect(gapToSide(outline, where, side)).toBeLessThanOrEqual(EPSILON);
   } else {
@@ -149,13 +148,9 @@ export function expectAreaObeysCard(
   }
 }
 
-export function sixAreas(shape: LayoutArea["shape"]): LayoutArea[] {
+export function sixAreas(): LayoutArea[] {
   const kinds = ["wood", "village", "hill", "marsh", "steep-hill", "field"] as const;
-  return kinds.map((kind, i) => ({
-    kind,
-    size: i < 3 ? "large" : "small",
-    shape: i === 0 || i === 4 ? shape : "ordinary",
-  }));
+  return kinds.map((kind, i) => ({ kind, size: i < 3 ? "large" : "small" }));
 }
 
 export function centreLine(stream: LaidOutPiece): PlanePoint[] {
@@ -262,8 +257,8 @@ export function expectStreamObeysCard(
   }
 }
 
-export function piecesFor(shape: LayoutArea["shape"], water: LayoutPieces["water"]): LayoutPieces {
-  const areas = sixAreas(shape);
+export function piecesFor(water: LayoutPieces["water"]): LayoutPieces {
+  const areas = sixAreas();
   return { areas: water === "stream" ? areas.slice(0, 5) : areas, water };
 }
 
@@ -274,8 +269,8 @@ export function expectLayoutObeysRules(
 ) {
   const water = pieces.water === null ? 0 : 1;
   expect(laid).toHaveLength(pieces.areas.length + water);
-  pieces.areas.forEach((area, i) => {
-    expectAreaObeysCard(laid[i] as LaidOutPiece, area, card, i);
+  pieces.areas.forEach((_, i) => {
+    expectAreaObeysCard(laid[i] as LaidOutPiece, card, i);
   });
   const areas = laid.slice(0, pieces.areas.length);
   const others = pieces.water === "stream" ? areas : laid;
@@ -293,18 +288,18 @@ export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 const SEED_HALVES = [SEEDS.slice(0, 10), SEEDS.slice(10)];
 
 /** `tgen.layout#every-card` for one variant, a test per card, way round and half of the seeds. */
-export function everyCard(shape: LayoutArea["shape"], water: LayoutPieces["water"]) {
+export function everyCard(water: LayoutPieces["water"]) {
   const cases = TERRAIN_CARDS.flatMap(({ number }) =>
     [false, true].flatMap((isTurned) =>
-      SEED_HALVES.map((seeds) => ({ number, isTurned, shape, water, seeds })),
+      SEED_HALVES.map((seeds) => ({ number, isTurned, water, seeds })),
     ),
   );
   describe("Triumph! terrain layout, every card", () => {
     it.each(cases)(
-      "[tgen.layout#every-card] lays out card $number (turned: $isTurned) with $shape edges and water $water, seeds $seeds.0 on",
+      "[tgen.layout#every-card] lays out card $number (turned: $isTurned) and water $water, seeds $seeds.0 on",
       ({ number, isTurned, seeds }) => {
         const card = cardOf({ number, turned: isTurned });
-        const pieces = piecesFor(shape, water);
+        const pieces = piecesFor(water);
         for (const seed of seeds) {
           const laid = layOut(card, pieces, seeded(number * 100 + seed));
           expect(laid).not.toBeNull();

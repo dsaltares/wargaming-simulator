@@ -25,6 +25,7 @@ import {
   type CardLocation,
   type CardRect,
   type CardSide,
+  locationShape,
   type TerrainCard,
 } from "./terrain-cards.ts";
 import { startHeight } from "./terrain-form.ts";
@@ -32,11 +33,9 @@ import type { Water } from "./terrain-rules.ts";
 import { layStream } from "./terrain-stream.ts";
 
 /** A numbered area to lay out, at the card location of its number. */
-export type LayoutArea = {
-  kind: TriumphTerrainKind;
-  size: TriumphAreaSize;
-  shape: TriumphAreaShape;
-};
+export type LayoutArea = { kind: TriumphTerrainKind; size: TriumphAreaSize };
+/** An area with the Shape of its card location. */
+export type ShapedArea = LayoutArea & { shape: TriumphAreaShape };
 export type LayoutPieces = { areas: readonly LayoutArea[]; water: Water };
 /** A laid-out piece, given an ID when it is placed. */
 export type LaidOutPiece = Omit<TerrainPiece, "id">;
@@ -61,12 +60,13 @@ export function layOut(
   pieces: LayoutPieces,
   random: RandomSource,
 ): LaidOutPiece[] | null {
-  let largest = pieces.areas.map((area) => largestSize(area, random));
+  const areas = pieces.areas.map(shaped);
+  let largest = areas.map((area) => largestSize(area, random));
   for (let i = 0; i < LAYOUT_TRIES; i++) {
-    const sizes = pieces.areas.map((area, index) =>
+    const sizes = areas.map((area, index) =>
       drawAreaSize(area, largest[index] as AreaSize, random),
     );
-    const laid = tryLayOut(card, pieces, sizes, random);
+    const laid = tryLayOut(card, { areas, water: pieces.water }, sizes, random);
     if (laid !== null) {
       return laid;
     }
@@ -75,9 +75,15 @@ export function layOut(
   return null;
 }
 
+function shaped(area: LayoutArea, index: number): ShapedArea {
+  return { ...area, shape: locationShape(index + 1) };
+}
+
+type ShapedPieces = { areas: readonly ShapedArea[]; water: Water };
+
 function tryLayOut(
   card: TerrainCard,
-  pieces: LayoutPieces,
+  pieces: ShapedPieces,
   sizes: readonly AreaSize[],
   random: RandomSource,
 ): LaidOutPiece[] | null {
@@ -118,7 +124,7 @@ function coastPiece(card: TerrainCard): LaidOutPiece {
 // req: tgen.layout
 function placeArea(
   location: CardLocation,
-  area: LayoutArea,
+  area: ShapedArea,
   size: AreaSize,
   laid: readonly Laid[],
   random: RandomSource,
@@ -140,7 +146,7 @@ function placeArea(
 
 // req: tgen.layout-sizes
 /** The area at the largest Width and Depth of its Size and Shape, with an outline drawn for it. */
-export function largestSize(area: LayoutArea, random: RandomSource): AreaSize {
+export function largestSize(area: ShapedArea, random: RandomSource): AreaSize {
   const { width, depth } = areaLimits(area);
   const height = startHeight(area.kind);
   const size: AreaSize = {
@@ -157,7 +163,7 @@ export function largestSize(area: LayoutArea, random: RandomSource): AreaSize {
  * A Width, then a Depth, drawn in 0.1 MU steps from the least that is wide enough across up to those
  * of `upTo`, which must be. Stretching an outline never makes it narrower, so the least is searched.
  */
-export function drawAreaSize(area: LayoutArea, upTo: AreaSize, random: RandomSource): AreaSize {
+export function drawAreaSize(area: ShapedArea, upTo: AreaSize, random: RandomSource): AreaSize {
   const { width, depth } = areaLimits(area);
   const wide = (w: number, d: number) => wideEnough({ ...upTo, width: w, depth: d }, area.size);
   const drawnWidth = drawFrom(
@@ -207,7 +213,7 @@ function wideEnough(size: AreaSize, areaSize: TriumphAreaSize): boolean {
 }
 
 // req: tgen.layout-sizes
-function outlineOf({ kind, shape }: LayoutArea, random: RandomSource): Outline {
+function outlineOf({ kind, shape }: ShapedArea, random: RandomSource): Outline {
   if (shape === "edge") {
     return "half-oval";
   }

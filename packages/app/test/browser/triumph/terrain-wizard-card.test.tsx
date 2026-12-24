@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { boxRect, type CardBox } from "#/logic/triumph/terrain-cards.ts";
-import { layOut } from "#/logic/triumph/terrain-layout.ts";
+import { type LaidOutPiece, layOut } from "#/logic/triumph/terrain-layout.ts";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { App } from "#/shell/app.tsx";
@@ -90,6 +90,16 @@ async function forestToCard() {
   await choose("Piece 1 type", "Marsh");
   await choose("Piece 2 type", "Marsh");
   await choose("Piece 3 type", "Woods");
+  await userEvent.click(button("Next"));
+  await expect.poll(currentStep).toBe("5. Card");
+}
+
+/** On a Forest battlefield at 8: five Small Woods, then on to "Card". */
+async function fiveWoodsToCard() {
+  await rollToPieces("Forest");
+  for (const number of [1, 2, 3, 4, 5]) {
+    await choose(`Piece ${number} type`, "Woods");
+  }
   await userEvent.click(button("Next"));
   await expect.poll(currentStep).toBe("5. Card");
 }
@@ -270,6 +280,48 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
     await expect.element(card).not.toBeInTheDocument();
   });
 
+  it("[tgen.layout#half-discs] on card 1, pieces 1 and 5 are half ovals on the table edge and the others blobs, turned or not and laid out again", async () => {
+    await resetTheme();
+    const layouts: LaidOutPiece[][] = [];
+    await render(
+      <TerrainWizardDialog
+        open
+        onOpenChange={() => {}}
+        store={createGameStore(newTriumphGame())}
+        random={scriptedThenCounting([1, 6], [2, 1], [4, 4], [1, 1])}
+        cards={createTerrainCardStore()}
+        modes={{
+          terrain: createTerrainStore(),
+          selection: { dispatch: () => {} },
+          measure: { dispatch: () => {} },
+        }}
+        layOut={(card, pieces, source) => {
+          const laid = layOut(card, pieces, source);
+          layouts.push(laid ?? []);
+          return laid;
+        }}
+      />,
+    );
+    await fiveWoodsToCard();
+    const shown = () => {
+      const last = layouts.at(-1) ?? [];
+      expect(drawnPieces().map(({ points }) => points)).toEqual(last.map(outlinePoints));
+      return last;
+    };
+
+    await userEvent.click(button("Draw a card"));
+    await expect.element(wizard().getByText("Card 1", { exact: true })).toBeVisible();
+    expectHalfDiscs(shown(), { facing: 900, x: -480 }, { facing: 0, y: -320 });
+
+    await userEvent.click(button("Turn the card"));
+    await expect.poll(() => layouts.length).toBe(2);
+    expectHalfDiscs(shown(), { facing: 2700, x: 480 }, { facing: 1800, y: 320 });
+
+    await userEvent.click(button("Lay out again"));
+    await expect.poll(() => layouts.length).toBe(3);
+    expectHalfDiscs(shown(), { facing: 2700, x: 480 }, { facing: 1800, y: 320 });
+  });
+
   it("[tgen.place#one-step] a failed layout reads its message and can't be placed; Lay out again and Turn the card still work", async () => {
     await resetTheme();
     const game = createGameStore(newTriumphGame());
@@ -306,3 +358,32 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
     await expect.element(button("Place terrain")).toBeEnabled();
   });
 });
+
+type FlatSide = { facing: number; x?: number; y?: number };
+
+/** Pieces 1 and 5 are half ovals with the flat side given, the table edge, and 2, 3 and 4 blobs. */
+function expectHalfDiscs(laid: readonly LaidOutPiece[], first: FlatSide, fifth: FlatSide) {
+  expect(laid).toHaveLength(5);
+  laid.forEach((piece, index) => {
+    if (index === 0 || index === 4) {
+      const side = index === 0 ? first : fifth;
+      expect(piece).toMatchObject({ facing: side.facing, size: { outline: "half-oval" } });
+      expectFlatOn(piece, side);
+    } else {
+      expect(piece.size).toMatchObject({ outline: expect.stringMatching(/^blob-[123]$/) });
+    }
+  });
+}
+
+/** The outline reaches x (or y) and no further, along a straight side of two points or more. */
+function expectFlatOn(piece: LaidOutPiece, { x, y }: FlatSide) {
+  const points = outlinePoints(piece)
+    .split(" ")
+    .map((pair) => pair.split(",").map(Number) as [number, number]);
+  const axis = x === undefined ? 1 : 0;
+  const edge = (x ?? y) as number;
+  const values = points.map((point) => point[axis]);
+  const beyond = edge < 0 ? Math.min(...values) : Math.max(...values);
+  expect(beyond).toBe(edge);
+  expect(values.filter((value) => value === edge).length).toBeGreaterThanOrEqual(2);
+}

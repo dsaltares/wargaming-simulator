@@ -11,7 +11,7 @@ import {
   withEntry,
 } from "#/logic/triumph/army-fields.ts";
 import type { SideNames } from "#/logic/triumph/battle-edges.ts";
-import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
+import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { LaidOutPiece, LayoutPieces } from "#/logic/triumph/terrain-layout.ts";
 import {
@@ -19,7 +19,6 @@ import {
   coastAllowed,
   coastBox,
   HIGHEST_SCORE,
-  hasShape,
   LOWEST_SCORE,
   largeMost,
   type PieceChoice,
@@ -80,7 +79,6 @@ export type WizardAction =
   | { type: "stream"; checked: boolean }
   | { type: "coast"; checked: boolean }
   | { type: "kind"; index: number; kind: TriumphTerrainKind }
-  | { type: "shape"; index: number; shape: TriumphAreaShape }
   | { type: "large"; large: number }
   | { type: "pick"; choices: PiecesChoices }
   | { type: "next" }
@@ -354,36 +352,21 @@ function changeWater(step: PiecesStep, water: "stream" | "coast", checked: boole
   return withWater(topography, score, choices, checked ? water : null);
 }
 
-type PieceAction = Extract<WizardAction, { type: "kind" | "shape" }>;
+type KindAction = Extract<WizardAction, { type: "kind" }>;
 
 // req: tgen.pieces, tgen.types
-function changedPiece(
-  step: PiecesStep,
-  action: PieceAction,
-  piece: PieceChoice,
-): PieceChoice | null {
-  if (action.type === "kind") {
-    const allowed = allowedKinds(step.topography, step.choices, action.index);
-    return allowed.includes(action.kind) ? { ...piece, kind: action.kind } : null;
-  }
-  return hasShape(action.index) ? { ...piece, shape: action.shape } : null;
-}
-
-function changePiece(step: PiecesStep, action: PieceAction): PiecesChoices {
+function changeKind(step: PiecesStep, action: KindAction): PiecesChoices {
   const { choices } = step;
-  const piece = choices.pieces[action.index];
-  const changed = piece === undefined ? null : changedPiece(step, action, piece);
-  if (changed === null) {
+  const allowed = allowedKinds(step.topography, choices, action.index);
+  if (choices.pieces[action.index] === undefined || !allowed.includes(action.kind)) {
     return choices;
   }
+  const changed: PieceChoice = { kind: action.kind };
   const pieces = choices.pieces.map((each, i) => (i === action.index ? changed : each));
   return { ...choices, pieces };
 }
 
-type PiecesAction = Extract<
-  WizardAction,
-  { type: "stream" | "coast" | "kind" | "shape" | "large" | "pick" }
->;
+type PiecesAction = Extract<WizardAction, { type: "stream" | "coast" | "kind" | "large" | "pick" }>;
 
 function changePieces(step: PiecesStep, action: PiecesAction): PiecesChoices {
   switch (action.type) {
@@ -391,8 +374,7 @@ function changePieces(step: PiecesStep, action: PiecesAction): PiecesChoices {
     case "coast":
       return changeWater(step, action.type, action.checked);
     case "kind":
-    case "shape":
-      return changePiece(step, action);
+      return changeKind(step, action);
     case "large":
       return largeOptions(step).includes(action.large)
         ? { ...step.choices, large: action.large }
@@ -487,7 +469,7 @@ export function layoutPieces(choices: PiecesChoices): LayoutPieces {
       throw new Error(`Piece ${index + 1} has no type`);
     }
     const size = index < choices.large ? ("large" as const) : ("small" as const);
-    return { kind: piece.kind, size, shape: piece.shape };
+    return { kind: piece.kind, size };
   });
   return { areas, water: choices.water };
 }

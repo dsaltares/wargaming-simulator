@@ -1,9 +1,5 @@
 import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
-import {
-  TRIUMPH_TERRAIN,
-  type TriumphAreaShape,
-  type TriumphTerrainKind,
-} from "#/logic/triumph/terrain.ts";
+import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 
 export const TOPOGRAPHIES = [
   "arable",
@@ -88,7 +84,7 @@ function limitOf(topography: Topography, kind: TriumphTerrainKind): number {
   return limited ? 1 : Number.POSITIVE_INFINITY;
 }
 
-export type PieceChoice = { kind: TriumphTerrainKind | null; shape: TriumphAreaShape };
+export type PieceChoice = { kind: TriumphTerrainKind | null };
 export type Water = "stream" | "coast" | null;
 export type PiecesChoices = { pieces: PieceChoice[]; large: number; water: Water };
 export type Checkbox = { checked: boolean; enabled: boolean };
@@ -108,14 +104,8 @@ export function startingChoices(topography: Topography, score: number): PiecesCh
   const water: Water = topography === "delta" ? "coast" : null;
   const pieces = Array.from({ length: numberedCount(topography, score, water) }, (_, i) => ({
     kind: i === 0 ? firstPieceKind(topography) : null,
-    shape: "ordinary" as const,
   }));
   return { pieces, large: 0, water };
-}
-
-// req: tgen.pieces
-export function hasShape(index: number): boolean {
-  return index === 0 || index === 4;
 }
 
 // req: tgen.pieces
@@ -176,7 +166,7 @@ export function withWater(
   const count = numberedCount(topography, score, water);
   const pieces = Array.from(
     { length: count },
-    (_, i): PieceChoice => choices.pieces[i] ?? { kind: null, shape: "ordinary" },
+    (_, i): PieceChoice => choices.pieces[i] ?? { kind: null },
   );
   return { ...choices, pieces, water };
 }
@@ -241,13 +231,7 @@ export function pickPieces(
 ): PiecesChoices {
   const water = drawItem(waterOptions(topography, score), random);
   const count = numberedCount(topography, score, water);
-  const pieces = Array.from(
-    { length: count },
-    (_, i): PieceChoice => ({
-      kind: null,
-      shape: hasShape(i) ? drawItem(["ordinary", "edge"] as const, random) : "ordinary",
-    }),
-  );
+  const pieces = Array.from({ length: count }, (): PieceChoice => ({ kind: null }));
   const choices = { pieces, large: drawInteger(largeMost(topography, score) + 1, random), water };
   pickKinds(topography, choices, random);
   return choices;
