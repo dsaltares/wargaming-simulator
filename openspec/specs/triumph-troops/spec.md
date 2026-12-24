@@ -115,10 +115,11 @@ only selection.
 - **THEN** the new units are named "Spear", "Spear 3" and "Spear 4", in that order
 
 ### Requirement: [troop.add-place] Where new troops go
-New troops SHALL stand in a row, facing 0, each touching the next, the first one leftmost, with
-the row's centre on the camera's focus rounded to whole mm. If a stand would be off the table or
-overlap a stand of the game, the row moves as `clip.place-units` says. If there is no room, no
-command is applied and the message "No free space on the table for this unit." is shown.
+Except during deployment (`battle.place-troops`), new troops SHALL stand in a row, facing 0, each
+touching the next, the first one leftmost, with the row's centre on the camera's focus rounded to whole
+mm. If a stand would be off the table or overlap a stand of the game, the row moves as
+`clip.place-units` says. If there is no room, no command is applied and the message "No free space on
+the table for this unit." is shown.
 
 #### Scenario: [troop.add-place#row] A row about the focus
 - **GIVEN** a new Triumph! game with the camera's focus at (0.4, -200)

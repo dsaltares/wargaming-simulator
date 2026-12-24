@@ -300,22 +300,22 @@ each: `N. Label: summary`. `N` numbers the rolls from 1, oldest first. `Label` i
 - **AND** after a redo it is `3. Roll: 1 Artillery · Artillery 8` again
 
 ### Requirement: [dice.tray] The dice tray
-The 3D view SHALL show a dice tray 300 × 200 mm, centred 130 mm south of the table's south
-edge, named `dice-tray`. The latest roll's dice rest in it as 16 mm cubes named `die:<i>`, `i`
+The 3D view SHALL show a dice tray 300 × 200 mm, centred 180 mm west of the table's west
+edge at y 0, named `dice-tray`. The latest roll's dice rest in it as 16 mm cubes named `die:<i>`, `i`
 from 0: die `i` sits within 2 mm of the centre of cell (`i` mod 10, ⌊`i` / 10⌋), with columns
 28 mm apart from x −126 mm and rows 28 mm apart from y +56 mm, going south, from the tray's
 centre. A resting die shows its face on top, and no two dice overlap.
 
 #### Scenario: [dice.tray#place] The tray on a new game
 - **GIVEN** a new game on the 1829 × 1219 mm table
-- **THEN** `dice-tray` is centred at (0, −739.5), 300 mm wide and 200 mm deep, and there is no
+- **THEN** `dice-tray` is centred at (−1094.5, 0), 300 mm wide and 200 mm deep, and there is no
   `die:` object
 
 #### Scenario: [dice.tray#rest] Dice at rest
 - **GIVEN** a new game
 - **WHEN** a `dice.roll` of twelve D6s, the twelfth showing 5, is applied and 1200 ms of frames
   pass
-- **THEN** there are twelve `die:` objects, `die:11` is centred within 2 mm of (−98, −711.5),
+- **THEN** there are twelve `die:` objects, `die:11` is centred within 2 mm of (−1192.5, 28),
   and its face 5 points up within 0.1°
 - **AND** no two dice's footprints overlap
 
@@ -385,7 +385,7 @@ the game.
 - **GIVEN** a new game in a window 1280 × 800 px (a 3D view 1280 × 752 px) whose camera was
   panned and orbited, with the Dice panel open and the Tokens panel closed
 - **WHEN** "Look at dice" is clicked
-- **THEN** the camera has yaw 0° and pitch 20°, and the tray's centre (0, -739.5) projects
+- **THEN** the camera has yaw 0° and pitch 20°, and the tray's centre (-1094.5, 0) projects
   within 2 px of (480, 376)
 - **AND** all four tray corners project within x 0 to 960 px and y 0 to 752 px, and the
   projected tray spans at least 85% of 960 px across or of 752 px down
