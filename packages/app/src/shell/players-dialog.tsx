@@ -1,5 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { PLAYER_COLOURS, type PlayerColour } from "@wargaming/core/model/players.ts";
+import { nanoid } from "nanoid";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -25,17 +27,21 @@ import {
   canRemove,
   canSave,
   changesCount,
+  importCommands,
   initialForm,
   nameErrors,
   type PlayerRow,
   type PlayersFormEvent,
   playersCommand,
   reduceForm,
+  rowListName,
   unitCounts,
   unitCountText,
 } from "#/logic/players-form.ts";
+import { replacesText } from "#/logic/triumph/import-list.ts";
 import { packOf } from "#/renderer/pack-hooks.ts";
 import { FactionField, FactionSummary } from "#/shell/triumph/faction-field.tsx";
+import { ImportListButton } from "#/shell/triumph/import-list-dialog.tsx";
 
 export type PlayersDialogProps = {
   open: boolean;
@@ -49,14 +55,14 @@ export type PlayersDialogProps = {
 export function PlayersDialog({ open, onOpenChange, store }: PlayersDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={packOf(store).factions ? "sm:max-w-2xl" : "sm:max-w-xl"}>
+      <DialogContent className={packOf(store).factions ? "sm:max-w-3xl" : "sm:max-w-xl"}>
         <PlayersForm store={store} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-// req: player.dialog, player.dialog-save
+// req: player.dialog, player.dialog-save, army.players-dialog
 function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void }) {
   const [game] = useState(() => store.getState());
   const [pack] = useState(() => packOf(store));
@@ -70,6 +76,9 @@ function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void
     const args = playersCommand(form, store.getState());
     if (args !== null) {
       store.dispatch({ type: "players.set", args });
+    }
+    for (const command of importCommands(form, nanoid)) {
+      store.dispatch(command);
     }
     onClose();
   };
@@ -96,7 +105,7 @@ function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void
               error={errors[index]}
               units={units}
               removable={editable ? canRemove(form, units) : undefined}
-              factions={pack.factions}
+              game={pack.factions ? game : undefined}
               change={change}
             />
           );
@@ -136,13 +145,13 @@ type PlayerRowFieldsProps = {
   units: number;
   /** Whether "Remove" is enabled; undefined when it is absent. */
   removable: boolean | undefined;
-  /** Whether the pack has factions, so the row shows Faction. */
-  factions: boolean;
+  /** The game when the pack has factions, so the row shows Faction and "Import list…". */
+  game: GameState | undefined;
   change: (event: PlayersFormEvent) => void;
 };
 
 // req: player.dialog, player.dialog-add, player.dialog-names, faction.field, faction.summary
-function PlayerRowFields({ row, error, units, removable, factions, change }: PlayerRowFieldsProps) {
+function PlayerRowFields({ row, error, units, removable, game, change }: PlayerRowFieldsProps) {
   const id = useId();
   const { seat } = row;
   return (
@@ -160,12 +169,7 @@ function PlayerRowFields({ row, error, units, removable, factions, change }: Pla
           value={row.colour}
           onChange={(colour) => change({ type: "colour", seat, colour })}
         />
-        {factions ? (
-          <FactionField
-            value={row.faction}
-            onChange={(faction) => change({ type: "faction", seat, faction })}
-          />
-        ) : null}
+        {game === undefined ? null : <FactionFields row={row} game={game} change={change} />}
         <span className="w-16 shrink-0 text-muted-foreground text-sm">{unitCountText(units)}</span>
         {removable === undefined ? null : (
           <Button
@@ -183,8 +187,46 @@ function PlayerRowFields({ row, error, units, removable, factions, change }: Pla
           {error}
         </p>
       )}
-      {factions ? <FactionSummary value={row.faction} /> : null}
+      {game === undefined ? null : <ListLines row={row} game={game} />}
     </li>
+  );
+}
+
+type FactionFieldsProps = {
+  row: PlayerRow;
+  game: GameState;
+  change: (event: PlayersFormEvent) => void;
+};
+
+// req: faction.field, army.players-dialog
+/** Faction, then "Import list…", which sets the row's Faction and keeps the list until "Save". */
+function FactionFields({ row, game, change }: FactionFieldsProps) {
+  const { seat } = row;
+  const playerName = row.name.trim();
+  return (
+    <>
+      <FactionField
+        value={row.faction}
+        onChange={(faction) => change({ type: "faction", seat, faction })}
+      />
+      <ImportListButton
+        playerName={playerName}
+        replaces={replacesText(game, seat, playerName)}
+        onImport={(list) => change({ type: "import", seat, list })}
+      />
+    </>
+  );
+}
+
+// req: faction.summary, army.players-dialog
+/** "List: <list name>" for the row's import or its player's list, then the faction's summary. */
+function ListLines({ row, game }: { row: PlayerRow; game: GameState }) {
+  const listName = rowListName(row, game);
+  return (
+    <>
+      {listName === undefined ? null : <p className="text-sm">List: {listName}</p>}
+      <FactionSummary value={row.faction} />
+    </>
   );
 }
 
