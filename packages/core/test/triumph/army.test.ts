@@ -5,8 +5,11 @@ import type { Command } from "#/commands/command.ts";
 import { type GameState, GameStateSchema, idsInUse } from "#/model/game-state.ts";
 import {
   type Army,
+  type ArmyList,
   armyOf,
   BATTLE_CARDS,
+  type BattleCardCode,
+  campKindOf,
   garrisonOf,
   halfPointsOf,
   reserveOf,
@@ -295,5 +298,14 @@ describe("the armies through the commands", () => {
     expect(encodeJson(GameStateSchema, end)).toMatch(
       /"rolls":\[.*\],"armies":\[.*\],"game":"triumph"\}$/,
     );
+  });
+});
+
+describe("the camp a list has", () => {
+  it("[army.camp-kind#cards] FC and PT give a fortified camp, PT pack donkeys, SW and none a camp", () => {
+    const list = (cards: BattleCardCode[]): ArmyList => ({ name: "List", cards });
+    expect(
+      [list(["FC", "PT"]), list(["PT"]), list(["SW"]), list([]), null].map(campKindOf),
+    ).toEqual(["fortified-camp", "pack-donkeys", "camp", "camp", "camp"]);
   });
 });

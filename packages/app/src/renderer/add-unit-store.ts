@@ -1,8 +1,9 @@
+import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import { useStore } from "zustand/react";
 import { createViewStore, type ReadableStore } from "#/renderer/view-store.ts";
 
-/** What Troop type starts at: "Camp", or the pack's first type as in the "Add" menu. */
-export type AddUnitStart = "unit" | "camp";
+/** What Troop type starts at: a kind of camp, or `unit`, the pack's first type as in the "Add" menu. */
+export type AddUnitStart = "unit" | CampKindId;
 
 /**
  * How "Add unit" starts, null while it is closed, and the button the focus goes back to when it

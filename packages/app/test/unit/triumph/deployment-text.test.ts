@@ -1,4 +1,6 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
+import { type BattleCardCode, withArmy } from "@wargaming/core/triumph/army.ts";
 import type { Battle, Side } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
@@ -204,5 +206,53 @@ describe("adding units from the card", () => {
     expect(deploymentSeat(at("first-turn"))).toBeNull();
     expect(deploymentSeat(at("done"))).toBeNull();
     expect(deploymentSeat(triumphGame())).toBeNull();
+  });
+});
+
+const NO_CAMP = 'Your list has No Camp: click "Done" without placing one.';
+const STANDARD_WAGON =
+  "Your list has a Standard Wagon: you may place it with your centre troops instead, as a camp 4 to 6 MU wide and 2 MU deep.";
+const PACK_TRAIN = "Your list has Pack Train and Herds: you may place your camp later.";
+const PLACE_CAMP =
+  "Place your camp in open terrain, touching the far edge and wholly in the centre third of the table.";
+
+describe("what the card says of a list's camp", () => {
+  function linesOf(
+    cards: BattleCardCode[],
+    battle: Partial<Battle> = {},
+    seat: Seat = 1,
+  ): string[] {
+    const full: Battle = {
+      advantage: "b",
+      flankMarches: [],
+      lateCamps: [],
+      step: "first-camp",
+      ...battle,
+    };
+    const game = withArmy(triumphGame(), { seat, list: { name: "A list", cards }, offTable: [] });
+    const deployment = deploymentShown({ ...game, battle: full }) ?? expect.unreachable();
+    return deploymentText(deployment).lines;
+  }
+
+  it("[army.card-camp#lines] No Camp's line; the Standard Wagon's then the pack train's; none for a Fortified Camp", () => {
+    expect(linesOf(["NC"])).toEqual([PLACE_CAMP, NO_CAMP]);
+    expect(linesOf(["PT", "SW"])).toEqual([PLACE_CAMP, STANDARD_WAGON, PACK_TRAIN]);
+    expect(linesOf(["FC"])).toEqual([PLACE_CAMP]);
+  });
+
+  it("[army.card-camp#lines] after the pack train is put off, the late camp step has the Standard Wagon's line only", () => {
+    expect(linesOf(["PT", "SW"], { step: "late-first-camp", lateCamps: ["a"] })).toEqual([
+      "Place your camp in open terrain, touching the far edge anywhere along it.",
+      STANDARD_WAGON,
+    ]);
+  });
+
+  it("[army.card-camp#lines] the lines are those of the list of the player whose step it is", () => {
+    expect(linesOf(["NC"], { step: "second-camp" })).toHaveLength(1);
+    expect(linesOf(["NC"], { step: "second-camp" }, 2)).toEqual([
+      "Place your camp in open terrain, touching the near edge and wholly in the centre third of the table.",
+      NO_CAMP,
+    ]);
+    expect(linesOf(["NC"], { step: "centre" })).toHaveLength(1);
   });
 });

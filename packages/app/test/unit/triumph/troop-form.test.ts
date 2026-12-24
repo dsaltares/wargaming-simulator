@@ -33,11 +33,18 @@ describe("the troop form", () => {
 
   it("[battle.add#buttons] Add camp starts Troop type at Camp for the step's player, Add troops as the menu does", () => {
     const troops = PACKS.triumph.troops;
-    expect(troopFormStart(2, troops, true)).toEqual({
+    expect(troopFormStart(2, troops, "camp")).toEqual({
       ...troopFormDefaults(2, troops),
       choice: { kind: "camp", camp: "camp" },
     });
-    expect(troopFormStart(1, troops, false)).toEqual(troopFormDefaults(1, troops));
+    expect(troopFormStart(1, troops, null)).toEqual(troopFormDefaults(1, troops));
+  });
+
+  it("[battle.add#listed] Add camp starts Troop type at the kind of camp the list has", () => {
+    expect(troopFormStart(1, PACKS.triumph.troops, "fortified-camp").choice).toEqual({
+      kind: "camp",
+      camp: "fortified-camp",
+    });
   });
 
   it.each(["0", "25", "1.5", "", "x"])(

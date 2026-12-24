@@ -2,6 +2,7 @@ import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
+import { type ArmyList, armyOf, type BattleCardCode } from "@wargaming/core/triumph/army.ts";
 import {
   type Battle,
   type BattleStep,
@@ -17,8 +18,15 @@ import { terrainCardsFit } from "./terrain-cards.ts";
 
 export type DeploymentStep = Exclude<BattleStep, "done">;
 
-/** A deployment the "Deployment" card shows: the progress and the far and near players' names. */
-export type ShownDeployment = { battle: Battle & { step: DeploymentStep }; names: SideNames };
+/**
+ * A deployment the "Deployment" card shows: the progress, the far and near players' names, and the
+ * list of the player whose step it is.
+ */
+export type ShownDeployment = {
+  battle: Battle & { step: DeploymentStep };
+  names: SideNames;
+  list: ArmyList | null;
+};
 
 export type DeploymentText = { step: number; heading: string; lines: string[] };
 
@@ -27,7 +35,11 @@ export type DeploymentAction = "done" | "late-camp" | "end" | "finish";
 /** What the card's add buttons open "Add unit" with. */
 export type DeploymentAdd = "camp" | "troops";
 
-// req: battle.card
+function stepSeat(game: GameState, battle: Battle): Seat | null {
+  return sidePlayers(playersOf(game))?.[stepSide(battle)].seat ?? null;
+}
+
+// req: battle.card, army.card-camp
 /** The deployment the card shows: Triumph! on its cards' table, two players or more, and a step that isn't `done`. */
 export function deploymentShown(game: GameState): ShownDeployment | null {
   const { battle } = game;
@@ -35,9 +47,12 @@ export function deploymentShown(game: GameState): ShownDeployment | null {
   if (battle === undefined || !isDeploymentStep(battle.step) || names === null) {
     return null;
   }
-  return terrainCardsFit(gameOf(game), game.table).enabled
-    ? { battle: { ...battle, step: battle.step }, names }
-    : null;
+  if (!terrainCardsFit(gameOf(game), game.table).enabled) {
+    return null;
+  }
+  const seat = stepSeat(game, battle);
+  const list = seat === null ? null : (armyOf(game, seat)?.list ?? null);
+  return { battle: { ...battle, step: battle.step }, names, list };
 }
 
 // req: player.add-field
@@ -47,7 +62,7 @@ export function deploymentSeat(game: GameState): Seat | null {
   if (deployment === null || deployment.battle.step === "first-turn") {
     return null;
   }
-  return sidePlayers(playersOf(game))?.[stepSide(deployment.battle)].seat ?? null;
+  return stepSeat(game, deployment.battle);
 }
 
 function isDeploymentStep(step: BattleStep): step is DeploymentStep {
@@ -90,6 +105,13 @@ function stepWords(step: DeploymentStep, edge: string, name: string): string {
   }
 }
 
+const CAMP_STEPS: ReadonlySet<DeploymentStep> = new Set([
+  "first-camp",
+  "second-camp",
+  "late-first-camp",
+  "late-second-camp",
+]);
+
 const TROOP_STEPS: ReadonlySet<DeploymentStep> = new Set(["centre", "army", "rest"]);
 
 // req: battle.flank
@@ -103,7 +125,32 @@ function flankLines({ battle, names }: ShownDeployment, side: Side): string[] {
   return TROOP_STEPS.has(battle.step) && battle.flankMarches.includes(side) ? [HOLD_BACK] : [];
 }
 
-// req: battle.card, battle.text, battle.flank
+const CAMP_CARD_LINES: readonly { card: BattleCardCode; line: string; late: boolean }[] = [
+  { card: "NC", line: 'Your list has No Camp: click "Done" without placing one.', late: true },
+  {
+    card: "SW",
+    line: "Your list has a Standard Wagon: you may place it with your centre troops instead, as a camp 4 to 6 MU wide and 2 MU deep.",
+    late: true,
+  },
+  {
+    card: "PT",
+    line: "Your list has Pack Train and Herds: you may place your camp later.",
+    late: false,
+  },
+];
+
+// req: army.card-camp
+function campLines({ battle, list }: ShownDeployment): string[] {
+  if (list === null || !CAMP_STEPS.has(battle.step)) {
+    return [];
+  }
+  const late = battle.step === "late-first-camp" || battle.step === "late-second-camp";
+  return CAMP_CARD_LINES.filter(({ card }) => list.cards.includes(card))
+    .filter((each) => each.late || !late)
+    .map(({ line }) => line);
+}
+
+// req: battle.card, battle.text, battle.flank, army.card-camp
 /** "Step <n> of 6", the heading and the lines the card reads for its step. */
 export function deploymentText(deployment: ShownDeployment): DeploymentText {
   const { battle, names } = deployment;
@@ -112,7 +159,11 @@ export function deploymentText(deployment: ShownDeployment): DeploymentText {
   return {
     step: battleSteps(battle).indexOf(battle.step) + 1,
     heading: `${name}: ${HEADINGS[battle.step]}`,
-    lines: [stepWords(battle.step, SIDE_EDGES[side], name), ...flankLines(deployment, side)],
+    lines: [
+      stepWords(battle.step, SIDE_EDGES[side], name),
+      ...campLines(deployment),
+      ...flankLines(deployment, side),
+    ],
   };
 }
 
@@ -140,13 +191,6 @@ export function battleAfter(battle: Battle, action: DeploymentAction): Battle {
       return { ...battle, step: "done" };
   }
 }
-
-const CAMP_STEPS: ReadonlySet<DeploymentStep> = new Set([
-  "first-camp",
-  "second-camp",
-  "late-first-camp",
-  "late-second-camp",
-]);
 
 // req: battle.add
 /** The card's add button at its step: "Add camp…" at camp steps, "Add troops…" at troop steps. */
