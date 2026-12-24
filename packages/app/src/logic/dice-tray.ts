@@ -8,15 +8,15 @@ export type TrayRect = Rect;
 export type DiePose = { position: Vec3; rotation: Quaternion };
 
 // req: dice.tray
-export const TRAY_WIDTH = 300;
-export const TRAY_DEPTH = 200;
+export const TRAY_WIDTH = 200;
+export const TRAY_DEPTH = 300;
 export const TRAY_GAP = 30;
 export const DIE_SIZE = 16;
 export const TRAY_FLOOR = 0;
 const CELL = 28;
-const COLUMNS = 10;
-const FIRST_COLUMN = -126;
-const FIRST_ROW = 56;
+const COLUMNS = 5;
+const FIRST_COLUMN = -56;
+const FIRST_ROW = 126;
 const JITTER = 2;
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };

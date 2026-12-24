@@ -132,7 +132,7 @@ when the pointer leaves the 3D view or the drag ends.
 
 ### Requirement: [camera.pan-bounds] The focus stays over the table
 Panning and zooming SHALL never put the focus outside the table or the strip west of it that
-reaches the dice tray's far edge (`dice.tray`): x stays within [−1244.5, 914.5] and y within
+reaches the dice tray's far edge (`dice.tray`): x stays within [−1144.5, 914.5] and y within
 [−609.5, 609.5] mm for the 1829 × 1219 mm table.
 
 #### Scenario: [camera.pan-bounds#east] Panning past the east edge
@@ -143,7 +143,7 @@ reaches the dice tray's far edge (`dice.tray`): x stays within [−1244.5, 914.5
 #### Scenario: [camera.pan-bounds#tray] Panning reaches the dice tray
 - **GIVEN** focus (−1100, 0), distance 1000 mm, yaw 0°
 - **WHEN** A is held for 1 s
-- **THEN** the focus is at (−1244.5, 0)
+- **THEN** the focus is at (−1144.5, 0)
 
 ### Requirement: [camera.orbit] Right-dragging orbits the view
 Dragging with the right button, or with the left button while Ctrl is held (for one-button Mac
