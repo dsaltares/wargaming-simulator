@@ -2,7 +2,8 @@
 
 ## Context
 
-Builds on `triumph-terrain-wizard` (archived), decisions 1 to 3. `PieceChoice` holds a `shape` that the
+Builds on `triumph-terrain-wizard` (decisions 1 to 3) and `triumph-setup` (the wizard is now "Set up
+battle", and "Place terrain" starts the deployment), both archived. The deployment is unaffected. `PieceChoice` holds a `shape` that the
 step "Pieces" and `pickPieces` fill in, and `layoutPieces` copies it into each `LayoutArea`. `layOut`
 already places both shapes, and its tests cover edge pieces on every card.
 

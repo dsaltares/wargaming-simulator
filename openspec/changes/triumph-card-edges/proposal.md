@@ -9,7 +9,8 @@ and shouldn't be asked at all.
 
 ## What Changes
 
-- **No Shape in "Pieces".** Each piece has only a Type there. "Pick for me" no longer picks a Shape.
+- **No Shape in "Pieces".** The player chooses what each numbered piece is and how many are large, the
+  large ones first. No piece is edge or ordinary yet. "Pick for me" no longer picks a Shape.
 - **The card decides.** A piece whose location is a half disc is laid out as an Edge piece, and any other
   as an Ordinary one. On all 36 cards the half discs are locations 1 and 5.
 - **Edge pieces come halfway out of the table edge.** As now, they are half ovals with the flat side on

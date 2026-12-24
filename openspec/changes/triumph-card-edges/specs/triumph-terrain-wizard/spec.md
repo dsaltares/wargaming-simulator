@@ -5,7 +5,7 @@ The step "Pieces" SHALL list the numbered pieces, each with a Type: the topograp
 Stream and Coast, the ones that would break a limit of `tgen.types` disabled. "Large pieces" is a list
 from 0 to half of all the pieces, rounded down, starting at 0: that many, from number 1 on, are Large
 and the rest Small. Piece 1 starts as the compulsory type (Marsh for Delta) and the others have none.
-No Shape is asked for: the card decides it (`tgen.layout`).
+The step names no Shape: a piece is Edge or Ordinary only once a card is drawn (`tgen.layout`).
 
 #### Scenario: [tgen.pieces#limits] An arable table
 - **GIVEN** the wizard at "Pieces" for an Arable battlefield with 5 pieces and no stream
