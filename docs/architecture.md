@@ -15,7 +15,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
-[players and factions] (PF).
+[players and factions] (PF), [Triumph! terrain wizard] (TTW).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -47,6 +47,7 @@ itself is in [add-software-factory] and
 [Triumph! camps]: ../openspec/changes/archive/2026-12-22-triumph-camps/design.md
 [Triumph! terrain]: ../openspec/changes/archive/2026-12-22-triumph-terrain/design.md
 [players and factions]: ../openspec/changes/archive/2026-12-23-players-factions/design.md
+[Triumph! terrain wizard]: ../openspec/changes/archive/2026-12-24-triumph-terrain-wizard/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -100,7 +101,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `unit-rotate`, `units-wheel`, `units-turn`, `units-remove`, `unit-group`, `unit-ungroup`, `unit-rename`,
   `unit-formation`, `unit-reform`, `unit-swap` (shared checks in `unit-checks.ts`), `dice-roll`,
   `dice-reroll`, `table-set-mat`, `table-setup`, `terrain-add`, `terrain-move`, `terrain-rotate`,
-  `terrain-resize`, `terrain-remove` (shared checks in `terrain-checks.ts`), and
+  `terrain-resize`, `terrain-remove`, `terrain-set` (shared checks in `terrain-checks.ts`), and
   `unit-set-token`, `stand-set-wounds`, `tokens-clear`, and `loose-add`, `loose-move`,
   `loose-set-number`, `loose-remove` (shared checks in `loose-checks.ts`), `players-set`,
   `units-set-player`, and `table-paste`
@@ -205,6 +206,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     that keeps every listed piece's centre on it, so the app's drag preview equals the command.
     The clamp is `model/table-offset.ts` (`tableMoveRange`, `clampTableOffset`), over
     positions, shared with `loose.move`. (LT §2)
+  - `terrain.set` replaces the whole list in one undo step, and the new pieces may reuse the IDs
+    of the ones they replace. `table.paste` can only add, so it would have taken two commands. (TTW)
 - **Loose tokens.** (LT §1–§3)
   - `model/loose-tokens.ts`: `LOOSE_KINDS` (a `const` tuple in catalogue order), `AREA_KINDS`,
     `LOOSE_DIAMETER = 40` and `LooseTokenSchema` (`{ id, kind, position, number? }`, whole-mm
@@ -423,6 +426,27 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/triumph/terrain-form.ts` is the form model of a Triumph! area and
     `shell/triumph/terrain-form.tsx` its fields, used by the gallery and "Edit terrain". Pieces of
     kinds Triumph! doesn't offer, and coasts, keep the shared form.
+- **The Triumph! terrain wizard.** (TTW §1–§4) The rules are pure functions over plain data in
+  `logic/triumph/`; the wizard's state stays in its dialog, since all it makes is one `terrain.set`.
+  - `terrain-cards.ts`: `TERRAIN_CARDS`, the 36 cards as data (six `{ box, sides }`, two stream ends,
+    a coast side), `turned`, `cardNumber`, and `boxRect` and `locationRect` in table mm, which the SVG
+    and the overlay share, so they can't disagree. `terrainCardsFit` offers the menu items in
+    Triumph! and enables them at 960 × 640 mm. `terrain-card-text.ts` is the card in words. Images of
+    the published cards were rejected: they are the publisher's artwork.
+  - `terrain-rules.ts`: the types, limits and piece counts of each topography, and `pickPieces`.
+    `terrain-wizard.ts`: the steps as a reducer (`startWizard`, `wizardReducer`, `canRoll`,
+    `canGoNext`). `startWizard` takes the armies, so they needn't always be typed.
+  - `terrain-layout.ts`: `layOut(card, pieces, random)` tries at random: the coast, then each area in
+    one of 30 positions against its card's sides, then the stream. After a failed try each area is
+    drawn again no larger than before, down to its minimum, because at larger sizes card 33 has no
+    room for a stream. It gives up after 500 tries. An exact packing solver was rejected: tries are
+    enough, and variety is wanted.
+  - `terrain-stream.ts`: `layStream` searches a 10 mm grid over the stream's two boxes for the
+    cheapest way round the areas, with random costs so that streams wind, then thins the route and
+    checks the smoothed footprint, since smoothing cuts corners.
+  - Rolls and cards are ordinary `dice.roll`s (`shell/triumph/terrain-rolls.ts`), so they tumble and
+    stay in the log. `shell/triumph/place-terrain.ts` gives the pieces IDs, dispatches the
+    `terrain.set` and turns terrain mode on.
 - **Players in the app.** (PF §3, §6–§8)
   - `logic/player-colours.ts`: `PLAYER_COLOUR_CATALOG`, each colour's name and value. Red and blue are
     `SIDE_COLOURS`, so the default players match deployment zones A and B. White and black were
@@ -478,6 +502,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
  (DICE §4–§7)
   - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
+    `drawInteger` and `drawItem` do the same for other random choices, such as a terrain layout.
     The real source is `shell/random.ts` (`cryptoRandom`, `crypto.getRandomValues`); `App`
     takes an optional `random` prop, so browser tests pin results. Drawing will move to the
     server with online play; the commands stay the same.
@@ -797,6 +822,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `terrain-highlight.tsx`, `pick-proxy.tsx`, `path-draw-mesh.tsx` (the path being drawn),
     `terrain-label.tsx` (`data-testid="terrain-label"`, the hovered piece's name) and
     `draw-hint.tsx` (`data-testid="draw-hint"`), projected like the unit label.
+- **The terrain card on the table.** `renderer/triumph/terrain-card-layer.tsx` draws the current
+  card flat (`terrain-card`, with meshes from `terrain-card-meshes.ts`), over the deployment zones
+  and under the terrain and the stands. It can't be picked. `terrain-card-store.ts` holds the card
+  and whether it is shown: view state in memory only, cleared by `replaceGame`. (TTW §1, §2)
 - **Dice on screen.** `dice-tray-mesh.tsx` (`dice-tray`: felt floor and rim) and
   `die-mesh.tsx` (`die:<i>`: a rounded 16 mm cube). `die-face-art.ts` draws each kind's faces
   once into canvas textures in the theme's colours (pips, numerals, "Misfire", arrows, "Hit!")
@@ -808,9 +837,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `wheel-handle:right`, `wheel-arc`, `move-line`,
   `measure-ruler`, `measure-ring`, `dice-tray`, `die:<i>`, `terrain:<id>`,
   `terrain-pick:<id>`, `terrain-crest:<id>`, `token:<unit ID>:<kind>`, `stand-wounds:<id>`, `stand-focus:<id>`,
-  `loose:<id>`, `stand-covered:<id>`, `stand-art:<id>`.
+  `loose:<id>`, `stand-covered:<id>`, `stand-art:<id>`,
+  `terrain-card`, `terrain-card-marker:<n>`, `terrain-card-number:<n>`.
   (WS §3; SOT §6; MEA §4; UAF §7; MOV §4; DICE §6; TER §4, §6; WHL §7; TOK §5–§7; LT §4, §8; TRP §5;
-  TTR §3)
+  TTR §3; TTW §1)
 - **Shell** (`src/shell/`):
   - `app.tsx` probes WebGL 2 and renders either the message page or the toolbar and view.
   - `toolbar.tsx`: a `role="toolbar"` row of 32 px icon `ToolbarButton`s
@@ -826,7 +856,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
   - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", "Players…"
     (`players-dialog.tsx`, with a pack's factions in `triumph/faction-field.tsx`), then the "Table"
-    (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, the Mat radio group and the
+    (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, in Triumph! "Generate terrain…"
+    (`triumph/terrain-wizard-dialog.tsx`, with its last steps in `terrain-pieces-step.tsx` and
+    `terrain-card-step.tsx`) and "Terrain card…" (`triumph/terrain-card-dialog.tsx`), both drawing
+    the card as an inline SVG in the theme's colours (`terrain-card-svg.tsx`), the Mat radio group and the
     "Show deployment" checkbox item), "Units" (`units-menu.tsx`,
     absent when the pack fixes its units) and "Theme" (`theme-menu.tsx`) submenus,
     whose radio groups those files export. Choosing a different mat dispatches
@@ -836,10 +869,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `new-game-dialog.tsx`, whose open state `app.tsx` owns: a "Game" `Select` starting on the
     current pack, and "Create", which starts `newGameFor` that pack and turns "Show deployment"
     on if the game has one. Without an autosave the app starts on a Generic game, with no
-    dialog. Replacing the game loads the store, resets the camera, clears the selection and the last player added for, turns measuring `off`
+    dialog. Replacing the game loads the store, resets the camera, clears the selection, the terrain card and the last player added for, turns measuring `off`
     and, when the pack changes, resets the dice controls. Messages are
     `sonner` toasts. "Undo" and "Redo" are enabled by `useHistory`
-    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4; GP §4, §6; PF §7, §8)
+    (`renderer/game-store-hooks.ts`). (UR §5; MAT §3; TBR §4; GP §4, §6; PF §7, §8; TTW §1, §2)
   - File I/O is injected: `App` takes optional `files: { download, pick, now }`, defaulting to
     `file-io.ts` (`downloadText` through a `Blob` and a temporary `<a download>`;
     `pickTextFile` through a temporary file input whose `cancel` resolves `null`). Browser
