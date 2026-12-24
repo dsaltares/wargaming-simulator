@@ -70,16 +70,24 @@ function withNote(text: string, note: string | undefined): string {
   return note === undefined ? text : `${text} (${note})`;
 }
 
+// req: faction.summary
+/** A rating as the list writes it: "4 (Under Alexander 335-328 BC)". */
+export function ratingText({ rating, note }: Rating): string {
+  return withNote(String(rating), note);
+}
+
+// req: faction.summary
+/** A home as the list writes it: "Dry or Delta (728-662 BC)". */
+export function homeText({ topographies, note }: Home): string {
+  return withNote(topographies.map((each) => TOPOGRAPHY_NAMES[each]).join(" or "), note);
+}
+
 function ratings(entries: readonly Rating[]): string {
-  return entries.map(({ rating, note }) => withNote(String(rating), note)).join("; ");
+  return entries.map(ratingText).join("; ");
 }
 
 function homes(entries: readonly Home[]): string {
-  return entries
-    .map(({ topographies, note }) =>
-      withNote(topographies.map((each) => TOPOGRAPHY_NAMES[each]).join(" or "), note),
-    )
-    .join("; ");
+  return entries.map(homeText).join("; ");
 }
 
 // req: faction.summary
