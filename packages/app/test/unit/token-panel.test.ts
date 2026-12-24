@@ -185,7 +185,7 @@ describe("the Tokens panel's rows per pack", () => {
     expect(kinds(tokenRows(null, game.units, GENERIC)).slice(-2)).toEqual(["objective", "moved"]);
   });
 
-  it("[token.panel-rows#add-remove] drops another game's kind once no unit has it", () => {
+  it("[pack.tokens#earlier] drops another game's kind once no unit has it", () => {
     const game = threeUnits();
 
     expect(kinds(tokenRows(game.units[0] ?? null, game.units, TRIUMPH))).not.toContain("pinned");
@@ -203,7 +203,7 @@ describe("the Tokens panel's Wounds section", () => {
     expect(showsWounds(false, rows(2))).toBe(true);
   });
 
-  it("[token.panel-wounds#add] does not show without a panel unit", () => {
+  it("[token.panel-unit#none] does not show without a panel unit", () => {
     expect(showsWounds(true, [])).toBe(false);
   });
 });

@@ -65,5 +65,5 @@ export const TOKEN_CATALOG: Record<TokenKind, TokenKindInfo> = {
     colour: "#9e1f86",
     glyph: "M4 22V4h3v3h3V4h4v3h3V4h3v18h-6v-6h-4v6z",
   },
-  moved: { name: "Moved", colour: "#00805a", glyph: "M3 10h11V5l7 7-7 7v-5H3z" },
+  moved: { name: "Moved", colour: "#b26a00", glyph: "M3 10h11V5l7 7-7 7v-5H3z" },
 };
