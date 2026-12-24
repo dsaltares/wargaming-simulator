@@ -102,7 +102,7 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
     await expect.element(player("Bo (near edge)")).toBeVisible();
   });
 
-  it("[tgen.advantage#clear] every step names Ann and Bo", async () => {
+  it("every step names Ann and Bo", async () => {
     await show(triumphGame(ANN, BO), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
     await openWizard();
     await userEvent.click(player("Ann (far edge)").getByRole("checkbox", { name: "Forest" }));
@@ -124,7 +124,7 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
       .toBeVisible();
   });
 
-  it("[tgen.advantage#clear] the step Card names the player with the advantage", async () => {
+  it("the step Card names the player with the advantage", async () => {
     await show(triumphGame(ANN, BO), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
     await openWizard();
 
@@ -133,7 +133,7 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
     await expect.element(text("Ann may turn the card, to choose their base edge.")).toBeVisible();
   });
 
-  it("[battle.edges#order] long names stay inside the wizard at every step", async () => {
+  it("long names stay inside the wizard at every step", async () => {
     const long = [
       { ...ANN, name: LONG_A },
       { ...BO, name: LONG_B },
