@@ -144,6 +144,10 @@ const COMMANDS: Command[] = [
     },
   },
   { type: "units.set-player", args: { unitIds: [LONER], player: 1 } },
+  {
+    type: "battle.set",
+    args: { battle: { advantage: "a", flankMarches: [], lateCamps: [], step: "first-camp" } },
+  },
 ];
 
 /** The unit or stand a command sets the tokens, wounds or general of, left out of the comparison. */

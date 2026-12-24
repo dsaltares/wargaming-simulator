@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BattleSchema } from "#/triumph/battle.ts";
 import { CampSchema } from "#/triumph/camp.ts";
 import { TroopSchema } from "#/triumph/troop.ts";
 import { BaseSchema, FacingSchema } from "./base.ts";
@@ -43,6 +44,7 @@ export const GameStateSchema = z
     looseTokens: LooseTokensSchema.optional(), // req: loose.state
     deployment: DeploymentSchema.optional(), // req: deploy.state
     players: StatePlayersSchema.optional(), // req: player.state
+    battle: BattleSchema.optional(), // req: battle.state
     game: z.literal("triumph").optional(), // req: pack.state
   })
   .superRefine(({ terrain, stands, units, looseTokens = [], deployment, players }, ctx) => {

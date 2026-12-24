@@ -37,6 +37,7 @@ import * as unitsSetPlayer from "./commands/units-set-player.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
+import * as battleSet from "./triumph/battle-set.ts";
 import * as standSetGeneral from "./triumph/stand-set-general.ts";
 
 type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}` }>;
@@ -94,6 +95,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
       return standSetGeneral.apply(state, command.args);
     case "players.set":
       return playersSet.apply(state, command.args);
+    case "battle.set":
+      return battleSet.apply(state, command.args);
     default:
       return applyUnitCommand(state, command);
   }
