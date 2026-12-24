@@ -40,6 +40,7 @@ import {
   SIDES,
   type Side,
   type SideNames,
+  sideNames,
   sidePlayers,
 } from "#/logic/triumph/battle-edges.ts";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
@@ -136,7 +137,7 @@ type WizardProps = TerrainWizardDialogProps & { opening: WizardOpening };
 
 // req: tgen.save-factions
 /** The first roll saves the factions chosen; rolling again after a tie saves nothing more. */
-function rollTopography(store: GameStore, state: WizardState): void {
+function saveFactionsBeforeFirstRoll(store: GameStore, state: WizardState): void {
   if (state.step === "topography" && !armiesFixed(state)) {
     saveFactions(store, wizardFactions(state));
   }
@@ -159,7 +160,7 @@ function useWizard(props: WizardProps): Wizard {
     state,
     dispatch,
     roll: () => {
-      rollTopography(store, state);
+      saveFactionsBeforeFirstRoll(store, state);
       dispatch({ type: "roll", dice: rollTwoD6(store, random) });
     },
     draw: () => show(drawCard(store, random)),
@@ -183,14 +184,13 @@ function useWizard(props: WizardProps): Wizard {
 type WizardOpening = { names: SideNames; factions: SideFactions };
 
 function openingOf(store: GameStore): WizardOpening | null {
-  const sides = sidePlayers(playersOf(store.getState()));
-  if (sides === null) {
+  const players = playersOf(store.getState());
+  const names = sideNames(players);
+  const sides = sidePlayers(players);
+  if (names === null || sides === null) {
     return null;
   }
-  return {
-    names: { a: sides.a.name, b: sides.b.name },
-    factions: { a: sides.a.faction, b: sides.b.faction },
-  };
+  return { names, factions: { a: sides.a.faction, b: sides.b.faction } };
 }
 
 // req: tgen.open, tgen.faction, battle.edges
