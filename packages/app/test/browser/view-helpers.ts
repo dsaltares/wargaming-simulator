@@ -112,15 +112,21 @@ function unitLabelShown(): boolean {
   return document.querySelector<HTMLElement>('[data-testid="unit-label"]')?.hidden === false;
 }
 
+// One pointer move can take a second on a loaded WebKit runner, poll's whole default budget.
+const HOVER_TIMEOUT_MS = 8000;
+
 /**
  * Points at a stand until its unit label shows: the canvas then listens and picks with the
  * camera as drawn. A stand object can be in the scene a while before that, longer under load.
  */
 export async function untilStandHovered(camera: Camera, at: { x: number; y: number }) {
   await expect
-    .poll(async () => {
-      await userEvent.pointer({ target: canvasElement(), coords: pixelOf(camera, at) });
-      return unitLabelShown();
-    })
+    .poll(
+      async () => {
+        await userEvent.pointer({ target: canvasElement(), coords: pixelOf(camera, at) });
+        return unitLabelShown();
+      },
+      { timeout: HOVER_TIMEOUT_MS },
+    )
     .toBe(true);
 }

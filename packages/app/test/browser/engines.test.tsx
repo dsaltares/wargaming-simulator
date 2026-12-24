@@ -22,6 +22,8 @@ const TOLERANCE_MM = 2;
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const HOLD_MS = 500;
+// WebKit and Firefox under CI load can take longer than poll's 1 s default.
+const SLOW_ENGINE = { timeout: 5000 };
 
 function hold(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,7 +53,9 @@ describe("browser engines", () => {
     await expect.element(page.getByRole("main", { name: "3D view" })).toBeVisible();
     expect(canvasElement().getContext("webgl2")).not.toBeNull();
     const standId = store.getState().stands[0]?.id;
-    await expect.poll(() => getScene()?.getObjectByName(`stand:${standId}`)).toBeTruthy();
+    await expect
+      .poll(() => getScene()?.getObjectByName(`stand:${standId}`), SLOW_ENGINE)
+      .toBeTruthy();
     await untilStandHovered(view, { x: 0, y: 0 });
 
     const target = canvasElement();
@@ -60,7 +64,7 @@ describe("browser engines", () => {
       { target, coords: pixelOf(view, { x: 300, y: 0 }) },
       { keys: "[/MouseLeft]" },
     ]);
-    await expect.poll(() => store.getState().stands[0]?.position.x).toBeGreaterThan(0);
+    await expect.poll(() => store.getState().stands[0]?.position.x, SLOW_ENGINE).toBeGreaterThan(0);
     const position = store.getState().stands[0]?.position ?? { x: Number.NaN, y: Number.NaN };
     expect(Math.abs(position.x - 300)).toBeLessThanOrEqual(TOLERANCE_MM);
     expect(Math.abs(position.y)).toBeLessThanOrEqual(TOLERANCE_MM);
@@ -71,7 +75,7 @@ describe("browser engines", () => {
     const before = camera.getParams();
     const { width, height } = target.getBoundingClientRect();
     wheelAt({ x: width / 2, y: height / 2 }, { deltaY: -100 });
-    await expect.poll(() => camera.getParams().distance).toBeLessThan(before.distance);
+    await expect.poll(() => camera.getParams().distance, SLOW_ENGINE).toBeLessThan(before.distance);
 
     const zoomed = camera.getParams();
     await userEvent.keyboard("{KeyW>}");
