@@ -1,6 +1,7 @@
 import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
+import type { Seat } from "@wargaming/core/model/seat.ts";
 import {
   type Battle,
   type BattleStep,
@@ -11,7 +12,7 @@ import {
   stepSide,
   withLateCamp,
 } from "@wargaming/core/triumph/battle.ts";
-import { SIDE_EDGES, type SideNames, sideNames } from "./battle-edges.ts";
+import { SIDE_EDGES, type SideNames, sideNames, sidePlayers } from "./battle-edges.ts";
 import { terrainCardsFit } from "./terrain-cards.ts";
 
 export type DeploymentStep = Exclude<BattleStep, "done">;
@@ -22,6 +23,9 @@ export type ShownDeployment = { battle: Battle & { step: DeploymentStep }; names
 export type DeploymentText = { step: number; heading: string; lines: string[] };
 
 export type DeploymentAction = "done" | "late-camp" | "end" | "finish";
+
+/** What the card's add buttons open "Add unit" with. */
+export type DeploymentAdd = "camp" | "troops";
 
 // req: battle.card
 /** The deployment the card shows: Triumph! on its cards' table, two players or more, and a step that isn't `done`. */
@@ -34,6 +38,16 @@ export function deploymentShown(game: GameState): ShownDeployment | null {
   return terrainCardsFit(gameOf(game), game.table).enabled
     ? { battle: { ...battle, step: battle.step }, names }
     : null;
+}
+
+// req: player.add-field
+/** The seat of the player whose deployment step the card shows, none at `first-turn`. */
+export function deploymentSeat(game: GameState): Seat | null {
+  const deployment = deploymentShown(game);
+  if (deployment === null || deployment.battle.step === "first-turn") {
+    return null;
+  }
+  return sidePlayers(playersOf(game))?.[stepSide(deployment.battle)].seat ?? null;
 }
 
 function isDeploymentStep(step: BattleStep): step is DeploymentStep {
@@ -125,4 +139,20 @@ export function battleAfter(battle: Battle, action: DeploymentAction): Battle {
     case "finish":
       return { ...battle, step: "done" };
   }
+}
+
+const CAMP_STEPS: ReadonlySet<DeploymentStep> = new Set([
+  "first-camp",
+  "second-camp",
+  "late-first-camp",
+  "late-second-camp",
+]);
+
+// req: battle.add
+/** The card's add button at its step: "Add camp…" at camp steps, "Add troops…" at troop steps. */
+export function deploymentAdd(step: DeploymentStep): DeploymentAdd | null {
+  if (CAMP_STEPS.has(step)) {
+    return "camp";
+  }
+  return TROOP_STEPS.has(step) ? "troops" : null;
 }

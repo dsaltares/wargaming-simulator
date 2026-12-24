@@ -22,6 +22,7 @@ import { deploymentShown } from "#/logic/triumph/deployment-text.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
+import type { AddUnitStore } from "#/renderer/add-unit-store.ts";
 import { type HistoryControls, useGame } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
@@ -58,6 +59,8 @@ type ToolbarProps = {
   playerChoice: () => PlayerChoice;
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
+  /** Whether "Add unit" is open, which the "Deployment" card also opens. */
+  addUnit: AddUnitStore;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
   onAddTroops: (adds: TroopOrCamp) => void;
   /** Whether the selection covers at least two stands, all of one player, outside measure mode. */
@@ -201,6 +204,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         defaultUnitName={props.defaultUnitName}
         playerChoice={props.playerChoice}
         onAddUnit={props.onAddUnit}
+        addUnit={props.addUnit}
         onAddTroops={props.onAddTroops}
         enterTerrainMode={terrainMode.enter}
         onAddTerrain={terrainMode.onAdd}

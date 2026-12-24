@@ -55,6 +55,17 @@ export function troopFormDefaults(player: Seat, troops: readonly TroopTypeId[]):
   };
 }
 
+// req: battle.add
+/** The fields as "Add unit" opens: Troop type at "Camp" when `camp`, else the defaults. */
+export function troopFormStart(
+  player: Seat,
+  troops: readonly TroopTypeId[],
+  camp: boolean,
+): TroopFormFields {
+  const defaults = troopFormDefaults(player, troops);
+  return camp ? { ...defaults, choice: { kind: "camp", camp: "camp" } } : defaults;
+}
+
 // req: pack.add-unit
 function readTroops(
   type: TroopTypeId,

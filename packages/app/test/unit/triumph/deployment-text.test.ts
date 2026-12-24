@@ -6,6 +6,8 @@ import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   battleAfter,
   deploymentActions,
+  deploymentAdd,
+  deploymentSeat,
   deploymentShown,
   deploymentText,
   type ShownDeployment,
@@ -164,5 +166,43 @@ describe("the card's buttons", () => {
       lateCamps: ["a"],
       step: "second-camp",
     });
+  });
+});
+
+describe("adding units from the card", () => {
+  it("[battle.add#buttons] Add camp at every camp step, Add troops at centre, army and rest, neither at first-turn", () => {
+    const steps = [
+      "first-camp",
+      "second-camp",
+      "centre",
+      "army",
+      "rest",
+      "late-first-camp",
+      "late-second-camp",
+      "first-turn",
+    ] as const;
+    expect(steps.map(deploymentAdd)).toEqual([
+      "camp",
+      "camp",
+      "troops",
+      "troops",
+      "troops",
+      "camp",
+      "camp",
+      null,
+    ]);
+  });
+
+  it("[battle.add#buttons] the step's player is the far one at first-camp with advantage a, the near one at army", () => {
+    const at = (step: Battle["step"], advantage: Side = "a"): GameState => ({
+      ...triumphGame(),
+      battle: { advantage, flankMarches: [], lateCamps: [], step },
+    });
+    expect(deploymentSeat(at("first-camp"))).toBe(2);
+    expect(deploymentSeat(at("army"))).toBe(1);
+    expect(deploymentSeat(at("army", "b"))).toBe(2);
+    expect(deploymentSeat(at("first-turn"))).toBeNull();
+    expect(deploymentSeat(at("done"))).toBeNull();
+    expect(deploymentSeat(triumphGame())).toBeNull();
   });
 });

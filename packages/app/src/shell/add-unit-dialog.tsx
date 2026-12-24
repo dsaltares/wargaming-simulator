@@ -16,7 +16,7 @@ import {
   readTroopForm,
   type TroopFormFields,
   type TroopOrCamp,
-  troopFormDefaults,
+  troopFormStart,
 } from "#/logic/triumph/troop-form.ts";
 import {
   NEW_UNIT_FILES,
@@ -26,6 +26,7 @@ import {
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
+import type { AddUnitOpening, AddUnitStart } from "#/renderer/add-unit-store.ts";
 import { PlayerField } from "./player-field.tsx";
 import { TroopFields } from "./triumph/troop-form.tsx";
 import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
@@ -33,8 +34,9 @@ import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
 const DEFAULT_PRESETS: Partial<Record<GameId, string>> = { generic: "Square 25 mm" };
 
 type AddUnitDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** How the dialog starts, and where the focus goes when it closes. */
+  opening: AddUnitOpening;
+  onClose: () => void;
   /** The name the Name field starts with when the dialog opens. */
   defaultName: () => string;
   /** The players the Player field offers and the one it starts at when the dialog opens. */
@@ -61,14 +63,24 @@ function defaultBase(pack: Pack) {
   return preset.base;
 }
 
-// req: unit.add-dialog, pack.add-unit
+// req: battle.add
+function returnFocus(opener: HTMLElement | null) {
+  return (event: Event) => {
+    if (opener !== null) {
+      event.preventDefault();
+      opener.focus();
+    }
+  };
+}
+
+// req: unit.add-dialog, pack.add-unit, battle.add
 /**
  * The "Add unit" dialog: Name, Player, Base, Stands and Formation; Player and the troop fields in a
  * pack with troop types.
  */
 export function AddUnitDialog({
-  open,
-  onOpenChange,
+  opening,
+  onClose,
   defaultName,
   playerChoice,
   units,
@@ -80,19 +92,22 @@ export function AddUnitDialog({
   const closeThen =
     <T,>(add: (value: T) => void) =>
     (value: T) => {
-      onOpenChange(false);
+      onClose();
       add(value);
     };
+  const { start, opener } = opening;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={start !== null} onOpenChange={(open) => open || onClose()}>
       <DialogContent
         className="sm:max-w-sm"
+        onCloseAutoFocus={returnFocus(opener)}
         // Radix warns about a dialog without a description unless this is undefined.
         {...(deploying ? { "aria-describedby": undefined } : {})}
       >
         {pack.troops.length > 0 ? (
           <AddTroopsForm
             playerChoice={playerChoice}
+            start={start ?? "unit"}
             pack={pack}
             deploying={deploying}
             onAdd={closeThen(onAddTroops)}
@@ -170,18 +185,20 @@ function AddUnitFormShell<T>({
   );
 }
 
-// req: pack.add-unit, camp.fields, player.add-field
+// req: pack.add-unit, camp.fields, player.add-field, battle.add
 function AddTroopsForm({
   playerChoice,
+  start,
   pack,
   deploying,
   onAdd,
 }: Pick<FormProps, "playerChoice" | "pack"> & {
   deploying: boolean;
+  start: AddUnitStart;
   onAdd: (adds: TroopOrCamp) => void;
 }) {
   const [{ players, seat }] = useState(playerChoice);
-  const [fields, setFields] = useState(() => troopFormDefaults(seat, pack.troops));
+  const [fields, setFields] = useState(() => troopFormStart(seat, pack.troops, start === "camp"));
   const { errors, adds } = readTroopForm(fields);
   return (
     <AddUnitFormShell value={adds} deploying={deploying} onAdd={onAdd}>
