@@ -1,5 +1,6 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
+import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import {
   type Army,
   type ArmyFieldName,
@@ -9,7 +10,7 @@ import {
   startingInput,
   withEntry,
 } from "#/logic/triumph/army-fields.ts";
-import { SIDES, type Side, type SideNames } from "#/logic/triumph/battle-edges.ts";
+import type { SideNames } from "#/logic/triumph/battle-edges.ts";
 import type { TriumphAreaShape, TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { LaidOutPiece, LayoutPieces } from "#/logic/triumph/terrain-layout.ts";

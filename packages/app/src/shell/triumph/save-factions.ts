@@ -1,7 +1,8 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
-import { type Side, withSideFactions } from "#/logic/triumph/battle-edges.ts";
+import type { Side } from "@wargaming/core/triumph/battle.ts";
+import { withSideFactions } from "#/logic/triumph/battle-edges.ts";
 
 // req: tgen.save-factions
 /** Applies one `players.set` with the factions chosen in the wizard, or none when none changed. */

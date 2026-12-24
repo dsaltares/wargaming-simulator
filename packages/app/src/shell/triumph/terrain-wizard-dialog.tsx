@@ -1,6 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
+import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import { type Dispatch, useId, useReducer, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -35,14 +36,7 @@ import {
   inputFaction,
   type ArmyFields as ListArmyFields,
 } from "#/logic/triumph/army-fields.ts";
-import {
-  edgeLabel,
-  SIDES,
-  type Side,
-  type SideNames,
-  sideNames,
-  sidePlayers,
-} from "#/logic/triumph/battle-edges.ts";
+import { edgeLabel, type SideNames, sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
 import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
