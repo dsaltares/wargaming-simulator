@@ -134,6 +134,7 @@ import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
 import { addTroopsAtFocus } from "./triumph/add-troops.ts";
+import { DeploymentCard } from "./triumph/deployment-card.tsx";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
@@ -597,8 +598,8 @@ function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: App
   );
 }
 
-// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
-/** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
+// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel, battle.card
+/** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
   const [lastPlayer] = useState(createLastPlayerStore);
@@ -671,6 +672,7 @@ function Workspace(props: WorkspaceProps) {
             {...clipboardKeys(props, edit.clipboard)}
           />
         </ViewLandmark>
+        <DeploymentCard store={store} />
         <SidePanels {...props} panels={panels} />
       </div>
       <GameDialogs gameMenu={gameMenu} store={store} />

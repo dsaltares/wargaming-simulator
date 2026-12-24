@@ -1,11 +1,7 @@
 import type { Player } from "@wargaming/core/model/players.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
+import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import { withFaction } from "#/logic/players-form.ts";
-
-// req: battle.edges
-/** `a` is the far player, `b` the near one. */
-export type Side = "a" | "b";
-export const SIDES: readonly Side[] = ["a", "b"];
 
 export type Edge = "far" | "near";
 export const SIDE_EDGES: Record<Side, Edge> = { a: "far", b: "near" };
