@@ -65,4 +65,4 @@ The first player has the far edge (the red zone) and the second the near one (th
 
 - `packages/core`: one optional state field and one command. Files from before this change load unchanged.
 - `packages/app`: the wizard's first step, a card over the 3D view, and the dice tray. No new libraries.
-- Builds on `triumph-terrain-wizard`, which must be built and archived first.
+- Builds on `triumph-terrain-wizard`, which is built and archived.

@@ -84,9 +84,6 @@ part, placing needs it too, and the "New game" checkbox needs the wizard.
 
 ## Risks / Trade-offs
 
-- **`triumph-terrain-wizard` isn't archived yet.** → This change modifies six of its requirements, so
-  the spec gate passes, and this PR can merge, only after its archive. If that change's specs are edited
-  while it is being built, the copies here must be brought up to date.
 - **The "Set up the battle" checkbox starts checked.** Tests that create a Triumph! game through the
   dialog would get the wizard. → Their shared helper unchecks it.
 - **The zones stay red and blue** whatever colours the players choose, so a green army may deploy in the

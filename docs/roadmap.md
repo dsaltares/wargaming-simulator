@@ -47,19 +47,14 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now: Triumph! as the first game pack
 
-The sandbox is taking its first real game. The pack, its troops, camps and terrain, and players with
-factions are built. Two changes are left, and the second needs the first.
-
-### Triumph! terrain wizard (`triumph-terrain-wizard`)
-
-The dice for topography, tactical advantage and terrain, choosing or auto-picking the pieces, and
-terrain cards to place them by. **The spec is merged** and is being built.
+The sandbox is taking its first real game. The pack, its troops, camps and terrain, players with
+factions, and the terrain wizard are built. One change is left.
 
 ### Triumph! setup (`triumph-setup`)
 
 From two factions to two armies ready for the first turn: the factions fill in the terrain wizard, and
-a card then guides both players through the rulebook's deployment order. **The spec is written.** Merge
-it once `triumph-terrain-wizard` is archived, then run `/breakdown triumph-setup`.
+a card then guides both players through the rulebook's deployment order. **The spec is written.** Once
+it is merged, run `/breakdown triumph-setup`.
 
 ## Next: finish the solo sandbox
 
@@ -168,3 +163,4 @@ it once `triumph-terrain-wizard` is archived, then run `/breakdown triumph-setup
 - Triumph! camps (`triumph-camps`, #465)
 - Triumph! terrain (`triumph-terrain`, #477)
 - Players and factions (`players-factions`, #499)
+- Triumph! terrain wizard (`triumph-terrain-wizard`, #524)
