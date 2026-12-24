@@ -10,7 +10,7 @@ import { adaptedCopies, copySelection, pastePlan, usableClipboard } from "#/logi
 import type { MeasureEvent } from "#/logic/measure.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { ClipboardStore } from "#/renderer/clipboard-store.ts";
-import { deleteSelected, type SelectionStore } from "#/renderer/selection-store.ts";
+import { removeSelection, type SelectionStore } from "#/renderer/selection-store.ts";
 import { deleteSelectedPieces, selectPieces, type TerrainStore } from "#/renderer/terrain-store.ts";
 
 export type ClipboardStores = {
@@ -58,7 +58,7 @@ export function copySelected(stores: ClipboardStores): CopyOutcome {
 }
 
 // req: clip.cut, clip.storage-full
-/** Copies the selection, then, once it is stored, applies the one remove command "Delete" applies. */
+/** Copies the selection, then, once it is stored, applies one remove command, as "Delete" does outside the deployment. */
 export function cutSelected(stores: ClipboardStores): CopyOutcome {
   const outcome = copySelected(stores);
   if (outcome !== "copied") {
@@ -68,7 +68,7 @@ export function cutSelected(stores: ClipboardStores): CopyOutcome {
   if (terrain.getState().mode) {
     deleteSelectedPieces(terrain, store);
   } else {
-    deleteSelected(selection, store);
+    removeSelection(selection, store);
   }
   return outcome;
 }

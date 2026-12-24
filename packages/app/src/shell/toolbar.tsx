@@ -41,6 +41,7 @@ import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
 import type { PlayerSubmenuProps } from "./player-submenu.tsx";
 import { SnapToggle } from "./snap-toggle.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
+import type { TakeOffSubmenuProps } from "./triumph/take-off-submenu.tsx";
 
 type ToolbarProps = {
   /** What the "Game" menu's items do. */
@@ -73,6 +74,8 @@ type ToolbarProps = {
   editUnit: EditUnitSubmenuProps;
   /** The players and the selected units' one, and what hands the units over. */
   player: PlayerSubmenuProps;
+  /** Whether "Take off the table" is enabled, and what takes the selected units off. */
+  takeOff: TakeOffSubmenuProps;
   /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
   canDelete: boolean;
   /** Deletes every selected stand. */
@@ -225,6 +228,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         }}
         editUnit={props.editUnit}
         player={props.player}
+        takeOff={props.takeOff}
         editTerrain={terrainMode.edit}
         canDelete={props.canDelete}
         onDelete={props.onDelete}

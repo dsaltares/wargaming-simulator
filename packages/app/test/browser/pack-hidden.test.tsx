@@ -72,7 +72,7 @@ describe("what a Triumph! game hides", () => {
     await userEvent.keyboard("{Escape}");
   });
 
-  it("[pack.hidden#edit-menu] the Edit menu has no Group, Player follows Edit unit, which holds Rename… and General", async () => {
+  it("[pack.hidden#edit-menu] the Edit menu has no Group, Player and Take off the table follow Edit unit, which holds Rename… and General", async () => {
     const game = triumphGame();
     await show(game, { kind: "units", ids: [unitId(game)] });
 
@@ -88,6 +88,7 @@ describe("what a Triumph! game hides", () => {
       { heading: "Unit" },
       { item: "Edit unit" },
       { item: "Player" },
+      { item: "Take off the table" },
       { heading: "Terrain" },
       { item: "Edit terrain" },
       { item: "Delete" },
