@@ -227,7 +227,7 @@ describe("pan bounds", () => {
   it("[camera.pan-bounds#tray] panning west stops at the dice tray's far edge", () => {
     const params = hold(camera({ x: -1100, y: 0 }, 1000), inputAfter(keyDown("KeyA", "a")), 1);
 
-    expect(params.focus.x).toBeCloseTo(-1244.5, 6);
+    expect(params.focus.x).toBeCloseTo(-1144.5, 6);
     expect(params.focus.y).toBeCloseTo(0, 6);
   });
 });
@@ -374,9 +374,10 @@ describe("framing beside the panels", () => {
     expect(seen.right).toBeLessThanOrEqual(640 + 1e-6);
   });
 
-  it("an inset frames from further away, as less of the view is left", () => {
-    const whole = frameRect(tray, DICE_VIEW, FIELD_OF_VIEW).distance;
-    const beside = frameRect(tray, DICE_VIEW, FIELD_OF_VIEW, { right: 640 }).distance;
+  it("an inset frames a wide rect from further away, as less of the view is left", () => {
+    const wide = { centre: { x: 0, y: 0 }, ...TABLE };
+    const whole = frameRect(wide, DICE_VIEW, FIELD_OF_VIEW).distance;
+    const beside = frameRect(wide, DICE_VIEW, FIELD_OF_VIEW, { right: 640 }).distance;
 
     expect(beside).toBeGreaterThan(whole);
   });

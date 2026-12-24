@@ -73,7 +73,7 @@ describe("dice tumble", () => {
   it("starts above the tray's south rim, 60–90 mm up", () => {
     for (const seed of SEEDS) {
       const start = tumblePose(seed, 0, rest, 0);
-      expect(start.position.y).toBeCloseTo(rest.position.y - 156);
+      expect(start.position.y).toBeCloseTo(rest.position.y - 276);
       expect(start.position.z - rest.position.z).toBeGreaterThanOrEqual(60);
       expect(start.position.z - rest.position.z).toBeLessThan(90);
       expect(Math.abs(start.position.x - rest.position.x)).toBeLessThanOrEqual(60);

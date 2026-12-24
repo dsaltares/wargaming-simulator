@@ -554,7 +554,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/dice-summary.ts` (`rollSummary`, `logLine`, `faceCounts`) and
     `logic/dice-controls.ts` (`reduceControls`: 0–50 per kind, 50 in all, the target) feed the
     panel.
-  - `logic/dice-tray.ts`: `trayRect` (300 × 200 mm, 30 mm off the west edge, since panels cover the
+  - `logic/dice-tray.ts`: `trayRect` (200 × 300 mm, 30 mm off the west edge, since panels cover the
     right of the view and armies deploy at the near edge; TSU §5), `cellCentre`
     and `restPose`, which turns the drawn face up (by the face layout in `dice-faces.ts`, ported
     from tow-dice) and yaws Scatter dice to their heading. `logic/dice-tumble.ts`:
