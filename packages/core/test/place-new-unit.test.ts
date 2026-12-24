@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Base } from "#/model/base.ts";
 import type { Stand } from "#/model/game-state.ts";
-import { placeNewUnit } from "#/model/placement.ts";
+import { findFreeOffset, placeNewUnit } from "#/model/placement.ts";
 import { standAt as stand, tableWith as table, unitOf } from "./fixtures.ts";
 
 const A = "AAAAAAAAAAAAAAAAAAAAA";
@@ -42,5 +42,21 @@ describe("placeNewUnit", () => {
     const huge: Base = { shape: "round", diameter: 1300 };
 
     expect(placeNewUnit(table(), lone, [stand(NEW, huge, 0, 0)])).toBeNull();
+  });
+});
+
+describe("findFreeOffset with a rule to keep", () => {
+  it("[battle.place-aside] takes the first free offset that keeps the rule", () => {
+    const state = table(stand(A, SQUARE, 0));
+    const north = ({ position }: Stand) => position.y >= 0;
+
+    expect(findFreeOffset(state, [stand(NEW, SQUARE, 0, 0)], north)).toEqual({ x: -25, y: 0 });
+  });
+
+  it("[battle.place-aside] falls back to any free offset when none keeps the rule", () => {
+    const state = table(stand(A, SQUARE, 0));
+    const nowhere = () => false;
+
+    expect(findFreeOffset(state, [stand(NEW, SQUARE, 0, 0)], nowhere)).toEqual({ x: 0, y: -25 });
   });
 });

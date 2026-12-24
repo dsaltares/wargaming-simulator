@@ -1,7 +1,10 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { withPlayers } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import type { BattleStep } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import { playerChoice, seatColour } from "#/logic/player-field.ts";
 import { createLastPlayerStore } from "#/renderer/last-player-store.ts";
 
@@ -32,6 +35,19 @@ describe("the Player field of Add unit", () => {
     expect(store.getSeat()).toBe(2);
     store.clear();
     expect(store.getSeat()).toBeNull();
+  });
+
+  it("[player.add-field#deployment] starts at the step's player, and at the last choice at first-turn", () => {
+    let next = 0;
+    const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+    const at = (step: BattleStep): GameState => ({
+      ...game,
+      battle: { advantage: "b", flankMarches: [], lateCamps: [], step },
+    });
+    expect(playerChoice(at("army"), 1).seat).toBe(2);
+    expect(playerChoice(at("first-turn"), 1).seat).toBe(1);
+    expect(playerChoice(at("done"), 1).seat).toBe(1);
+    expect(playerChoice(game, 2).seat).toBe(2);
   });
 
   it("[troop.preview#player] the colour behind the art is the seat's player's", () => {

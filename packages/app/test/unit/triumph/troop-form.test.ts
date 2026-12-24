@@ -8,6 +8,7 @@ import {
   TROOP_STANDS_ERROR,
   type TroopFormFields,
   troopFormDefaults,
+  troopFormStart,
 } from "#/logic/triumph/troop-form.ts";
 import { troopArtUrl } from "#/logic/triumph/troops.ts";
 
@@ -28,6 +29,15 @@ describe("the troop form", () => {
       width: "4.0",
       depth: "2.0",
     });
+  });
+
+  it("[battle.add#buttons] Add camp starts Troop type at Camp for the step's player, Add troops as the menu does", () => {
+    const troops = PACKS.triumph.troops;
+    expect(troopFormStart(2, troops, true)).toEqual({
+      ...troopFormDefaults(2, troops),
+      choice: { kind: "camp", camp: "camp" },
+    });
+    expect(troopFormStart(1, troops, false)).toEqual(troopFormDefaults(1, troops));
   });
 
   it.each(["0", "25", "1.5", "", "x"])(

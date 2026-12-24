@@ -15,7 +15,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [toolbar redesign] (TBR), [contact snapping] (SNP), [block moves] (BLK), [loose tokens] (LT),
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
-[players and factions] (PF), [Triumph! terrain wizard] (TTW).
+[players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -48,6 +48,7 @@ itself is in [add-software-factory] and
 [Triumph! terrain]: ../openspec/changes/archive/2026-12-22-triumph-terrain/design.md
 [players and factions]: ../openspec/changes/archive/2026-12-23-players-factions/design.md
 [Triumph! terrain wizard]: ../openspec/changes/archive/2026-12-24-triumph-terrain-wizard/design.md
+[Triumph! setup]: ../openspec/changes/archive/2026-12-24-triumph-setup/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -105,7 +106,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 - **State and commands.** `model/game-state.ts` (`GameStateSchema`: `table` `{ width, depth,
   mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`,
-  optional `players`, optional `game`; `terrain` and `rolls` default to `[]` and
+  optional `players`, optional `battle`, optional `game`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
   always writes them; an ID is unique across stands, units, terrain pieces, loose tokens and deployment zones and lines,
   and `idsInUse(state)` is the one list every adding command checks against),
@@ -146,6 +147,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the player from the stands' units; `unit.ungroup` copies it.
   - Rejected: random player IDs (an old file would have to invent them), always writing the fields,
     the colour as the identity, an owner per stand, and separate add, rename and recolour commands.
+- **Triumph! deployment.** (TSU §1) `triumph/battle.ts` has `BattleSchema` (`{ advantage, flankMarches,
+  lateCamps, step }`), the state's optional `battle`: how far a deployment has got. `battleSteps`,
+  `nextStep`, `stepSide` and `withLateCamp` work out the order, and the schema refuses a step the
+  deployment doesn't have. It names sides (`a` far, `b` near) and not seats, so `players.set` can't
+  leave it pointing at nobody. `battle.set` (`triumph/battle-set.ts`) replaces it, so every step is one
+  undo step; `done` keeps the advantage in the state. Rejected: view state (a reload would lose it), a
+  command per action, and the step as a number.
 - **Triumph! troops.** (TRP §1; PF §3) Code only Triumph! uses lives in a `triumph/` folder, in core and
   in each layer of the app.
   - `triumph/troop.ts`: `TROOP_TYPE_IDS` (the 26 types in catalogue order) and `TroopSchema`
@@ -335,7 +343,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `model/placement.ts`: `moveGroup`, `rotateStand` and `rotateUnit` step back from a taken
     end to the closest free one (`rotateUnit` in 0.1° steps: close order turns slot 0 and
     re-lays the block, skirmish turns each centre about the centroid). `placeNewUnit` and
-    `findFreeOffset` search a 5 mm grid for a free spot for a set of stands. Commands and
+    `findFreeOffset` search a 5 mm grid for a free spot for a set of stands; `findFreeOffset`'s
+    optional predicate is tried first, then dropped (TSU §4). Commands and
     previews both call these, so a preview always equals the command's result. (UAF §3)
     `straightOffset` limits an offset to a facing's line: it projects the offset onto the
     direction and clamps the signed length to the group's on-table range, so a straight move
@@ -424,8 +433,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/triumph/troop-form.ts` reads the form: its `choice` is a troop type (1–24 stands) or a
     camp, and only the fields the choice shows are checked. `troop-row.ts`'s `troopRow`
     builds `table.paste` args for N one-stand skirmish units, side by side about (0, 0), and
-    `shell/triumph/add-troops.ts` runs them through `pastePlan` at the camera's focus, so adding
-    troops is one command and one undo step. It selects the units and leaves the clipboard
+    `shell/triumph/add-troops.ts` runs them through `pastePlan` at the camera's focus, or during a
+    deployment in the player's place (below), so adding troops is one command and one undo step. It selects the units and leaves the clipboard
     alone. N `unit.add` commands and a `units.add` command were rejected.
 - **Triumph! camps in the app.** (CMP §2, §3) `logic/triumph/camps.ts` has `CAMPS`, a
   `Record<CampKindId, { name }>`, and `campArtUrl(kind)`. `camp-form.ts` reads Width (4–16 MU) and
@@ -441,7 +450,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `shell/triumph/terrain-form.tsx` its fields, used by the gallery and "Edit terrain". Pieces of
     kinds Triumph! doesn't offer, and coasts, keep the shared form.
 - **The Triumph! terrain wizard.** (TTW §1–§4) The rules are pure functions over plain data in
-  `logic/triumph/`; the wizard's state stays in its dialog, since all it makes is one `terrain.set`.
+  `logic/triumph/`. The wizard, titled "Set up battle", keeps its state in its dialog; its results are
+  a `players.set` when a faction changed, a `battle.set` and a `terrain.set`. (TSU §2)
   - `terrain-cards.ts`: `TERRAIN_CARDS`, the 36 cards as data (six `{ box, sides }`, two stream ends,
     a coast side), `turned`, `cardNumber`, and `boxRect` and `locationRect` in table mm, which the SVG
     and the overlay share, so they can't disagree. `terrainCardsFit` offers the menu items in
@@ -449,7 +459,13 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the published cards were rejected: they are the publisher's artwork.
   - `terrain-rules.ts`: the types, limits and piece counts of each topography, and `pickPieces`.
     `terrain-wizard.ts`: the steps as a reducer (`startWizard`, `wizardReducer`, `canRoll`,
-    `canGoNext`). `startWizard` takes the armies, so they needn't always be typed.
+    `canGoNext`). `startWizard` takes the two players' names and factions. (TSU §2)
+  - `army-fields.ts` turns a faction's army list into the fields of the first step: fixed when the list
+    has one entry, a choice starting at "Choose…" when it has several, typed without a faction. The
+    first entry isn't preselected, because a wrong rating is easily missed.
+    `shell/triumph/save-factions.ts` saves changed factions in one `players.set`. (TSU §2)
+  - `battle-edges.ts`: the game's first player is side `a` at the far edge and the second side `b` at
+    the near one, whatever their seats. (TSU §1)
   - `terrain-layout.ts`: `layOut(card, pieces, random)` tries at random: the coast, then each area in
     one of 30 positions against its card's sides, then the stream. After a failed try each area is
     drawn again no larger than before, down to its minimum, because at larger sizes card 33 has no
@@ -459,15 +475,25 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     cheapest way round the areas, with random costs so that streams wind, then thins the route and
     checks the smoothed footprint, since smoothing cuts corners.
   - Rolls and cards are ordinary `dice.roll`s (`shell/triumph/terrain-rolls.ts`), so they tumble and
-    stay in the log. `shell/triumph/place-terrain.ts` gives the pieces IDs, dispatches the
-    `terrain.set` and turns terrain mode on.
+    stay in the log. `shell/triumph/place-terrain.ts` dispatches the `battle.set` that
+    starts the deployment, then the `terrain.set`, so one undo takes back only the terrain, and turns
+    terrain mode off, since units come next. (TSU §2)
+- **Triumph! deployment in the app.** (TSU §3, §4) A guide that checks nothing: players know their rules
+  and may have house rules.
+  - `logic/triumph/deployment-text.ts`: `deploymentShown`, the one test for whether a deployment is on
+    screen, the card's heading and lines, its buttons and the `battle` each sets, and `deploymentSeat`,
+    whose step it is. The texts are our own words, not the rulebook's. There is no "Back": undo goes back.
+  - `logic/triumph/deployment-place.ts`: `deploymentPlace` turns the far player's row to face the enemy
+    and gives the target nearest the focus in the player's zone, or on their edge for a camp, and the
+    predicate `pastePlan` passes to `findFreeOffset`. It follows the player chosen in "Add unit", not
+    the step's, so adding for the other player works too.
 - **Players in the app.** (PF §3, §6–§8)
   - `logic/player-colours.ts`: `PLAYER_COLOUR_CATALOG`, each colour's name and value. Red and blue are
     `SIDE_COLOURS`, so the default players match deployment zones A and B. White and black were
     rejected: they hide the front marker and the troop art's ink.
   - `logic/players-form.ts` is the form model of the "Players" dialog; its `playersCommand` is `null`
     when nothing changed. `logic/player-field.ts` gives the Player field of "Add unit" its players
-    and starting seat, and `logic/player-menu.ts` the "Player" submenu its marked seat and command.
+    and starting seat (the deployment step's player first; TSU §3), and `logic/player-menu.ts` the "Player" submenu its marked seat and command.
   - `logic/triumph/factions.ts`: `searchLists` (every word typed, ignoring case and accents),
     `listLabel` and `listSummary`. `cmdk`'s own fuzzy filter is off.
 - **Tokens in the app.** (TOK §4–§8)
@@ -523,7 +549,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/dice-summary.ts` (`rollSummary`, `logLine`, `faceCounts`) and
     `logic/dice-controls.ts` (`reduceControls`: 0–50 per kind, 50 in all, the target) feed the
     panel.
-  - `logic/dice-tray.ts`: `trayRect` (300 × 200 mm, 130 mm off the near edge), `cellCentre`
+  - `logic/dice-tray.ts`: `trayRect` (300 × 200 mm, 30 mm off the west edge, since panels cover the
+    right of the view and armies deploy at the near edge; TSU §5), `cellCentre`
     and `restPose`, which turns the drawn face up (by the face layout in `dice-faces.ts`, ported
     from tow-dice) and yaws Scatter dice to their heading. `logic/dice-tumble.ts`:
     `tumblePose(seed, i, rest, ms)`, a pure scripted tumble (splitmix32 from the seed) that
@@ -725,7 +752,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `localStorage["wargaming.clipboard"]`; `follow(window)` re-reads it on the `storage` event so a
   copy in another tab enables "Paste"; a failed write keeps the old clipboard, shows a toast
   and stops a Cut before its remove), and `last-player-store.ts` (the seat last added for in
-  "Add unit", cleared when the game is replaced; not saved; PF §7). A measurement keeps its anchors (a point or a stand), not its ends, and is
+  "Add unit", cleared when the game is replaced; not saved; PF §7), and `add-unit-store.ts` and
+  `triumph/battle-wizard-store.ts` (whether "Add unit" and "Set up battle" are open, since each opens
+  from two places; not saved; TSU §2, §3). A measurement keeps its anchors (a point or a stand), not its ends, and is
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
@@ -864,13 +893,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     "Dice", "Tokens" · "Snap" (`snap-toggle.tsx`, SNP §4) · spacer · "Reset view". It fits in one 48 px row from 480 px wide.
     Toggles are `aria-pressed`; accessible names are the labels. A "More" overflow menu and
     text labels were rejected. (TBR §1–§3)
-  - Menus own their dialogs' open state: `AddUnitDialog`, `GroupDialog`,
-    `TerrainGalleryDialog` and `EditTerrainDialog` take `open` and `onOpenChange`, and the
+  - Menus own their dialogs' open state, except "Add unit"'s and "Set up battle"'s, which are in
+    stores (TSU §2, §3): `GroupDialog`, `TerrainGalleryDialog` and `EditTerrainDialog` take `open` and
+    `onOpenChange`, and the
     Rename and Formation dialogs open from the "Edit unit" submenu's state; all render outside
     the menu, since a `DialogTrigger` inside a menu item unmounts with it. (TBR §4)
   - `game-menu.tsx` ("Game"): "New game", "Save game", "Load game…", "Players…"
     (`players-dialog.tsx`, with a pack's factions in `triumph/faction-field.tsx`), then the "Table"
-    (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, in Triumph! "Generate terrain…"
+    (`table-menu.tsx`: "Setup…" opening `table-setup-dialog.tsx`, in Triumph! "Set up battle…"
     (`triumph/terrain-wizard-dialog.tsx`, with its last steps in `terrain-pieces-step.tsx` and
     `terrain-card-step.tsx`) and "Terrain card…" (`triumph/terrain-card-dialog.tsx`), both drawing
     the card as an inline SVG in the theme's colours (`terrain-card-svg.tsx`), the Mat radio group and the
@@ -882,7 +912,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     ("Discard unsaved changes?") when the history `isUnsaved`. For "New game" its action opens
     `new-game-dialog.tsx`, whose open state `app.tsx` owns: a "Game" `Select` starting on the
     current pack, and "Create", which starts `newGameFor` that pack and turns "Show deployment"
-    on if the game has one. Without an autosave the app starts on a Generic game, with no
+    on if the game has one. In a pack with terrain cards its "Set up the battle" checkbox, checked at
+    first, then opens the wizard. Without an autosave the app starts on a Generic game, with no
     dialog. Replacing the game loads the store, resets the camera, clears the selection, the terrain card and the last player added for, turns measuring `off`
     and, when the pack changes, resets the dice controls. Messages are
     `sonner` toasts. "Undo" and "Redo" are enabled by `useHistory`
@@ -920,6 +951,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `panel-width-rule.ts` (`attachPanelWidthRule`) closes the other panel when one opens in a
     window narrower than 960 px, and closes Tokens on a resize below it. A modal `Sheet` and
     a Radix `Popover` were rejected. (TBR §5)
+  - `triumph/deployment-card.tsx`: a `<section aria-label="Deployment">` at the top left of the view,
+    under the panels, while `deploymentShown`. It isn't a panel, so it takes no part in
+    `panel-width-rule.ts`. "Add camp…" and "Add troops…" open the "Add unit" dialog through its store,
+    which gives the focus back to the button. A fourth panel (only one fits at 480 px) and toasts were
+    rejected. (TSU §3)
   - `dice-panel.tsx`: an `<aside aria-label="Dice">`, 320 px, at the right edge, with the
     counts, target, "Roll", the latest roll, "Reroll failed", "Reroll successes", "Roll
     again", "Look at dice" and the roll log, newest first. It reads `rolls` from the game

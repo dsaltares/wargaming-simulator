@@ -150,20 +150,21 @@ export function adaptedCopies(game: GameState, copies: TablePasteArgs): TablePas
   return { ...copies, units: withoutSecondGenerals(game, units) };
 }
 
-// req: clip.paste
+// req: clip.paste, battle.place-aside
 /**
  * The `table.paste` args for the clipboard pasted about `target` (whole mm): new IDs, free names
- * and objective numbers, units moved aside as a block, pieces and tokens clamped onto the table.
- * "no-room" when no free offset fits the units.
+ * and objective numbers, units moved aside as a block (`findFreeOffset`, given `keeps`), pieces and
+ * tokens clamped onto the table. "no-room" when no free offset fits the units.
  */
 export function pastePlan(
   game: GameState,
   clipboard: TablePasteArgs,
   target: PlanePoint,
   newId: () => EntityId,
+  keeps?: (stand: Stand) => boolean,
 ): TablePasteArgs | "no-room" {
   const offset = pasteOffset(clipboard, target);
-  const units = placedUnits(game, renamedUnits(game, clipboard.units, newId), offset);
+  const units = placedUnits(game, renamedUnits(game, clipboard.units, newId), offset, keeps);
   if (units === null) {
     return "no-room";
   }
@@ -230,6 +231,7 @@ function placedUnits(
   game: GameState,
   units: readonly PastedUnit[],
   offset: Point,
+  keeps?: (stand: Stand) => boolean,
 ): PastedUnit[] | null {
   const moved = units.map(({ unit, stands }) => ({
     unit,
@@ -238,6 +240,7 @@ function placedUnits(
   const aside = findFreeOffset(
     game,
     moved.flatMap(({ stands }) => stands),
+    keeps,
   );
   if (aside === null) {
     return null;

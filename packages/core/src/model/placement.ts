@@ -312,12 +312,17 @@ const SPOT_GRID_MM = 5;
 
 type GridOffset = { i: number; j: number };
 
-// req: state.placement
+// req: state.placement, battle.place-aside
 /**
  * The first offset on a 5 mm grid, in rings of growing Chebyshev radius, by which every one of
- * `stands` lies on the table and overlaps no other stand of the state. `null` if none is free.
+ * `stands` lies on the table and overlaps no other stand of the state; first with every moved
+ * stand also passing `keeps`, then without. `null` if none is free.
  */
-export function findFreeOffset(state: GameState, stands: readonly Stand[]): Point | null {
+export function findFreeOffset(
+  state: GameState,
+  stands: readonly Stand[],
+  keeps?: (stand: Stand) => boolean,
+): Point | null {
   if (stands.length === 0) {
     return { x: 0, y: 0 };
   }
@@ -327,11 +332,22 @@ export function findFreeOffset(state: GameState, stands: readonly Stand[]): Poin
   }
   const listed = new Set(stands.map(({ id }) => id));
   const others = state.stands.filter(({ id }) => !listed.has(id));
-  const isFree = (by: Point) =>
-    stands.every((stand) => {
-      const moved = movedBy(stand, by);
-      return isOnTable(state.table, moved) && !overlapsAnother(moved, others, state);
-    });
+  const isFree = (moved: Stand) =>
+    isOnTable(state.table, moved) && !overlapsAnother(moved, others, state);
+  const freeBy = (fits: (moved: Stand) => boolean) => (by: Point) =>
+    stands.every((stand) => fits(movedBy(stand, by)));
+  const kept =
+    keeps === undefined
+      ? null
+      : firstOffset(
+          range,
+          freeBy((moved) => keeps(moved) && isFree(moved)),
+        );
+  return kept ?? firstOffset(range, freeBy(isFree));
+}
+
+/** The first offset of the rings, out to the edge of `range`, for which `isFree` holds. */
+function firstOffset(range: { x: Range; y: Range }, isFree: (by: Point) => boolean): Point | null {
   const reach = Math.max(...[range.x, range.y].flatMap(({ min, max }) => [-min, max]));
   const lastRing = Math.ceil(reach / SPOT_GRID_MM);
   for (let radius = 0; radius <= lastRing; radius++) {

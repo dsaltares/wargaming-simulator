@@ -18,13 +18,16 @@ import type { Tool } from "#/logic/measure.ts";
 import type { PlayerChoice } from "#/logic/player-field.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import { deploymentShown } from "#/logic/triumph/deployment-text.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
-import type { HistoryControls } from "#/renderer/game-store-hooks.ts";
+import type { AddUnitStore } from "#/renderer/add-unit-store.ts";
+import { type HistoryControls, useGame } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { SnapStore } from "#/renderer/snap-store.ts";
+import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
@@ -56,6 +59,8 @@ type ToolbarProps = {
   playerChoice: () => PlayerChoice;
   /** Adds the unit the "Add unit" dialog describes. */
   onAddUnit: (unit: UnitSpec) => void;
+  /** Whether "Add unit" is open, which the "Deployment" card also opens. */
+  addUnit: AddUnitStore;
   /** Adds the troops the Triumph! "Add unit" dialog describes. */
   onAddTroops: (adds: TroopOrCamp) => void;
   /** Whether the selection covers at least two stands, all of one player, outside measure mode. */
@@ -98,6 +103,8 @@ type ToolbarProps = {
   random: RandomSource;
   /** The stores the "Set up battle" wizard turns terrain mode on in. */
   terrainModes: TerrainModeStores;
+  /** Whether the "Set up battle" wizard is open. */
+  battleWizard: BattleWizardStore;
   /** Whether "Undo" and "Redo" are enabled. */
   history: HistoryControls;
   onUndo: () => void;
@@ -159,6 +166,7 @@ export function Toolbar(props: ToolbarProps) {
           terrainCard={props.terrainCard}
           random={props.random}
           terrainModes={props.terrainModes}
+          battleWizard={props.battleWizard}
         />
         <GroupSeparator />
         <HistoryButtons {...props} />
@@ -187,6 +195,7 @@ export function Toolbar(props: ToolbarProps) {
 function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: UnitsChoice }) {
   const { terrainMode, currentUnits, unitsChoice } = props;
   const pack = usePack(props.store);
+  const deploying = useGame(props.store, (game) => deploymentShown(game) !== null);
   const { formations } = pack;
   const troops = pack.troops.length > 0;
   return (
@@ -195,6 +204,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         defaultUnitName={props.defaultUnitName}
         playerChoice={props.playerChoice}
         onAddUnit={props.onAddUnit}
+        addUnit={props.addUnit}
         onAddTroops={props.onAddTroops}
         enterTerrainMode={terrainMode.enter}
         onAddTerrain={terrainMode.onAdd}
@@ -202,6 +212,7 @@ function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: 
         units={currentUnits}
         unitsChoice={unitsChoice}
         pack={pack}
+        deploying={deploying}
       />
       <EditMenu
         clipboard={props.clipboard}

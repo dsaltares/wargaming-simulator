@@ -15,6 +15,7 @@ import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
+import { createAddUnitStore } from "#/renderer/add-unit-store.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import {
   type ClipboardStorage,
@@ -77,6 +78,10 @@ import {
   useTerrainMode,
 } from "#/renderer/terrain-store-hooks.ts";
 import { createTokensStore, type TokensStore, useTokensOpen } from "#/renderer/tokens-store.ts";
+import {
+  type BattleWizardStore,
+  createBattleWizardStore,
+} from "#/renderer/triumph/battle-wizard-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { TroopTexturesProvider } from "#/renderer/triumph/troop-texture-context.tsx";
 import { createTroopTextures, type TroopTextures } from "#/renderer/triumph/troop-textures.ts";
@@ -129,7 +134,8 @@ import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { type EditTerrainControls, type TerrainControls, Toolbar } from "./toolbar.tsx";
-import { addTroopsAtFocus } from "./triumph/add-troops.ts";
+import { addTroopsInPlace } from "./triumph/add-troops.ts";
+import { DeploymentCard } from "./triumph/deployment-card.tsx";
 
 type AppProps = {
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
@@ -256,7 +262,7 @@ type GameMenuWiring = {
   game: GameMenuActions;
   newGameOpen: boolean;
   setNewGameOpen: (open: boolean) => void;
-  onCreate: (game: GameId) => void;
+  onCreate: (game: GameId, setUpBattle: boolean) => void;
   onSave: () => void;
   onLoad: () => void;
   /** The replacing action waiting on "Discard unsaved changes?"; null with the dialog closed. */
@@ -275,8 +281,11 @@ function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStor
   }
 }
 
-// req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog
-/** What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open. */
+// req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog, pack.new-dialog-setup
+/**
+ * What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open;
+ * "Create" opens the "Set up battle" wizard on the new game when asked to.
+ */
 function useGameMenu(
   stores: GameActionStores,
   {
@@ -284,6 +293,7 @@ function useGameMenu(
     platform,
     showDeployment,
   }: Pick<WorkspaceProps, "files" | "platform" | "showDeployment">,
+  battleWizard: BattleWizardStore,
 ): GameMenuWiring {
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [newGameOpen, setNewGameOpen] = useState(false);
@@ -301,7 +311,10 @@ function useGameMenu(
     },
     newGameOpen,
     setNewGameOpen,
-    onCreate: (game) => createGame(stores, showDeployment, game),
+    onCreate: (game, setUpBattle) => {
+      createGame(stores, showDeployment, game);
+      battleWizard.setOpen(setUpBattle);
+    },
     onSave,
     onLoad,
     pending,
@@ -536,7 +549,7 @@ function addTroopsOrWarn(
   stores: Pick<WorkspaceProps, "store" | "camera" | "selection">,
   adds: TroopOrCamp,
 ): void {
-  if (!addTroopsAtFocus(stores, adds)) {
+  if (!addTroopsInPlace(stores, adds)) {
     toast(NO_ROOM_MESSAGE);
   }
 }
@@ -586,12 +599,21 @@ function GameDialogs({ gameMenu, store }: { gameMenu: GameMenuWiring; store: App
   );
 }
 
-// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel
-/** The toolbar on top; below it the 3D view, then the Tokens and dice panels when open; and its messages. */
+function useWorkspaceStores() {
+  const [stores] = useState(() => ({
+    lastPlayer: createLastPlayerStore(),
+    addUnit: createAddUnitStore(),
+    terrainCard: createTerrainCardStore(),
+    battleWizard: createBattleWizardStore(),
+  }));
+  return stores;
+}
+
+// req: shell.toolbar, dice.panel, terrain-mode.switch, token.panel, battle.card, battle.add
+/** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
 function Workspace(props: WorkspaceProps) {
   const { store, camera, selection, units, snap, measure, terrain, drag, dice, tokens } = props;
-  const [lastPlayer] = useState(createLastPlayerStore);
-  const [terrainCard] = useState(createTerrainCardStore);
+  const { lastPlayer, addUnit, terrainCard, battleWizard } = useWorkspaceStores();
   const panels = usePanelToggles(props);
   const tool = useMeasureTool(measure);
   const canGroup = useCanGroup({ store, selection }, tool !== null);
@@ -601,6 +623,7 @@ function Workspace(props: WorkspaceProps) {
   const gameMenu = useGameMenu(
     { store, camera, selection, measure, terrain, dice, lastPlayer, terrainCard },
     props,
+    battleWizard,
   );
   const terrainMode = useTerrainSwitch({ store, camera, terrain, selection, measure });
   const edit = useEditMenu(props, terrainMode.on, tool !== null);
@@ -613,6 +636,7 @@ function Workspace(props: WorkspaceProps) {
         onResetView={camera.requestReset}
         defaultUnitName={() => defaultUnitName(store.getState())}
         {...addUnitActions({ store, camera, selection, lastPlayer }, terrainMode.leave)}
+        addUnit={addUnit}
         canGroup={canGroup}
         selectedStands={() => selectedStands({ store, selection })}
         onGroup={(group) => groupOrWarn({ store, selection }, group)}
@@ -628,6 +652,7 @@ function Workspace(props: WorkspaceProps) {
         terrainCard={terrainCard}
         random={props.random}
         terrainModes={{ terrain, selection, measure }}
+        battleWizard={battleWizard}
         // req: history.controls
         history={tool === null ? history : NO_HISTORY_CONTROLS}
         onUndo={store.undo}
@@ -657,6 +682,7 @@ function Workspace(props: WorkspaceProps) {
             {...clipboardKeys(props, edit.clipboard)}
           />
         </ViewLandmark>
+        <DeploymentCard store={store} addUnit={addUnit} />
         <SidePanels {...props} panels={panels} />
       </div>
       <GameDialogs gameMenu={gameMenu} store={store} />

@@ -18,6 +18,10 @@ import { usePlayers, useTable } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import { useShowDeployment } from "#/renderer/show-deployment-store-hooks.ts";
+import {
+  type BattleWizardStore,
+  useBattleWizardOpen,
+} from "#/renderer/triumph/battle-wizard-store.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
@@ -40,6 +44,8 @@ export type TableMenuProps = {
   random: RandomSource;
   /** The stores the wizard's "Place terrain" turns terrain mode on in. */
   terrainModes: TerrainModeStores;
+  /** Whether the "Set up battle" wizard is open, which "Set up battle…" opens. */
+  battleWizard: BattleWizardStore;
 };
 
 /** The "Table" submenu's items, and its dialogs, which live outside the menu. */
@@ -54,7 +60,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
   const { store, units, showDeployment, onResetView } = props;
   const [setupOpen, setSetupOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const wizardOpen = useBattleWizardOpen(props.battleWizard);
   const currentUnits = useUnits(units);
   const cards = terrainCardsFit(usePack(store).id, useTable(store));
   const twoPlayers = sidePlayers(usePlayers(store)) !== null;
@@ -66,7 +72,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
           <>
             <DropdownMenuItem
               disabled={!(cards.enabled && twoPlayers)}
-              onSelect={() => setWizardOpen(true)}
+              onSelect={() => props.battleWizard.setOpen(true)}
             >
               Set up battle…
             </DropdownMenuItem>
@@ -100,7 +106,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
         />
         <TerrainWizardDialog
           open={wizardOpen}
-          onOpenChange={setWizardOpen}
+          onOpenChange={props.battleWizard.setOpen}
           store={store}
           random={props.random}
           cards={props.terrainCard}

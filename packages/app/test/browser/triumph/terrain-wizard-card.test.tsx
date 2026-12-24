@@ -66,6 +66,13 @@ async function choose(label: string, option: string) {
   await expect.element(wizard().getByLabelText(label, { exact: true })).toHaveTextContent(option);
 }
 
+async function chooseFor(group: string, label: string, option: string) {
+  const field = player(group).getByLabelText(label, { exact: true });
+  await userEvent.click(field);
+  await userEvent.click(page.getByRole("option", { name: option, exact: true }));
+  await expect.element(field).toHaveTextContent(option);
+}
+
 /** Rolls through to "Pieces" on `topography`, the terrain score rolled as the third roll. */
 async function rollToPieces(topography: string) {
   await userEvent.click(player(PLAYER_A).getByRole("checkbox", { name: topography, exact: true }));
@@ -219,7 +226,7 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
         .getHistory()
         .commands.slice(before)
         .map(({ type }) => type),
-    ).toEqual(["terrain.set"]);
+    ).toEqual(["battle.set", "terrain.set"]);
     const placed = store.getState().terrain;
     expect(placed.map((piece) => ({ kind: piece.kind, points: outlinePoints(piece) }))).toEqual(
       shown.map(({ kind, points }) => ({ kind, points })),
@@ -228,10 +235,39 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
     expect(placed.map(({ id }) => id)).not.toContain(POND.id);
     await expect
       .element(page.getByRole("toolbar").getByRole("button", { name: /^Terrain/ }))
-      .toHaveAttribute("aria-pressed", "true");
+      .toHaveAttribute("aria-pressed", "false");
 
     store.undo();
     expect(store.getState().terrain).toEqual([POND]);
+  });
+
+  it("[tgen.deploy#start] after maneuver ratings of 1 and 2 and the dice 1 and 4, Place terrain starts the deployment at Player 1's camp", async () => {
+    await show(newTriumphGame(), scriptedThenCounting([1, 6], [1, 4], [2, 3]));
+    await chooseFor(PLAYER_A, "Maneuver rating", "1");
+    await chooseFor(PLAYER_B, "Maneuver rating", "2");
+    await rollToPieces("Delta");
+    await userEvent.click(button("Pick for me"));
+    await userEvent.click(button("Next"));
+    await userEvent.click(button("Draw a card"));
+    const before = store.getHistory().commands.length;
+
+    await userEvent.click(button("Place terrain"));
+
+    await expect.element(wizard()).not.toBeInTheDocument();
+    const applied = store.getHistory().commands.slice(before);
+    expect(applied.map(({ type }) => type)).toEqual(["battle.set", "terrain.set"]);
+    expect(applied[0]?.args).toEqual({
+      battle: { advantage: "b", flankMarches: ["a"], lateCamps: [], step: "first-camp" },
+    });
+    const card = page.getByRole("region", { name: "Deployment" });
+    await expect.element(card.getByText("Step 1 of 6")).toBeVisible();
+    await expect.element(card.getByText("Player 1: camp")).toBeVisible();
+
+    store.undo();
+    expect(store.getState().terrain).toEqual([]);
+    await expect.element(card).toBeVisible();
+    store.undo();
+    await expect.element(card).not.toBeInTheDocument();
   });
 
   it("[tgen.place#one-step] a failed layout reads its message and can't be placed; Lay out again and Turn the card still work", async () => {

@@ -1,6 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
+import { SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
 import { type Dispatch, useId, useReducer, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -23,12 +24,23 @@ import {
 } from "#/components/ui/select.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
-import { edgeLabel, SIDES, type SideNames, sideNames } from "#/logic/triumph/battle-edges.ts";
+import {
+  ARMY_FIELDS,
+  type Army,
+  type ArmyField,
+  type ArmyFieldName,
+  type ArmyInput,
+  armyFields,
+  type ChosenEntries,
+  type Entry,
+  inputFaction,
+  type ArmyFields as ListArmyFields,
+} from "#/logic/triumph/army-fields.ts";
+import { edgeLabel, type SideNames, sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
 import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
 import {
-  type Army,
   advantage,
   advantageLines,
   armiesFixed,
@@ -43,20 +55,25 @@ import {
   layoutPieces,
   placeable,
   RATINGS,
+  type SideFactions,
   STEP_NAMES,
   scoreOptions,
   scoreSummary,
+  startingBattle,
   startWizard,
   TIE_TEXT,
   terrainScore,
   WIZARD_STEPS,
   type WizardAction,
   type WizardState,
+  wizardFactions,
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
 import { useTerrainIds } from "#/renderer/game-store-hooks.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
+import { FactionField } from "./faction-field.tsx";
 import { placeTerrain } from "./place-terrain.ts";
+import { saveFactions } from "./save-factions.ts";
 import { TerrainCardStep } from "./terrain-card-step.tsx";
 import { PiecesStep } from "./terrain-pieces-step.tsx";
 import { drawCard, rollTwoD6 } from "./terrain-rolls.ts";
@@ -70,7 +87,7 @@ export type TerrainWizardDialogProps = {
   random: RandomSource;
   /** The current card of the "Terrain card" dialog, which the card drawn becomes. */
   cards: TerrainCardStore;
-  /** The stores "Place terrain" turns terrain mode on in. */
+  /** The stores "Place terrain" turns terrain mode off in. */
   modes: TerrainModeStores;
   /** Lays the pieces out on a card; a test may make it fail. */
   layOut?: typeof layOutCard;
@@ -111,12 +128,22 @@ type Wizard = {
   place: () => void;
 };
 
-type WizardProps = TerrainWizardDialogProps & { names: SideNames };
+type WizardProps = TerrainWizardDialogProps & { opening: WizardOpening };
 
-// req: tgen.card, tgen.place, tgen.layout
+// req: tgen.save-factions
+/** The first roll saves the factions chosen; rolling again after a tie saves nothing more. */
+function saveFactionsBeforeFirstRoll(store: GameStore, state: WizardState): void {
+  if (state.step === "topography" && !armiesFixed(state)) {
+    saveFactions(store, wizardFactions(state));
+  }
+}
+
+// req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions
 function useWizard(props: WizardProps): Wizard {
   const { store, random, cards, layOut = layOutCard } = props;
-  const [state, dispatch] = useReducer(wizardReducer, props.names, startWizard);
+  const [state, dispatch] = useReducer(wizardReducer, props.opening, ({ names, factions }) =>
+    startWizard(names, factions),
+  );
   const lay = (current: CurrentCard): Layout =>
     state.pieces === null ? null : layOut(cardOf(current), layoutPieces(state.pieces), random);
   const show = (current: CurrentCard) => {
@@ -127,7 +154,10 @@ function useWizard(props: WizardProps): Wizard {
   return {
     state,
     dispatch,
-    roll: () => dispatch({ type: "roll", dice: rollTwoD6(store, random) }),
+    roll: () => {
+      saveFactionsBeforeFirstRoll(store, state);
+      dispatch({ type: "roll", dice: rollTwoD6(store, random) });
+    },
     draw: () => show(drawCard(store, random)),
     turn: () => drawn !== undefined && show({ ...drawn, turned: !drawn.turned }),
     layOutAgain: () => drawn !== undefined && dispatch({ type: "layout", layout: lay(drawn) }),
@@ -139,18 +169,32 @@ function useWizard(props: WizardProps): Wizard {
     },
     place: () => {
       const layout = placeable(state);
-      if (layout !== null && placeTerrain({ ...props.modes, store }, layout, props.newId)) {
+      const battle = startingBattle(state);
+      const placement = layout === null || battle === null ? null : { battle, layout };
+      if (placement !== null && placeTerrain({ ...props.modes, store }, placement, props.newId)) {
         props.onOpenChange(false);
       }
     },
   };
 }
 
-// req: tgen.open, battle.edges
-/** The players' names are read when the wizard opens. */
+type WizardOpening = { names: SideNames; factions: SideFactions };
+
+function openingOf(store: GameStore): WizardOpening | null {
+  const players = playersOf(store.getState());
+  const names = sideNames(players);
+  const sides = sidePlayers(players);
+  if (names === null || sides === null) {
+    return null;
+  }
+  return { names, factions: { a: sides.a.faction, b: sides.b.faction } };
+}
+
+// req: tgen.open, tgen.faction, battle.edges
+/** The players' names and factions are read when the wizard opens. */
 function Wizard(props: TerrainWizardDialogProps) {
-  const [names] = useState(() => sideNames(playersOf(props.store.getState())));
-  return names === null ? null : <WizardSteps {...props} names={names} />;
+  const [opening] = useState(() => openingOf(props.store));
+  return opening === null ? null : <WizardSteps {...props} opening={opening} />;
 }
 
 function WizardSteps(props: WizardProps) {
@@ -247,7 +291,7 @@ function CurrentStep({ wizard, store, random }: CurrentStepProps) {
   }
 }
 
-// req: tgen.armies, tgen.topography
+// req: tgen.armies, tgen.faction, tgen.topography
 function TopographyStep({ state, dispatch, onRoll }: StepProps) {
   const fixed = armiesFixed(state);
   return (
@@ -256,10 +300,11 @@ function TopographyStep({ state, dispatch, onRoll }: StepProps) {
         {SIDES.map((side) => (
           <ArmyFields
             key={side}
+            side={side}
             legend={edgeLabel(state.names, side)}
-            army={state.armies[side]}
+            input={state.armies[side]}
             disabled={fixed}
-            onChange={(army) => dispatch({ type: "army", side, army })}
+            dispatch={dispatch}
           />
         ))}
       </div>
@@ -271,21 +316,60 @@ function TopographyStep({ state, dispatch, onRoll }: StepProps) {
 }
 
 type ArmyFieldsProps = {
+  side: Side;
   legend: string;
-  army: Army;
+  input: ArmyInput;
   disabled: boolean;
-  onChange: (army: Army) => void;
+  dispatch: Dispatch<WizardAction>;
 };
 
+// req: tgen.armies, tgen.faction
+/** A player's group: Faction, then the three fields it fills in, or that are typed without one. */
+function ArmyFields({ side, legend, input, disabled, dispatch }: ArmyFieldsProps) {
+  const faction = inputFaction(input);
+  return (
+    <fieldset
+      disabled={disabled}
+      className="grid min-w-0 content-start gap-3 rounded-md border p-3"
+    >
+      <legend className="max-w-full break-words px-1 font-medium text-sm">{legend}</legend>
+      <div className="grid gap-2">
+        <span aria-hidden className="font-medium text-sm">
+          Faction
+        </span>
+        <FactionField
+          value={faction}
+          onChange={(chosen) => dispatch({ type: "faction", side, faction: chosen })}
+        />
+      </div>
+      {input.type === "typed" ? (
+        <TypedFields
+          army={input.army}
+          disabled={disabled}
+          onChange={(army) => dispatch({ type: "army", side, army })}
+        />
+      ) : (
+        <ListFields
+          fields={armyFields(input.faction)}
+          chosen={input.chosen}
+          disabled={disabled}
+          onChoose={(field, index) => dispatch({ type: "entry", side, field, index })}
+        />
+      )}
+    </fieldset>
+  );
+}
+
+type TypedFieldsProps = { army: Army; disabled: boolean; onChange: (army: Army) => void };
+
 // req: tgen.armies
-function ArmyFields({ legend, army, disabled, onChange }: ArmyFieldsProps) {
+function TypedFields({ army, disabled, onChange }: TypedFieldsProps) {
   const toggle = (topography: Topography, checked: boolean) => {
     const rest = army.topographies.filter((each) => each !== topography);
     onChange({ ...army, topographies: checked ? [...rest, topography] : rest });
   };
   return (
-    <fieldset className="grid min-w-0 content-start gap-3 rounded-md border p-3">
-      <legend className="max-w-full break-words px-1 font-medium text-sm">{legend}</legend>
+    <>
       <NumberSelect
         label="Invasion rating"
         value={army.invasion}
@@ -314,7 +398,103 @@ function ArmyFields({ legend, army, disabled, onChange }: ArmyFieldsProps) {
           ))}
         </div>
       </fieldset>
-    </fieldset>
+    </>
+  );
+}
+
+const FIELD_LABELS: Record<ArmyFieldName, string> = {
+  invasion: "Invasion rating",
+  maneuver: "Maneuver rating",
+  home: "Home topography",
+};
+
+type ListFieldsProps = {
+  fields: ListArmyFields;
+  chosen: ChosenEntries;
+  disabled: boolean;
+  onChoose: (field: ArmyFieldName, index: number) => void;
+};
+
+// req: tgen.faction
+function ListFields({ fields, chosen, disabled, onChoose }: ListFieldsProps) {
+  return (
+    <>
+      {ARMY_FIELDS.map((name) => (
+        <EntryField
+          key={name}
+          label={FIELD_LABELS[name]}
+          field={fields[name]}
+          chosen={chosen[name]}
+          disabled={disabled}
+          onChoose={(index) => onChoose(name, index)}
+        />
+      ))}
+    </>
+  );
+}
+
+type EntryFieldProps = {
+  label: string;
+  field: ArmyField<unknown>;
+  chosen: number | null;
+  disabled: boolean;
+  onChoose: (index: number) => void;
+};
+
+// req: tgen.faction
+/** The list's only entry, shown and not editable, or its entries to choose from. */
+function EntryField({ label, field, chosen, disabled, onChoose }: EntryFieldProps) {
+  const id = useId();
+  if (field.type === "typed") {
+    return null;
+  }
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {field.type === "fixed" ? (
+        <output id={id} className="break-words text-sm">
+          {field.entry.text}
+        </output>
+      ) : (
+        <EntrySelect
+          id={id}
+          entries={field.entries}
+          chosen={chosen}
+          disabled={disabled}
+          onChoose={onChoose}
+        />
+      )}
+    </div>
+  );
+}
+
+type EntrySelectProps = {
+  id: string;
+  entries: readonly Entry<unknown>[];
+  chosen: number | null;
+  disabled: boolean;
+  onChoose: (index: number) => void;
+};
+
+function EntrySelect({ id, entries, chosen, disabled, onChoose }: EntrySelectProps) {
+  const text = chosen === null ? null : entries[chosen]?.text;
+  return (
+    <Select
+      value={chosen === null ? "" : String(chosen)}
+      disabled={disabled}
+      onValueChange={(index) => onChoose(Number(index))}
+    >
+      <SelectTrigger id={id} className="h-auto min-h-9 whitespace-normal text-left">
+        <SelectValue placeholder="Choose…">{text}</SelectValue>
+      </SelectTrigger>
+      <SelectContent className="max-w-(--radix-select-trigger-width)">
+        {entries.map((entry, index) => (
+          <SelectItem key={entry.text} value={String(index)}>
+            {entry.text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

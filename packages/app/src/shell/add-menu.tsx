@@ -12,6 +12,7 @@ import type { PlayerChoice } from "#/logic/player-field.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import type { UnitSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
+import { type AddUnitStore, useAddUnitOpening } from "#/renderer/add-unit-store.ts";
 import type { NewTerrain } from "./add-terrain.ts";
 import { AddUnitDialog } from "./add-unit-dialog.tsx";
 import { TerrainGalleryDialog } from "./terrain-gallery-dialog.tsx";
@@ -38,17 +39,19 @@ export type AddMenuProps = {
   unitsChoice: UnitsChoice;
   /** The game's pack, which shapes the "Add unit" dialog and the "Add terrain" gallery. */
   pack: Pack;
+  /** Whether the "Deployment" card shows, so new units don't go at the centre of the view. */
+  deploying: boolean;
+  /** Whether "Add unit" is open, which the "Deployment" card also opens. */
+  addUnit: AddUnitStore;
 };
 
-type OpenDialog = "unit" | "terrain";
-
 // req: shell.toolbar-menus, shell.toolbar-names, unit.add-dialog, gallery.open
-/** The "Add" toolbar menu: "Add unit" and "Add terrain"; it owns the dialogs they open. */
+/** The "Add" toolbar menu: "Add unit" and "Add terrain", and the dialogs they open. */
 export function AddMenu(props: AddMenuProps) {
   const { defaultUnitName, onAddUnit, enterTerrainMode, onAddTerrain, onDrawTerrain } = props;
-  const { onAddTroops, playerChoice, units, unitsChoice, pack } = props;
-  const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const onOpenChange = (open: boolean) => open || setDialog(null);
+  const { onAddTroops, playerChoice, units, unitsChoice, pack, deploying, addUnit } = props;
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const opening = useAddUnitOpening(addUnit);
   return (
     <>
       <DropdownMenu modal={false}>
@@ -56,11 +59,11 @@ export function AddMenu(props: AddMenuProps) {
           <ToolbarButton label="Add" icon={Plus} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => setDialog("unit")}>Add unit</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => addUnit.open("unit")}>Add unit</DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
               enterTerrainMode();
-              setDialog("terrain");
+              setGalleryOpen(true);
             }}
           >
             Add terrain
@@ -68,18 +71,19 @@ export function AddMenu(props: AddMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
       <AddUnitDialog
-        open={dialog === "unit"}
-        onOpenChange={onOpenChange}
+        opening={opening}
+        onClose={addUnit.close}
         defaultName={defaultUnitName}
         playerChoice={playerChoice}
         units={unitsChoice}
         pack={pack}
+        deploying={deploying}
         onAdd={onAddUnit}
         onAddTroops={onAddTroops}
       />
       <TerrainGalleryDialog
-        open={dialog === "terrain"}
-        onOpenChange={onOpenChange}
+        open={galleryOpen}
+        onOpenChange={setGalleryOpen}
         units={units}
         kinds={pack.terrain}
         gameId={pack.id}
