@@ -38,6 +38,24 @@ export const TROOPS: Readonly<Record<TroopTypeId, TroopInfo>> = {
   elephants: { name: "Elephants", group: "Close order mounted", depth: 40 },
 };
 
+// req: pack.add-unit, army.place-as
+/** The types in runs of one group each. */
+export function groupRuns(
+  troops: readonly TroopTypeId[],
+): { group: TroopGroup; types: TroopTypeId[] }[] {
+  const runs: { group: TroopGroup; types: TroopTypeId[] }[] = [];
+  for (const type of troops) {
+    const { group } = TROOPS[type];
+    const last = runs.at(-1);
+    if (last?.group === group) {
+      last.types.push(type);
+    } else {
+      runs.push({ group, types: [type] });
+    }
+  }
+  return runs;
+}
+
 // req: troop.types
 export function troopBase(type: TroopTypeId): Extract<Base, { shape: "rect" }> {
   return { shape: "rect", width: TROOP_WIDTH, depth: TROOPS[type].depth };

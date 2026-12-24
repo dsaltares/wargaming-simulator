@@ -19,6 +19,8 @@ export type ArmyRow = {
   name: string;
   count: number;
   details: string;
+  /** What each of its stands is worth. */
+  halfPoints: number;
   standIds: EntityId[];
 };
 
@@ -86,7 +88,13 @@ export function armyRows(stands: readonly OffTableStand[]): ArmyRow[] {
     if (shared === undefined) {
       rows.push({
         troop,
-        row: { name: rowName(troop), count: 1, details: rowDetails(troop), standIds: [id] },
+        row: {
+          name: rowName(troop),
+          count: 1,
+          details: rowDetails(troop),
+          halfPoints: halfPointsOf(troop),
+          standIds: [id],
+        },
       });
     } else {
       shared.row.count += 1;
@@ -94,6 +102,42 @@ export function armyRows(stands: readonly OffTableStand[]): ArmyRow[] {
     }
   }
   return rows.map(({ row }) => row);
+}
+
+// req: army.choose
+/** A row's key: its first stand's ID. */
+export function rowKey(row: ArmyRow): EntityId {
+  return row.standIds[0] ?? "";
+}
+
+// req: army.choose
+/** Each row of every reserve by its key, with its number of stands. */
+export function reserveRowCounts(game: GameState): Map<EntityId, number> {
+  const rows = (game.armies ?? []).flatMap(({ offTable }) =>
+    armyRows(offTable.filter(({ place }) => place === "reserve")),
+  );
+  return new Map(rows.map((row) => [rowKey(row), row.count]));
+}
+
+/** The stands chosen in the rows: each row's first, as many as its number. */
+export type Choice = { standIds: EntityId[]; text: string };
+
+/** The number of stands chosen in each row, by the row's key. */
+export type ChosenCounts = Readonly<Record<EntityId, number>>;
+
+// req: army.choose
+/** The number chosen in the row, never more than it has. */
+export function chosenIn(chosen: ChosenCounts, row: ArmyRow): number {
+  return Math.min(chosen[rowKey(row)] ?? 0, row.count);
+}
+
+// req: army.choose
+/** The chosen stands, in the rows' order, and "<n> chosen, <points>". */
+export function choiceOf(rows: readonly ArmyRow[], chosen: ChosenCounts): Choice {
+  const picks = rows.map((row) => ({ row, count: chosenIn(chosen, row) }));
+  const standIds = picks.flatMap(({ row, count }) => row.standIds.slice(0, count));
+  const halfPoints = picks.reduce((sum, { row, count }) => sum + row.halfPoints * count, 0);
+  return { standIds, text: `${standIds.length} chosen, ${pointsText(halfPoints)}` };
 }
 
 // req: army.panel-army

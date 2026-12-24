@@ -7,7 +7,7 @@ import { pastePlan } from "#/logic/clipboard.ts";
 import { campRow } from "#/logic/triumph/camp-row.ts";
 import { deploymentPlace } from "#/logic/triumph/deployment-place.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
-import { troopRow } from "#/logic/triumph/troop-row.ts";
+import { specTroops, troopRow } from "#/logic/triumph/troop-row.ts";
 import type { AddUnitStores } from "#/shell/add-unit.ts";
 
 // req: troop.add-place, camp.add-place, battle.place-troops, battle.place-camp
@@ -48,6 +48,6 @@ export function addTroopsInPlace(
   adds: TroopOrCamp,
   newId: () => EntityId = nanoid,
 ): boolean {
-  const row = adds.kind === "troop" ? troopRow(adds) : campRow(adds);
+  const row = adds.kind === "troop" ? troopRow(specTroops(adds), adds.player) : campRow(adds);
   return pasteRow(stores, row, adds.player, newId);
 }

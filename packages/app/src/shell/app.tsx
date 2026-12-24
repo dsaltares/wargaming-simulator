@@ -550,7 +550,9 @@ function SidePanels(props: WorkspaceProps & { panels: PanelToggles }) {
       {panels.tokensOpen ? (
         <TokensPanel store={store} selection={selection} tokens={tokens} camera={camera} />
       ) : null}
-      {panels.armiesOpen ? <ArmiesPanel store={store} armies={armies} /> : null}
+      {panels.armiesOpen ? (
+        <ArmiesPanel store={store} camera={camera} selection={selection} armies={armies} />
+      ) : null}
       {panels.diceOpen ? (
         <DicePanel store={store} dice={dice} camera={camera} random={random} />
       ) : null}
