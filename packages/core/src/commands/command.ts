@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { ArmyDiscardSchema } from "#/triumph/army-discard.ts";
 import { ArmyImportSchema } from "#/triumph/army-import.ts";
 import { ArmyPlaceSchema } from "#/triumph/army-place.ts";
+import { ArmySetPlaceSchema } from "#/triumph/army-set-place.ts";
 import { ArmyTakeOffSchema } from "#/triumph/army-take-off.ts";
 import { BattleSetSchema } from "#/triumph/battle-set.ts";
 import { StandSetGeneralSchema } from "#/triumph/stand-set-general.ts";
@@ -85,6 +87,8 @@ export const CommandSchema = z.discriminatedUnion("type", [
   ArmyImportSchema,
   ArmyPlaceSchema,
   ArmyTakeOffSchema,
+  ArmySetPlaceSchema,
+  ArmyDiscardSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 export type CommandType = Command["type"];

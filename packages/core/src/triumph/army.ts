@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
 import { type EntityId, EntityIdSchema } from "#/model/ids.ts";
+import { seatOfUnit } from "#/model/players.ts";
 import { type Seat, SeatSchema } from "#/model/seat.ts";
+import { withToken } from "#/model/tokens.ts";
 import { TROOP_COSTS, type Troop, TroopSchema } from "./troop.ts";
 
 // req: army.cards
@@ -138,4 +140,51 @@ export function garrisonOf(state: GameState, campId: EntityId): OffTableStand | 
   return (state.armies ?? [])
     .flatMap(({ offTable }) => offTable)
     .find(({ place, camp }) => place === "garrison" && camp === campId);
+}
+
+// req: army.off-table
+/** The off-table stand with this ID, and the seat of the army that has it. */
+export function offTableStandOf(
+  state: GameState,
+  id: EntityId,
+): { seat: Seat; stand: OffTableStand } | undefined {
+  for (const { seat, offTable } of state.armies ?? []) {
+    const stand = offTable.find((entry) => entry.id === id);
+    if (stand !== undefined) {
+      return { seat, stand };
+    }
+  }
+  return undefined;
+}
+
+// req: army.off-table
+/** The stand with `place`, and `camp` when it is a garrison, its fields in the schema's order. */
+export function withPlace(
+  stand: OffTableStand,
+  place: OffTablePlace,
+  camp?: EntityId,
+): OffTableStand {
+  const { id, troop } = stand;
+  return place === "garrison" && camp !== undefined
+    ? { id, place, camp, troop }
+    : { id, place, troop };
+}
+
+// req: army.off-table
+/** The seat of the unit that holds the camp stand on the table with this ID. */
+export function campSeatOf(state: GameState, campId: EntityId): Seat | undefined {
+  const isCamp = state.stands.some(({ id, camp }) => id === campId && camp !== undefined);
+  const unit = isCamp ? state.units.find(({ standIds }) => standIds.includes(campId)) : undefined;
+  return unit === undefined ? undefined : seatOfUnit(unit);
+}
+
+// req: army.set-place
+/** The state with `count` `garrisoned` tokens on the unit holding the camp, if it is on the table. */
+export function withGarrisonToken(state: GameState, campId: EntityId, count: number): GameState {
+  return {
+    ...state,
+    units: state.units.map((unit) =>
+      unit.standIds.includes(campId) ? withToken(unit, "garrisoned", count) : unit,
+    ),
+  };
 }

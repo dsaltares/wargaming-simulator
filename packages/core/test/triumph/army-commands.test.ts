@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "#/apply-command.ts";
 import { decodeJson, encodeJson } from "#/codec.ts";
-import type { Command } from "#/commands/command.ts";
+import { type Command, CommandSchema } from "#/commands/command.ts";
 import { encodeGameFile, readGameFile } from "#/game-file.ts";
 import { createGameStore } from "#/game-store.ts";
 import { type GameState, GameStateSchema, type Stand } from "#/model/game-state.ts";
 import type { Seat } from "#/model/seat.ts";
+import { withToken } from "#/model/tokens.ts";
 import type { Unit } from "#/model/unit.ts";
-import { type Army, type ArmyList, armyOf, reserveOf } from "#/triumph/army.ts";
+import { type Army, type ArmyList, armyOf, garrisonOf, reserveOf } from "#/triumph/army.ts";
 import type { Troop } from "#/triumph/troop.ts";
 import { okState, rejectedCode, standAt, unitOf } from "#test/fixtures.ts";
 
@@ -80,6 +81,40 @@ function place(...units: Placed[]): Command {
 
 function takeOff(letters: string[], where: "reserve" | "aside" = "reserve"): Command {
   return { type: "army.take-off", args: { unitIds: letters.map(unitId), place: where } };
+}
+
+function setPlace(
+  letters: string[],
+  where: "reserve" | "aside" | "garrison",
+  campLetter?: string,
+): Command {
+  const standIds = letters.map(standId);
+  return campLetter === undefined
+    ? { type: "army.set-place", args: { standIds, place: where } }
+    : { type: "army.set-place", args: { standIds, place: where, camp: standId(campLetter) } };
+}
+
+function discard(...letters: string[]): Command {
+  return { type: "army.discard", args: { standIds: letters.map(standId) } };
+}
+
+function garrison(letter: string, campLetter: string): Army["offTable"][number] {
+  return { id: standId(letter), place: "garrison", camp: standId(campLetter), troop: SPEAR };
+}
+
+function garrisoned({ unit, stands }: Placed): Placed {
+  return { unit: withToken(unit, "garrisoned", 1), stands };
+}
+
+function tokensOf(state: GameState, letter: string): Unit["tokens"] {
+  return state.units.find(({ id }) => id === unitId(letter))?.tokens;
+}
+
+const GARRISONED = [{ kind: "garrisoned", count: 1 }];
+
+function commandErrorOf(text: string) {
+  const decoded = decodeJson(CommandSchema, text);
+  return decoded.ok ? undefined : { code: decoded.error.code, path: decoded.error.path };
 }
 
 function generals(state: GameState): string[] {
@@ -246,6 +281,197 @@ describe("taking units off the table", () => {
   });
 });
 
+describe("moving stands that are off the table", () => {
+  it("[army.set-place#garrison] garrisons C with A, then puts A back in reserve before B", () => {
+    const before = triumph(
+      [camp("C", 1, 0)],
+      [{ seat: 1, offTable: [reserve("A"), reserve("B")] }],
+    );
+
+    const inCamp = valid(okState(applyCommand(before, setPlace(["A"], "garrison", "C"))));
+    expect(garrisonOf(inCamp, standId("C"))).toEqual(garrison("A", "C"));
+    expect(tokensOf(inCamp, "C")).toEqual(GARRISONED);
+
+    const out = valid(okState(applyCommand(inCamp, setPlace(["A"], "reserve"))));
+    expect(reserveOf(out, 1)).toEqual([reserve("A"), reserve("B")]);
+    expect(out.units[0]).not.toHaveProperty("tokens");
+  });
+
+  it("keeps the camp's other tokens as a garrison comes and goes", () => {
+    const pinned = camp("C", 1, 0);
+    const before = triumph(
+      [{ ...pinned, unit: withToken(pinned.unit, "pinned", 2) }],
+      [{ seat: 1, offTable: [reserve("A")] }],
+    );
+
+    const inCamp = okState(applyCommand(before, setPlace(["A"], "garrison", "C")));
+    expect(tokensOf(inCamp, "C")).toEqual([{ kind: "pinned", count: 2 }, ...GARRISONED]);
+    const out = okState(applyCommand(inCamp, setPlace(["A"], "aside")));
+    expect(tokensOf(out, "C")).toEqual([{ kind: "pinned", count: 2 }]);
+  });
+
+  it("moves a garrison from one camp to another, and both camps' tokens follow", () => {
+    const before = triumph(
+      [garrisoned(camp("C", 1, -300)), camp("D", 1, 300)],
+      [{ seat: 1, offTable: [garrison("A", "C")] }],
+    );
+
+    const after = valid(okState(applyCommand(before, setPlace(["A"], "garrison", "D"))));
+    expect(armyOf(after, 1)?.offTable).toEqual([garrison("A", "D")]);
+    expect(tokensOf(after, "C")).toBeUndefined();
+    expect(tokensOf(after, "D")).toEqual(GARRISONED);
+  });
+
+  it("sets several stands aside in one step, keeping their places in the list", () => {
+    const before = triumph([], [{ seat: 1, offTable: [reserve("A"), reserve("B"), reserve("R")] }]);
+    const after = valid(okState(applyCommand(before, setPlace(["R", "A"], "aside"))));
+
+    expect(armyOf(after, 1)?.offTable.map((stand) => [stand.id, stand.place])).toEqual([
+      [standId("A"), "aside"],
+      [standId("B"), "reserve"],
+      [standId("R"), "aside"],
+    ]);
+  });
+
+  it("[army.set-place#errors] refuses an unknown stand, a repeated one, another's camp and a garrisoned camp", () => {
+    const before = triumph(
+      [garrisoned(camp("C", 1, -300)), camp("D", 2, 300)],
+      [{ seat: 1, offTable: [garrison("A", "C"), reserve("B")] }],
+    );
+
+    expect(rejectedCode(before, setPlace(["Z"], "aside"))).toBe("stand-not-found");
+    expect(rejectedCode(before, setPlace(["B", "B"], "aside"))).toBe("invalid-stand-list");
+    expect(rejectedCode(before, setPlace(["B"], "garrison", "D"))).toBe("camp-not-found");
+    expect(rejectedCode(before, setPlace(["B"], "garrison", "C"))).toBe("camp-garrisoned");
+  });
+
+  it("refuses no stands, several for one garrison, and a camp that isn't one", () => {
+    const before = triumph(
+      [camp("C", 1, -300), placed("P", 1, 300, { troop: SPEAR })],
+      [{ seat: 1, offTable: [reserve("A"), reserve("B")] }],
+    );
+
+    expect(rejectedCode(before, setPlace([], "aside"))).toBe("invalid-stand-list");
+    expect(rejectedCode(before, setPlace(["A", "B"], "garrison", "C"))).toBe("invalid-stand-list");
+    expect(rejectedCode(before, setPlace(["A"], "garrison", "P"))).toBe("camp-not-found");
+    expect(rejectedCode(before, setPlace(["A"], "garrison", "Z"))).toBe("camp-not-found");
+  });
+});
+
+describe("a garrison without its camp", () => {
+  const garrisonedCamp = (...others: Placed[]) =>
+    triumph(
+      [garrisoned(camp("C", 1, 0)), ...others],
+      [{ seat: 1, offTable: [garrison("A", "C"), reserve("B")] }],
+    );
+  const units = (command: Command["type"], letters: string[]): Command =>
+    command === "units.remove"
+      ? { type: "units.remove", args: { unitIds: letters.map(unitId) } }
+      : { type: "units.set-player", args: { unitIds: letters.map(unitId), player: 2 } };
+
+  it("[army.garrison-follow#removed] sends A to the reserve; one undo brings back the camp, its token and A in it", () => {
+    const before = garrisonedCamp();
+    const store = createGameStore(before);
+
+    expect(store.dispatch(units("units.remove", ["C"])).ok).toBe(true);
+    const after = valid(store.getState());
+    expect(reserveOf(after, 1)).toEqual([reserve("A"), reserve("B")]);
+
+    expect(store.undo()).toBe(true);
+    expect(store.getState()).toEqual(before);
+  });
+
+  it("[army.garrison-follow#given] sends A to the reserve and takes the token off the camp given away", () => {
+    const after = valid(okState(applyCommand(garrisonedCamp(), units("units.set-player", ["C"]))));
+
+    expect(reserveOf(after, 1)).toEqual([reserve("A"), reserve("B")]);
+    expect(after.units[0]?.player).toBe(2);
+    expect(after.units[0]).not.toHaveProperty("tokens");
+  });
+
+  it("leaves the garrison and its token when the camp stays with its player", () => {
+    const before = garrisonedCamp();
+    const command: Command = {
+      type: "units.set-player",
+      args: { unitIds: [unitId("C")], player: 1 },
+    };
+    const after = valid(okState(applyCommand(before, command)));
+
+    expect(garrisonOf(after, standId("C"))).toEqual(garrison("A", "C"));
+    expect(tokensOf(after, "C")).toEqual(GARRISONED);
+  });
+
+  it("sends A to the reserve when the camp stand is removed", () => {
+    const command: Command = { type: "stands.remove", args: { standIds: [standId("C")] } };
+    const after = valid(okState(applyCommand(garrisonedCamp(), command)));
+
+    expect(reserveOf(after, 1)).toEqual([reserve("A"), reserve("B")]);
+  });
+
+  it("sends A to the reserve when the camp is taken off the table, tokens and all", () => {
+    const after = valid(okState(applyCommand(garrisonedCamp(), takeOff(["C"], "aside"))));
+
+    expect(after.units).toEqual([]);
+    expect(armyOf(after, 1)?.offTable).toEqual([reserve("A"), reserve("B")]);
+  });
+
+  it("leaves a valid state when the camp's player imports a list", () => {
+    const after = valid(okState(applyCommand(garrisonedCamp(), importFor(1, "X"))));
+
+    expect(after.armies).toEqual([{ seat: 1, list: KISH, offTable: [reserve("X")] }]);
+  });
+
+  it("leaves the other player's garrison when one player's camp goes", () => {
+    const before = triumph(
+      [garrisoned(camp("C", 1, -300)), garrisoned(camp("D", 2, 300))],
+      [
+        { seat: 1, offTable: [garrison("A", "C")] },
+        { seat: 2, offTable: [garrison("B", "D")] },
+      ],
+    );
+    const after = valid(okState(applyCommand(before, units("units.remove", ["C"]))));
+
+    expect(garrisonOf(after, standId("D"))).toEqual(garrison("B", "D"));
+    expect(reserveOf(after, 1)).toEqual([reserve("A")]);
+  });
+});
+
+describe("dropping stands from an army", () => {
+  it("[army.discard#one] leaves only B, then refuses A again", () => {
+    const before = triumph([], [{ seat: 1, offTable: [reserve("A"), reserve("B")] }]);
+
+    const after = valid(okState(applyCommand(before, discard("A"))));
+    expect(armyOf(after, 1)?.offTable).toEqual([reserve("B")]);
+    expect(rejectedCode(after, discard("A"))).toBe("stand-not-found");
+  });
+
+  it("takes the garrison's token off its camp and keeps the camp's other tokens", () => {
+    const pinned = garrisoned(camp("C", 1, 0));
+    const before = triumph(
+      [{ ...pinned, unit: withToken(pinned.unit, "pinned", 1) }],
+      [{ seat: 1, offTable: [garrison("A", "C")] }],
+    );
+    const after = valid(okState(applyCommand(before, discard("A"))));
+
+    expect(after).not.toHaveProperty("armies");
+    expect(tokensOf(after, "C")).toEqual([{ kind: "pinned", count: 1 }]);
+  });
+
+  it("keeps an army with a list when its last stand goes", () => {
+    const before = triumph([], [{ seat: 1, list: KISH, offTable: [reserve("A")] }]);
+    const after = valid(okState(applyCommand(before, discard("A"))));
+
+    expect(after.armies).toEqual([{ seat: 1, list: KISH, offTable: [] }]);
+  });
+
+  it("refuses an empty list and a repeated ID", () => {
+    const before = triumph([], [{ seat: 1, offTable: [reserve("A")] }]);
+
+    expect(rejectedCode(before, discard())).toBe("invalid-stand-list");
+    expect(rejectedCode(before, discard("A", "A"))).toBe("invalid-stand-list");
+  });
+});
+
 describe("a general off the table", () => {
   const generalInReserve = (...units: Placed[]) =>
     triumph(units, [{ seat: 1, offTable: [reserve("A", KNIGHTS_GENERAL)] }]);
@@ -312,11 +538,48 @@ describe("a player with an army stays", () => {
   });
 });
 
+describe("the army commands as JSON", () => {
+  it.each([
+    '{"type":"army.import","args":{"seat":2,"list":{"name":"Kish at dawn","cards":["FC"]},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","troop":{"type":"spear"}}]}}',
+    '{"type":"army.place","args":{"units":[{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Spear","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["AAAAAAAAAAAAAAAAAAAAA"]},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","base":{"shape":"rect","width":40,"depth":15},"position":{"x":0,"y":0},"facing":0,"troop":{"type":"spear"}}]}]}}',
+    '{"type":"army.take-off","args":{"unitIds":["U1nitXq8_Pw3rTz-k7Ld5"],"place":"aside"}}',
+    '{"type":"army.set-place","args":{"standIds":["AAAAAAAAAAAAAAAAAAAAA"],"place":"garrison","camp":"CCCCCCCCCCCCCCCCCCCCC"}}',
+    '{"type":"army.discard","args":{"standIds":["AAAAAAAAAAAAAAAAAAAAA"]}}',
+  ])("[army.commands#json] decodes and encodes back %s", (text) => {
+    const decoded = decodeJson(CommandSchema, text);
+    if (!decoded.ok) {
+      throw new Error(decoded.error.message);
+    }
+
+    expect(encodeJson(CommandSchema, decoded.value)).toBe(text);
+  });
+
+  it("[army.commands#invalid] rejects take-off to a garrison at args.place, and a garrison without a camp at args.camp", () => {
+    const takeOffText =
+      '{"type":"army.take-off","args":{"unitIds":["U1nitXq8_Pw3rTz-k7Ld5"],"place":"garrison"}}';
+    const setPlaceText =
+      '{"type":"army.set-place","args":{"standIds":["AAAAAAAAAAAAAAAAAAAAA"],"place":"garrison"}}';
+
+    expect(commandErrorOf(takeOffText)).toEqual({ code: "invalid-shape", path: "args.place" });
+    expect(commandErrorOf(setPlaceText)).toEqual({ code: "invalid-shape", path: "args.camp" });
+  });
+
+  it("rejects a camp for a stand that isn't a garrison, at args.camp", () => {
+    const text =
+      '{"type":"army.set-place","args":{"standIds":["AAAAAAAAAAAAAAAAAAAAA"],"place":"reserve","camp":"CCCCCCCCCCCCCCCCCCCCC"}}';
+
+    expect(commandErrorOf(text)).toEqual({ code: "invalid-shape", path: "args.camp" });
+  });
+});
+
 describe("the army commands in a game file", () => {
   const commands: Command[] = [
     importFor(1, "A", "B"),
     place(placed("A", 1, 0, { troop: SPEAR })),
+    { type: "unit.add", args: camp("C", 1, 300) },
+    setPlace(["B"], "garrison", "C"),
     takeOff(["A"], "aside"),
+    discard("B"),
   ];
 
   it("saves, loads and replays to the same state, undoing and redoing through them", () => {
