@@ -37,13 +37,26 @@ import * as unitsSetPlayer from "./commands/units-set-player.ts";
 import * as unitsTurn from "./commands/units-turn.ts";
 import * as unitsWheel from "./commands/units-wheel.ts";
 import type { GameState } from "./model/game-state.ts";
+import * as armyDiscard from "./triumph/army-discard.ts";
 import * as armyImport from "./triumph/army-import.ts";
 import * as armyPlace from "./triumph/army-place.ts";
+import * as armySetPlace from "./triumph/army-set-place.ts";
 import * as armyTakeOff from "./triumph/army-take-off.ts";
 import * as battleSet from "./triumph/battle-set.ts";
+import { withGarrisonsFollowing } from "./triumph/garrison-follow.ts";
 import * as standSetGeneral from "./triumph/stand-set-general.ts";
 
 type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}` }>;
+type ArmyCommand = Extract<Command, { type: `army.${string}` }>;
+
+// req: army.garrison-follow
+const CAMP_TAKERS = new Set<Command["type"]>([
+  "units.remove",
+  "stands.remove",
+  "units.set-player",
+  "army.take-off",
+  "army.import",
+]);
 
 // req: state.commands
 /**
@@ -51,6 +64,13 @@ type UnitCommand = Extract<Command, { type: `unit.${string}` | `units.${string}`
  * unchanged parts, and never generates IDs or randomness, so every peer computes the same result.
  */
 export function applyCommand(state: GameState, command: Command): CommandResult {
+  const result = applyAnyCommand(state, command);
+  return result.ok && CAMP_TAKERS.has(command.type)
+    ? { ok: true, state: withGarrisonsFollowing(result.state) }
+    : result;
+}
+
+function applyAnyCommand(state: GameState, command: Command): CommandResult {
   switch (command.type) {
     case "stand.move":
       return standMove.apply(state, command.args);
@@ -101,13 +121,28 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     case "battle.set":
       return battleSet.apply(state, command.args);
     case "army.import":
+    case "army.place":
+    case "army.take-off":
+    case "army.set-place":
+    case "army.discard":
+      return applyArmyCommand(state, command);
+    default:
+      return applyUnitCommand(state, command);
+  }
+}
+
+function applyArmyCommand(state: GameState, command: ArmyCommand): CommandResult {
+  switch (command.type) {
+    case "army.import":
       return armyImport.apply(state, command.args);
     case "army.place":
       return armyPlace.apply(state, command.args);
     case "army.take-off":
       return armyTakeOff.apply(state, command.args);
-    default:
-      return applyUnitCommand(state, command);
+    case "army.set-place":
+      return armySetPlace.apply(state, command.args);
+    case "army.discard":
+      return armyDiscard.apply(state, command.args);
   }
 }
 

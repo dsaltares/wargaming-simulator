@@ -170,6 +170,8 @@ const COMMANDS: Command[] = [
     },
   },
   { type: "army.take-off", args: { unitIds: [LONER], place: "aside" } },
+  { type: "army.set-place", args: { standIds: [RESERVED], place: "aside" } },
+  { type: "army.discard", args: { standIds: [RESERVED] } },
 ];
 
 /** The unit or stand a command sets the tokens, wounds or general of, left out of the comparison. */
