@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { architectureLength } from "./checks/architecture.ts";
 import { checkEpic } from "./checks/epic.ts";
 import { checkPr, type PrInput, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
@@ -36,7 +37,7 @@ import { closingIssues, parseTicket, ticketFromBranch } from "./tickets.ts";
 const USAGE = `factory: gates and state for the software factory
 
 Usage:
-  factory check spec [--skip-openspec]          IDs, uniqueness, clarifications; openspec validate --strict
+  factory check spec [--skip-openspec]          IDs, clarifications, architecture length; openspec validate --strict
   factory check tickets <epic>                  the ticket gate for an epic (number or change ID)
   factory check pr [<pr>] [--apply-labels]      traceability and protected paths (default: this branch)
   factory check epic <epic> [--run-tests]       all tickets closed, every scenario proved
@@ -140,12 +141,13 @@ function openspecValidate(root: string): Finding[] {
 
 function cmdCheckSpec(ctx: Context, skipOpenspec: boolean): number {
   const result = checkSpec(loadSpecRepo(ctx.root));
-  if (!skipOpenspec) {
-    const extra = openspecValidate(ctx.root);
-    if (extra.length > 0) {
-      result.findings.push(...extra);
-      result.outcome = "fail";
-    }
+  const extra = [
+    ...architectureLength(ctx.root),
+    ...(skipOpenspec ? [] : openspecValidate(ctx.root)),
+  ];
+  if (extra.length > 0) {
+    result.findings.push(...extra);
+    result.outcome = "fail";
   }
   return report(ctx, result);
 }

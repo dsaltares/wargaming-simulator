@@ -84,7 +84,7 @@ never auto-merged: you merge them.
 |---|---|
 | `yarn check` | Everything CI runs |
 | `yarn test` | Tests; JSON reports go to `reports/tests/` |
-| `yarn spec` | The spec gate: `openspec validate --strict` plus ID and clarification checks |
+| `yarn spec` | The spec gate: `openspec validate --strict` plus ID, clarification and architecture length checks |
 | `yarn format` | Format and apply safe lint fixes |
 | `yarn factory status` | Which requirements are defined, implemented and proved |
 | `yarn factory --help` | Gates: `check spec\|tickets\|pr\|epic`, `next`, `ready`, `escalate` |
