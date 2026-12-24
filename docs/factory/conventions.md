@@ -30,7 +30,8 @@ Change: <change-id>
 ```
 
 Labelled `ready` once `yarn factory check tickets` passes. Closed by the archive PR, which also
-updates `docs/architecture.md` with what the change's design added or replaced.
+updates `docs/architecture.md` if the change altered the stack, the modules or a rule that holds
+across them. Most changes don't.
 
 **Ticket**: a sub-issue of the epic, labelled `ticket`. Body:
 
