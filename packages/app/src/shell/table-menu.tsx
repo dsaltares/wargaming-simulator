@@ -11,6 +11,7 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { MAT_ORDER, MATS } from "#/logic/mats.ts";
+import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { terrainCardsFit } from "#/logic/triumph/terrain-cards.ts";
 import { useTable } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
@@ -36,6 +37,8 @@ export type TableMenuProps = {
   terrainCard: TerrainCardStore;
   /** Where the "Terrain card" dialog's and the "Generate terrain" wizard's dice are drawn from. */
   random: RandomSource;
+  /** The stores the wizard's "Place terrain" turns terrain mode on in. */
+  terrainModes: TerrainModeStores;
 };
 
 /** The "Table" submenu's items, and its dialogs, which live outside the menu. */
@@ -95,6 +98,8 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
           onOpenChange={setWizardOpen}
           store={store}
           random={props.random}
+          cards={props.terrainCard}
+          modes={props.terrainModes}
         />
       </>
     ),

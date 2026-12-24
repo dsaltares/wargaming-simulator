@@ -17,8 +17,11 @@ import {
   contestLines,
   type Dice,
   invaded,
+  type Layout,
   largeOptions,
+  layoutPieces,
   piecesStep,
+  placeable,
   scoreOptions,
   scoreSummary,
   startWizard,
@@ -290,6 +293,86 @@ describe('the terrain wizard\'s step "Pieces"', () => {
     }
     state = play(state, { type: "large", large: 0 });
     expect(stepOf(state).choices.large).toBe(0);
+  });
+});
+
+describe('the terrain wizard\'s step "Card"', () => {
+  const card1 = { number: 1, turned: false };
+  const laid: Layout = [
+    {
+      kind: "wood",
+      position: { x: 0, y: 0 },
+      facing: 0,
+      size: { type: "area", outline: "oval", width: 100, depth: 100 },
+    },
+  ];
+
+  function atCard(): WizardState {
+    const state = play(
+      atPieces("forest", 1, 2),
+      kind(0, "marsh"),
+      kind(1, "marsh"),
+      kind(2, "wood"),
+    );
+    return play(state, next);
+  }
+
+  it("[tgen.card#turn] a drawn card and its layout are kept, and turning or laying out again replaces the layout", () => {
+    let state = atCard();
+    expect(state.card).toBeNull();
+    expect(placeable(state)).toBeNull();
+
+    state = play(state, { type: "card", card: { current: card1, layout: laid } });
+    expect(state.card).toEqual({ current: card1, layout: laid });
+    expect(placeable(state)).toBe(laid);
+
+    state = play(state, {
+      type: "card",
+      card: { current: { number: 1, turned: true }, layout: [] },
+    });
+    expect(state.card?.current).toEqual({ number: 1, turned: true });
+    state = play(state, { type: "layout", layout: laid });
+    expect(state.card).toEqual({ current: { number: 1, turned: true }, layout: laid });
+  });
+
+  it("[tgen.place#one-step] a failed layout can't be placed", () => {
+    const state = play(atCard(), { type: "card", card: { current: card1, layout: null } });
+    expect(placeable(state)).toBeNull();
+  });
+
+  it("[tgen.open#cancel] Back returns to Pieces with the card kept, and Next leads back to it", () => {
+    let state = play(atCard(), { type: "card", card: { current: card1, layout: laid } });
+
+    state = play(state, { type: "back" });
+    expect(state.step).toBe("pieces");
+    expect(placeable(state)).toBeNull();
+    state = play(state, kind(1, "wood"), next);
+    expect(state.step).toBe("card");
+    expect(state.card?.current).toEqual(card1);
+  });
+
+  it("[tgen.card#turn] a card is only drawn at Card, and Back is ignored elsewhere", () => {
+    const pieces = atPieces("forest", 1, 2);
+    expect(play(pieces, { type: "card", card: { current: card1, layout: laid } }).card).toBeNull();
+    expect(play(pieces, { type: "back" }).step).toBe("pieces");
+  });
+
+  it("[tgen.place#one-step] the pieces to lay out are the chosen ones, the first Large, then the water", () => {
+    const choices = {
+      pieces: [
+        { kind: "village" as const, shape: "edge" as const },
+        { kind: "marsh" as const, shape: "ordinary" as const },
+      ],
+      large: 1,
+      water: "coast" as const,
+    };
+    expect(layoutPieces(choices)).toEqual({
+      areas: [
+        { kind: "village", size: "large", shape: "edge" },
+        { kind: "marsh", size: "small", shape: "ordinary" },
+      ],
+      water: "coast",
+    });
   });
 });
 

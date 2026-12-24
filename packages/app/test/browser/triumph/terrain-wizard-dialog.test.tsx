@@ -377,7 +377,7 @@ describe('the "Generate terrain" wizard', () => {
     await expect.element(button("Next")).toBeEnabled();
     await userEvent.click(button("Next"));
     await expect.poll(currentStep).toBe("5. Card");
-    await expect.element(button("Next")).toBeDisabled();
+    await expect.element(button("Place terrain")).toBeDisabled();
   });
 
   it("[tgen.pick#legal] Pick for me fills the step in and enables Next, again and again, applies no command, and can be changed after", async () => {

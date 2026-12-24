@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { type Dispatch, useId, useReducer } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -20,6 +21,9 @@ import {
   SelectValue,
 } from "#/components/ui/select.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
+import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
+import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHIES, TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
 import {
   type Army,
@@ -31,9 +35,11 @@ import {
   canGoNext,
   canRoll,
   contestLines,
-  type Dice,
   higher,
   invaded,
+  type Layout,
+  layoutPieces,
+  placeable,
   RATINGS,
   SIDE_EDGES,
   SIDE_NAMES,
@@ -50,26 +56,33 @@ import {
   type WizardState,
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
+import { useTerrainIds } from "#/renderer/game-store-hooks.ts";
+import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
+import { placeTerrain } from "./place-terrain.ts";
+import { TerrainCardStep } from "./terrain-card-step.tsx";
 import { PiecesStep } from "./terrain-pieces-step.tsx";
-import { rollTwoD6 } from "./terrain-rolls.ts";
+import { drawCard, rollTwoD6 } from "./terrain-rolls.ts";
 
 export type TerrainWizardDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The game whose dice log the rolls go to. */
+  /** The game whose dice log the rolls go to, and whose terrain "Place terrain" replaces. */
   store: GameStore;
-  /** Where the rolls' dice are drawn from. */
+  /** Where the rolls' dice, and the layout's choices, are drawn from. */
   random: RandomSource;
+  /** The current card of the "Terrain card" dialog, which the card drawn becomes. */
+  cards: TerrainCardStore;
+  /** The stores "Place terrain" turns terrain mode on in. */
+  modes: TerrainModeStores;
+  /** Lays the pieces out on a card; a test may make it fail. */
+  layOut?: typeof layOutCard;
+  newId?: () => EntityId;
 };
 
 // req: tgen.open
 /** The "Generate terrain" wizard; it starts afresh each time it opens. */
-export function TerrainWizardDialog({
-  open,
-  onOpenChange,
-  store,
-  random,
-}: TerrainWizardDialogProps) {
+export function TerrainWizardDialog(props: TerrainWizardDialogProps) {
+  const { open, onOpenChange } = props;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -82,20 +95,64 @@ export function TerrainWizardDialog({
             Roll for the battlefield and its terrain, step by step.
           </DialogDescription>
         </DialogHeader>
-        <Wizard onRoll={() => rollTwoD6(store, random)} random={random} />
+        <Wizard {...props} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function Wizard({ onRoll, random }: { onRoll: () => Dice; random: RandomSource }) {
+type Wizard = {
+  state: WizardState;
+  dispatch: Dispatch<WizardAction>;
+  roll: () => void;
+  draw: () => void;
+  turn: () => void;
+  layOutAgain: () => void;
+  next: () => void;
+  place: () => void;
+};
+
+// req: tgen.card, tgen.place, tgen.layout
+function useWizard(props: TerrainWizardDialogProps): Wizard {
+  const { store, random, cards, layOut = layOutCard } = props;
   const [state, dispatch] = useReducer(wizardReducer, undefined, () => startWizard());
-  const roll = () => dispatch({ type: "roll", dice: onRoll() });
+  const lay = (current: CurrentCard): Layout =>
+    state.pieces === null ? null : layOut(cardOf(current), layoutPieces(state.pieces), random);
+  const show = (current: CurrentCard) => {
+    cards.setCard(current);
+    dispatch({ type: "card", card: { current, layout: lay(current) } });
+  };
+  const drawn = state.card?.current;
+  return {
+    state,
+    dispatch,
+    roll: () => dispatch({ type: "roll", dice: rollTwoD6(store, random) }),
+    draw: () => show(drawCard(store, random)),
+    turn: () => drawn !== undefined && show({ ...drawn, turned: !drawn.turned }),
+    layOutAgain: () => drawn !== undefined && dispatch({ type: "layout", layout: lay(drawn) }),
+    next: () => {
+      dispatch({ type: "next" });
+      if (state.step === "pieces" && drawn !== undefined && canGoNext(state)) {
+        dispatch({ type: "layout", layout: lay(drawn) });
+      }
+    },
+    place: () => {
+      const layout = placeable(state);
+      if (layout !== null && placeTerrain({ ...props.modes, store }, layout, props.newId)) {
+        props.onOpenChange(false);
+      }
+    },
+  };
+}
+
+function Wizard(props: TerrainWizardDialogProps) {
+  const wizard = useWizard(props);
+  const { state } = wizard;
   return (
     <>
       <div className="-mx-1 grid min-h-0 gap-6 overflow-y-auto px-1 sm:grid-cols-[10rem_1fr]">
         <StepList current={state.step} />
-        <CurrentStep state={state} dispatch={dispatch} onRoll={roll} random={random} />
+        <CurrentStep wizard={wizard} store={props.store} random={props.random} />
       </div>
       <DialogFooter>
         <DialogClose asChild>
@@ -103,13 +160,24 @@ function Wizard({ onRoll, random }: { onRoll: () => Dice; random: RandomSource }
             Cancel
           </Button>
         </DialogClose>
-        <Button
-          type="button"
-          disabled={!canGoNext(state)}
-          onClick={() => dispatch({ type: "next" })}
-        >
-          Next
-        </Button>
+        {state.step === "card" ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => wizard.dispatch({ type: "back" })}
+            >
+              Back
+            </Button>
+            <Button type="button" disabled={placeable(state) === null} onClick={wizard.place}>
+              Place terrain
+            </Button>
+          </>
+        ) : (
+          <Button type="button" disabled={!canGoNext(state)} onClick={wizard.next}>
+            Next
+          </Button>
+        )}
       </DialogFooter>
     </>
   );
@@ -144,18 +212,30 @@ type StepProps = {
   onRoll: () => void;
 };
 
-function CurrentStep({ random, ...props }: StepProps & { random: RandomSource }) {
+type CurrentStepProps = { wizard: Wizard; store: GameStore; random: RandomSource };
+
+function CurrentStep({ wizard, store, random }: CurrentStepProps) {
+  const replaces = useTerrainIds(store).length > 0;
+  const props = { state: wizard.state, dispatch: wizard.dispatch, onRoll: wizard.roll };
   switch (props.state.step) {
     case "pieces":
       return <PiecesStep state={props.state} dispatch={props.dispatch} random={random} />;
+    case "card":
+      return (
+        <TerrainCardStep
+          state={props.state}
+          replaces={replaces}
+          onDraw={wizard.draw}
+          onTurn={wizard.turn}
+          onLayOutAgain={wizard.layOutAgain}
+        />
+      );
     case "topography":
       return <TopographyStep {...props} />;
     case "advantage":
       return <AdvantageStep {...props} />;
     case "score":
       return <ScoreStep {...props} />;
-    default:
-      return <section aria-label={STEP_NAMES[props.state.step]} />;
   }
 }
 
