@@ -9,7 +9,13 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import {
+  canvasElement,
+  frames,
+  mountedCamera,
+  pixelOf,
+  untilStandHovered,
+} from "./view-helpers.ts";
 
 export type TablePoint = { x: number; y: number };
 
@@ -69,6 +75,10 @@ export async function showMeasuring(
   }
   for (const { id } of game.looseTokens ?? []) {
     await expect.poll(() => getScene()?.getObjectByName(`loose:${id}`)).toBeTruthy();
+  }
+  const [first] = game.stands;
+  if (first !== undefined) {
+    await untilStandHovered(view, first.position);
   }
   await userEvent.keyboard(`{${key}}`);
   expect(bridge().getMeasurement()?.tool).toBe(key === "KeyM" ? "ruler" : "range");

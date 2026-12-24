@@ -116,14 +116,21 @@ describe("terrain on the production build", () => {
     await tableFramed(page);
     expect(await terrainOf(page)).toEqual([]);
     const choosing = page.waitForEvent("filechooser");
+    // The model loads only once the loaded house is drawn, which can take seconds under load.
+    const houseFiles = Promise.all(
+      ["gltf", "bin"].map((extension) =>
+        page.waitForResponse((response) => response.url().includes(`${HOUSE_MODEL}.${extension}`)),
+      ),
+    );
     await chooseGameItem(page, "Load game…");
     await (await choosing).setFiles(path);
 
     await expect.poll(() => terrainOf(page)).toEqual(built);
     expect(built.find(({ kind }) => kind === "house")?.position).toEqual({ x: 300, y: -200 });
-    await expect
-      .poll(() => requests.house.map(({ url }) => url.slice(url.lastIndexOf(".") + 1)).toSorted())
-      .toEqual(["bin", "gltf"]);
+    await houseFiles;
+    expect(requests.house.map(({ url }) => url.slice(url.lastIndexOf(".") + 1)).toSorted()).toEqual(
+      ["bin", "gltf"],
+    );
     expect(requests.house.map(({ status }) => status)).toEqual([200, 200]);
     expect(requests.failed).toEqual([]);
     expect(errors).toEqual([]);

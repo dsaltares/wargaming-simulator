@@ -17,6 +17,7 @@ import {
   type TriumphAreaShape,
   type TriumphAreaSize,
   type TriumphTerrainKind,
+  wideEnoughAcross,
 } from "./terrain.ts";
 import {
   boxRect,
@@ -28,6 +29,7 @@ import {
 } from "./terrain-cards.ts";
 import { startHeight } from "./terrain-form.ts";
 import type { Water } from "./terrain-rules.ts";
+import { layStream } from "./terrain-stream.ts";
 
 /** A numbered area to lay out, at the card location of its number. */
 export type LayoutArea = {
@@ -41,6 +43,7 @@ export type LaidOutPiece = Omit<TerrainPiece, "id">;
 
 const LAYOUT_TRIES = 500;
 const POSITION_TRIES = 30;
+const SIZE_STEP_MM = toWholeMm(0.1, "mu");
 const OVERLAP_MM = 1;
 /** The longest step between the points an outline is tested at. */
 const SAMPLE_MM = 4;
@@ -52,17 +55,22 @@ type Bounds = CardRect;
 type Laid = { piece: LaidOutPiece; polygon: PlanePoint[]; samples: PlanePoint[]; bounds: Bounds };
 
 // req: tgen.layout
-/** The areas, then the coast, laid out on the card; null when 500 tries all fail. */
+/** The areas, then the stream or coast, laid out on the card; null when 500 tries all fail. */
 export function layOut(
   card: TerrainCard,
   pieces: LayoutPieces,
   random: RandomSource,
 ): LaidOutPiece[] | null {
+  let largest = pieces.areas.map((area) => largestSize(area, random));
   for (let i = 0; i < LAYOUT_TRIES; i++) {
-    const laid = tryLayOut(card, pieces, random);
+    const sizes = pieces.areas.map((area, index) =>
+      drawAreaSize(area, largest[index] as AreaSize, random),
+    );
+    const laid = tryLayOut(card, pieces, sizes, random);
     if (laid !== null) {
       return laid;
     }
+    largest = sizes;
   }
   return null;
 }
@@ -70,18 +78,24 @@ export function layOut(
 function tryLayOut(
   card: TerrainCard,
   pieces: LayoutPieces,
+  sizes: readonly AreaSize[],
   random: RandomSource,
 ): LaidOutPiece[] | null {
   const water = pieces.water === "coast" ? [laidOut(coastPiece(card))] : [];
   const laid = [...water];
   const areas: LaidOutPiece[] = [];
   for (const [index, area] of pieces.areas.entries()) {
-    const placed = placeArea(locationOf(card, index), area, laid, random);
+    const size = sizes[index] as AreaSize;
+    const placed = placeArea(locationOf(card, index), area, size, laid, random);
     if (placed === null) {
       return null;
     }
     laid.push(placed);
     areas.push(placed.piece);
+  }
+  if (pieces.water === "stream") {
+    const stream = layStream(card, laid, random);
+    return stream === null ? null : [...areas, stream];
   }
   return [...areas, ...water.map(({ piece }) => piece)];
 }
@@ -105,11 +119,11 @@ function coastPiece(card: TerrainCard): LaidOutPiece {
 function placeArea(
   location: CardLocation,
   area: LayoutArea,
+  size: AreaSize,
   laid: readonly Laid[],
   random: RandomSource,
 ): Laid | null {
   for (let i = 0; i < POSITION_TRIES; i++) {
-    const size = areaSize(area, random);
     const pose =
       area.shape === "edge"
         ? edgeAreaPose(location, size, random)
@@ -125,16 +139,71 @@ function placeArea(
 }
 
 // req: tgen.layout-sizes
-export function areaSize(area: LayoutArea, random: RandomSource): AreaSize {
+/** The area at the largest Width and Depth of its Size and Shape, with an outline drawn for it. */
+export function largestSize(area: LayoutArea, random: RandomSource): AreaSize {
   const { width, depth } = areaLimits(area);
   const height = startHeight(area.kind);
   const size: AreaSize = {
     type: "area",
     outline: outlineOf(area, random),
-    width: toWholeMm(width.start, "mu"),
-    depth: toWholeMm(depth.start, "mu"),
+    width: toWholeMm(width.max, "mu"),
+    depth: toWholeMm(depth.max, "mu"),
   };
   return height === undefined ? size : { ...size, height: toWholeMm(height, "mu") };
+}
+
+// req: tgen.layout-sizes, pack.terrain-across
+/**
+ * A Width, then a Depth, drawn in 0.1 MU steps from the least that is wide enough across up to those
+ * of `upTo`, which must be. Stretching an outline never makes it narrower, so the least is searched.
+ */
+export function drawAreaSize(area: LayoutArea, upTo: AreaSize, random: RandomSource): AreaSize {
+  const { width, depth } = areaLimits(area);
+  const wide = (w: number, d: number) => wideEnough({ ...upTo, width: w, depth: d }, area.size);
+  const drawnWidth = drawFrom(
+    leastWideEnough(toWholeMm(width.min, "mu"), upTo.width, (w) => wide(w, upTo.depth)),
+    upTo.width,
+    random,
+  );
+  const drawnDepth = drawFrom(
+    leastWideEnough(toWholeMm(depth.min, "mu"), upTo.depth, (d) => wide(drawnWidth, d)),
+    upTo.depth,
+    random,
+  );
+  return wide(drawnWidth, drawnDepth) ? { ...upTo, width: drawnWidth, depth: drawnDepth } : upTo;
+}
+
+/** The least of low, low + 0.1 MU, … up to high that is wide enough, by bisection. */
+function leastWideEnough(low: number, high: number, isWide: (mm: number) => boolean): number {
+  let lowStep = 0;
+  let highStep = Math.floor((high - low) / SIZE_STEP_MM);
+  while (lowStep < highStep) {
+    const middle = (lowStep + highStep) >> 1;
+    if (isWide(low + middle * SIZE_STEP_MM)) {
+      highStep = middle;
+    } else {
+      lowStep = middle + 1;
+    }
+  }
+  return low + lowStep * SIZE_STEP_MM;
+}
+
+// Steps of 0.1 MU, so an Edge piece's flat side lies on the edge and the fields show it exactly.
+function drawFrom(low: number, high: number, random: RandomSource): number {
+  return low + SIZE_STEP_MM * drawInteger(Math.floor((high - low) / SIZE_STEP_MM) + 1, random);
+}
+
+// smallestAcross is slow, and the 0.1 MU steps give few sizes, so each is measured once.
+const WIDE_ENOUGH = new Map<string, boolean>();
+
+function wideEnough(size: AreaSize, areaSize: TriumphAreaSize): boolean {
+  const key = `${size.outline} ${size.width} ${size.depth} ${areaSize}`;
+  let wide = WIDE_ENOUGH.get(key);
+  if (wide === undefined) {
+    wide = wideEnoughAcross(size, areaSize);
+    WIDE_ENOUGH.set(key, wide);
+  }
+  return wide;
 }
 
 // req: tgen.layout-sizes
