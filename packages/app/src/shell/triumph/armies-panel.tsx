@@ -1,17 +1,109 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import { XIcon } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "#/components/ui/button.tsx";
-import { type ArmyPart, type ArmySection, armyParts } from "#/logic/triumph/army-panel.ts";
+import {
+  type ArmyPart,
+  type ArmyRow,
+  type ArmySection,
+  armyParts,
+  chosenIn,
+  rowKey,
+} from "#/logic/triumph/army-panel.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
-import { type ArmiesStore, useScrollTo } from "#/renderer/triumph/armies-store.ts";
+import { type ArmiesStore, useChosen, useScrollTo } from "#/renderer/triumph/armies-store.ts";
+import type { AddUnitStores } from "#/shell/add-unit.ts";
+import { ChoiceButtons } from "./armies-choice.tsx";
 
-type ArmiesPanelProps = { store: GameStore; armies: ArmiesStore };
+type ArmiesPanelProps = AddUnitStores & { armies: ArmiesStore };
 
-// req: army.panel-rows
-function Section({ section }: { section: ArmySection }) {
+type RowChooserProps = { row: ArmyRow; armies: ArmiesStore; detailsId: string };
+
+// req: army.choose
+/**
+ * The number chosen in a reserve's row and its "−", "+" and "All", named after the row. A button
+ * that disables itself hands the focus to "−" or "+", so that the keyboard stays on the row.
+ */
+function RowChooser({ row, armies, detailsId }: RowChooserProps) {
+  const count = chosenIn(useChosen(armies), row);
+  const fewer = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const choose = (next: number) => {
+    // The button to focus is disabled until the new number renders.
+    flushSync(() => armies.choose(rowKey(row), next));
+    if (next === 0) {
+      more.current?.focus();
+    } else if (next === row.count) {
+      fewer.current?.focus();
+    }
+  };
+  const buttons = [
+    { text: "−", label: `One fewer ${row.name}`, next: count - 1, ref: fewer, off: count === 0 },
+    {
+      text: "+",
+      label: `One more ${row.name}`,
+      next: count + 1,
+      ref: more,
+      off: count === row.count,
+    },
+    { text: "All", label: `All ${row.name}`, next: row.count, ref: null, off: count === row.count },
+  ];
+  return (
+    <div className="flex items-center gap-1">
+      <output
+        aria-label={`${row.name} chosen`}
+        aria-describedby={detailsId}
+        className="flex-1 text-xs"
+      >
+        {count} chosen
+      </output>
+      {buttons.map(({ text, label, next, ref, off }) => (
+        <Button
+          key={text}
+          ref={ref}
+          variant="outline"
+          size="sm"
+          aria-label={label}
+          aria-describedby={detailsId}
+          disabled={off}
+          onClick={() => choose(next)}
+        >
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+// req: army.panel-rows, army.choose
+function Row({ row, armies, choosing }: { row: ArmyRow; armies: ArmiesStore; choosing: boolean }) {
+  const detailsId = useId();
+  return (
+    <li className="grid gap-0.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1">{row.name}</span>
+        <span className="tabular-nums">{row.count}</span>
+      </div>
+      <p id={detailsId} className="text-muted-foreground text-xs">
+        {row.details}
+      </p>
+      {choosing ? <RowChooser row={row} armies={armies} detailsId={detailsId} /> : null}
+    </li>
+  );
+}
+
+type SectionProps = {
+  section: ArmySection;
+  seat: Seat;
+  stores: AddUnitStores;
+  armies: ArmiesStore;
+};
+
+// req: army.panel-rows, army.choose
+function Section({ section, seat, stores, armies }: SectionProps) {
   const id = useId();
+  const choosing = section.place === "reserve";
   return (
     <section aria-labelledby={id} className="grid gap-2">
       <h4 id={id} className="font-medium">
@@ -19,15 +111,12 @@ function Section({ section }: { section: ArmySection }) {
       </h4>
       <ul className="grid gap-2">
         {section.rows.map((row) => (
-          <li key={row.standIds[0]} className="grid gap-0.5">
-            <div className="flex items-center gap-2">
-              <span className="flex-1">{row.name}</span>
-              <span className="tabular-nums">{row.count}</span>
-            </div>
-            <p className="text-muted-foreground text-xs">{row.details}</p>
-          </li>
+          <Row key={rowKey(row)} row={row} armies={armies} choosing={choosing} />
         ))}
       </ul>
+      {choosing ? (
+        <ChoiceButtons rows={section.rows} seat={seat} stores={stores} armies={armies} />
+      ) : null}
     </section>
   );
 }
@@ -43,7 +132,15 @@ function scrollPanelTo(part: HTMLElement): void {
 
 // req: army.panel-army, army.card
 /** A player's part; it scrolls into view when the store asks for its seat. */
-function Part({ part, armies }: { part: ArmyPart; armies: ArmiesStore }) {
+function Part({
+  part,
+  stores,
+  armies,
+}: {
+  part: ArmyPart;
+  stores: AddUnitStores;
+  armies: ArmiesStore;
+}) {
   const id = useId();
   const ref = useRef<HTMLElement>(null);
   const scrollTo = useScrollTo(armies);
@@ -58,19 +155,35 @@ function Part({ part, armies }: { part: ArmyPart; armies: ArmiesStore }) {
       <h3 id={id} className="font-semibold">
         {part.name}
       </h3>
-      {part.kind === "none" ? <p>{part.text}</p> : <ArmyLines part={part} />}
+      {part.kind === "none" ? (
+        <p>{part.text}</p>
+      ) : (
+        <ArmyLines part={part} stores={stores} armies={armies} />
+      )}
     </section>
   );
 }
 
-function ArmyLines({ part }: { part: Extract<ArmyPart, { kind: "army" }> }) {
+type ArmyLinesProps = {
+  part: Extract<ArmyPart, { kind: "army" }>;
+  stores: AddUnitStores;
+  armies: ArmiesStore;
+};
+
+function ArmyLines({ part, stores, armies }: ArmyLinesProps) {
   return (
     <>
       {part.listName === undefined ? null : <p>{part.listName}</p>}
       {part.cards === undefined ? null : <p>{part.cards}</p>}
       <p>{part.onTable}</p>
       {part.sections.map((section) => (
-        <Section key={section.place} section={section} />
+        <Section
+          key={section.place}
+          section={section}
+          seat={part.seat}
+          stores={stores}
+          armies={armies}
+        />
       ))}
     </>
   );
@@ -78,10 +191,10 @@ function ArmyLines({ part }: { part: Extract<ArmyPart, { kind: "army" }> }) {
 
 const partKey = (seat: Seat) => `seat-${seat}`;
 
-// req: army.panel, army.panel-army, army.panel-rows
+// req: army.panel, army.panel-army, army.panel-rows, army.choose
 /** The 320 px panel showing each player's army, where the Tokens panel goes. */
-export function ArmiesPanel({ store, armies }: ArmiesPanelProps) {
-  const parts = armyParts(useGame(store));
+export function ArmiesPanel({ armies, ...stores }: ArmiesPanelProps) {
+  const parts = armyParts(useGame(stores.store));
   return (
     <aside
       aria-label="Armies"
@@ -94,7 +207,7 @@ export function ArmiesPanel({ store, armies }: ArmiesPanelProps) {
         </Button>
       </div>
       {parts.map((part) => (
-        <Part key={partKey(part.seat)} part={part} armies={armies} />
+        <Part key={partKey(part.seat)} part={part} stores={stores} armies={armies} />
       ))}
     </aside>
   );

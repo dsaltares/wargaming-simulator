@@ -21,7 +21,7 @@ import {
   type TroopFormErrors,
   type TroopFormFields,
 } from "#/logic/triumph/troop-form.ts";
-import { TROOPS, type TroopGroup } from "#/logic/triumph/troops.ts";
+import { groupRuns, TROOPS } from "#/logic/triumph/troops.ts";
 import { PlayerField } from "#/shell/player-field.tsx";
 import { TextField } from "#/shell/unit-form-fields.tsx";
 
@@ -36,21 +36,6 @@ type TroopFieldsProps = {
   /** The pack's camps, in order. */
   camps: readonly CampKindId[];
 };
-
-/** The types in runs of one group each. */
-function groupRuns(troops: readonly TroopTypeId[]): { group: TroopGroup; types: TroopTypeId[] }[] {
-  const runs: { group: TroopGroup; types: TroopTypeId[] }[] = [];
-  for (const type of troops) {
-    const { group } = TROOPS[type];
-    const last = runs.at(-1);
-    if (last?.group === group) {
-      last.types.push(type);
-    } else {
-      runs.push({ group, types: [type] });
-    }
-  }
-  return runs;
-}
 
 // req: pack.add-unit
 /** Troop type: the pack's types under their groups' names, then its camps under "Camps". */

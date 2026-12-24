@@ -19,7 +19,7 @@ import { withoutSecondGenerals } from "./triumph/generals.ts";
 import { DEFAULT_SKIRMISH_MM } from "./unit-form.ts";
 import { pastedName } from "./unit-names.ts";
 
-type PastedUnit = TablePasteArgs["units"][number];
+export type PastedUnit = TablePasteArgs["units"][number];
 
 // req: clip.storage, pack.clipboard
 export const ClipboardSchema = z.strictObject({
@@ -200,6 +200,17 @@ function pasteOffset(clipboard: TablePasteArgs, target: PlanePoint): Point {
   };
 }
 
+// req: clip.names, army.place-button
+/** The units with free names, each taken before the next is named. */
+export function freeNamed(game: GameState, units: readonly PastedUnit[]): PastedUnit[] {
+  const taken = new Set(game.units.map(({ name }) => name));
+  return units.map(({ unit, stands }) => {
+    const name = pastedName(unit.name, taken);
+    taken.add(name);
+    return { unit: { ...unit, name }, stands };
+  });
+}
+
 // req: clip.paste, clip.names
 /** The units with new IDs for each unit and stand, and free names. */
 function renamedUnits(
@@ -207,27 +218,19 @@ function renamedUnits(
   units: readonly PastedUnit[],
   newId: () => EntityId,
 ): PastedUnit[] {
-  const taken = new Set(game.units.map(({ name }) => name));
-  return units.map(({ unit, stands }) => {
-    const name = pastedName(unit.name, taken);
-    taken.add(name);
+  return freeNamed(game, units).map(({ unit, stands }) => {
     const unitId = newId();
     const standIds = new Map(stands.map(({ id }) => [id, newId()]));
     return {
-      unit: {
-        ...unit,
-        id: unitId,
-        name,
-        standIds: unit.standIds.map((id) => standIds.get(id) ?? id),
-      },
+      unit: { ...unit, id: unitId, standIds: unit.standIds.map((id) => standIds.get(id) ?? id) },
       stands: stands.map((stand) => ({ ...stand, id: standIds.get(stand.id) ?? stand.id })),
     };
   });
 }
 
-// req: clip.place-units
+// req: clip.place-units, army.place-where
 /** The units' stands moved by `offset`, then by the first free offset as one block; null if none. */
-function placedUnits(
+export function placedUnits(
   game: GameState,
   units: readonly PastedUnit[],
   offset: Point,

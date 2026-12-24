@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { troopRow } from "#/logic/triumph/troop-row.ts";
+import type { TroopSpec } from "#/logic/triumph/troop-form.ts";
+import { specTroops, troopRow } from "#/logic/triumph/troop-row.ts";
+
+const specRow = (spec: TroopSpec) => troopRow(specTroops(spec), spec.player);
 
 describe("troopRow", () => {
   it("[troop.add-place#row] lays the stands out touching, centred on (0, 0), facing 0", () => {
-    const { units, terrain, looseTokens } = troopRow({
+    const { units, terrain, looseTokens } = specRow({
       type: "spear",
       count: 4,
       general: false,
@@ -17,7 +20,7 @@ describe("troopRow", () => {
   });
 
   it("[troop.add#row] makes one-stand skirmish units named after the type, the first the general", () => {
-    const { units } = troopRow({ type: "spear", count: 3, general: true, player: 1 });
+    const { units } = specRow({ type: "spear", count: 3, general: true, player: 1 });
     expect(units.map(({ unit }) => [unit.name, unit.formation])).toEqual(
       Array(3).fill(["Spear", { type: "skirmish", chain: 25, spread: 229 }]),
     );
@@ -33,7 +36,7 @@ describe("troopRow", () => {
   });
 
   it("[player.add-field#triumph] makes every unit the chosen player's", () => {
-    const { units } = troopRow({ type: "spear", count: 3, general: false, player: 2 });
+    const { units } = specRow({ type: "spear", count: 3, general: false, player: 2 });
     expect(units.map(({ unit }) => unit.player)).toEqual([2, 2, 2]);
   });
 });
