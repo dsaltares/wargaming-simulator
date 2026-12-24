@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { createCameraStore } from "#/renderer/camera-store.ts";
+import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
@@ -140,6 +141,9 @@ describe('"Garrison camp"', () => {
       args: { standIds: [id("H")], place: "garrison", camp: id("C") },
     });
     expect(store.getState().units[0]?.tokens).toEqual([{ kind: "garrisoned", count: 1 }]);
+    await expect
+      .poll(() => getScene()?.getObjectByName(`token:${id("U")}:garrisoned`))
+      .toBeDefined();
   });
 
   it("[army.garrison-button#camp] two stands chosen can't garrison a camp", async () => {
