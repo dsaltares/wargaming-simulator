@@ -34,7 +34,7 @@ export type TerrainLabelEdgeOptions = {
 // req: terrain-label.hover, terrain-mode.exclusive
 /** Whether the label may show: in terrain mode, with no path drawing in progress. */
 function labelled(terrain: TerrainStore): boolean {
-  const { mode, drawing } = terrain.getTerrain();
+  const { mode, drawing } = terrain.getState();
   return mode && drawing === null;
 }
 
@@ -49,7 +49,7 @@ export function attachTerrainLabel(options: TerrainLabelEdgeOptions): FrameEdge 
         return;
       }
       const shown = labelled(terrain)
-        ? terrainLabel(store.getState(), hover.getHoveredPiece())
+        ? terrainLabel(store.getState(), hover.getState().pieceId)
         : null;
       element.hidden = shown === null;
       if (shown === null) {

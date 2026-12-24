@@ -69,7 +69,7 @@ describe("placeTerrain", () => {
         },
       },
     ]);
-    expect(placing.terrain.getTerrain()).toEqual({ mode: true, selection: [], drawing: null });
+    expect(placing.terrain.getState()).toEqual({ mode: true, selection: [], drawing: null });
     expect(placing.measureEvents).toEqual([{ type: "off" }]);
 
     placing.store.undo();
@@ -81,7 +81,7 @@ describe("placeTerrain", () => {
 
     placeTerrain(placing, LAYOUT, newId());
 
-    expect(placing.terrain.getTerrain()).toEqual({ mode: true, selection: [], drawing: null });
+    expect(placing.terrain.getState()).toEqual({ mode: true, selection: [], drawing: null });
     expect(placing.selectionEvents).toEqual([{ type: "cleared" }]);
   });
 });

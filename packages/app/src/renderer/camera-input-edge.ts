@@ -233,7 +233,7 @@ export function attachCameraInput(options: CameraInputOptions): CameraInputEdge 
     observeSize(canvas, dispatch),
     // A change from outside (reset button, test bridge) needs a frame; so does one from
     // `update`, which keeps frames coming while the camera moves.
-    store.subscribe(invalidate),
+    store.subscribe(() => invalidate()),
   ];
   store.setParams(initialCamera(getTable(), input.viewport));
   applyPose(camera, poseFromParams(store.getParams()));

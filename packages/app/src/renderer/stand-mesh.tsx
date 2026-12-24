@@ -1,8 +1,9 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { memo, useCallback, useSyncExternalStore } from "react";
+import { memo, useSyncExternalStore } from "react";
 import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
+import { useStore } from "zustand/react";
 import {
   COVER_COLOUR,
   FOCUS_COLOUR,
@@ -206,8 +207,7 @@ type StandMeshProps = {
 
 // req: drag.swap
 function useIsSwapTarget(hover: HoverStore, id: EntityId): boolean {
-  const select = useCallback(() => hover.getSwapTarget() === id, [hover, id]);
-  return useSyncExternalStore(hover.subscribe, select);
+  return useStore(hover, ({ swapTargetId }) => swapTargetId === id);
 }
 
 // req: table.render, select.highlight, unit.coherency-warning, drag.swap, ground.stands, token.pips

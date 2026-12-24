@@ -1,12 +1,10 @@
-import type { DiceStore } from "#/renderer/dice-store.ts";
-import type { TokensStore } from "#/renderer/tokens-store.ts";
-
 export const NARROW_WINDOW_WIDTH = 960;
 
-export type DicePanelStore = Pick<DiceStore, "getDice" | "toggle" | "subscribe">;
-export type TokensPanelStore = Pick<TokensStore, "getTokens" | "toggle" | "subscribe">;
-
-type PanelStore = Pick<DiceStore, "toggle" | "subscribe"> & { isOpen(): boolean };
+export type PanelStore = {
+  getState(): { open: boolean };
+  toggle(): void;
+  subscribe(listener: () => void): () => void;
+};
 
 export type PanelWindow = {
   readonly innerWidth: number;
@@ -15,16 +13,16 @@ export type PanelWindow = {
 };
 
 const close = (panel: PanelStore) => {
-  if (panel.isOpen()) {
+  if (panel.getState().open) {
     panel.toggle();
   }
 };
 
 /** Closes `other` when `panel` opens in a narrow window. */
 function closeOtherOnOpen(panel: PanelStore, other: PanelStore, win: PanelWindow): () => void {
-  let wasOpen = panel.isOpen();
+  let wasOpen = panel.getState().open;
   return panel.subscribe(() => {
-    const open = panel.isOpen();
+    const open = panel.getState().open;
     if (open && !wasOpen && win.innerWidth < NARROW_WINDOW_WIDTH) {
       close(other);
     }
@@ -34,14 +32,12 @@ function closeOtherOnOpen(panel: PanelStore, other: PanelStore, win: PanelWindow
 
 // req: token.panel-narrow
 export function attachPanelWidthRule(
-  diceStore: DicePanelStore,
-  tokensStore: TokensPanelStore,
+  dice: PanelStore,
+  tokens: PanelStore,
   win: PanelWindow,
 ): { dispose(): void } {
-  const dice = { ...diceStore, isOpen: () => diceStore.getDice().open };
-  const tokens = { ...tokensStore, isOpen: () => tokensStore.getTokens().open };
   const onResize = () => {
-    if (win.innerWidth < NARROW_WINDOW_WIDTH && dice.isOpen()) {
+    if (win.innerWidth < NARROW_WINDOW_WIDTH && dice.getState().open) {
       close(tokens);
     }
   };

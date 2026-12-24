@@ -1,50 +1,42 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { useCallback, useSyncExternalStore } from "react";
+import { useStore } from "zustand/react";
 import { previewedCovered, sameIds } from "#/logic/covered.ts";
 import type { DragStore } from "./drag-store.ts";
+import { createViewStore, type ReadableStore } from "./view-store.ts";
 
 /** The stands covered by area tokens, as the game and any drag preview show them: view state. */
-export type CoveredStore = {
-  isCovered(standId: EntityId): boolean;
-  /** Called when the covered set changes; returns the unsubscribe function. */
-  subscribe(listener: () => void): () => void;
+export type CoveredStore = ReadableStore<{ standIds: ReadonlySet<EntityId> }> & {
+  /** Keeps the covered set up to date with the game and the drag; returns the unfollow function. */
+  follow(): () => void;
 };
 
 // req: loose.cover-outline
 /**
- * Works coverage out again only when the game or the drag store changes, so nothing runs per
- * frame at rest. It follows its sources only while someone listens.
+ * While followed, works coverage out again only when the game or the drag store changes, so
+ * nothing runs per frame at rest.
  */
 export function createCoveredStore(game: GameStore, drag: DragStore): CoveredStore {
-  let covered: ReadonlySet<EntityId> = new Set();
-  let unfollow: (() => void)[] = [];
-  const listeners = new Set<() => void>();
+  const coveredNow = () => {
+    const view = drag.getState();
+    return previewedCovered(game.getState(), view.drag, view.loose);
+  };
+  const { read, set } = createViewStore({ standIds: coveredNow() });
   const update = () => {
-    const next = previewedCovered(game.getState(), drag.getDrag(), drag.getLoose());
-    if (!sameIds(next, covered)) {
-      covered = next;
-      for (const listener of [...listeners]) {
-        listener();
-      }
+    const standIds = coveredNow();
+    if (!sameIds(standIds, read.getState().standIds)) {
+      set({ standIds });
     }
   };
   return {
-    isCovered: (standId) => covered.has(standId),
-    subscribe(listener) {
-      if (listeners.size === 0) {
-        unfollow = [game.subscribe(update), drag.subscribe(update)];
-        covered = previewedCovered(game.getState(), drag.getDrag(), drag.getLoose());
-      }
-      listeners.add(listener);
+    ...read,
+    follow() {
+      update();
+      const unfollowGame = game.subscribe(update);
+      const unfollowDrag = drag.subscribe(update);
       return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          for (const stop of unfollow) {
-            stop();
-          }
-          unfollow = [];
-        }
+        unfollowGame();
+        unfollowDrag();
       };
     },
   };
@@ -52,6 +44,5 @@ export function createCoveredStore(game: GameStore, drag: DragStore): CoveredSto
 
 // req: loose.cover-outline
 export function useIsCovered(covered: CoveredStore, id: EntityId): boolean {
-  const select = useCallback(() => covered.isCovered(id), [covered, id]);
-  return useSyncExternalStore(covered.subscribe, select);
+  return useStore(covered, ({ standIds }) => standIds.has(id));
 }

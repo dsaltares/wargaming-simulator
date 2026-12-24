@@ -80,7 +80,7 @@ function createMeasureDrag(options: MeasureInputOptions, picker: Picker): Measur
   let pressed: { at: ScreenPoint; moved: boolean } | null = null;
   let pointer: ScreenPoint | null = null;
   let last: Pointing | null = null;
-  const dragging = () => measure.getMeasure().drag !== null;
+  const dragging = () => measure.getState().drag !== null;
   const follow = () => {
     const point = pointer === null || !dragging() ? null : picker.tableAt(pointer);
     if (pointer === null || point === null) {
@@ -129,7 +129,7 @@ function createMeasureDrag(options: MeasureInputOptions, picker: Picker): Measur
 // req: measure.exclusive
 /** In measure mode the cursor is a crosshair; out of it, the drag edge sets it. */
 function showCrosshair(canvas: HTMLCanvasElement, measure: MeasureStore): void {
-  if (measure.getMeasure().tool !== null) {
+  if (measure.getState().tool !== null) {
     showCursor(canvas, "crosshair");
   }
 }
@@ -141,10 +141,10 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
   const drag = createMeasureDrag(options, createPicker(canvas, camera, scene));
   showCrosshair(canvas, measure);
   // req: camera.edge-pan
-  const edgeDrag = createEdgeDragSync(() => measure.getMeasure().drag !== null, options.edgeDrag);
+  const edgeDrag = createEdgeDragSync(() => measure.getState().drag !== null, options.edgeDrag);
   const removers: Remove[] = [
     listen(canvas, "pointerdown", (event) => {
-      if (isLeftPress(event, options.spaceHeld) && measure.getMeasure().tool !== null) {
+      if (isLeftPress(event, options.spaceHeld) && measure.getState().tool !== null) {
         drag.press(event);
         invalidate();
       }

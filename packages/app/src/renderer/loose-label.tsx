@@ -41,7 +41,7 @@ export function attachLooseLabel(options: LooseLabelEdgeOptions): FrameEdge {
       if (element === null) {
         return;
       }
-      const shown = hidden() ? null : looseLabel(store.getState(), hover.getHoveredLoose());
+      const shown = hidden() ? null : looseLabel(store.getState(), hover.getState().looseId);
       element.hidden = shown === null;
       if (shown === null) {
         return;

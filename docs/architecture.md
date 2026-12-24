@@ -54,8 +54,8 @@ itself is in [add-software-factory] and
 ```
 packages/core     pure TS, zod, nanoid           game state, commands, geometry, JSON codec, store
 packages/app      vite, react, three, r3f,       src/logic/     pure view logic
-                  tailwind, shadcn, zod          src/renderer/  3D scene and input edges
-                                                 src/shell/     page, toolbar, menus, wiring
+                  tailwind, shadcn, zod,         src/renderer/  3D scene and input edges
+                  zustand                        src/shell/     page, toolbar, menus, wiring
 packages/server   hono, @hono/node-server, zod   serves app/dist and /api
 packages/factory  the `yarn factory` CLI          gates (protected path)
 ```
@@ -85,6 +85,20 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   else. (WS §2, §8)
 - **View state is not game state.** Camera, selection, drag and turn previews, measurements,
   the theme and the units live in app stores and never enter `GameState`. (WS §2a; MEA)
+- **View stores use Zustand; the game store doesn't.** A view store is a `create…Store()` over
+  `createViewStore` (`renderer/view-store.ts`, on `zustand/vanilla`), or over Zustand's own
+  `createStore` when its state is one boolean. It exposes `getState`, `subscribe` and its own
+  actions, never `setState`, and decisions stay in the pure reducers of `logic/`.
+  - `createViewStore`'s `set` notifies only when a field changes. Zustand's own notifies on every
+    partial `setState`, and it hands listeners the state, so wrap one that takes optional
+    arguments: `store.subscribe(() => invalidate())`.
+  - Components read with `useStore(store, selector)`, and the game with `useGame(store, selector)`
+    (`renderer/game-store-hooks.ts`). A selector that builds a list needs `useShallow`.
+  - `App` creates the stores and passes them down, so tests pass their own. No global `create()`
+    hooks, and no `persist`: stored shapes are specified and go through the codec.
+  - The game store stays core's own: `dispatch` must be the only way in, and `core` imports only
+    `zod` and `nanoid`. This replaces the walking skeleton's rejection of Zustand (WS §2) for view
+    state only, since its "30-line store" had been copied into every view store.
 
 ## Core (`packages/core`)
 
@@ -544,8 +558,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   before `lookAt`, so a top-down view (pitch 0°) keeps the yaw. (BOX §8)
 - **The units follow the game.** `Units` is `"in" | "cm" | "mu"`; `UnitsChoice`, which is stored
   and set in the menu, is only `"in" | "cm"`. `createUnitsStore` takes the game store:
-  `getUnits()` is `"mu"` (20 mm) when the pack fixes its units, else the player's choice, and it
-  notifies when a new or loaded game changes that. `getChoice()` is the player's choice, used by
+  its `units` is `"mu"` (20 mm) when the pack fixes its units, else the player's choice, and it
+  notifies when a new or loaded game changes that. Its `choice` is the player's choice, used by
   the menu and the Chain and Spread fields, which are never in MU. (GP §3)
 - **"Units" is taken.** In `app`, `units-…` means measuring units (`units-store.ts`,
   `logic/units.ts`, the "Units" menu). Modules about game units are named `unit-…` or
@@ -579,7 +593,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     runs only while `edgeDrag` is set: the drag, terrain and measure edges send
     `{ type: "edge-drag", active }` when a stand, piece, selection box, ruler or range drag
     starts and ends. Those edges ignore a middle press and a left press with Space held
-    (`isSpaceHeld()`). `table-view.tsx` shows `grabbing` while panning and `grab` while Space
+    (`spaceHeld`). `table-view.tsx` shows `grabbing` while panning and `grab` while Space
     is held, ahead of the drag cursor. (TBR §8)
   - `drag-input-edge.ts` moves the selection: `units.move` for units, `stand.move` or
     `stands.move` for Alt-selected stands. Alt-dragging one stand of a close-order unit is a
@@ -674,16 +688,16 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   preview (`preview`, `getShown`: highlights read the shown selection, everything else the
   real one, which changes only on release), `hover-store.ts`
   (the stand under the pointer, or `looseId` when no stand is), `covered-store.ts` (the
-  covered stands, from the game store and the drag store's previews; each stand subscribes to
-  its own flag), `drag-store.ts` (the drag state, published at most once a
+  covered stands, from the game store and the drag store's previews while `follow()`ed; each
+  stand subscribes to its own flag), `drag-store.ts` (the drag state, published at most once a
   frame), `measure-store.ts`, `units-store.ts`, `snap-store.ts` (the "Snap" toggle, read by the
   drag edge at each move) and `dice-store.ts` (the panel's `open` and
   its counts and target, kept for the page's life, not saved), and `terrain-store.ts`
   (`{ mode, selection, drawing }`, pruning pieces that leave the game; read through
   `terrain-store-hooks.ts`), and `tokens-store.ts` (the Tokens panel's `open` and `focus`,
   the stand whose wound row is hovered, cleared when the panel closes; not saved), and
-  `clipboard-store.ts` (`createClipboardStore(storage, window)`: `get`, `set`, `subscribe`
-  over `localStorage["wargaming.clipboard"]`, re-read on the window's `storage` event so a
+  `clipboard-store.ts` (`createClipboardStore(storage)`: `contents` and `set` over
+  `localStorage["wargaming.clipboard"]`; `follow(window)` re-reads it on the `storage` event so a
   copy in another tab enables "Paste"; a failed write keeps the old clipboard, shows a toast
   and stops a Cut before its remove), and `last-player-store.ts` (the seat last added for in
   "Add unit", cleared when the game is replaced; not saved; PF §7). A measurement keeps its anchors (a point or a stand), not its ends, and is

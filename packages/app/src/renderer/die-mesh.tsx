@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { DIE_SIZE } from "#/logic/dice-tray.ts";
 import { dieMaterials } from "./die-face-art.ts";
+import { useGame } from "./game-store-hooks.ts";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 
 // req: dice.tray
@@ -14,7 +15,7 @@ const DIE_GEOMETRY = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 2, 2);
 const NO_RAYCAST = () => undefined;
 
 function useLatestRoll(store: GameStore): Roll | undefined {
-  return useSyncExternalStore(store.subscribe, () => store.getState().rolls.at(-1));
+  return useGame(store, ({ rolls }) => rolls.at(-1));
 }
 
 type DrawnDie = { name: string; kind: DieKind; failed: boolean };

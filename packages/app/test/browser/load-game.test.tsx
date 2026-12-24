@@ -148,7 +148,7 @@ describe("loading a game file", () => {
     measure.dispatch({ type: "press", anchor: { kind: "point", at: { x: -100, y: 0 } } });
     measure.dispatch({ type: "move", pointer: { x: 100, y: 0 }, hovered: null });
     measure.dispatch({ type: "release", moved: true });
-    expect(measure.getMeasure().shown).not.toBeNull();
+    expect(measure.getState().shown).not.toBeNull();
     picks.push({ name: "example.json", text: EXAMPLE });
 
     await choose("Load game…");
@@ -157,7 +157,7 @@ describe("loading a game file", () => {
     await expect.poll(() => camera.getParams().yaw).toBeCloseTo(initial.yaw, 3);
     expectCameraClose(camera.getParams(), initial);
     expect(selection.getSelection().ids).toEqual([]);
-    expect(measure.getMeasure().tool).toBeNull();
+    expect(measure.getState().tool).toBeNull();
   });
 
   it("[file.load#cancel] cancelling the picker leaves the game, its history and the selection", async () => {

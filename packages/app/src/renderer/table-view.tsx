@@ -149,7 +149,7 @@ type KeysOptions = Pick<SceneProps, "store" | "selection" | "measure" | "terrain
 // req: measure.exclusive, terrain-mode.exclusive
 /** Whether the stand tools are live: neither measure nor terrain mode is on. */
 function standToolsOn({ measure, terrain }: Pick<SceneProps, "measure" | "terrain">) {
-  return () => measure.getMeasure().tool === null && !terrain.getTerrain().mode;
+  return () => measure.getState().tool === null && !terrain.getState().mode;
 }
 
 // req: measure.exclusive, history.keys, select.all-keys, terrain-mode.toggle, rotate.keys, clip.keys
@@ -171,7 +171,7 @@ function attachKeys({ store, selection, measure, terrain, keys, busy, view }: Ke
     store,
     mac: isMac(keys.platform),
     busy,
-    measureOn: () => measure.getMeasure().tool !== null,
+    measureOn: () => measure.getState().tool !== null,
     actions: () => keys.actions.current,
     pointerAt: pointer.tableAt,
   });
@@ -188,10 +188,10 @@ function attachKeys({ store, selection, measure, terrain, keys, busy, view }: Ke
 /** `grabbing` while a drag pan is on and `grab` while Space is held, over the edges' cursors. */
 function attachGrabCursor(canvas: HTMLCanvasElement, camera: CameraStore): () => void {
   const grab = (): Grab => {
-    if (camera.isPanning()) {
+    if (camera.getState().panning) {
       return "grabbing";
     }
-    return camera.isSpaceHeld() ? "grab" : null;
+    return camera.getState().spaceHeld ? "grab" : null;
   };
   const show = () => showGrab(canvas, grab());
   show();
@@ -218,7 +218,7 @@ function onModeChange(
 // req: dice.look
 /** The pixels the open Dice and Tokens panels cover on the 3D view's right. */
 function panelInset(dice: DiceStore, tokens: TokensStore): Inset {
-  const open = [dice.getDice().open, tokens.getTokens().open].filter(Boolean).length;
+  const open = [dice.getState().open, tokens.getState().open].filter(Boolean).length;
   return { right: open * PANEL_WIDTH };
 }
 
@@ -257,7 +257,7 @@ function useInputEdges({
   useEffect(() => {
     const getTable = () => store.getState().table;
     // req: camera.drag-pan
-    const spaceHeld = cameraStore.isSpaceHeld;
+    const spaceHeld = () => cameraStore.getState().spaceHeld;
     const getInset = () => panelInset(dice, tokens);
     const cameraInput = { canvas, camera, invalidate, store: cameraStore, getTable, getInset };
     const cameraEdge = attachCameraInput(cameraInput);
@@ -345,7 +345,7 @@ function useLabelEdges({
         camera,
         hover,
         store,
-        hidden: () => terrain.getTerrain().mode,
+        hidden: () => terrain.getState().mode,
         label: () => unitLabelRef.current,
       }),
       attachLooseLabel({
@@ -353,7 +353,7 @@ function useLabelEdges({
         camera,
         hover,
         store,
-        hidden: () => terrain.getTerrain().mode,
+        hidden: () => terrain.getState().mode,
         label: () => looseLabelRef.current,
       }),
       attachTerrainLabel({
@@ -411,6 +411,7 @@ function useDiceEdges({ store, prefersReducedMotion }: SceneProps): readonly Fra
 function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover, tokens } = props;
   const covered = useMemo(() => createCoveredStore(store, drag), [store, drag]);
+  useEffect(() => covered.follow(), [covered]);
   const table = useTable(store);
   const standIds = useStandIds(store);
   const inputEdges = useInputEdges(props);

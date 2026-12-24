@@ -4,7 +4,7 @@ import type { SelectionEvent } from "./selection.ts";
 
 /** The stores switching terrain mode touches. */
 export type TerrainModeStores = {
-  terrain: { getTerrain(): TerrainView; setTerrain(view: TerrainView): void };
+  terrain: { getState(): TerrainView; setTerrain(view: TerrainView): void };
   selection: { dispatch(event: SelectionEvent): void };
   measure: { dispatch(event: MeasureEvent): void };
 };
@@ -16,7 +16,7 @@ export type TerrainModeStores = {
  */
 export function switchTerrainMode(stores: TerrainModeStores, on: boolean): void {
   const { terrain, selection, measure } = stores;
-  const view = terrain.getTerrain();
+  const view = terrain.getState();
   if (view.mode === on) {
     return;
   }

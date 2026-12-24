@@ -1,10 +1,12 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { memo, useMemo, useSyncExternalStore } from "react";
+import { useStore } from "zustand/react";
 import { type Ghost, moveFeedback } from "#/logic/move-feedback.ts";
 import { wheelArc } from "#/logic/wheel-feedback.ts";
 import { MEASURE_COLOUR, STAND_COLOUR } from "./colours.ts";
 import type { DragStore } from "./drag-store.ts";
+import { useGame } from "./game-store-hooks.ts";
 import { groundPose } from "./ground-pose.ts";
 import { TableStrip } from "./measure-mesh.tsx";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
@@ -75,8 +77,8 @@ type MoveFeedbackMeshProps = { drag: DragStore; store: GameStore };
  * while snapped, the contact line along the touching stretch in the same colour.
  */
 export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
-  const state = useSyncExternalStore(drag.subscribe, drag.getDrag);
-  const game = useSyncExternalStore(store.subscribe, store.getState);
+  const state = useStore(drag, (view) => view.drag);
+  const game = useGame(store);
   const feedback = useMemo(() => moveFeedback(state, game), [state, game]);
   const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
   if (feedback === null) {
@@ -102,8 +104,8 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
 // req: wheel.feedback, drag.ghost
 /** While wheeling: a ghost of each wheeled stand at its start, and the arc in measure colour. */
 export function WheelFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
-  const feedback = useSyncExternalStore(drag.subscribe, drag.getWheel);
-  const game = useSyncExternalStore(store.subscribe, store.getState);
+  const feedback = useStore(drag, (view) => view.wheel);
+  const game = useGame(store);
   const arc = useMemo(() => (feedback === null ? [] : wheelArc(feedback)), [feedback]);
   const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
   if (feedback === null) {

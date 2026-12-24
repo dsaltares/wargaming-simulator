@@ -1,7 +1,7 @@
 import type { DiceStore } from "#/renderer/dice-store.ts";
 import { keyBelongsElsewhere } from "#/renderer/key-owners.ts";
 
-type DismissStore = Pick<DiceStore, "getDice" | "toggle">;
+type DismissStore = Pick<DiceStore, "getState" | "toggle">;
 
 // req: dice.panel-dismiss
 /** While the Dice panel is open, a press on the view or Escape closes it and does nothing else. */
@@ -11,7 +11,7 @@ export function attachDiceDismiss(
   dice: DismissStore,
 ): { dispose(): void } {
   const onPointerDown = (event: PointerEvent) => {
-    if (!dice.getDice().open) {
+    if (!dice.getState().open) {
       return;
     }
     event.preventDefault();
@@ -19,7 +19,7 @@ export function attachDiceDismiss(
     dice.toggle();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !dice.getDice().open || keyBelongsElsewhere(event)) {
+    if (event.key !== "Escape" || !dice.getState().open || keyBelongsElsewhere(event)) {
       return;
     }
     event.stopImmediatePropagation();

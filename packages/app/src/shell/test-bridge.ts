@@ -177,21 +177,21 @@ export function installTestBridge({
     getMeasurement: () => bridgeMeasurement(measure, store),
     getHistory: () => bridgeHistory(store),
     // req: drag.ghost, drag.distance
-    getMoveFeedback: () => moveFeedback(drag.getDrag(), store.getState()),
+    getMoveFeedback: () => moveFeedback(drag.getState().drag, store.getState()),
     // req: wheel.feedback
-    getWheelFeedback: drag.getWheel,
+    getWheelFeedback: () => drag.getState().wheel,
     // req: select.box
     getSelectionBox: getDrawnSelectionBox,
     getDicePoses: drawnDicePoses,
     // req: dice.controls
-    getDiceControls: () => dice.getDice().controls,
+    getDiceControls: () => dice.getState().controls,
     getTableTop: drawnTableTop,
     // req: terrain-mode.toggle, terrain-mode.switch
-    getTerrainMode: () => terrain.getTerrain().mode,
-    getTerrainSelection: () => [...terrain.getTerrain().selection],
+    getTerrainMode: () => terrain.getState().mode,
+    getTerrainSelection: () => [...terrain.getState().selection],
     // req: path-draw.points
     getPathDraw: () => {
-      const { drawing } = terrain.getTerrain();
+      const { drawing } = terrain.getState();
       return drawing === null ? null : [...drawing.points];
     },
     // req: ground.height
@@ -199,7 +199,7 @@ export function installTestBridge({
     getTokenDiscs: drawnTokenDiscs,
     getLooseDiscs: () => drawnLooseDiscs(store.getState()),
     // req: clip.storage
-    getClipboard: () => clipboard.get()?.paste ?? null,
+    getClipboard: () => clipboard.getState().contents?.paste ?? null,
   };
   window.__wargaming = bridge;
   return () => {
@@ -218,7 +218,7 @@ function bridgeHistory(store: AppStore): BridgeHistory {
 
 // req: measure.mode, measure.ruler, measure.range
 function bridgeMeasurement(measure: MeasureStore, store: AppStore): BridgeMeasurement | null {
-  const state = measure.getMeasure();
+  const state = measure.getState();
   const { tool, shown, drag } = state;
   if (tool === null) {
     return null;

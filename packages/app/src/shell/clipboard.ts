@@ -42,7 +42,7 @@ export type ClipboardMenuProps = {
 };
 
 function currentCopy({ store, selection, terrain }: ClipboardStores): TablePasteArgs | null {
-  const view = terrain.getTerrain();
+  const view = terrain.getState();
   return copySelection(store.getState(), selection.getSelection(), view.selection, view.mode);
 }
 
@@ -65,7 +65,7 @@ export function cutSelected(stores: ClipboardStores): CopyOutcome {
     return outcome;
   }
   const { store, selection, terrain } = stores;
-  if (terrain.getTerrain().mode) {
+  if (terrain.getState().mode) {
     deleteSelectedPieces(terrain, store);
   } else {
     deleteSelected(selection, store);
@@ -85,7 +85,7 @@ export function pasteClipboard(
   newId: () => EntityId = nanoid,
 ): PasteOutcome {
   const { store, clipboard } = stores;
-  const copies = usableClipboard(clipboard.get(), store.getState());
+  const copies = usableClipboard(clipboard.getState().contents, store.getState());
   if (copies === null) {
     return "empty";
   }
@@ -146,7 +146,7 @@ export function useClipboardState(stores: ClipboardStores): {
   const canCopy = useSyncExternalStore(subscribe, () => currentCopy(stores) !== null);
   const canPaste = useSyncExternalStore(
     subscribe,
-    () => usableClipboard(clipboard.get(), store.getState()) !== null,
+    () => usableClipboard(clipboard.getState().contents, store.getState()) !== null,
   );
   return { canCopy, canPaste };
 }

@@ -333,11 +333,11 @@ function useSelectMenu(
     hasSelection: terrainOn ? hasPieceSelection : hasStandSelection,
     mac: isMac(platform),
     onSelectAll: () =>
-      terrain.getTerrain().mode
+      terrain.getState().mode
         ? selectAllPieces(terrain, store)
         : selection.dispatch({ type: "all", unitIds: store.getState().units.map(({ id }) => id) }),
     onDeselectAll: () =>
-      terrain.getTerrain().mode
+      terrain.getState().mode
         ? selectPieces(terrain, { type: "cleared" })
         : selection.dispatch({ type: "cleared" }),
   };
@@ -355,7 +355,7 @@ function useDelete(
   return {
     canDelete: terrainOn ? hasPieceSelection : hasStandSelection && !measureOn,
     onDelete: () =>
-      terrain.getTerrain().mode
+      terrain.getState().mode
         ? deleteSelectedPieces(terrain, store)
         : deleteSelected(selection, store),
   };
@@ -368,7 +368,7 @@ function useTerrainSwitch(
 ): TerrainControls & { leave: () => void } {
   return {
     on: useTerrainMode(modes.terrain),
-    onToggle: () => switchTerrainMode(modes, !modes.terrain.getTerrain().mode),
+    onToggle: () => switchTerrainMode(modes, !modes.terrain.getState().mode),
     enter: () => switchTerrainMode(modes, true),
     leave: () => switchTerrainMode(modes, false),
     onAdd: (piece) => addTerrainAtFocus(modes, piece),
@@ -683,8 +683,10 @@ function useAutosave(store: AppStore, { autosave, restoreMessage }: AppProps): v
 
 // req: clip.storage
 /** The clipboard kept in `storage`, following other tabs' copies; one living as long as the page without it. */
-function browserClipboard(storage: ClipboardStorage | undefined): ClipboardStore {
-  return createClipboardStore(storage ?? memoryStorage(), window);
+function useClipboard(storage: ClipboardStorage | undefined): ClipboardStore {
+  const [clipboard] = useState(() => createClipboardStore(storage ?? memoryStorage()));
+  useEffect(() => clipboard.follow(window), [clipboard]);
+  return clipboard;
 }
 
 // req: table.webgl-missing, mat.render, terrain.models
@@ -701,7 +703,7 @@ export function App(props: AppProps) {
   const [drag] = useState(createDragStore);
   const [dice] = useState(createDiceStore);
   const [tokens] = useState(createTokensStore);
-  const [clipboard] = useState(() => browserClipboard(props.clipboard));
+  const clipboard = useClipboard(props.clipboard);
   const [random] = useState(() => props.random ?? cryptoRandom());
   const [matTextures] = useState(() => props.matTextures ?? createMatTextures());
   const [troopTextures] = useState(() => props.troopTextures ?? createTroopTextures());
@@ -718,7 +720,7 @@ export function App(props: AppProps) {
   useEffect(
     () =>
       measure.subscribe(() => {
-        if (measure.getMeasure().tool !== null) {
+        if (measure.getState().tool !== null) {
           switchTerrainMode({ terrain, selection, measure }, false);
         }
       }),
