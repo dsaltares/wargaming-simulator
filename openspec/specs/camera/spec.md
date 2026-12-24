@@ -140,7 +140,7 @@ reaches the dice tray's far edge (`dice.tray`): x stays within [−914.5, 914.5]
 - **WHEN** D is held for 1 s
 - **THEN** the focus is at (914.5, 0)
 
-#### Scenario: [camera.pan-bounds#tray] Panning south reaches the dice tray
+#### Scenario: [camera.pan-bounds#tray] Panning reaches the dice tray
 - **GIVEN** focus (0, −700), distance 1000 mm, yaw 0°
 - **WHEN** S is held for 1 s
 - **THEN** the focus is at (0, −839.5)

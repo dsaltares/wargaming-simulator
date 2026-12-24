@@ -47,47 +47,14 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 ## Now: Triumph! as the first game pack
 
-The sandbox is taking its first real game. The pack, its troops, camps and terrain are built.
-Three changes are left. The first two can run in parallel, and setup needs both.
-
-### Triumph! terrain wizard (`triumph-terrain-wizard`)
-
-The dice for topography, tactical advantage and terrain, choosing or auto-picking the pieces, and
-terrain cards to place them by. **The spec is written** and waits for review in #472; once it is
-merged, run `/breakdown triumph-terrain-wizard`.
-
-### Players and factions (`players-factions`)
-
-Players with a colour in every game, two in Triumph!, each with a faction. Every unit belongs to a
-player. The repo holds only what setup needs of each army list: name, dates, ratings and home
-topography, with the notes saying when each applies. **The spec is merged**; next is
-`/breakdown players-factions`.
+The sandbox is taking its first real game. The pack, its troops, camps and terrain, players with
+factions, and the terrain wizard are built. One change is left.
 
 ### Triumph! setup (`triumph-setup`)
 
-Last, because it joins the other two, and the only one without a spec: `/intent triumph-setup`. A
-new game wizard that goes from two factions to two armies ready for the first turn. What is settled
-here doesn't need asking again.
-
-Settled:
-- It starts by choosing the factions, which fill in the terrain wizard's ratings and home
-  topographies, and then runs that wizard's steps rather than its own.
-- Camps are units, not terrain. A garrison is simulated by removing its stand from the table.
-- The rulebook's order (article 28): the disadvantaged player's camp, the advantaged player's camp,
-  the disadvantaged player's centre troops, all the advantaged player's troops, the disadvantaged
-  player's remaining troops. The advantaged player takes the first turn.
-- Troops go within 8 MU of their own table edge. A camp touches that edge, in open terrain and
-  wholly in the centre third.
-
-To decide in `/intent`:
-- Which rating or home topography applies when a list has several. The lists carry short notes
-  ("Coastal cities"); `players-factions` shows them and leaves the choice to this change.
-- Which player has which table edge. The terrain wizard says "Player A (far edge)" and "Player B
-  (near edge)", while players have a seat and their own names.
-- Whether the wizard only says whose turn it is to place what, or also refuses a wrong placement.
-- Whether it checks the 24 points of centre troops (article 27) and the 16 points a flank march may
-  hold back. The app knows neither points nor which troops are battle line.
-- Where troops held back for a flank march wait.
+From two factions to two armies ready for the first turn: the factions fill in the terrain wizard, and
+a card then guides both players through the rulebook's deployment order. **The spec is written.** Once
+it is merged, run `/breakdown triumph-setup`.
 
 ## Next: finish the solo sandbox
 
@@ -113,6 +80,9 @@ To decide in `/intent`:
 - Army Forge (OPR), New Recruit (The Old World, Warhammer Armies Project), the Triumph! army
   builder. Importing a list spawns every unit on its side, with the right bases and
   formation, ready to deploy.
+- A reserve: a panel of each player's units that aren't on the table yet, saved with the game. An
+  imported army starts there, and so do troops held back for a Triumph! flank march. It is a panel and
+  not a second surface, because every stand on the table has a position.
 
 **Unit info**
 - Clicking a unit shows its stats and special rules. A rule's text shows inline when a
@@ -192,3 +162,5 @@ To decide in `/intent`:
 - Triumph! troops: types, generals and art (`triumph-troops`, #450)
 - Triumph! camps (`triumph-camps`, #465)
 - Triumph! terrain (`triumph-terrain`, #477)
+- Players and factions (`players-factions`, #499)
+- Triumph! terrain wizard (`triumph-terrain-wizard`, #524)
