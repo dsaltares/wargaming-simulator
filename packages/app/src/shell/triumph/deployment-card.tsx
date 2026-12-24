@@ -1,4 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { campKindOf } from "@wargaming/core/triumph/army.ts";
+import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   battleAfter,
@@ -30,13 +32,21 @@ function setBattle(store: GameStore, { battle }: ShownDeployment, action: Deploy
   store.dispatch({ type: "battle.set", args: { battle: battleAfter(battle, action) } });
 }
 
-// req: battle.add
-function AddButton({ add, addUnit }: { add: DeploymentAdd | null; addUnit: AddUnitStore }) {
+// req: battle.add, army.camp-kind
+function AddButton({
+  add,
+  camp,
+  addUnit,
+}: {
+  add: DeploymentAdd | null;
+  camp: CampKindId;
+  addUnit: AddUnitStore;
+}) {
   return add === null ? null : (
     <Button
       size="sm"
       variant="outline"
-      onClick={(event) => addUnit.open(add === "camp" ? "camp" : "unit", event.currentTarget)}
+      onClick={(event) => addUnit.open(add === "camp" ? camp : "unit", event.currentTarget)}
     >
       {ADD_LABELS[add]}
     </Button>
@@ -63,7 +73,11 @@ export function DeploymentCard({ store, addUnit }: { store: GameStore; addUnit: 
         <p key={line}>{line}</p>
       ))}
       <div className="flex flex-wrap gap-2">
-        <AddButton add={deploymentAdd(battleStep)} addUnit={addUnit} />
+        <AddButton
+          add={deploymentAdd(battleStep)}
+          camp={campKindOf(deployment.list)}
+          addUnit={addUnit}
+        />
         {deploymentActions(battleStep).map((action) => (
           <Button
             key={action}

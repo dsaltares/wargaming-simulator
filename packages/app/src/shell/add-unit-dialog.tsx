@@ -198,7 +198,9 @@ function AddTroopsForm({
   onAdd: (adds: TroopOrCamp) => void;
 }) {
   const [{ players, seat }] = useState(playerChoice);
-  const [fields, setFields] = useState(() => troopFormStart(seat, pack.troops, start === "camp"));
+  const [fields, setFields] = useState(() =>
+    troopFormStart(seat, pack.troops, start === "unit" ? null : start),
+  );
   const { errors, adds } = readTroopForm(fields);
   return (
     <AddUnitFormShell value={adds} deploying={deploying} onAdd={onAdd}>

@@ -1,6 +1,7 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { type BattleCardCode, withArmy } from "@wargaming/core/triumph/army.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
@@ -9,7 +10,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
 import { chooseToolbarItem } from "#test/browser/toolbar.ts";
-import { mountedCamera } from "#test/browser/view-helpers.ts";
+import { canvasElement, mountedCamera } from "#test/browser/view-helpers.ts";
 
 const card = () => page.getByRole("region", { name: "Deployment", exact: true });
 const cardButton = (name: string) => card().getByRole("button", { name, exact: true });
@@ -108,6 +109,55 @@ describe('adding units from the "Deployment" card', () => {
     await at(battle("late-first-camp", { lateCamps: ["b"] }), ["Add camp…"]);
     await at(battle("late-second-camp", { lateCamps: ["a"] }), ["Add camp…"]);
     await at(battle("first-turn"), []);
+  });
+});
+
+describe("the camp of an imported list", () => {
+  const withList = (game: GameState, seat: 1 | 2, cards: BattleCardCode[]) =>
+    withArmy(game, { seat, list: { name: "A list", cards }, offTable: [] });
+
+  afterEach(async () => {
+    await page.viewport(1280, 800);
+  });
+
+  it("[battle.add#listed] Add camp opens Player 1 and Fortified Camp when Player 1's list has FC", async () => {
+    const game = triumphGame({ battle: battle("first-camp", { advantage: "b" }) });
+    await show(withList(game, 1, ["FC"]));
+
+    await userEvent.click(cardButton("Add camp…"));
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
+    await expect.element(field("Troop type")).toHaveTextContent("Fortified Camp");
+  });
+
+  it("[battle.add#listed] at the second player's camp step the kind and the lines come from their list", async () => {
+    const game = withList(triumphGame({ battle: battle("second-camp", { advantage: "b" }) }), 1, [
+      "FC",
+    ]);
+    await show(withList(game, 2, ["PT"]));
+
+    await expect
+      .element(
+        card().getByText("Your list has Pack Train and Herds: you may place your camp later."),
+      )
+      .toBeVisible();
+    await userEvent.click(cardButton("Add camp…"));
+    await expect.element(field("Player")).toHaveTextContent("Player 2");
+    await expect.element(field("Troop type")).toHaveTextContent("Pack Trains (donkeys)");
+  });
+
+  it("[army.card-camp#lines] the card with the Standard Wagon's and the pack train's lines fits a 3D view 480 px wide", async () => {
+    await page.viewport(480, 800);
+    const game = triumphGame({ battle: battle("first-camp", { advantage: "b" }) });
+    await show(withList(game, 1, ["PT", "SW"]));
+
+    await expect.element(card().getByText(/Standard Wagon/)).toBeVisible();
+    const view = canvasElement().getBoundingClientRect();
+    const shown = card().element().getBoundingClientRect();
+    expect(shown.right).toBeLessThanOrEqual(view.right);
+    expect(shown.bottom).toBeLessThanOrEqual(view.bottom);
+    for (const name of ["Add camp…", "Done", "Pack train: place it later", "End setup"]) {
+      await expect.element(cardButton(name)).toBeVisible();
+    }
   });
 });
 

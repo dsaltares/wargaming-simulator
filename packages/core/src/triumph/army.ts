@@ -4,6 +4,7 @@ import { type EntityId, EntityIdSchema } from "#/model/ids.ts";
 import { seatOfUnit } from "#/model/players.ts";
 import { type Seat, SeatSchema } from "#/model/seat.ts";
 import { withToken } from "#/model/tokens.ts";
+import type { CampKindId } from "./camp.ts";
 import { TROOP_COSTS, type Troop, TroopSchema } from "./troop.ts";
 
 // req: army.cards
@@ -187,4 +188,13 @@ export function withGarrisonToken(state: GameState, campId: EntityId, count: num
       unit.standIds.includes(campId) ? withToken(unit, "garrisoned", count) : unit,
     ),
   };
+}
+
+// req: army.camp-kind
+/** The kind of camp a list has: `fortified-camp` with `FC`, else `pack-donkeys` with `PT`, else `camp`. */
+export function campKindOf(list: ArmyList | null): CampKindId {
+  if (list?.cards.includes("FC") === true) {
+    return "fortified-camp";
+  }
+  return list?.cards.includes("PT") === true ? "pack-donkeys" : "camp";
 }
