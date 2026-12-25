@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { edgePose, type TableEdge } from "@wargaming/core/model/terrain-edge.ts";
@@ -8,6 +9,7 @@ import {
   type TerrainPose,
 } from "@wargaming/core/model/terrain-footprint.ts";
 import { categoryOf, type Outline } from "@wargaming/core/model/terrain-kinds.ts";
+import { type Bounds, boundsOf } from "#/logic/bounds.ts";
 import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { coastPlacement } from "#/logic/terrain-edge-place.ts";
 import { toWholeMm } from "#/logic/units.ts";
@@ -19,15 +21,8 @@ import {
   type TriumphTerrainKind,
   wideEnoughAcross,
 } from "./terrain.ts";
-import {
-  boxRect,
-  CARD_TABLE,
-  type CardLocation,
-  type CardRect,
-  type CardSide,
-  locationShape,
-  type TerrainCard,
-} from "./terrain-cards.ts";
+import type { CardLocation, CardSide, TerrainCard } from "./terrain-card-data.ts";
+import { boxRect, CARD_TABLE, locationShape } from "./terrain-cards.ts";
 import { startHeight } from "./terrain-form.ts";
 import type { Water } from "./terrain-rules.ts";
 import { layStream } from "./terrain-stream.ts";
@@ -50,7 +45,6 @@ const FACINGS = [0, 900, 1800, 2700] as const;
 const BLOBS: readonly Outline[] = ["blob-1", "blob-2", "blob-3"];
 const SIDE_EDGES: Record<CardSide, TableEdge> = { n: "far", s: "near", e: "right", w: "left" };
 
-type Bounds = CardRect;
 type Laid = { piece: LaidOutPiece; polygon: PlanePoint[]; samples: PlanePoint[]; bounds: Bounds };
 
 // req: tgen.layout
@@ -63,9 +57,7 @@ export function layOut(
   const areas = pieces.areas.map(shaped);
   let largest = areas.map((area) => largestSize(area, random));
   for (let i = 0; i < LAYOUT_TRIES; i++) {
-    const sizes = areas.map((area, index) =>
-      drawAreaSize(area, largest[index] as AreaSize, random),
-    );
+    const sizes = areas.map((area, index) => drawAreaSize(area, itemAt(largest, index), random));
     const laid = tryLayOut(card, { areas, water: pieces.water }, sizes, random);
     if (laid !== null) {
       return laid;
@@ -91,8 +83,8 @@ function tryLayOut(
   const laid = [...water];
   const areas: LaidOutPiece[] = [];
   for (const [index, area] of pieces.areas.entries()) {
-    const size = sizes[index] as AreaSize;
-    const placed = placeArea(locationOf(card, index), area, size, laid, random);
+    const size = itemAt(sizes, index);
+    const placed = placeArea(locationOf(card, index), { area, size }, laid, random);
     if (placed === null) {
       return null;
     }
@@ -124,8 +116,7 @@ function coastPiece(card: TerrainCard): LaidOutPiece {
 // req: tgen.layout
 function placeArea(
   location: CardLocation,
-  area: ShapedArea,
-  size: AreaSize,
+  { area, size }: { area: ShapedArea; size: AreaSize },
   laid: readonly Laid[],
   random: RandomSource,
 ): Laid | null {
@@ -258,8 +249,7 @@ function ordinaryPose(
   const sides = location.sides;
   const x = drawBetween(
     ...against(
-      Math.ceil(box.minX - outline.minX),
-      Math.floor(box.maxX - outline.maxX),
+      [Math.ceil(box.minX - outline.minX), Math.floor(box.maxX - outline.maxX)],
       sides,
       "w",
       "e",
@@ -268,8 +258,7 @@ function ordinaryPose(
   );
   const y = drawBetween(
     ...against(
-      Math.ceil(box.minY - outline.minY),
-      Math.floor(box.maxY - outline.maxY),
+      [Math.ceil(box.minY - outline.minY), Math.floor(box.maxY - outline.maxY)],
       sides,
       "s",
       "n",
@@ -281,8 +270,7 @@ function ordinaryPose(
 
 /** The range of a centre coordinate, pinned to its low or high end when that side is touched. */
 function against(
-  low: number,
-  high: number,
+  [low, high]: readonly [number, number],
   sides: readonly CardSide[],
   lowSide: CardSide,
   highSide: CardSide,
@@ -305,21 +293,10 @@ function laidOut(piece: LaidOutPiece): Laid {
   return { piece, polygon, samples: sampled(polygon), bounds: boundsOf(polygon) };
 }
 
-function boundsOf(points: readonly PlanePoint[]): Bounds {
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  return {
-    minX: Math.min(...xs),
-    minY: Math.min(...ys),
-    maxX: Math.max(...xs),
-    maxY: Math.max(...ys),
-  };
-}
-
 /** The polygon's edge as points at most SAMPLE_MM apart. */
 function sampled(polygon: readonly PlanePoint[]): PlanePoint[] {
   return polygon.flatMap((p, i) => {
-    const q = polygon[(i + 1) % polygon.length] as PlanePoint;
+    const q = itemAt(polygon, (i + 1) % polygon.length);
     const steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / SAMPLE_MM));
     return Array.from({ length: steps }, (_, step) => ({
       x: p.x + ((q.x - p.x) * step) / steps,

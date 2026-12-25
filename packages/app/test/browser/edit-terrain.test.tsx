@@ -301,11 +301,9 @@ describe("the Edit terrain dialog", () => {
       for (const text of messages) {
         await expect.element(dialog().getByText(text, { exact: true })).toBeVisible();
       }
-      if (messages.length > 0) {
-        await expect.element(dialogButton("Save")).toBeDisabled();
-      } else {
-        await expect.element(dialogButton("Save")).toBeEnabled();
-      }
+      await expect
+        .poll(() => dialogButton("Save").element().hasAttribute("disabled"))
+        .toBe(messages.length > 0);
     });
   }
 

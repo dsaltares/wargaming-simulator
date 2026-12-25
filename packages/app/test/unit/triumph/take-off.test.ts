@@ -138,7 +138,7 @@ describe('"Take off the table"', () => {
     );
     const both = units("Uspear100000000000000", "Uknights0000000000000");
 
-    expect(takeOffEnabled(both, state, false)).toBe(true);
+    expect(takeOffEnabled(both, state, { measureOn: false })).toBe(true);
     const command = takeOffCommand(both, state, "reserve") ?? expect.unreachable();
     expect(command).toEqual({
       type: "army.take-off",
@@ -149,15 +149,15 @@ describe('"Take off the table"', () => {
       "Sspear100000000000000",
       "Sknights0000000000000",
     ]);
-    expect(takeOffEnabled(units(CAMP_UNIT), after, false)).toBe(false);
+    expect(takeOffEnabled(units(CAMP_UNIT), after, { measureOn: false })).toBe(false);
   });
 
   it("[army.menu#take-off] disabled with nothing selected, a camp among the units, or in measure mode", () => {
     const state = deploying("centre");
 
-    expect(takeOffEnabled(units(), state, false)).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT, CAMP_UNIT), state, false)).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT), state, true)).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT), state, false)).toBe(true);
+    expect(takeOffEnabled(units(), state, { measureOn: false })).toBe(false);
+    expect(takeOffEnabled(units(GENERAL_UNIT, CAMP_UNIT), state, { measureOn: false })).toBe(false);
+    expect(takeOffEnabled(units(GENERAL_UNIT), state, { measureOn: true })).toBe(false);
+    expect(takeOffEnabled(units(GENERAL_UNIT), state, { measureOn: false })).toBe(true);
   });
 });

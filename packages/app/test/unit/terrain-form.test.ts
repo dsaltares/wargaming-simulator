@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { PACK_TERRAIN } from "#/logic/packs/terrain.ts";
 import {
   type AreaFormFields,
   canConfirm,
   changed,
-  coastEdges,
   editedSize,
   genericLimits,
   readTerrainForm,
@@ -237,8 +237,8 @@ describe("Triumph! streams, roads and coasts", () => {
     expect(readTerrainForm({ type: "coast", depth: "3.1" }, "mu", limits).errors).toEqual({
       depth: "Enter a depth from 1.5 to 3 MU.",
     });
-    expect(coastEdges("triumph")).toEqual(["left", "right"]);
-    expect(coastEdges("generic")).toEqual(["left", "right", "far", "near"]);
+    expect(PACK_TERRAIN.triumph.coastEdges).toEqual(["left", "right"]);
+    expect(PACK_TERRAIN.generic.coastEdges).toEqual(["left", "right", "far", "near"]);
   });
 
   it("[pack.terrain-ranges] kinds Triumph! doesn't offer, and Generic games, keep the MU ranges of the units", () => {

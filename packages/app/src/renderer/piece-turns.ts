@@ -8,6 +8,7 @@ import {
   reducePieceTurn,
   turnedPiece,
 } from "#/logic/terrain-turn.ts";
+import { namedObjects } from "./named-objects.ts";
 import type { TurnSubject } from "./rotate-controller.ts";
 import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
@@ -37,9 +38,10 @@ function turnDrawn(scene: Scene, game: GameState, { pieceId, by }: Turned): bool
   const [x, , z] = toThree(piece.position);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
+  const objects = namedObjects(scene);
   let changed = false;
   for (const prefix of [TERRAIN_PREFIX, TERRAIN_HIGHLIGHT_PREFIX]) {
-    const object = scene.getObjectByName(`${prefix}${piece.id}`);
+    const object = objects.get(`${prefix}${piece.id}`);
     if (object !== undefined && object.rotation.y !== angle) {
       object.rotation.set(0, angle, 0);
       object.position.set(x - (x * cos + z * sin), 0, z - (-x * sin + z * cos));

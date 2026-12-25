@@ -3,8 +3,8 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
+import { type GroupSpec, unitGroupArgs } from "#/logic/group-form.ts";
 import { selectedStandIds } from "#/logic/selection.ts";
-import { type GroupSpec, unitGroupArgs } from "#/logic/unit-form.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 
 export type GroupStores = { store: GameStore; selection: SelectionStore };

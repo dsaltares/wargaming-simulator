@@ -1,0 +1,8 @@
+// `list[i] as T` hides a missing item from the compiler, and the undefined surfaces far away.
+// Applied to packages/{core,app,server}/src/** by biome.json.
+language js
+
+`$list[$index] as $type` as $cast where {
+  $type <: not `const`,
+  register_diagnostic(span=$cast, message="Don't cast an indexed item: `list[i]` may be undefined and the cast hides it. Use itemAt, lastOf or closedRing from @wargaming/core/lists.ts, iterate the items, or handle undefined.")
+}

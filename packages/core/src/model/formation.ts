@@ -1,3 +1,4 @@
+import { itemAt } from "#/lists.ts";
 import type { Base } from "./base.ts";
 import { roundPosition } from "./clamp.ts";
 import type { GameState, Stand } from "./game-state.ts";
@@ -146,7 +147,7 @@ export function closeOrderLayout(
   }
   const { slot, blocks } = packedBlocks(members, files);
   const axes = axesAt(facing);
-  const origin = slotZero(firstCentre, axes, slot, blocks[0] as Block);
+  const origin = slotZero(firstCentre, axes, slot, itemAt(blocks, 0));
   return blocks.map(({ across, back }) => {
     const centre = offsetFrom(origin, axes, across * slot.w, back * slot.d);
     return { x: roundPosition(centre.x), y: roundPosition(centre.y) };
@@ -183,7 +184,7 @@ export function unitCentre(unit: Unit, stands: readonly Stand[]): PlanePoint {
   const { files } = unit.formation;
   const { slot, blocks } = packedBlocks(members, files);
   const axes = axesAt(first.facing);
-  const origin = slotZero(first.position, axes, slot, blocks[0] as Block);
+  const origin = slotZero(first.position, axes, slot, itemAt(blocks, 0));
   const covered = coveredSpan(blocks, files);
   const centre = offsetFrom(
     origin,
@@ -236,7 +237,7 @@ export function relayFromSlot0(
   const { facing } = previousFirst;
   const axes = axesAt(facing);
   const before = packedBlocks(previousMembers, files);
-  const origin = slotZero(previousFirst.position, axes, before.slot, before.blocks[0] as Block);
+  const origin = slotZero(previousFirst.position, axes, before.slot, itemAt(before.blocks, 0));
   return laidOutFromSlotZero(origin, facing, newOrder, files);
 }
 
@@ -277,11 +278,11 @@ function laidOutFromSlotZero(
 ): Stand[] {
   const axes = axesAt(facing);
   const { slot, blocks } = packedBlocks(members, files);
-  const first = blocks[0] as Block;
+  const first = itemAt(blocks, 0);
   const centre = offsetFrom(origin, axes, first.across * slot.w, first.back * slot.d);
   const firstCentre = { x: roundPosition(centre.x), y: roundPosition(centre.y) };
   const slots = closeOrderLayout(firstCentre, facing, members, files);
-  return members.map((stand, i) => ({ ...stand, facing, position: slots[i] as Point }));
+  return members.map((stand, i) => ({ ...stand, facing, position: itemAt(slots, i) }));
 }
 
 export type CloseOrderIssue =
@@ -377,7 +378,7 @@ function survivingSeats(
   const seats: Seat[] = [];
   const taken = new Set<number>();
   for (const [i, { id }] of members.entries()) {
-    const { slot, span } = blocks[i] as Block;
+    const { slot, span } = itemAt(blocks, i);
     if (!removedIds.has(id)) {
       seats.push({ id, slot, single: span.files * span.ranks === 1 });
       for (const index of blockSlots(slot, span, files)) {

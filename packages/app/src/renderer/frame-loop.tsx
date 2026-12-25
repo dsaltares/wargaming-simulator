@@ -21,3 +21,5 @@ export function FrameLoop({ edges }: FrameLoopProps) {
   });
   return null;
 }
+
+export const NO_EDGES: readonly FrameEdge[] = [];

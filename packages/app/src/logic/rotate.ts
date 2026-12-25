@@ -55,7 +55,10 @@ export const IDLE_ROTATE: RotateState = { kind: "idle" };
 
 // req: rotate.handle
 /** Whether the handle is drawn: there is a target and no drag is in progress. */
-export function showsHandle(target: TurnTarget, dragging: boolean): target is Turnable {
+export function showsHandle(
+  target: TurnTarget,
+  { dragging }: { dragging: boolean },
+): target is Turnable {
   return target.kind !== "none" && !dragging;
 }
 
@@ -128,7 +131,11 @@ export function targetStands(game: GameState, target: Turnable): Stand[] {
 
 // req: rotate.drag, terrain-turn.handle
 /** The facing toward `point` from `centre`, to the tenth, or to 15° with Shift. */
-export function bearing(centre: PlanePoint, point: PlanePoint, shift: boolean): number {
+export function bearing(
+  centre: PlanePoint,
+  point: PlanePoint,
+  { shift }: { shift: boolean },
+): number {
   const degrees = (Math.atan2(point.x - centre.x, point.y - centre.y) * 180) / Math.PI;
   const tenths = shift ? Math.round(degrees / 15) * SHIFT_STEP : Math.round(degrees * 10);
   return (((tenths % FULL_TURN) + FULL_TURN) % FULL_TURN) + 0;
@@ -156,7 +163,9 @@ function moveTurn(
     return IDLE_ROTATE;
   }
   // The target faces away from the pointer, so the handle behind it stays under the pointer.
-  const facing = bearing(event.point, turnCentre(game, state.target, stands), event.shift);
+  const facing = bearing(event.point, turnCentre(game, state.target, stands), {
+    shift: event.shift,
+  });
   // The same walk as the command, so the preview is what it will leave.
   const turned = nonEmpty(turnedStands(game, state.target, state.start, facing));
   return turned === undefined ? IDLE_ROTATE : { ...state, stands: turned };

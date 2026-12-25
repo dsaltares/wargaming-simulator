@@ -1,3 +1,4 @@
+import { closedRing, itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import {
   distanceToLine,
@@ -5,11 +6,13 @@ import {
   terrainFootprint,
 } from "@wargaming/core/model/terrain-footprint.ts";
 import { cross, sub } from "@wargaming/core/model/vector.ts";
+import { boundsOf } from "#/logic/bounds.ts";
 import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { finishPathDraw, MAX_PATH_POINTS } from "#/logic/path-draw.ts";
 import { toWholeMm } from "#/logic/units.ts";
 import { TRIUMPH_TERRAIN } from "./terrain.ts";
-import { boxRect, type CardRect, type StreamEnd, type TerrainCard } from "./terrain-cards.ts";
+import type { StreamEnd, TerrainCard } from "./terrain-card-data.ts";
+import { boxRect, type CardRect } from "./terrain-cards.ts";
 
 /** A piece already laid, that the stream must keep clear of. */
 export type Obstacle = { polygon: PlanePoint[]; bounds: CardRect };
@@ -51,7 +54,7 @@ export function layStream(
   random: RandomSource,
 ): LaidOutStream | null {
   const grid = streamGrid(card.stream[0], card.stream[1]);
-  const ringed = obstacles.map((other) => ({ ...other, ring: ringOf(other.polygon) }));
+  const ringed = obstacles.map((other) => ({ ...other, ring: closedRing(other.polygon) }));
   for (const clearance of ROUTE_CLEARANCES_MM) {
     const route = streamRoute(card, grid, freeNodes(grid, ringed, clearance), random);
     if (route !== null) {
@@ -81,10 +84,6 @@ function streamRoute(
     return null;
   }
   return routeTo(previous, drawItem(ends, random)).map((node) => pointOf(grid, node));
-}
-
-function ringOf(polygon: readonly PlanePoint[]): PlanePoint[] {
-  return [...polygon, polygon[0] as PlanePoint];
 }
 
 function streamGrid(from: StreamEnd, to: StreamEnd): Grid {
@@ -124,7 +123,7 @@ function freeNodes(grid: Grid, obstacles: readonly Ringed[], clearance: number):
       free[node] = free[node] === true && !insidePolygon(polygon, pointOf(grid, node));
     }
     for (let i = 1; i < ring.length; i++) {
-      const segment = [ring[i - 1] as PlanePoint, ring[i] as PlanePoint];
+      const segment = [itemAt(ring, i - 1), itemAt(ring, i)];
       for (const node of nodesNear(grid, boundsOf(segment), clearance)) {
         free[node] =
           free[node] === true && distanceToLine(segment, pointOf(grid, node)) >= clearance;
@@ -178,7 +177,7 @@ function nodeCosts(grid: Grid, random: RandomSource): number[] {
   return Array.from({ length: grid.columns * grid.rows }, (_, node) => {
     const column = Math.floor((node % grid.columns) / perCell);
     const row = Math.floor(Math.floor(node / grid.columns) / perCell);
-    return cells[row * cellColumns + column] as number;
+    return itemAt(cells, row * cellColumns + column);
   });
 }
 
@@ -194,22 +193,24 @@ function cheapestRoutes(
   const queue: NodeQueue = [];
   cost[start] = 0;
   pushNode(queue, start, 0);
-  for (let next = popNode(queue); next !== null; next = popNode(queue)) {
-    const [node, reached] = next;
-    if (reached > (cost[node] as number)) {
-      continue;
-    }
+  const visitNeighbours = (node: number, reached: number) => {
     for (const [dx, dy, length] of STEPS) {
       const other = neighbour(grid, node, dx, dy);
       if (other === -1 || !free[other]) {
         continue;
       }
-      const through = reached + (length * ((costs[node] as number) + (costs[other] as number))) / 2;
-      if (through < (cost[other] as number)) {
+      const through = reached + (length * (itemAt(costs, node) + itemAt(costs, other))) / 2;
+      if (through < itemAt(cost, other)) {
         cost[other] = through;
         previous[other] = node;
         pushNode(queue, other, through);
       }
+    }
+  };
+  for (let next = popNode(queue); next !== null; next = popNode(queue)) {
+    const [node, reached] = next;
+    if (reached <= itemAt(cost, node)) {
+      visitNeighbours(node, reached);
     }
   }
   return previous;
@@ -230,7 +231,7 @@ function costAt(queue: NodeQueue, i: number): number {
 }
 
 function swap(queue: NodeQueue, i: number, j: number): void {
-  [queue[i], queue[j]] = [queue[j] as [number, number], queue[i] as [number, number]];
+  [queue[i], queue[j]] = [itemAt(queue, j), itemAt(queue, i)];
 }
 
 function pushNode(queue: NodeQueue, node: number, cost: number): void {
@@ -272,7 +273,7 @@ function sinkFromTop(queue: NodeQueue): void {
 
 function routeTo(previous: readonly number[], end: number): number[] {
   const route = [end];
-  for (let node = previous[end] as number; node !== -1; node = previous[node] as number) {
+  for (let node = itemAt(previous, end); node !== -1; node = itemAt(previous, node)) {
     route.unshift(node);
   }
   return route;
@@ -300,12 +301,12 @@ function thinned(route: readonly Point[]): Point[] {
 
 /** Ramer–Douglas–Peucker: the points that keep the line within the tolerance. */
 function simplified(points: readonly Point[], tolerance: number): Point[] {
-  const first = points[0] as Point;
-  const last = points[points.length - 1] as Point;
+  const first = itemAt(points, 0);
+  const last = lastOf(points);
   let farthest = 0;
   let index = 0;
   for (let i = 1; i < points.length - 1; i++) {
-    const distance = distanceToLine([first, last], points[i] as Point);
+    const distance = distanceToLine([first, last], itemAt(points, i));
     if (distance > farthest) {
       farthest = distance;
       index = i;
@@ -356,33 +357,17 @@ function clearOfLine(line: readonly PlanePoint[], { polygon, ring, bounds }: Rin
     return true;
   }
   return (
-    !insidePolygon(polygon, line[0] as PlanePoint) &&
+    !insidePolygon(polygon, itemAt(line, 0)) &&
     !linesCross(line, ring) &&
     line.every((point) => distanceToLine(ring, point) >= HALF_WIDTH_MM) &&
     polygon.every((point) => distanceToLine(line, point) >= HALF_WIDTH_MM)
   );
 }
 
-function boundsOf(points: readonly PlanePoint[]): CardRect {
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  return {
-    minX: Math.min(...xs),
-    minY: Math.min(...ys),
-    maxX: Math.max(...xs),
-    maxY: Math.max(...ys),
-  };
-}
-
 function linesCross(a: readonly PlanePoint[], b: readonly PlanePoint[]): boolean {
   for (let i = 1; i < a.length; i++) {
     for (let j = 1; j < b.length; j++) {
-      const crosses = segmentsCross(
-        a[i - 1] as PlanePoint,
-        a[i] as PlanePoint,
-        b[j - 1] as PlanePoint,
-        b[j] as PlanePoint,
-      );
+      const crosses = segmentsCross(itemAt(a, i - 1), itemAt(a, i), itemAt(b, j - 1), itemAt(b, j));
       if (crosses) {
         return true;
       }

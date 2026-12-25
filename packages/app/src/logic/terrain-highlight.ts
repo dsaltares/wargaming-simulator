@@ -1,3 +1,4 @@
+import { itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TerrainFootprint } from "@wargaming/core/model/terrain-footprint.ts";
 
@@ -20,29 +21,29 @@ export function footprintOutline(footprint: TerrainFootprint): PlanePoint[] {
 function ribbonOutline(line: readonly PlanePoint[], halfWidth: number): PlanePoint[] {
   const directions = segmentDirections(line);
   const offsets = line.map((_, index) => cornerOffset(directions, index, halfWidth));
-  const left = line.map((point, index) => shifted(point, offsets[index] as Direction, 1));
-  const right = line.map((point, index) => shifted(point, offsets[index] as Direction, -1));
-  const first = directions[0] as Direction;
-  const last = directions[directions.length - 1] as Direction;
+  const left = line.map((point, index) => shifted(point, itemAt(offsets, index), 1));
+  const right = line.map((point, index) => shifted(point, itemAt(offsets, index), -1));
+  const first = itemAt(directions, 0);
+  const last = lastOf(directions);
   return [
     ...left,
-    ...cap(line[line.length - 1] as PlanePoint, last, halfWidth),
+    ...cap(lastOf(line), last, halfWidth),
     ...right.reverse(),
-    ...cap(line[0] as PlanePoint, { x: -first.x, y: -first.y }, halfWidth),
+    ...cap(itemAt(line, 0), { x: -first.x, y: -first.y }, halfWidth),
   ];
 }
 
 function segmentDirections(line: readonly PlanePoint[]): Direction[] {
   return line.slice(1).map((point, index) => {
-    const previous = line[index] as PlanePoint;
+    const previous = itemAt(line, index);
     return unit({ x: point.x - previous.x, y: point.y - previous.y });
   });
 }
 
 /** The left offset at a vertex: along the bisector of its segments' normals, as a miter. */
 function cornerOffset(directions: readonly Direction[], index: number, halfWidth: number) {
-  const before = directions[Math.max(0, index - 1)] as Direction;
-  const after = directions[Math.min(directions.length - 1, index)] as Direction;
+  const before = itemAt(directions, Math.max(0, index - 1));
+  const after = itemAt(directions, Math.min(directions.length - 1, index));
   const bisector = unit({ x: -(before.y + after.y), y: before.x + after.x });
   const cosine = bisector.x * -before.y + bisector.y * before.x;
   const length = halfWidth / Math.max(cosine, 1 / MITER_LIMIT);

@@ -112,7 +112,9 @@ export function loadConfig(root: string): FactoryConfig {
   try {
     return merge(DEFAULT_CONFIG, JSON.parse(readFileSync(path, "utf8")));
   } catch (error) {
-    throw new CannotRun(`factory.config.json is not valid JSON: ${(error as Error).message}`);
+    throw new CannotRun(`factory.config.json is not valid JSON: ${(error as Error).message}`, {
+      cause: error,
+    });
   }
 }
 

@@ -1,13 +1,15 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { samePixel } from "#/logic/camera-input.ts";
 import { type Anchor, clampToTable, type PieceAnchor, samePiece } from "#/logic/measure.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import { createEdgeDragSync } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
-import { listen, type Remove } from "./listen.ts";
+import type { Remove } from "./listen.ts";
 import type { MeasureStore } from "./measure-store.ts";
-import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+import { createPicker, type Picker, pointIn } from "./picker.ts";
+import { listenToLeftDrag } from "./pointer-tracking.ts";
 import { isLeftPress } from "./press-owner.ts";
 
 export type MeasureInputEdge = FrameEdge & { dispose(): void };
@@ -60,10 +62,6 @@ function samePointing(a: Pointing | null, b: Pointing): boolean {
     a.point.y === b.point.y &&
     (a.hovered === b.hovered || samePiece(a.hovered, b.hovered))
   );
-}
-
-function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
-  return a.x === b.x && a.y === b.y;
 }
 
 type MeasureDrag = {
@@ -143,20 +141,17 @@ export function attachMeasureInput(options: MeasureInputOptions): MeasureInputEd
   // req: camera.edge-pan
   const edgeDrag = createEdgeDragSync(() => measure.getState().drag !== null, options.edgeDrag);
   const removers: Remove[] = [
-    listen(canvas, "pointerdown", (event) => {
-      if (isLeftPress(event, options.spaceHeld) && measure.getState().tool !== null) {
-        drag.press(event);
-        invalidate();
-      }
-    }),
-    listen(canvas, "pointermove", (event) => drag.move(viewPoint(canvas, event))),
-    listen(canvas, "pointerup", (event) => {
-      if (event.button === 0) {
-        drag.release();
-      }
-    }),
-    listen(canvas, "lostpointercapture", drag.release),
-    listen(canvas, "pointerleave", () => drag.move(null)),
+    ...listenToLeftDrag(
+      canvas,
+      {
+        ...drag,
+        press(event) {
+          drag.press(event);
+          invalidate();
+        },
+      },
+      (event) => isLeftPress(event, options.spaceHeld) && measure.getState().tool !== null,
+    ),
     measure.subscribe(() => showCrosshair(canvas, measure)),
     measure.subscribe(edgeDrag.sync),
   ];

@@ -1,5 +1,5 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { MAX_NAME_LENGTH } from "./unit-form.ts";
+import { MAX_NAME_LENGTH } from "./formation-form.ts";
 
 // req: unit.default-name
 /** "Unit N" with the smallest N from 1 up that no unit in the game is named. */

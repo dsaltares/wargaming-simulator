@@ -159,7 +159,11 @@ function kindTextures(kind: DieKind, theme: Theme): CanvasTexture[] {
 
 // req: dice.tray, dice.tray-failed
 /** The shared materials of a die of `kind`, one per box side; `failed` ones are see-through. */
-export function dieMaterials(kind: DieKind, theme: Theme, failed: boolean): MeshStandardMaterial[] {
+export function dieMaterials(
+  kind: DieKind,
+  theme: Theme,
+  { failed }: { failed: boolean },
+): MeshStandardMaterial[] {
   const key = `${kind}:${theme}:${failed}`;
   let set = materials.get(key);
   if (set === undefined) {

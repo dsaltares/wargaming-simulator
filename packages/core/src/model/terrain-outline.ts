@@ -1,3 +1,4 @@
+import { closedRing, itemAt, lastOf } from "#/lists.ts";
 import type { PlanePoint } from "./geometry.ts";
 import type { Outline } from "./terrain-kinds.ts";
 import { cosF, sinF } from "./trig.ts";
@@ -49,9 +50,9 @@ export function outlineEdge(size: OutlineSize): PlanePoint[] {
     case "half-oval":
       return points;
     case "shore":
-      return [...points.slice(1), points[0] as PlanePoint];
+      return [...points.slice(1), itemAt(points, 0)];
     default:
-      return [...points, points[0] as PlanePoint];
+      return closedRing(points);
   }
 }
 
@@ -106,7 +107,7 @@ function shore(width: number, depth: number): PlanePoint[] {
 
 function blob(factors: readonly number[], a: number, b: number): PlanePoint[] {
   const points = factors.map((factor, k) => onEllipse(k * 45, factor * a, factor * b));
-  return chaikin(points, BLOB_ROUNDS, true);
+  return chaikin(points, BLOB_ROUNDS, { closed: true });
 }
 
 // req: terrain.outline
@@ -114,24 +115,28 @@ function blob(factors: readonly number[], a: number, b: number): PlanePoint[] {
  * Chaikin corner cutting: each round replaces every edge by its points at 1/4 and 3/4. An open
  * line keeps its first and last points in place of the cuts next to them.
  */
-export function chaikin(points: readonly PlanePoint[], rounds: number, closed: boolean) {
+export function chaikin(
+  points: readonly PlanePoint[],
+  rounds: number,
+  { closed }: { closed: boolean },
+) {
   let result = [...points];
   for (let round = 0; round < rounds; round++) {
-    result = cutCorners(result, closed);
+    result = cutCorners(result, { closed });
   }
   return result;
 }
 
-function cutCorners(points: readonly PlanePoint[], closed: boolean): PlanePoint[] {
+function cutCorners(points: readonly PlanePoint[], { closed }: { closed: boolean }): PlanePoint[] {
   const edges = closed ? points.length : points.length - 1;
   const cuts = Array.from({ length: edges }, (_, i) => {
-    const p = points[i] as PlanePoint;
-    const q = points[(i + 1) % points.length] as PlanePoint;
+    const p = itemAt(points, i);
+    const q = itemAt(points, (i + 1) % points.length);
     return [lerp(p, q, 0.25), lerp(p, q, 0.75)];
   }).flat();
   if (!closed) {
-    cuts[0] = points[0] as PlanePoint;
-    cuts[cuts.length - 1] = points[points.length - 1] as PlanePoint;
+    cuts[0] = itemAt(points, 0);
+    cuts[cuts.length - 1] = lastOf(points);
   }
   return cuts;
 }

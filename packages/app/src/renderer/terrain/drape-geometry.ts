@@ -1,3 +1,4 @@
+import { itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2 } from "three";
 
@@ -19,11 +20,7 @@ function upward(points: readonly PlanePoint[], triangles: number[]): number[] {
   const out: number[] = [];
   for (let i = 0; i < triangles.length; i += 3) {
     const [a, b, c] = [triangles[i] ?? 0, triangles[i + 1] ?? 0, triangles[i + 2] ?? 0];
-    const area = twiceArea(
-      points[a] as PlanePoint,
-      points[b] as PlanePoint,
-      points[c] as PlanePoint,
-    );
+    const area = twiceArea(itemAt(points, a), itemAt(points, b), itemAt(points, c));
     out.push(...(area < 0 ? [a, c, b] : [a, b, c]));
   }
   return out;
@@ -43,8 +40,8 @@ type Station = { point: PlanePoint; across: PlanePoint };
 function walked(line: readonly PlanePoint[]): number[] {
   const lengths = [0];
   for (let i = 1; i < line.length; i++) {
-    const p = line[i - 1] as PlanePoint;
-    const q = line[i] as PlanePoint;
+    const p = itemAt(line, i - 1);
+    const q = itemAt(line, i);
     lengths.push((lengths[i - 1] ?? 0) + Math.hypot(q.x - p.x, q.y - p.y));
   }
   return lengths;
@@ -54,8 +51,8 @@ function pointAt(line: readonly PlanePoint[], lengths: readonly number[], at: nu
   // Rounding can put the last station a hair past the end: it then lies on the last segment.
   const found = lengths.findIndex((length) => length >= at);
   const i = found === -1 ? line.length - 1 : Math.max(1, found);
-  const p = line[i - 1] as PlanePoint;
-  const q = line[i] as PlanePoint;
+  const p = itemAt(line, i - 1);
+  const q = itemAt(line, i);
   const span = (lengths[i] ?? 0) - (lengths[i - 1] ?? 0);
   const t = span === 0 ? 0 : Math.min(1, (at - (lengths[i - 1] ?? 0)) / span);
   return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
@@ -70,8 +67,8 @@ function stations(line: readonly PlanePoint[]): Station[] {
     pointAt(line, lengths, (total * i) / count),
   );
   return points.map((point, i) => {
-    const before = points[Math.max(0, i - 1)] as PlanePoint;
-    const after = points[Math.min(points.length - 1, i + 1)] as PlanePoint;
+    const before = itemAt(points, Math.max(0, i - 1));
+    const after = itemAt(points, Math.min(points.length - 1, i + 1));
     const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
     const across = { x: -(after.y - before.y) / length, y: (after.x - before.x) / length };
     return { point, across };
@@ -85,7 +82,7 @@ function offset(point: PlanePoint, direction: PlanePoint, by: number): PlanePoin
 /** A half disc from `left` round to `right` about `centre`, bulging toward `outward`. */
 function cap(mesh: PlanMesh, ends: [number, number, number], outward: PlanePoint, r: number) {
   const [left, centre, right] = ends;
-  const middle = mesh.points[centre] as PlanePoint;
+  const middle = itemAt(mesh.points, centre);
   const across = {
     x: (mesh.points[left]?.x ?? 0) - middle.x,
     y: (mesh.points[left]?.y ?? 0) - middle.y,
@@ -118,8 +115,8 @@ export function pathMesh(line: readonly PlanePoint[], halfWidth: number): PlanMe
     const [l, c, r] = [3 * i, 3 * i + 1, 3 * i + 2];
     mesh.triangles.push(l, c, c + 3, l, c + 3, l + 3, c, r, r + 3, c, r + 3, c + 3);
   }
-  const first = along[0] as Station;
-  const last = along[along.length - 1] as Station;
+  const first = itemAt(along, 0);
+  const last = lastOf(along);
   const end = 3 * (along.length - 1);
   cap(mesh, [0, 1, 2], { x: -first.across.y, y: first.across.x }, halfWidth);
   cap(mesh, [end, end + 1, end + 2], { x: last.across.y, y: -last.across.x }, halfWidth);
@@ -130,8 +127,8 @@ export function pathMesh(line: readonly PlanePoint[], halfWidth: number): PlanMe
 function splitter(mesh: PlanMesh, limit: number) {
   const middles = new Map<string, number>();
   return (a: number, b: number): number => {
-    const p = mesh.points[a] as PlanePoint;
-    const q = mesh.points[b] as PlanePoint;
+    const p = itemAt(mesh.points, a);
+    const q = itemAt(mesh.points, b);
     if (Math.hypot(q.x - p.x, q.y - p.y) <= limit) {
       return -1;
     }

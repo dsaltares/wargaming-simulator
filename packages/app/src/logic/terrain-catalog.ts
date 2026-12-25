@@ -9,8 +9,8 @@ import {
   THEMES,
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
+import { PACK_TERRAIN } from "./packs/terrain.ts";
 import { HOUSES, PIPE_SUPPORT, SCATTER_MODEL_ITEMS } from "./terrain-scatter.ts";
-import { triumphTerrain } from "./triumph/terrain.ts";
 
 export type TerrainKindInfo = {
   name: string;
@@ -158,12 +158,17 @@ const SPACE_BASE = "kaykit-space-base-bits";
 export const NATURE = "kenney-nature-kit";
 export const SPACE = "kenney-space-kit";
 
-export function part(file: string, x = 0, y = 0, turn = 0, scale = 1): ModelPart {
+type PartPlace = { x?: number; y?: number; turn?: number; scale?: number };
+
+export function part(
+  file: string,
+  { x = 0, y = 0, turn = 0, scale = 1 }: PartPlace = {},
+): ModelPart {
   return { file, offset: { x, y }, turn, scale };
 }
 
 function single(file: string, turn = 0): ModelRecipe {
-  return { parts: [part(file, 0, 0, turn)] };
+  return { parts: [part(file, { turn })] };
 }
 
 // The Kenney bridge parts are 1 unit long along their x axis, a side's open end at -x.
@@ -171,13 +176,13 @@ function single(file: string, turn = 0): ModelRecipe {
 export function bridge(centres: number): { parts: ModelPart[] } {
   const ends = (centres + 1) / 2;
   const middle = Array.from({ length: centres }, (_, i) =>
-    part(`${NATURE}/bridge_center_wood.glb`, 0, i + 1 - ends, 900),
+    part(`${NATURE}/bridge_center_wood.glb`, { y: i + 1 - ends, turn: 900 }),
   );
   return {
     parts: [
-      part(`${NATURE}/bridge_side_wood.glb`, 0, -ends, 2700),
+      part(`${NATURE}/bridge_side_wood.glb`, { y: -ends, turn: 2700 }),
       ...middle,
-      part(`${NATURE}/bridge_side_wood.glb`, 0, ends, 900),
+      part(`${NATURE}/bridge_side_wood.glb`, { y: ends, turn: 900 }),
     ],
   };
 }
@@ -203,8 +208,8 @@ export const MODEL_RECIPES: Partial<Record<TerrainKind, ModelRecipe>> = {
   "ruined-temple": { builder: "ruined-temple" },
   crystals: {
     parts: [
-      part(`${SPACE}/rock_crystalsLargeA.glb`, -0.45, 0),
-      part(`${SPACE}/rock_crystalsLargeB.glb`, 0.45, 0.1, 1200),
+      part(`${SPACE}/rock_crystalsLargeA.glb`, { x: -0.45 }),
+      part(`${SPACE}/rock_crystalsLargeB.glb`, { x: 0.45, y: 0.1, turn: 1200 }),
     ],
   },
   bunker: single(`${SPACE_BASE}/basemodule_A.gltf`),
@@ -213,8 +218,8 @@ export const MODEL_RECIPES: Partial<Record<TerrainKind, ModelRecipe>> = {
   "landing-pad": single(`${SPACE_BASE}/landingpad_large.gltf`),
   barricade: {
     parts: [
-      part("quaternius/barrier-single.glb", -0.96),
-      part("quaternius/barrier-single.glb", 0.96),
+      part("quaternius/barrier-single.glb", { x: -0.96 }),
+      part("quaternius/barrier-single.glb", { x: 0.96 }),
     ],
   },
 };
@@ -237,11 +242,11 @@ function scatterItemFile(item: ScatterModelItem): string {
 }
 
 // req: pack.terrain, terrain-label.hover
-/** The kind's name and category as the game shows them: Triumph!'s own name and type for its kinds. */
+/** The kind's name and type as the game shows them: the game's own, else the catalog's. */
 export function kindLabel(gameId: GameId, kind: TerrainKind): { name: string; type: string } {
-  const triumph = triumphTerrain(gameId, kind);
-  if (triumph !== undefined) {
-    return { name: triumph.name, type: triumph.type };
+  const own = PACK_TERRAIN[gameId].kinds[kind];
+  if (own !== undefined) {
+    return { name: own.name, type: own.type };
   }
   return { name: TERRAIN_CATALOG[kind].name, type: CATEGORIES_INFO[categoryOf(kind)].name };
 }

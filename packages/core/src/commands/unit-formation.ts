@@ -2,11 +2,10 @@ import { z } from "zod";
 import { unitCentre, unitFacing, unitStands } from "#/model/formation.ts";
 import type { GameState, Stand } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
-import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
-import { staggeredLayout } from "#/model/stagger.ts";
 import { FormationSchema, type Unit } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { baseMisfit, formationError } from "./unit-checks.ts";
+import { changeFormation, staggered } from "./formation-change.ts";
+import { formationError } from "./unit-checks.ts";
 
 // req: state.unit-commands
 // req: state.stagger-arg
@@ -30,27 +29,12 @@ type Args = UnitFormation["args"];
  * placed where it overlaps nothing.
  */
 export function apply(state: GameState, args: Args): CommandResult {
-  const unit = state.units.find(({ id }) => id === args.unitId);
-  if (unit === undefined) {
-    return commandError("unit-not-found", `No unit with ID ${args.unitId}`);
-  }
-  const reformed = { ...unit, formation: args.formation };
-  const invalid = argsError(args) ?? baseMisfit(state, reformed);
-  if (invalid !== undefined) {
-    return invalid;
-  }
-  const next = {
-    ...state,
-    units: state.units.map((other) => (other === unit ? reformed : other)),
-  };
-  if (reformed.formation.type === "skirmish" && args.stagger === undefined) {
-    return { ok: true, state: next };
-  }
-  const placed = placeNewUnit(next, reformed, movedStands(state, unit, args));
-  if (placed === null) {
-    return commandError("no-room", "There is no free space on the table for the unit");
-  }
-  return { ok: true, state: withStandsReplaced(next, placed) };
+  return changeFormation(state, {
+    unitId: args.unitId,
+    formation: args.formation,
+    invalid: () => argsError(args),
+    layOut: (unit) => movedStands(state, unit, args),
+  });
 }
 
 // req: state.set-formation
@@ -63,23 +47,23 @@ function argsError(args: Args): CommandResult | undefined {
 
 // req: state.set-formation
 // req: state.stagger
-/** The unit's stands, staggered at its old centre and facing when `stagger` is given. */
-function movedStands(state: GameState, unit: Unit, args: Args): Stand[] {
+/**
+ * The unit's stands: into close order as they are, for placing to lay out; into skirmish
+ * staggered at its old centre and facing, or none moved without `stagger`.
+ */
+function movedStands(state: GameState, unit: Unit, args: Args): Stand[] | undefined {
   const members = unitStands(unit, state.stands);
-  if (args.formation.type !== "skirmish" || args.stagger === undefined) {
+  if (args.formation.type !== "skirmish") {
     return members;
   }
+  if (args.stagger === undefined) {
+    return undefined;
+  }
   const facing = unitFacing(unit, state.stands);
-  const positions = staggeredLayout(
-    members,
-    args.stagger,
-    args.formation.chain,
+  return staggered(members, {
+    files: args.stagger,
+    chain: args.formation.chain,
     facing,
-    unitCentre(unit, state.stands),
-  );
-  return members.map((stand, i) => ({
-    ...stand,
-    facing,
-    position: positions[i] ?? stand.position,
-  }));
+    centre: unitCentre(unit, state.stands),
+  });
 }

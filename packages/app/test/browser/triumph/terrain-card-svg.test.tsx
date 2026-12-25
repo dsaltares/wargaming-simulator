@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { type CardSide, TERRAIN_CARDS } from "#/logic/triumph/terrain-card-data.ts";
 import {
   boxRect,
   CARD_TABLE_RECT,
   type CardRect,
-  type CardSide,
   type CurrentCard,
   cardOf,
-  TERRAIN_CARDS,
 } from "#/logic/triumph/terrain-cards.ts";
 import { TerrainCardSvg } from "#/shell/triumph/terrain-card-svg.tsx";
 

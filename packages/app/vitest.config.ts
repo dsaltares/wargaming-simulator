@@ -29,6 +29,8 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     // Found late otherwise, Vite reloads mid-run and a test's iframe can time out.
+    // Several worktrees test at once: take the next free port instead of failing on a busy one.
+    server: { strictPort: false },
     optimizeDeps: { include: ["react-dom/client"] },
     test: {
       projects: [

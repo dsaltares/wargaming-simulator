@@ -8,10 +8,10 @@ function storageWith(text: string | null): () => Pick<Storage, "getItem"> {
 
 describe("resolveTheme", () => {
   it("follows the OS for System and ignores it for a fixed choice", () => {
-    expect(resolveTheme("system", true)).toBe("dark");
-    expect(resolveTheme("system", false)).toBe("light");
-    expect(resolveTheme("light", true)).toBe("light");
-    expect(resolveTheme("dark", false)).toBe("dark");
+    expect(resolveTheme("system", { osPrefersDark: true })).toBe("dark");
+    expect(resolveTheme("system", { osPrefersDark: false })).toBe("light");
+    expect(resolveTheme("light", { osPrefersDark: true })).toBe("light");
+    expect(resolveTheme("dark", { osPrefersDark: false })).toBe("dark");
   });
 });
 

@@ -118,7 +118,8 @@ describe("overlap", () => {
 describe("overlap against a dense polygon oracle", () => {
   it("never overlaps apart shapes, always overlaps shapes crossing by more than 0.1 mm", () => {
     const random = seededRandom(45);
-    const checked = { apart: 0, crossing: 0 };
+    const apart: { label: string; overlap: boolean }[] = [];
+    const crossed: typeof apart = [];
     for (let i = 0; i < 3000; i++) {
       const [a, b] = randomPair(random);
       const fa = footprint(a);
@@ -127,15 +128,18 @@ describe("overlap against a dense polygon oracle", () => {
       const inner = crossing(outline(fa, "inner"), outline(fb, "inner"));
       const label = `pair ${i}`;
       if (outer < 0) {
-        checked.apart++;
-        expect(footprintsOverlap(fa, fb), `apart by ${-outer}: ${label}`).toBe(false);
+        apart.push({ label: `apart by ${-outer}: ${label}`, overlap: footprintsOverlap(fa, fb) });
       } else if (inner > 0.1) {
-        checked.crossing++;
-        expect(footprintsOverlap(fa, fb), `crossing by ${inner}: ${label}`).toBe(true);
+        crossed.push({
+          label: `crossing by ${inner}: ${label}`,
+          overlap: footprintsOverlap(fa, fb),
+        });
       }
     }
-    expect(checked.apart).toBeGreaterThan(300);
-    expect(checked.crossing).toBeGreaterThan(300);
+    expect(apart.length).toBeGreaterThan(300);
+    expect(crossed.length).toBeGreaterThan(300);
+    expect(apart.filter(({ overlap }) => overlap)).toEqual([]);
+    expect(crossed.filter(({ overlap }) => !overlap)).toEqual([]);
   }, 30_000);
 });
 

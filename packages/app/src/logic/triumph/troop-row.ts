@@ -3,7 +3,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { withPlayer } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { Troop } from "@wargaming/core/triumph/troop.ts";
-import { DEFAULT_SKIRMISH_MM } from "#/logic/unit-form.ts";
+import { DEFAULT_SKIRMISH_MM } from "#/logic/formation-form.ts";
 import type { TroopSpec } from "./troop-form.ts";
 import { TROOPS, troopBase } from "./troops.ts";
 

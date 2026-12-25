@@ -81,7 +81,10 @@ export type WoundRow = {
 
 // req: token.panel-wounds, pack.tokens
 /** Whether the panel shows the "Wounds" section: the pack has wounds or one of the rows does. */
-export function showsWounds(packWounds: boolean, rows: readonly WoundRow[]): boolean {
+export function showsWounds(
+  rows: readonly WoundRow[],
+  { packWounds }: { packWounds: boolean },
+): boolean {
   return rows.length > 0 && (packWounds || rows.some(({ wounds }) => wounds > 0));
 }
 

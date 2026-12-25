@@ -54,7 +54,7 @@ const DISADVANTAGED_STEPS: ReadonlySet<BattleStep> = new Set([
   "late-first-camp",
 ]);
 
-function otherSide(side: Side): Side {
+export function otherSide(side: Side): Side {
   return side === "a" ? "b" : "a";
 }
 

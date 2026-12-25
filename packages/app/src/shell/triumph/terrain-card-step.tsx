@@ -5,7 +5,11 @@ import { Button } from "#/components/ui/button.tsx";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
 import { footprintOutline } from "#/logic/terrain-highlight.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
-import { advantage, type CardStep, type WizardState } from "#/logic/triumph/terrain-wizard.ts";
+import {
+  advantage,
+  type CardStep,
+  type WizardState,
+} from "#/logic/triumph/terrain-wizard-state.ts";
 import { TerrainCardSvg } from "./terrain-card-svg.tsx";
 
 export const REPLACES_TEXT = "This replaces the terrain on the table.";

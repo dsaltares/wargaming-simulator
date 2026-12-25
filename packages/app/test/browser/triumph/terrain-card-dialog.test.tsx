@@ -2,7 +2,7 @@ import { encodeGameFile } from "@wargaming/core/game-file.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
@@ -58,6 +58,13 @@ describe('the "Terrain card" dialog', () => {
   async function openDialog() {
     await chooseToolbarItem(page, "Game", "Table", "Terrain card…");
     await expect.element(dialog()).toBeVisible();
+  }
+
+  /** Quicker than a click, which waits for the control to stop moving. */
+  async function press(control: Locator, key: string) {
+    await expect.element(control).toBeEnabled();
+    control.element().focus();
+    await userEvent.keyboard(key);
   }
 
   async function closeDialog() {
@@ -118,9 +125,11 @@ describe('the "Terrain card" dialog', () => {
   it("[card.dialog#draw] starts empty after New game", async () => {
     await show(newTriumphGame());
     await openDialog();
-    await userEvent.click(dialogButton("Draw a card"));
-    await userEvent.click(showOnTable());
-    await closeDialog();
+    await press(dialogButton("Draw a card"), "{Enter}");
+    await press(showOnTable(), " ");
+    await expect.element(showOnTable()).toBeChecked();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog()).not.toBeInTheDocument();
     store.markSaved();
 
     await startNewGame(page, "Triumph!");

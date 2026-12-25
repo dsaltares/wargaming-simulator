@@ -1,22 +1,11 @@
 import { Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { createMatTextures } from "#/renderer/mat-textures.ts";
-import type { LoadTexture } from "#/renderer/texture-cache.ts";
-
-type Pending = { url: string; resolve: (texture: Texture) => void; reject: (error: Error) => void };
-
-function controlledLoader() {
-  const pending: Pending[] = [];
-  const load: LoadTexture = (url) =>
-    new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
-  return { pending, load };
-}
-
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+import { controlledLoader, settled } from "#test/unit/controlled-loader.ts";
 
 describe("the mat texture cache", () => {
   it("[mat.render] loads a mat's texture from public/mats/ on the first request only", () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createMatTextures(load);
 
     expect(textures.get("snow")).toEqual({ status: "loading" });
@@ -26,7 +15,7 @@ describe("the mat texture cache", () => {
   });
 
   it("[mat.render] a loaded texture is ready, named after its mat and tiled in sRGB", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createMatTextures(load);
     textures.get("desert");
     const texture = new Texture();
@@ -42,7 +31,7 @@ describe("the mat texture cache", () => {
   });
 
   it("[mat.fallback] a texture that fails is failed and never loaded again", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createMatTextures(load);
     textures.get("desert");
 
@@ -55,7 +44,7 @@ describe("the mat texture cache", () => {
   });
 
   it("[mat.render] subscribers hear when a texture is ready or fails, until they unsubscribe", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createMatTextures(load);
     let calls = 0;
     const unsubscribe = textures.subscribe(() => {
@@ -77,7 +66,7 @@ describe("the mat texture cache", () => {
   });
 
   it("[mat.render] each mat is loaded separately", () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createMatTextures(load);
 
     textures.get("grass");

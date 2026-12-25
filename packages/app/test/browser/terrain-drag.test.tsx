@@ -96,7 +96,7 @@ describe("dragging terrain", () => {
 
     await pressAndMoveTo({ x: 0, y: 0 }, { x: 100, y: 50 });
     expect(drawnOffset(B)).toEqual(drawnOffset(A));
-    expect(Math.abs(drawnOffset(A).x - 100)).toBeLessThanOrEqual(1);
+    await expect.poll(() => Math.abs(drawnOffset(A).x - 100)).toBeLessThanOrEqual(1);
     expect(bridge().commandCount()).toBe(0);
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
@@ -105,7 +105,7 @@ describe("dragging terrain", () => {
       { type: "terrain.move", args: { terrainIds: [A, B], by: { x: 100, y: 50 } } },
     ]);
     await expect.poll(() => drawnOffset(A)).toEqual({ x: 0, y: 0 });
-    expect(drawnOffset(B)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => drawnOffset(B)).toEqual({ x: 0, y: 0 });
   });
 
   it("[terrain-drag.move#two] dragging an unselected piece selects only it, and a release outside the window applies the move", async () => {
@@ -158,13 +158,13 @@ describe("dragging terrain", () => {
     await show(withTerrain(house(A, { x: 0, y: 0 })));
 
     await pressAndMoveTo({ x: 0, y: 0 }, { x: 100, y: 0 });
-    expect(Math.abs(drawnOffset(A).x - 100)).toBeLessThanOrEqual(1);
+    await expect.poll(() => Math.abs(drawnOffset(A).x - 100)).toBeLessThanOrEqual(1);
     await userEvent.keyboard("{Escape}");
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     await frames(2);
 
     expect(bridge().commandCount()).toBe(0);
-    expect(drawnOffset(A)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => drawnOffset(A)).toEqual({ x: 0, y: 0 });
     expect(store.getState().terrain[0]?.position).toEqual({ x: 0, y: 0 });
     expect(bridge().getTerrainSelection()).toEqual([A]);
   });
@@ -178,7 +178,7 @@ describe("dragging terrain", () => {
     await frames(2);
 
     expect(bridge().commandCount()).toBe(0);
-    expect(drawnOffset(A)).toEqual({ x: 0, y: 0 });
+    await expect.poll(() => drawnOffset(A)).toEqual({ x: 0, y: 0 });
   });
 
   it("[terrain-drag.cursor#states] the cursor goes grab, grabbing, then default", async () => {

@@ -20,7 +20,7 @@ describe("switchTerrainMode", () => {
   it("[terrain-mode.switch#measure] turning it on clears the stand selection and turns measure mode off", () => {
     const modes = stores();
 
-    switchTerrainMode(modes, true);
+    switchTerrainMode(modes, { on: true });
 
     expect(modes.terrain.getState().mode).toBe(true);
     expect(modes.selectionEvents).toEqual([{ type: "cleared" }]);
@@ -31,7 +31,7 @@ describe("switchTerrainMode", () => {
     const drawing = { kind: "river" as const, width: 102, points: [{ x: 0, y: 0 }] };
     const modes = stores({ mode: true, selection: ["wood-W-00000000000000"], drawing });
 
-    switchTerrainMode(modes, false);
+    switchTerrainMode(modes, { on: false });
 
     expect(modes.terrain.getState()).toEqual(TERRAIN_OFF);
     expect(modes.selectionEvents).toEqual([]);
@@ -45,7 +45,7 @@ describe("switchTerrainMode", () => {
       changes += 1;
     });
 
-    switchTerrainMode(modes, false);
+    switchTerrainMode(modes, { on: false });
 
     expect(changes).toBe(0);
     expect(modes.selectionEvents).toEqual([]);

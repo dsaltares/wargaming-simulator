@@ -12,11 +12,11 @@ import { clampTableOffset } from "@wargaming/core/model/table-offset.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { z } from "zod";
+import { DEFAULT_SKIRMISH_MM } from "./formation-form.ts";
 import { nextObjectiveNumber, objectiveNumbers } from "./loose-panel.ts";
+import { rulesOf } from "./packs/rules.ts";
 import { type Selection, unitHolding } from "./selection.ts";
 import type { TerrainSelection } from "./terrain-selection.ts";
-import { withoutSecondGenerals } from "./triumph/generals.ts";
-import { DEFAULT_SKIRMISH_MM } from "./unit-form.ts";
 import { pastedName } from "./unit-names.ts";
 
 export type PastedUnit = TablePasteArgs["units"][number];
@@ -71,7 +71,7 @@ export function copySelection(
   game: GameState,
   selection: Selection,
   terrainSelection: TerrainSelection,
-  terrainMode: boolean,
+  { terrainMode }: { terrainMode: boolean },
 ): TablePasteArgs | null {
   const copy = terrainMode
     ? { units: [], terrain: selectedPieces(game, terrainSelection), looseTokens: [] }
@@ -147,7 +147,7 @@ export function adaptedCopies(game: GameState, copies: TablePasteArgs): TablePas
     const kept = players.some((player) => player.seat === seat);
     return { unit: kept ? unit : withPlayer(unit, first), stands };
   });
-  return { ...copies, units: withoutSecondGenerals(game, units) };
+  return { ...copies, units: rulesOf(game).pasted(game, units) };
 }
 
 // req: clip.paste, battle.place-aside
@@ -160,8 +160,7 @@ export function pastePlan(
   game: GameState,
   clipboard: TablePasteArgs,
   target: PlanePoint,
-  newId: () => EntityId,
-  keeps?: (stand: Stand) => boolean,
+  { newId, keeps }: { newId: () => EntityId; keeps?: (stand: Stand) => boolean },
 ): TablePasteArgs | "no-room" {
   const offset = pasteOffset(clipboard, target);
   const units = placedUnits(game, renamedUnits(game, clipboard.units, newId), offset, keeps);

@@ -3,14 +3,8 @@ import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
-import {
-  closeOrderAllowed,
-  filesRange,
-  groupFormDefaults,
-  MIXED_BASES_MESSAGE,
-  readGroupForm,
-  unitGroupArgs,
-} from "#/logic/unit-form.ts";
+import { closeOrderAllowed, filesRange, MIXED_BASES_MESSAGE } from "#/logic/formation-form.ts";
+import { groupFormDefaults, readGroupForm, unitGroupArgs } from "#/logic/group-form.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { groupSelected, selectedStands } from "#/shell/group-selected.ts";
 

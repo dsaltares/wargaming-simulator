@@ -9,6 +9,7 @@ import { deploymentPlace } from "#/logic/triumph/deployment-place.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import { specTroops, troopRow } from "#/logic/triumph/troop-row.ts";
 import type { AddUnitStores } from "#/shell/add-unit.ts";
+import { dispatchUnits } from "./dispatch-units.ts";
 
 // req: troop.add-place, camp.add-place, battle.place-troops, battle.place-camp
 /**
@@ -29,16 +30,11 @@ function pasteRow(
     target: { x: roundMm(focus.x), y: roundMm(focus.y) },
     keeps: undefined,
   };
-  const args = pastePlan(game, place.row, place.target, newId, place.keeps);
+  const args = pastePlan(game, place.row, place.target, { newId, keeps: place.keeps });
   if (args === "no-room") {
     return false;
   }
-  const result = store.dispatch({ type: "table.paste", args });
-  if (result.ok) {
-    const ids = args.units.map(({ unit }) => unit.id);
-    selection.dispatch({ type: "pasted", selection: { kind: "units", ids } });
-  }
-  return result.ok;
+  return dispatchUnits({ store, selection }, { type: "table.paste", args });
 }
 
 // req: troop.add, troop.add-place, camp.add, camp.add-place, battle.place-troops, battle.place-camp

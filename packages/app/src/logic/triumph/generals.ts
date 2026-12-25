@@ -20,7 +20,7 @@ export function withoutSecondGenerals(game: GameState, units: readonly PastedUni
           return stand;
         }
         if (led.has(seat)) {
-          return withGeneral(stand, false);
+          return withGeneral(stand, { general: false });
         }
         led.add(seat);
         return stand;

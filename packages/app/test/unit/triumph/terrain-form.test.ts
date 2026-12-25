@@ -162,10 +162,10 @@ describe("the Triumph! area form", () => {
     const shown = triumphAreaFields("hill", before);
     const fields = { ...shown, height: "2" };
     const after = readTriumphAreaForm(fields).size;
-    expect(after).not.toBeNull();
-    if (after?.type === "area") {
-      expect(editedTriumphArea(before, shown, fields, after)).toEqual({ ...before, height: 40 });
-      expect(editedTriumphArea(before, shown, shown, after)).toEqual(before);
+    if (after?.type !== "area") {
+      throw new Error("expected an area");
     }
+    expect(editedTriumphArea(before, shown, fields, after)).toEqual({ ...before, height: 40 });
+    expect(editedTriumphArea(before, shown, shown, after)).toEqual(before);
   });
 });

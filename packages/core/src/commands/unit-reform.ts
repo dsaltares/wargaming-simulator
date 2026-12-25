@@ -2,11 +2,10 @@ import { z } from "zod";
 import { closeOrderLayoutAbout, unitCentre, unitFacing, unitStands } from "#/model/formation.ts";
 import type { GameState, Stand } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
-import { placeNewUnit, withStandsReplaced } from "#/model/placement.ts";
-import { staggeredLayout } from "#/model/stagger.ts";
 import { FACE_TURNS, FaceSchema, FormationSchema, type Unit } from "#/model/unit.ts";
 import { type CommandResult, commandError } from "./command-result.ts";
-import { baseMisfit, formationError } from "./unit-checks.ts";
+import { changeFormation, staggered } from "./formation-change.ts";
+import { formationError } from "./unit-checks.ts";
 import { UnitFormationSchema } from "./unit-formation.ts";
 
 // req: state.unit-commands
@@ -33,28 +32,12 @@ type Args = UnitReform["args"];
  * `face`. Into skirmish without `stagger` no stand moves.
  */
 export function apply(state: GameState, args: Args): CommandResult {
-  const unit = state.units.find(({ id }) => id === args.unitId);
-  if (unit === undefined) {
-    return commandError("unit-not-found", `No unit with ID ${args.unitId}`);
-  }
-  const reformed = { ...unit, formation: args.formation };
-  const invalid = argsError(args) ?? baseMisfit(state, reformed);
-  if (invalid !== undefined) {
-    return invalid;
-  }
-  const next = {
-    ...state,
-    units: state.units.map((other) => (other === unit ? reformed : other)),
-  };
-  const stands = reformedStands(state, unit, args);
-  if (stands === undefined) {
-    return { ok: true, state: next };
-  }
-  const placed = placeNewUnit(next, reformed, stands);
-  if (placed === null) {
-    return commandError("no-room", "There is no free space on the table for the unit");
-  }
-  return { ok: true, state: withStandsReplaced(next, placed) };
+  return changeFormation(state, {
+    unitId: args.unitId,
+    formation: args.formation,
+    invalid: () => argsError(args),
+    layOut: (unit) => reformedStands(state, unit, args),
+  });
 }
 
 // req: state.reform-errors
@@ -88,10 +71,10 @@ function reformedStands(state: GameState, unit: Unit, args: Args): Stand[] | und
   if (stagger === undefined) {
     return undefined;
   }
-  const positions = staggeredLayout(members, stagger, formation.chain, facing, centre);
-  return members.map((stand, i) => ({
-    ...stand,
+  return staggered(members, {
+    files: stagger,
+    chain: formation.chain,
     facing,
-    position: positions[i] ?? stand.position,
-  }));
+    centre,
+  });
 }

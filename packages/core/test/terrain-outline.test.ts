@@ -106,14 +106,14 @@ describe("terrain outlines", () => {
       { x: 8, y: 0 },
       { x: 8, y: 8 },
     ];
-    expect(chaikin(line, 1, false)).toEqual([
+    expect(chaikin(line, 1, { closed: false })).toEqual([
       { x: 0, y: 0 },
       { x: 6, y: 0 },
       { x: 8, y: 2 },
       { x: 8, y: 8 },
     ]);
-    expect(chaikin(line, 1, true)).toHaveLength(6);
-    expect(chaikin(line, 2, false)).toHaveLength(6);
-    expect(chaikin(line.slice(0, 2), 3, false)).toEqual(line.slice(0, 2));
+    expect(chaikin(line, 1, { closed: true })).toHaveLength(6);
+    expect(chaikin(line, 2, { closed: false })).toHaveLength(6);
+    expect(chaikin(line.slice(0, 2), 3, { closed: false })).toEqual(line.slice(0, 2));
   });
 });

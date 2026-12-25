@@ -12,10 +12,10 @@ import { mulberry32 } from "#/logic/terrain-scatter.ts";
 import {
   type CardBox,
   type CardSide,
-  cardOf,
   TERRAIN_CARDS,
   type TerrainCard,
-} from "#/logic/triumph/terrain-cards.ts";
+} from "#/logic/triumph/terrain-card-data.ts";
+import { cardOf } from "#/logic/triumph/terrain-cards.ts";
 import {
   type LaidOutPiece,
   type LayoutArea,
@@ -135,16 +135,12 @@ export function expectAreaObeysCard(piece: LaidOutPiece, card: TerrainCard, inde
   for (const side of ["n", "s", "e", "w"] as const) {
     expect(gapToSide(outline, where, side)).toBeGreaterThanOrEqual(-EPSILON);
   }
+  const isEdge = EDGE_LOCATIONS.includes(index + 1);
+  const facings = isEdge ? location.sides.map((side) => EDGE_FACING[side]) : [0, 900, 1800, 2700];
+  expect(facings).toContain(piece.facing);
+  expect(piece.size.type === "area" && piece.size.outline === "half-oval").toBe(isEdge);
   for (const side of location.sides) {
-    expect(gapToSide(outline, where, side)).toBeLessThanOrEqual(TOLERANCE_MM);
-  }
-  if (EDGE_LOCATIONS.includes(index + 1)) {
-    const side = location.sides[0] as CardSide;
-    expect(piece.size).toMatchObject({ outline: "half-oval" });
-    expect(piece.facing).toBe(EDGE_FACING[side]);
-    expect(gapToSide(outline, where, side)).toBeLessThanOrEqual(EPSILON);
-  } else {
-    expect([0, 900, 1800, 2700]).toContain(piece.facing);
+    expect(gapToSide(outline, where, side)).toBeLessThanOrEqual(isEdge ? EPSILON : TOLERANCE_MM);
   }
 }
 

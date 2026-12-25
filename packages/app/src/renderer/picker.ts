@@ -18,7 +18,10 @@ import { TERRAIN_PICK_PREFIX } from "./terrain/pick-proxy.tsx";
 import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
 import { toThree } from "./three-mapping.ts";
 
-const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
+export const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
+const raycaster = new Raycaster();
+const ndc = new Vector2();
+const hit = new Vector3();
 
 function standIdOf(object: Object3D | null): EntityId | null {
   for (let node = object; node !== null; node = node.parent) {
@@ -58,6 +61,9 @@ function pickProxies(scene: Scene): Object3D[] {
   });
 }
 
+const clip = new Vector4();
+const handleSphere = new Sphere(new Vector3(), HANDLE_HIT_RADIUS);
+
 type TableSize = { width: number; depth: number };
 
 // req: terrain.clip
@@ -69,11 +75,6 @@ function onTable({ x, z }: Vector3, { width, depth }: TableSize): boolean {
 // req: loose.select
 // req: terrain-turn.handle
 export function createPicker(canvas: HTMLCanvasElement, camera: Camera, scene: Scene) {
-  const raycaster = new Raycaster();
-  const ndc = new Vector2();
-  const hit = new Vector3();
-  const clip = new Vector4();
-  const handleSphere = new Sphere(new Vector3(), HANDLE_HIT_RADIUS);
   const aim = (point: ScreenPoint) => {
     const { width, height } = canvas.getBoundingClientRect();
     camera.updateMatrixWorld();

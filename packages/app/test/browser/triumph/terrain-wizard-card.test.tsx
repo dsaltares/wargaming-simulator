@@ -7,7 +7,8 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
-import { boxRect, type CardBox } from "#/logic/triumph/terrain-cards.ts";
+import type { CardBox } from "#/logic/triumph/terrain-card-data.ts";
+import { boxRect } from "#/logic/triumph/terrain-cards.ts";
 import { type LaidOutPiece, layOut } from "#/logic/triumph/terrain-layout.ts";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
@@ -364,15 +365,15 @@ type FlatSide = { facing: number; x?: number; y?: number };
 /** Pieces 1 and 5 are half ovals with the flat side given, the table edge, and 2, 3 and 4 blobs. */
 function expectHalfDiscs(laid: readonly LaidOutPiece[], first: FlatSide, fifth: FlatSide) {
   expect(laid).toHaveLength(5);
-  laid.forEach((piece, index) => {
-    if (index === 0 || index === 4) {
-      const side = index === 0 ? first : fifth;
-      expect(piece).toMatchObject({ facing: side.facing, size: { outline: "half-oval" } });
-      expectFlatOn(piece, side);
-    } else {
-      expect(piece.size).toMatchObject({ outline: expect.stringMatching(/^blob-[123]$/) });
-    }
-  });
+  const halves = laid.filter((_, index) => index === 0 || index === 4);
+  for (const [index, piece] of halves.entries()) {
+    const side = index === 0 ? first : fifth;
+    expect(piece).toMatchObject({ facing: side.facing, size: { outline: "half-oval" } });
+    expectFlatOn(piece, side);
+  }
+  for (const piece of laid.slice(1, 4)) {
+    expect(piece.size).toMatchObject({ outline: expect.stringMatching(/^blob-[123]$/) });
+  }
 }
 
 /** The outline reaches x (or y) and no further, along a straight side of two points or more. */

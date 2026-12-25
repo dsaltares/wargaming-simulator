@@ -198,13 +198,13 @@ describe("the Tokens panel's Wounds section", () => {
     woundRows(stand === undefined ? [] : [wounds > 0 ? { ...stand, wounds } : stand]);
 
   it("[pack.tokens#panels] shows with the pack's wounds, and without them only for a wounded stand", () => {
-    expect(showsWounds(true, rows(0))).toBe(true);
-    expect(showsWounds(false, rows(0))).toBe(false);
-    expect(showsWounds(false, rows(2))).toBe(true);
+    expect(showsWounds(rows(0), { packWounds: true })).toBe(true);
+    expect(showsWounds(rows(0), { packWounds: false })).toBe(false);
+    expect(showsWounds(rows(2), { packWounds: false })).toBe(true);
   });
 
   it("[token.panel-wounds#add] does not show without a panel unit", () => {
-    expect(showsWounds(true, [])).toBe(false);
+    expect(showsWounds([], { packWounds: true })).toBe(false);
   });
 });
 

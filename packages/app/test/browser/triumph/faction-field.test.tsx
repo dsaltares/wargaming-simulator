@@ -124,7 +124,7 @@ describe('the Faction field of the "Players" dialog', () => {
     expect(store.getState()).not.toHaveProperty("players");
   });
 
-  it("[faction.field#keys] Escape closes only the list; typing norman conquest and Enter sets the row", async () => {
+  it("[faction.field#keys] Escape closes only the list", async () => {
     await show();
     await openFaction(0);
 
@@ -133,8 +133,13 @@ describe('the Faction field of the "Players" dialog', () => {
     await expect.element(listbox()).not.toBeInTheDocument();
     await expect.element(dialog()).toBeVisible();
     await expect.element(factionField(0)).toHaveTextContent("No faction");
+    expect(applied).toEqual([]);
+  });
 
+  it("[faction.field#keys] typing norman conquest and Enter sets the row", async () => {
+    await show();
     await openFaction(0);
+
     await userEvent.keyboard("norman conquest");
     await expect
       .element(option("Norman Conquest (1066 AD)"))

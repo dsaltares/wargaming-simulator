@@ -8,8 +8,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { ReformSpec } from "#/logic/reform-form.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
-import type { ReformSpec } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { CasualtiesDialog } from "./casualties-dialog.tsx";
 import { ReformDialog, type UnitToEdit } from "./reform-dialog.tsx";
@@ -111,7 +111,7 @@ function FormationItems({
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => onCasualties(unit, 1)}>
         Remove a casualty
-        <DropdownMenuShortcut>{shortcutHint("remove-casualty", mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("remove-casualty", { mac })}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => onOpenDialog({ kind: "casualties", unit })}>
         Remove casualties…

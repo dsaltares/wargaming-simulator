@@ -24,10 +24,10 @@ describe("the On the table section's logic", () => {
   const game = createNewGame();
 
   it("[loose.panel-add#objective] a new objective at (300.4, 199.6) is at (300, 200) with number 1; a blast has none", () => {
-    expect(addLooseArgs("objective", { x: 300.4, y: 199.6 }, game.table, "N", game)).toEqual({
+    expect(addLooseArgs("objective", { x: 300.4, y: 199.6 }, "N", game)).toEqual({
       token: { id: "N", kind: "objective", position: { x: 300, y: 200 }, number: 1 },
     });
-    expect(addLooseArgs("blast", { x: 300.4, y: 199.6 }, game.table, "B", game)).toEqual({
+    expect(addLooseArgs("blast", { x: 300.4, y: 199.6 }, "B", game)).toEqual({
       token: { id: "B", kind: "blast", position: { x: 300, y: 200 } },
     });
   });
@@ -47,15 +47,11 @@ describe("the On the table section's logic", () => {
       ...Array.from({ length: 99 }, (_, i) => objective(`O${i + 1}`, i + 1)),
     );
     expect(nextObjectiveNumber(objectiveNumbers(full))).toBeUndefined();
-    expect(
-      addLooseArgs("objective", { x: 0, y: 0 }, full.table, "N", full).token,
-    ).not.toHaveProperty("number");
+    expect(addLooseArgs("objective", { x: 0, y: 0 }, "N", full).token).not.toHaveProperty("number");
   });
 
   it("[loose.panel-add#off-table] a focus at (-1100, 0) puts the marker at (-914, 0)", () => {
-    expect(
-      addLooseArgs("marker", { x: -1100, y: 0 }, game.table, "M", game).token.position,
-    ).toEqual({
+    expect(addLooseArgs("marker", { x: -1100, y: 0 }, "M", game).token.position).toEqual({
       x: -914,
       y: 0,
     });

@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
+import {
+  CARD_BOXES,
+  type CardSide,
+  type StreamEnd,
+  type TerrainCard,
+} from "#/logic/triumph/terrain-card-data.ts";
 import { terrainCardText } from "#/logic/triumph/terrain-card-text.ts";
 import {
   boxRect,
-  CARD_BOXES,
   CARD_TABLE_RECT,
   type CardRect,
-  type CardSide,
   type CurrentCard,
   cardOf,
   locationRect,
-  type StreamEnd,
-  type TerrainCard,
 } from "#/logic/triumph/terrain-cards.ts";
 
 const TABLE = CARD_TABLE_RECT;

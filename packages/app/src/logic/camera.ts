@@ -8,6 +8,7 @@ import {
   type Viewport,
 } from "./camera-input.ts";
 import { trayRect } from "./dice-tray.ts";
+import { dot } from "./quaternion.ts";
 
 /** A point on the table plane, in mm (core coordinates: x east, y north). */
 export type Vec2 = { x: number; y: number };
@@ -155,10 +156,6 @@ function subtract(a: Vec3, b: Vec3): Vec3 {
   return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
 }
 
-function dot(a: Vec3, b: Vec3): number {
-  return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
 /** The camera's view axes: right and up on screen, and forward into the screen. */
 function viewAxes(params: CameraParams): { right: Vec3; up: Vec3; ahead: Vec3 } {
   const forward = forwardOf(params.yaw);
@@ -177,14 +174,10 @@ export type Inset = { right: number };
 
 const NO_INSET: Inset = { right: 0 };
 
+type Framing = { view: Viewport; fov: number; inset: Inset };
+
 /** Whether `point` projects inside the view, less the inset (and in front of the camera). */
-function projectsInside(
-  params: CameraParams,
-  point: Vec3,
-  view: Viewport,
-  fov: number,
-  inset: Inset,
-) {
+function projectsInside(params: CameraParams, point: Vec3, { view, fov, inset }: Framing) {
   const axes = viewAxes(params);
   const offset = subtract(point, poseFromParams(params).eye);
   const depth = dot(offset, axes.ahead);
@@ -202,16 +195,14 @@ function projectsInside(
 /** A rectangle on the table plane, axis-aligned, in mm. */
 export type Rect = { centre: Vec2; width: number; depth: number };
 
-function rectFits(params: CameraParams, rect: Rect, view: Viewport, fov: number, inset: Inset) {
+function rectFits(params: CameraParams, rect: Rect, framing: Framing) {
   const { centre, width, depth } = rect;
   return [-1, 1].every((sx) =>
     [-1, 1].every((sy) =>
       projectsInside(
         params,
         { x: centre.x + (sx * width) / 2, y: centre.y + (sy * depth) / 2, z: 0 },
-        view,
-        fov,
-        inset,
+        framing,
       ),
     ),
   );
@@ -267,7 +258,7 @@ export function frameRect(
       pitch: INITIAL_PITCH,
     };
   };
-  const fits = (distance: number) => rectFits(at(distance), rect, view, fov, inset);
+  const fits = (distance: number) => rectFits(at(distance), rect, { view, fov, inset });
   return at(smallestFitting(fits, Math.max(rect.width, rect.depth)));
 }
 

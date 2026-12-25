@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { terrainFootprint } from "@wargaming/core/model/terrain-footprint.ts";
@@ -33,7 +34,7 @@ function ribbon(line: readonly PlanePoint[], halfWidth: number, height: number):
     new CylinderGeometry(halfWidth, halfWidth, height, CAP_SEGMENTS).translate(x, height / 2, -y),
   );
   const segments = line.slice(1).map((end, index) => {
-    const start = line[index] as PlanePoint;
+    const start = itemAt(line, index);
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     return new BoxGeometry(Math.hypot(dx, dy), height, 2 * halfWidth)

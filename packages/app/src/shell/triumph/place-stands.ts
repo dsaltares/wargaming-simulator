@@ -2,6 +2,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
 import { armyPlaceArgs, type Placing } from "#/logic/triumph/army-place.ts";
 import type { AddUnitStores } from "#/shell/add-unit.ts";
+import { dispatchUnits } from "./dispatch-units.ts";
 
 // req: army.place-button, army.place-where, army.place-as
 /**
@@ -17,10 +18,5 @@ export function placeStands(
   if (args === "no-room") {
     return false;
   }
-  const result = store.dispatch({ type: "army.place", args });
-  if (result.ok) {
-    const ids = args.units.map(({ unit }) => unit.id);
-    selection.dispatch({ type: "pasted", selection: { kind: "units", ids } });
-  }
-  return result.ok;
+  return dispatchUnits({ store, selection }, { type: "army.place", args });
 }

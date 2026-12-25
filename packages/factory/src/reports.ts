@@ -56,7 +56,7 @@ export function readReports(root: string, folder: string): TestCase[] {
     try {
       return parseReport(JSON.parse(readFileSync(join(dir, f), "utf8")));
     } catch (error) {
-      throw new CannotRun(`${folder}/${f}: ${(error as Error).message}`);
+      throw new CannotRun(`${folder}/${f}: ${(error as Error).message}`, { cause: error });
     }
   });
 }

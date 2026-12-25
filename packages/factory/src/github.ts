@@ -136,6 +136,7 @@ export class GhCli implements GitHub {
       const e = error as { stderr?: string; message: string };
       throw new CannotRun(
         `gh ${args.slice(0, 3).join(" ")} failed: ${e.stderr?.trim() || e.message}`,
+        { cause: error },
       );
     }
   }

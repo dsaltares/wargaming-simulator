@@ -1,0 +1,10 @@
+// Storage throws when site data is blocked or full, so one file handles that for all of the app.
+// Applied to packages/app/src/** by biome.json, excluding logic/browser-storage.ts.
+language js
+
+or {
+  `$storage.getItem($key)`,
+  `$storage.setItem($key, $value)`
+} as $call where {
+  register_diagnostic(span=$call, message="Storage throws when it is blocked or full. Use storedChoice for a player's choice, or readStored and writeStored, from #/logic/browser-storage.ts.")
+}

@@ -1,0 +1,8 @@
+// Applied to packages/app/src/** by biome.json, excluding the palettes: *colours.ts, *-catalog.ts
+// and logic/mats.ts.
+language js
+
+JsStringLiteralExpression() as $colour where {
+  $colour <: r"[\"']#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})[\"']",
+  register_diagnostic(span=$colour, message="Name this colour in a palette file (renderer/colours.ts, or a *-colours.ts next to its feature) and import it, so one change restyles every use.")
+}

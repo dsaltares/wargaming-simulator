@@ -4,12 +4,14 @@ import { type BuilderList, readBuilderList } from "#/logic/triumph/builder-list.
 import {
   sideListName,
   startWizard,
-  type WizardAction,
-  type WizardState,
-  wizardFactions,
   wizardImportCommands,
   wizardReducer,
 } from "#/logic/triumph/terrain-wizard.ts";
+import {
+  type WizardAction,
+  type WizardState,
+  wizardFactions,
+} from "#/logic/triumph/terrain-wizard-state.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
 const NAMES = { a: "Player 1", b: "Player 2" };

@@ -12,7 +12,8 @@ import {
 } from "#/logic/wheel.ts";
 import { wheelFeedback } from "#/logic/wheel-feedback.ts";
 import type { DragStore } from "./drag-store.ts";
-import { drawStands, type TurnSubject } from "./rotate-controller.ts";
+import { drawStands } from "./draw-stands.ts";
+import type { TurnSubject } from "./rotate-controller.ts";
 import type { SelectionStore } from "./selection-store.ts";
 import type { UnitsStore } from "./units-store.ts";
 

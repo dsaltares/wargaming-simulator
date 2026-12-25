@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 
 // req: deploy.render
@@ -7,7 +8,7 @@ export function polygonCentroid(outline: readonly PlanePoint[]): PlanePoint {
   let x = 0;
   let y = 0;
   outline.forEach((p, i) => {
-    const q = outline[(i + 1) % outline.length] as PlanePoint;
+    const q = itemAt(outline, (i + 1) % outline.length);
     const cross = p.x * q.y - q.x * p.y;
     twiceArea += cross;
     x += (p.x + q.x) * cross;

@@ -3,7 +3,7 @@ import type { Table } from "@wargaming/core/model/game-state.ts";
 import { useEffect, useMemo } from "react";
 import { MeshStandardMaterial, type Texture } from "three";
 import { MATS } from "#/logic/mats.ts";
-import { TABLE_EDGE_COLOUR } from "./colours.ts";
+import { TABLE_EDGE_COLOUR, UNTINTED } from "./colours.ts";
 import { useMatTexture } from "./mat-texture-context.tsx";
 
 /** How far the table board reaches below its top face, in mm. */
@@ -39,7 +39,7 @@ export function useMatMaterial(table: Table): MeshStandardMaterial {
   const material = useMemo(
     () =>
       new MeshStandardMaterial({
-        color: texture === undefined ? colour : "#ffffff",
+        color: texture === undefined ? colour : UNTINTED,
         map: texture ?? null,
         roughness: 1,
         metalness: 0,
