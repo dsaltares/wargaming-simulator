@@ -6,7 +6,7 @@ import type { ArmyTakeOff } from "@wargaming/core/triumph/army-take-off.ts";
 import type { Selection } from "#/logic/selection.ts";
 import { deploymentSeat } from "#/logic/triumph/deployment-text.ts";
 import { withoutSecondGenerals } from "#/logic/triumph/generals.ts";
-import { deploymentTakeOff } from "#/logic/triumph/take-off.ts";
+import { deleteTakeOff } from "#/logic/triumph/take-off.ts";
 
 type PastedUnits = TablePasteArgs["units"];
 
@@ -24,7 +24,7 @@ const PACK_RULES: Readonly<Record<GameId, PackRules>> = {
   triumph: {
     pasted: withoutSecondGenerals,
     placingSeat: deploymentSeat,
-    takeOff: deploymentTakeOff,
+    takeOff: deleteTakeOff,
   },
 };
 

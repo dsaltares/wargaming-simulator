@@ -1,4 +1,4 @@
-import type { GameState } from "@wargaming/core/model/game-state.ts";
+import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { seatOfUnit } from "@wargaming/core/model/players.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
@@ -9,14 +9,24 @@ import { deploymentShown } from "./deployment-text.ts";
 
 export type TakeOffPlace = ArmyTakeOff["args"]["place"];
 
-function troopsOf(state: GameState, unit: Unit): boolean[] {
-  return unit.standIds.map((standId) =>
-    state.stands.some(({ id, troop }) => id === standId && troop !== undefined),
-  );
+// Constant lists, so that a hook reading them gets the same snapshot until the places change.
+const NO_PLACES: readonly TakeOffPlace[] = [];
+const LOST_ONLY: readonly TakeOffPlace[] = ["lost"];
+const ALL_PLACES: readonly TakeOffPlace[] = ["lost", "reserve", "aside"];
+
+function standsOf(state: GameState, unit: Unit): (Stand | undefined)[] {
+  return unit.standIds.map((standId) => state.stands.find(({ id }) => id === standId));
 }
 
+const isTroop = (stand: Stand | undefined): boolean => stand?.troop !== undefined;
+const isCamp = (stand: Stand | undefined): boolean => stand?.camp !== undefined;
+
 function hasTroops(state: GameState, unit: Unit): boolean {
-  return troopsOf(state, unit).some(Boolean);
+  return standsOf(state, unit).some(isTroop);
+}
+
+function hasTroopsOrCamp(state: GameState, unit: Unit): boolean {
+  return standsOf(state, unit).some((stand) => isTroop(stand) || isCamp(stand));
 }
 
 function hasListedArmy(state: GameState, unit: Unit): boolean {
@@ -28,16 +38,20 @@ function takeOffOf(units: readonly Unit[], place: TakeOffPlace): ArmyTakeOff {
 }
 
 // req: army.menu
-/** Whether "Take off the table" is enabled: a unit selected, every selected stand a troop's, measure mode off. */
-export function takeOffEnabled(
+/**
+ * The places "Take off the table" offers for the selection: none when no unit is selected, a stand is
+ * neither a troop nor a camp, or measure mode is on; only `lost` with a camp selected.
+ */
+export function takeOffPlaces(
   selection: Selection,
   state: GameState,
   { measureOn }: { measureOn: boolean },
-): boolean {
-  const units = selectedUnits(selection, state);
-  return (
-    !measureOn && units.length > 0 && units.every((unit) => troopsOf(state, unit).every(Boolean))
-  );
+): readonly TakeOffPlace[] {
+  const stands = selectedUnits(selection, state).flatMap((unit) => standsOf(state, unit));
+  if (measureOn || stands.length === 0 || !stands.every((s) => isTroop(s) || isCamp(s))) {
+    return NO_PLACES;
+  }
+  return stands.some(isCamp) ? LOST_ONLY : ALL_PLACES;
 }
 
 // req: army.menu
@@ -52,15 +66,25 @@ export function takeOffCommand(
 }
 
 // req: army.delete
-/**
- * What Delete applies while the "Deployment" card shows: the selected units back to reserve, when one
- * of them has troops and a player whose army has a list; else null.
- */
-export function deploymentTakeOff(selection: Selection, state: GameState): ArmyTakeOff | null {
-  if (deploymentShown(state) === null) {
-    return null;
-  }
-  const units = selectedUnits(selection, state);
+function deploymentReserve(units: readonly Unit[], state: GameState): ArmyTakeOff | null {
   const listed = units.some((unit) => hasTroops(state, unit) && hasListedArmy(state, unit));
   return listed ? takeOffOf(units, "reserve") : null;
+}
+
+// req: army.delete-lost
+function battleLost(units: readonly Unit[], state: GameState): ArmyTakeOff | null {
+  return units.some((unit) => hasTroopsOrCamp(state, unit)) ? takeOffOf(units, "lost") : null;
+}
+
+// req: army.delete, army.delete-lost
+/**
+ * What Delete applies instead of removing the selection: back to reserve while the "Deployment" card
+ * shows, lost once the battle's step is `done`; else null.
+ */
+export function deleteTakeOff(selection: Selection, state: GameState): ArmyTakeOff | null {
+  const units = selectedUnits(selection, state);
+  if (deploymentShown(state) !== null) {
+    return deploymentReserve(units, state);
+  }
+  return state.battle?.step === "done" ? battleLost(units, state) : null;
 }

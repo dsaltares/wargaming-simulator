@@ -75,13 +75,14 @@ function unmatchedText(code: BuilderList["unmatched"][number]): string {
   return `"${name}" isn't counted in the points: its stands aren't clear.`;
 }
 
-// req: army.import-replaces
-/** The warning for a player who has stands on or off the table, camps included; null when none. */
+// req: army.import-replaces, army.lost-import
+/** The warning for a player who has stands on or off the table, camps and lost camps included; null when none. */
 export function replacesText(game: GameState, seat: Seat, playerName: string): string | null {
   const onTable = game.units
     .filter((unit) => seatOfUnit(unit) === seat)
     .reduce((sum, { standIds }) => sum + standIds.length, 0);
-  const all = onTable + (armyOf(game, seat)?.offTable.length ?? 0);
+  const army = armyOf(game, seat);
+  const all = onTable + (army?.offTable.length ?? 0) + (army?.lostCamps?.length ?? 0);
   if (all === 0) {
     return null;
   }

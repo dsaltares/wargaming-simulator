@@ -12,7 +12,7 @@ import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
 import { chooseToolbarItem } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
-import { annAndBo } from "#test/fixtures/triumph-armies.ts";
+import { annAndBo, annWithLosses } from "#test/fixtures/triumph-armies.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
 const players = () => page.getByRole("dialog", { name: "Players" });
@@ -138,6 +138,27 @@ describe('"Import list…" in the "Players" dialog', () => {
         importDialog().getByText("This replaces Bo's army: 1 stand, 1 of them on the table."),
       )
       .toBeVisible();
+  });
+
+  it("[army.lost-import#fresh] importing over losses warns of them and leaves a fresh army", async () => {
+    await show(annWithLosses());
+
+    await openImport(0);
+    await expect
+      .element(
+        importDialog().getByText("This replaces Ann's army: 13 stands, 1 of them on the table."),
+      )
+      .toBeVisible();
+    await userEvent.fill(field(), SAMPLE);
+    await userEvent.click(button(importDialog, "Import"));
+    await expect.element(importDialog()).not.toBeInTheDocument();
+    await userEvent.click(button(players, "Save"));
+    await expect.element(players()).not.toBeInTheDocument();
+
+    const army = armyOf(store.getState(), 1);
+    expect(army?.offTable).toHaveLength(12);
+    expect(army?.offTable.every(({ place }) => place === "reserve")).toBe(true);
+    expect(army?.lostCamps).toBeUndefined();
   });
 
   it("[army.players-dialog#save] the row shows the list until Save, which applies players.set then army.import", async () => {

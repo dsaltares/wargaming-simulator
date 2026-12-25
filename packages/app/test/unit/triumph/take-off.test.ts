@@ -11,13 +11,15 @@ import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { readBuilderList } from "#/logic/triumph/builder-list.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
-import { takeOffCommand, takeOffEnabled } from "#/logic/triumph/take-off.ts";
+import { takeOffCommand, takeOffPlaces } from "#/logic/triumph/take-off.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
 const BASE = { shape: "rect", width: 40, depth: 15 } as const;
 const GENERAL_UNIT = "Ugeneral0000000000000";
 const SPEAR_UNIT = "Uspear000000000000000";
 const CAMP_UNIT = "Ucamp0000000000000000";
+const SPEAR_1_UNIT = "Uspear100000000000000";
+const KNIGHTS_UNIT = "Uknights0000000000000";
 
 function idMaker(prefix: string): () => string {
   let next = 0;
@@ -109,11 +111,15 @@ describe("Delete during the deployment", () => {
     expect(removeSelected(units(CAMP_UNIT), state)?.type).toBe("units.remove");
   });
 
-  it("[army.delete#over] after the deployment the general is removed and 11 stands stay in reserve", () => {
+  it("[army.delete#over] after the deployment the general is lost and 11 stands stay in reserve", () => {
     const { command, after } = deleted(deploying("done"), GENERAL_UNIT);
 
-    expect(command.type).toBe("units.remove");
+    expect(command).toEqual({
+      type: "army.take-off",
+      args: { unitIds: [GENERAL_UNIT], place: "lost" },
+    });
     expect(reserveOf(after, 1)).toHaveLength(11);
+    expect(lostOf(after, 1).map(({ troop }) => troop.general)).toEqual([true]);
   });
 
   it("[army.delete#reserve] Cut's remove is units.remove during the deployment too", () => {
@@ -121,8 +127,75 @@ describe("Delete during the deployment", () => {
   });
 });
 
+function lostOf(state: GameState, seat: Seat) {
+  return armyOf(state, seat)?.offTable.filter(({ place }) => place === "lost") ?? [];
+}
+
+/** Without armies: "Player 1" has the units "Spear" and "Camp", "Player 2" the unit "Knights". */
+function spearCampKnights(state: GameState): GameState {
+  const spear = { ...standAt("Sspear100000000000000", BASE, 0, 300), troop: { type: "spear" } };
+  const knights = {
+    ...standAt("Sknights0000000000000", BASE, 0, -300),
+    troop: { type: "knights" },
+  };
+  return withCamp(
+    withUnit(withUnit(state, SPEAR_1_UNIT, spear as Stand, 1), KNIGHTS_UNIT, knights as Stand, 2),
+  );
+}
+
+describe("Delete after the deployment", () => {
+  it("[army.delete-lost#both] one take-off as lost of both players' stands and the camp", () => {
+    const state = spearCampKnights(triumphAt("done"));
+    const { command, after } = deleted(state, SPEAR_1_UNIT, CAMP_UNIT, KNIGHTS_UNIT);
+
+    expect(command).toEqual({
+      type: "army.take-off",
+      args: { unitIds: [SPEAR_1_UNIT, CAMP_UNIT, KNIGHTS_UNIT], place: "lost" },
+    });
+    expect(after.units).toEqual([]);
+    expect(lostOf(after, 1).map(({ id }) => id)).toEqual(["Sspear100000000000000"]);
+    expect(armyOf(after, 1)?.lostCamps).toEqual([{ id: "Scamp0000000000000000", camp: "camp" }]);
+    expect(lostOf(after, 2).map(({ id }) => id)).toEqual(["Sknights0000000000000"]);
+  });
+
+  it("[army.delete-lost#both] a camp alone is lost too", () => {
+    const state = spearCampKnights(triumphAt("done"));
+
+    expect(removeSelected(units(CAMP_UNIT), state)).toEqual({
+      type: "army.take-off",
+      args: { unitIds: [CAMP_UNIT], place: "lost" },
+    });
+  });
+
+  it("[army.delete-lost#both] selected stands and loose tokens are removed as before", () => {
+    const state = spearCampKnights(triumphAt("done"));
+
+    expect(removeSelected({ kind: "stands", ids: ["Sspear100000000000000"] }, state)?.type).toBe(
+      "stands.remove",
+    );
+    expect(removeSelected({ kind: "loose", ids: ["T1"] }, state)?.type).toBe("loose.remove");
+  });
+
+  it("[army.delete-lost#no-battle] without a battle the general is removed and none is lost", () => {
+    const { battle: _, ...state } = withGeneralPlaced(imported(triumphAt("done")));
+    const { command, after } = deleted(state, GENERAL_UNIT);
+
+    expect(command.type).toBe("units.remove");
+    expect(reserveOf(after, 1)).toHaveLength(11);
+    expect(lostOf(after, 1)).toEqual([]);
+  });
+
+  it("[army.delete-lost#cut] Cut's command is still units.remove, and leaves no armies", () => {
+    const state = spearCampKnights(triumphAt("done"));
+    const command = removeCommand(units(SPEAR_1_UNIT)) ?? expect.unreachable();
+
+    expect(command.type).toBe("units.remove");
+    expect(apply(state, command).armies).toBeUndefined();
+  });
+});
+
 describe('"Take off the table"', () => {
-  it("[army.menu#take-off] one army.take-off of both units, in selection order; disabled with the camp", () => {
+  it("[army.menu#take-off] one army.take-off of both units, in selection order; only Lost with the camp", () => {
     const state = withCamp(
       withUnit(
         withUnit(
@@ -138,7 +211,7 @@ describe('"Take off the table"', () => {
     );
     const both = units("Uspear100000000000000", "Uknights0000000000000");
 
-    expect(takeOffEnabled(both, state, { measureOn: false })).toBe(true);
+    expect(takeOffPlaces(both, state, { measureOn: false })).toEqual(["lost", "reserve", "aside"]);
     const command = takeOffCommand(both, state, "reserve") ?? expect.unreachable();
     expect(command).toEqual({
       type: "army.take-off",
@@ -149,15 +222,35 @@ describe('"Take off the table"', () => {
       "Sspear100000000000000",
       "Sknights0000000000000",
     ]);
-    expect(takeOffEnabled(units(CAMP_UNIT), after, { measureOn: false })).toBe(false);
+    expect(takeOffPlaces(units(CAMP_UNIT), after, { measureOn: false })).toEqual(["lost"]);
   });
 
-  it("[army.menu#take-off] disabled with nothing selected, a camp among the units, or in measure mode", () => {
+  it("[army.menu#take-off] none with nothing selected or in measure mode; only Lost with a camp among the units", () => {
     const state = deploying("centre");
 
-    expect(takeOffEnabled(units(), state, { measureOn: false })).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT, CAMP_UNIT), state, { measureOn: false })).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT), state, { measureOn: true })).toBe(false);
-    expect(takeOffEnabled(units(GENERAL_UNIT), state, { measureOn: false })).toBe(true);
+    expect(takeOffPlaces(units(), state, { measureOn: false })).toEqual([]);
+    expect(takeOffPlaces(units(GENERAL_UNIT, CAMP_UNIT), state, { measureOn: false })).toEqual([
+      "lost",
+    ]);
+    expect(takeOffPlaces(units(GENERAL_UNIT), state, { measureOn: true })).toEqual([]);
+    expect(takeOffPlaces(units(GENERAL_UNIT), state, { measureOn: false })).toEqual([
+      "lost",
+      "reserve",
+      "aside",
+    ]);
+  });
+
+  it("[army.menu#lost] without a battle, Lost takes the Spear and the camp off as lost", () => {
+    const { battle: _, ...state } = spearCampKnights(triumphAt("done"));
+    const command =
+      takeOffCommand(units(SPEAR_1_UNIT, CAMP_UNIT), state, "lost") ?? expect.unreachable();
+
+    expect(command).toEqual({
+      type: "army.take-off",
+      args: { unitIds: [SPEAR_1_UNIT, CAMP_UNIT], place: "lost" },
+    });
+    const after = apply(state, command);
+    expect(lostOf(after, 1)).toHaveLength(1);
+    expect(armyOf(after, 1)?.lostCamps).toHaveLength(1);
   });
 });
