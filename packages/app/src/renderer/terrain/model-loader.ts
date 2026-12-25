@@ -2,6 +2,7 @@ import {
   Box3,
   BoxGeometry,
   Group,
+  type Material,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -13,10 +14,11 @@ import {
   MODEL_RECIPES,
   MODELS_FOLDER,
   type ModelPart,
+  NATURE,
   SCATTER_ITEM_FILES,
   type ScatterModelItem,
 } from "#/logic/terrain-catalog.ts";
-import { TERRAIN_BLOCK_COLOURS } from "#/renderer/colours.ts";
+import { NATURE_COLOURS, TERRAIN_BLOCK_COLOURS } from "#/renderer/colours.ts";
 import { facingToRotationY } from "#/renderer/three-mapping.ts";
 import type { LoadModel } from "./model-cache.ts";
 
@@ -53,6 +55,36 @@ function centredInPlan(model: Object3D): Object3D {
   model.position.x -= centre.x;
   model.position.z -= centre.z;
   return centred;
+}
+
+function naturalised(material: Material, colours: Readonly<Record<string, string>>): void {
+  if (!(material instanceof MeshStandardMaterial)) {
+    return;
+  }
+  material.metalness = 0;
+  const colour = Object.hasOwn(colours, material.name) ? colours[material.name] : undefined;
+  if (colour !== undefined) {
+    material.color.set(colour);
+  }
+}
+
+// req: light.natural-models
+/** The model with no metal in it, and the nature kit's materials in their natural colours. */
+function matteAndNatural(model: Object3D, file: string): Object3D {
+  const colours = file.startsWith(`${NATURE}/`) ? NATURE_COLOURS : {};
+  model.traverse((object) => {
+    if (object instanceof Mesh) {
+      for (const material of [object.material].flat()) {
+        naturalised(material, colours);
+      }
+    }
+  });
+  return model;
+}
+
+/** Loads each file once, made matte and natural and centred in plan, for all who draw it. */
+export function createModelFileLoader(loadFile: LoadFile = loadFromPage): LoadFile {
+  return onceEach(async (file) => centredInPlan(matteAndNatural(await loadFile(file), file)));
 }
 
 function placed(model: Object3D, { offset, lift = 0, turn, scale }: ModelPart): Object3D {
@@ -112,7 +144,7 @@ function isScatterItem(key: string): key is ScatterModelItem {
  * item by its key.
  */
 export function createTerrainModelLoader(loadFile: LoadFile = loadFromPage): LoadModel {
-  const load = onceEach(async (file) => centredInPlan(await loadFile(file)));
+  const load = createModelFileLoader(loadFile);
   return (key) => {
     if (isScatterItem(key)) {
       return load(SCATTER_ITEM_FILES[key]);

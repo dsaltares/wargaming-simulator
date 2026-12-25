@@ -25,6 +25,14 @@ const releaseOutsideWindow: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.up();
 };
 
+const MODELS_DIR = "public/terrain/models/";
+
+// light.natural-models#matte: the browser can't list the models folder itself.
+const listModelFiles: BrowserCommand<[]> = () =>
+  globSync(`${MODELS_DIR}**/*.{glb,gltf}`, { cwd: root }).map((path) =>
+    path.slice(MODELS_DIR.length),
+  );
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -51,7 +59,7 @@ export default mergeConfig(
               headless: true,
               viewport: { width: 1280, height: 800 },
               instances: [{ browser: "chromium" }],
-              commands: { emulateColorScheme, releaseOutsideWindow },
+              commands: { emulateColorScheme, releaseOutsideWindow, listModelFiles },
             },
           },
         },

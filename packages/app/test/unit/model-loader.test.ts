@@ -1,7 +1,20 @@
-import { Box3, BoxGeometry, Group, Mesh, type Object3D, Vector3 } from "three";
+import {
+  Box3,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
+import { NATURE_COLOURS } from "#/renderer/colours.ts";
 import { fitToFootprint } from "#/renderer/terrain/model-fit.ts";
-import { createTerrainModelLoader, type LoadFile } from "#/renderer/terrain/model-loader.ts";
+import {
+  createModelFileLoader,
+  createTerrainModelLoader,
+  type LoadFile,
+} from "#/renderer/terrain/model-loader.ts";
 
 function boxModel(width: number, height: number, depth: number): Object3D {
   const model = new Group();
@@ -92,6 +105,69 @@ describe("the terrain model loader", () => {
     await expect(failing("house")).rejects.toThrow("404");
     await expect(failing("standing-stones")).rejects.toThrow("404");
     expect(files.requests).toEqual([]);
+  });
+});
+
+const METAL_GREY = "#808080";
+
+/** A model of one box per material name, each material grey metal. */
+function metalModel(...names: string[]): Object3D {
+  const model = new Group();
+  for (const name of names) {
+    const material = new MeshStandardMaterial({ name, color: METAL_GREY, metalness: 1 });
+    model.add(new Mesh(new BoxGeometry(1, 1, 1), material));
+  }
+  return model;
+}
+
+function materialNamed(model: Object3D, name: string): MeshStandardMaterial | undefined {
+  let found: MeshStandardMaterial | undefined;
+  model.traverse((object) => {
+    if (object instanceof Mesh && object.material.name === name) {
+      found = object.material;
+    }
+  });
+  return found;
+}
+
+describe("the looks of a loaded model file", () => {
+  it("[light.natural-models] makes every material matte and colours the nature kit's by name", async () => {
+    const load = createModelFileLoader(() =>
+      Promise.resolve(metalModel("leafsGreen", "woodInner", "_defaultMat")),
+    );
+
+    const tree = await load("kenney-nature-kit/tree_oak.glb");
+
+    expect(materialNamed(tree, "leafsGreen")?.color.getHexString()).toBe(
+      NATURE_COLOURS.leafsGreen?.slice(1),
+    );
+    for (const name of ["leafsGreen", "woodInner", "_defaultMat"]) {
+      expect(materialNamed(tree, name)?.metalness, name).toBe(0);
+    }
+    expect(materialNamed(tree, "woodInner")?.color.getStyle()).toBe(
+      materialNamed(metalModel("woodInner"), "woodInner")?.color.getStyle(),
+    );
+  });
+
+  it("[light.natural-models] keeps the colours of another kit's materials of the same names", async () => {
+    const load = createModelFileLoader(() => Promise.resolve(metalModel("stone", "grass")));
+
+    const rocks = await load("kenney-space-kit/rock_crystalsLargeA.glb");
+
+    for (const name of ["stone", "grass"]) {
+      expect(materialNamed(rocks, name)?.color.getHexString(), name).toBe(METAL_GREY.slice(1));
+      expect(materialNamed(rocks, name)?.metalness, name).toBe(0);
+    }
+  });
+
+  it("[light.natural-models] shares one file's natural materials among every kind that uses it", async () => {
+    const load = createTerrainModelLoader(() => Promise.resolve(metalModel("wood")));
+
+    const short = materialNamed(await load("bridge-short"), "wood");
+    const long = materialNamed(await load("bridge-long"), "wood");
+
+    expect(short).toBe(long);
+    expect(short?.color.getHexString()).toBe(NATURE_COLOURS.wood?.slice(1));
   });
 });
 

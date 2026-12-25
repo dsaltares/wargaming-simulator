@@ -57,6 +57,18 @@ export const TERRAIN_BLOCK_COLOURS = {
   gravel: "#8c8270",
   "ford-stone": "#a59d8f",
 } as const;
+// req: light.natural-models
+export const NATURE_COLOURS: Readonly<Record<string, string>> = {
+  leafsGreen: "#5f8038",
+  leafsDark: "#3f6236",
+  grass: "#6d8a3f",
+  woodBark: "#6e4c33",
+  woodBarkDark: "#54392a",
+  wood: "#8a6440",
+  stone: "#97928a",
+  stoneDark: "#77726b",
+  dirt: "#7d6248",
+};
 // req: gallery.open
 /** The neutral background behind a gallery thumbnail's piece. */
 export const THUMBNAIL_BACKGROUND = "#d9dcd6";
