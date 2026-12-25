@@ -4,7 +4,7 @@ import { type EntityId, EntityIdSchema } from "#/model/ids.ts";
 import { seatOfUnit } from "#/model/players.ts";
 import { type Seat, SeatSchema } from "#/model/seat.ts";
 import { withToken } from "#/model/tokens.ts";
-import type { CampKindId } from "./camp.ts";
+import { type CampKindId, CampSchema } from "./camp.ts";
 import { TROOP_COSTS, type Troop, TroopSchema } from "./troop.ts";
 
 // req: army.cards
@@ -60,7 +60,7 @@ export const ArmyListSchema = z.strictObject({
 export type ArmyList = z.infer<typeof ArmyListSchema>;
 
 // req: army.off-table
-export const OFF_TABLE_PLACES = ["reserve", "aside", "garrison"] as const;
+export const OFF_TABLE_PLACES = ["reserve", "aside", "garrison", "lost"] as const;
 export const OffTablePlaceSchema = z.enum(OFF_TABLE_PLACES);
 export type OffTablePlace = z.infer<typeof OffTablePlaceSchema>;
 
@@ -78,17 +78,33 @@ export const OffTableStandSchema = z
   });
 export type OffTableStand = z.infer<typeof OffTableStandSchema>;
 
+// req: army.lost-camps
+export const LostCampSchema = z.strictObject({ id: EntityIdSchema, camp: CampSchema });
+export type LostCamp = z.infer<typeof LostCampSchema>;
+
 // req: army.state
 export const ArmySchema = z
   .strictObject({
     seat: SeatSchema,
     list: ArmyListSchema.optional(),
     offTable: z.array(OffTableStandSchema),
+    lostCamps: z.array(LostCampSchema).min(1).optional(), // req: army.lost-camps
   })
-  .refine(({ list, offTable }) => list !== undefined || offTable.length > 0, {
-    message: "An army without a list has stands off the table",
+  .refine((army) => army.list !== undefined || !isEmpty(army), {
+    message: "An army without a list has stands off the table or lost camps",
   });
 export type Army = z.infer<typeof ArmySchema>;
+
+// req: army.state
+function isEmpty({
+  offTable,
+  lostCamps = [],
+}: {
+  offTable: readonly OffTableStand[];
+  lostCamps?: readonly LostCamp[] | undefined;
+}): boolean {
+  return offTable.length === 0 && lostCamps.length === 0;
+}
 
 // req: army.state
 export const ArmiesSchema = z
@@ -119,16 +135,21 @@ export function armyOf(state: GameState, seat: Seat): Army | undefined {
 }
 
 // req: army.state
-/** The state with `army` in its seat's place; an empty army without a list, and an empty field, are left out. */
-export function withArmy(state: GameState, army: Army): GameState {
+/**
+ * The state with `given` in its seat's place; an empty army without a list, an empty `lostCamps`
+ * and an empty field are left out.
+ */
+export function withArmy(state: GameState, given: Army): GameState {
+  const { lostCamps, ...rest } = given;
+  const army = lostCamps === undefined || lostCamps.length === 0 ? rest : given;
   const others = (state.armies ?? []).filter(({ seat }) => seat !== army.seat);
-  const kept = army.list === undefined && army.offTable.length === 0 ? [] : [army];
+  const kept = army.list === undefined && isEmpty(army) ? [] : [army];
   const armies = [...others, ...kept].sort((a, b) => a.seat - b.seat);
   if (armies.length > 0) {
     return { ...state, armies };
   }
-  const { armies: _old, ...rest } = state;
-  return rest;
+  const { armies: _old, ...withoutArmies } = state;
+  return withoutArmies;
 }
 
 // req: army.off-table

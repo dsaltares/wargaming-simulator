@@ -50,6 +50,7 @@ const PLACE_LABELS: Readonly<Record<OffTablePlace, string>> = {
   reserve: "Reserve",
   aside: "Set aside",
   garrison: "Garrison",
+  lost: "Lost",
 };
 
 const BATTLE_LINE_TEXTS = { all: "Battle line", half: "Half battle line" } as const;

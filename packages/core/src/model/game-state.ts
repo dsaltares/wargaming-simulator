@@ -72,14 +72,23 @@ type Issue = { path: (string | number)[]; message: string };
 // req: loose.state
 // req: deploy.state
 // req: army.off-table
+// req: army.lost-camps
 export function idsInUse(state: GameState): ReadonlySet<EntityId> {
   const { stands, units, terrain, looseTokens = [], deployment, armies = [] } = state;
   const { zones = [], lines = [] } = deployment ?? {};
   const offTable = armies.flatMap((army) => army.offTable);
+  const lostCamps = armies.flatMap((army) => army.lostCamps ?? []);
   return new Set(
-    [...stands, ...units, ...terrain, ...looseTokens, ...zones, ...lines, ...offTable].map(
-      ({ id }) => id,
-    ),
+    [
+      ...stands,
+      ...units,
+      ...terrain,
+      ...looseTokens,
+      ...zones,
+      ...lines,
+      ...offTable,
+      ...lostCamps,
+    ].map(({ id }) => id),
   );
 }
 
@@ -97,6 +106,7 @@ type IdOwners = {
 // req: loose.state
 // req: deploy.state
 // req: army.off-table
+// req: army.lost-camps
 function repeatedIds({
   terrain,
   stands,
@@ -116,6 +126,9 @@ function repeatedIds({
     ...lines.map(({ id }, index) => ({ id, path: ["deployment", "lines", index, "id"] })),
     ...armies.flatMap(({ offTable }, i) =>
       offTable.map(({ id }, j) => ({ id, path: ["armies", i, "offTable", j, "id"] })),
+    ),
+    ...armies.flatMap(({ lostCamps = [] }, i) =>
+      lostCamps.map(({ id }, j) => ({ id, path: ["armies", i, "lostCamps", j, "id"] })),
     ),
   ];
   return entities.flatMap(({ id, path }) => {

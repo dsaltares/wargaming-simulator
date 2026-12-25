@@ -538,6 +538,57 @@ describe("a player with an army stays", () => {
   });
 });
 
+describe("lost camps through the commands", () => {
+  const lostCamp = { id: standId("L"), camp: "fortified-camp" } as const;
+
+  it("[army.lost-camps#stays] refuses to put a lost camp in the reserve", () => {
+    const before = triumph([], [{ seat: 1, offTable: [], lostCamps: [lostCamp] }]);
+
+    expect(rejectedCode(before, setPlace(["L"], "reserve"))).toBe("stand-not-found");
+    expect(rejectedCode(before, place(placed("L", 1, 0, { troop: SPEAR })))).toBe("not-in-reserve");
+  });
+
+  it("keeps the lost camps through the army commands on the same army", () => {
+    const before = triumph(
+      [],
+      [{ seat: 1, list: KISH, offTable: [reserve("A")], lostCamps: [lostCamp] }],
+    );
+    const commands: Command[] = [
+      importFor(2, "K"),
+      place(placed("A", 1, 0, { troop: SPEAR })),
+      { type: "stand.set-general", args: { standId: standId("A"), general: true } },
+      takeOff(["A"], "aside"),
+      { type: "unit.add", args: camp("C", 1, 300) },
+      setPlace(["A"], "garrison", "C"),
+      { type: "units.remove", args: { unitIds: [unitId("C")] } },
+      discard("A"),
+    ];
+    const after = commands.reduce(
+      (state, command) => valid(okState(applyCommand(state, command))),
+      before,
+    );
+
+    expect(armyOf(after, 1)).toEqual({ seat: 1, list: KISH, offTable: [], lostCamps: [lostCamp] });
+  });
+
+  it("drops the lost camps when the player imports a list, and frees their IDs", () => {
+    const before = triumph([], [{ seat: 1, offTable: [], lostCamps: [lostCamp] }]);
+    const after = valid(okState(applyCommand(before, importFor(1, "L"))));
+
+    expect(after.armies).toEqual([{ seat: 1, list: KISH, offTable: [reserve("L")] }]);
+  });
+
+  it("refuses to drop Player 2, whose army has only a lost camp", () => {
+    const before = triumph([], [{ seat: 2, offTable: [], lostCamps: [lostCamp] }]);
+    const command: Command = {
+      type: "players.set",
+      args: { players: [{ seat: 1, name: "Ann", colour: "red" }] },
+    };
+
+    expect(rejectedCode(before, command)).toBe("player-has-units");
+  });
+});
+
 describe("the army commands as JSON", () => {
   it.each([
     '{"type":"army.import","args":{"seat":2,"list":{"name":"Kish at dawn","cards":["FC"]},"stands":[{"id":"AAAAAAAAAAAAAAAAAAAAA","troop":{"type":"spear"}}]}}',

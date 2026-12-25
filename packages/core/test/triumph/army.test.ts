@@ -34,6 +34,10 @@ const ARMIES =
 const ARMIES_JSON = DEFAULT_GAME_JSON.replace('"rolls":[]', `"rolls":[]${ARMIES}`);
 const GARRISON_JSON =
   '{"table":{"width":1829,"depth":1219,"mat":"grass"},"terrain":[],"stands":[{"id":"CCCCCCCCCCCCCCCCCCCCC","base":{"shape":"rect","width":80,"depth":40},"position":{"x":0,"y":0},"facing":0,"camp":"camp"}],"units":[{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Camp","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["CCCCCCCCCCCCCCCCCCCCC"]}],"rolls":[],"armies":[{"seat":1,"offTable":[{"id":"AAAAAAAAAAAAAAAAAAAAA","place":"garrison","camp":"CCCCCCCCCCCCCCCCCCCCC","troop":{"type":"spear"}}]}],"game":"triumph"}';
+const LOST_CAMPS_JSON = DEFAULT_GAME_JSON.replace(
+  '"rolls":[]',
+  '"rolls":[],"armies":[{"seat":2,"offTable":[],"lostCamps":[{"id":"CCCCCCCCCCCCCCCCCCCCC","camp":"fortified-camp"}]}],"game":"triumph"',
+);
 const A = "AAAAAAAAAAAAAAAAAAAAA";
 const B = "BBBBBBBBBBBBBBBBBBBBB";
 const C = "CCCCCCCCCCCCCCCCCCCCC";
@@ -193,6 +197,18 @@ describe("stands off the table", () => {
     expect(errorOf(plainStand)?.path).toBe("armies.0.offTable.0.camp");
   });
 
+  it("[army.off-table#lost] decodes and encodes back a lost stand, which has no camp", () => {
+    const lost = ARMIES_JSON.replace('"place":"reserve"', '"place":"lost"');
+    const withCamp = lost.replace('"place":"lost"', `"place":"lost","camp":"${C}"`);
+
+    expect(encodeJson(GameStateSchema, decoded(lost))).toBe(lost);
+    expect(errorOf(withCamp)).toEqual({
+      code: "invalid-shape",
+      path: "armies.0.offTable.0.camp",
+      message: expect.stringMatching(/./),
+    });
+  });
+
   it("counts the off-table stands' IDs as in use", () => {
     expect(idsInUse(decoded(ARMIES_JSON)).has(A)).toBe(true);
   });
@@ -206,6 +222,66 @@ describe("stands off the table", () => {
     const token = { id: A, kind: "blast", position: { x: 300, y: 0 } } as const;
     const piece = {
       id: A,
+      kind: "house",
+      position: { x: 300, y: 0 },
+      facing: 0,
+      size: { type: "model" },
+    } as const;
+    const commands: Command[] = [
+      { type: "unit.add", args: unit },
+      { type: "table.paste", args: { units: [unit], terrain: [], looseTokens: [] } },
+      { type: "terrain.add", args: { piece } },
+      { type: "loose.add", args: { token } },
+    ];
+
+    expect(commands.map((command) => rejectedCode(s0, command))).toEqual([
+      "duplicate-id",
+      "duplicate-id",
+      "duplicate-id",
+      "duplicate-id",
+    ]);
+  });
+});
+
+describe("lost camps", () => {
+  it("[army.lost-camps#json] decodes and encodes back an army with only a lost camp", () => {
+    expect(encodeJson(GameStateSchema, decoded(LOST_CAMPS_JSON))).toBe(LOST_CAMPS_JSON);
+  });
+
+  it.each([
+    [`"lostCamps":[{"id":"${C}","camp":"fortified-camp"}]`, '"lostCamps":[]', "armies.0.lostCamps"],
+    ['"camp":"fortified-camp"', '"camp":"castle"', "armies.0.lostCamps.0.camp"],
+    [`{"id":"${C}"`, '{"id":"V1StGXR8_Z5jdHi6B-myT"', "armies.0.lostCamps.0.id"],
+  ])("[army.lost-camps#invalid] rejects %s replaced by %s at %s", (from, to, path) => {
+    expect(errorOf(LOST_CAMPS_JSON.replace(from, to))).toEqual({
+      code: "invalid-shape",
+      path,
+      message: expect.stringMatching(/./),
+    });
+  });
+
+  it("rejects a lost camp with another field, and an ID used twice by lost camps", () => {
+    const lostCamp = `{"id":"${C}","camp":"fortified-camp"}`;
+    const extra = LOST_CAMPS_JSON.replace(lostCamp, lostCamp.replace("}", ',"size":1}'));
+    const twice = LOST_CAMPS_JSON.replace(lostCamp, `${lostCamp},${lostCamp}`);
+
+    expect(errorOf(extra)?.path).toBe("armies.0.lostCamps.0.size");
+    expect(errorOf(twice)?.path).toBe("armies.0.lostCamps.1.id");
+  });
+
+  it("counts the lost camps' IDs as in use", () => {
+    expect(idsInUse(decoded(LOST_CAMPS_JSON)).has(C)).toBe(true);
+  });
+
+  it("makes unit.add, table.paste, terrain.add and loose.add refuse a lost camp's ID", () => {
+    const s0 = decoded(LOST_CAMPS_JSON);
+    const unit = {
+      unit: unitOf(B, [C], LONE_SKIRMISH, "Spear"),
+      stands: [standAt(C, SQUARE, 300)],
+    };
+    const token = { id: C, kind: "blast", position: { x: 300, y: 0 } } as const;
+    const piece = {
+      id: C,
       kind: "house",
       position: { x: 300, y: 0 },
       facing: 0,
@@ -262,6 +338,18 @@ describe("the army helpers", () => {
     expect(s2).toEqual(newGame());
     expect(withArmy(newGame(), { seat: 1, offTable: [] })).toEqual(newGame());
     expect(withArmy(newGame(), listed).armies).toEqual([listed]);
+  });
+
+  it("keeps an army with only lost camps, and leaves out an empty lostCamps", () => {
+    const lostCamp = { id: C, camp: "camp" } as const;
+    const s0 = withArmy(newGame(), { seat: 1, offTable: [], lostCamps: [lostCamp] });
+    const s1 = withArmy(s0, { seat: 1, offTable: [reserve(A)], lostCamps: [] });
+    const s2 = withArmy(s0, { seat: 1, offTable: [], lostCamps: [] });
+
+    expect(s0.armies).toEqual([{ seat: 1, offTable: [], lostCamps: [lostCamp] }]);
+    expect(s1.armies).toEqual([{ seat: 1, offTable: [reserve(A)] }]);
+    expect(s1.armies?.[0]).not.toHaveProperty("lostCamps");
+    expect(s2).toEqual(newGame());
   });
 });
 
