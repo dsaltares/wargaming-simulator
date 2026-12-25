@@ -36,9 +36,9 @@ SwiftShader times vary by about a factor of two between runs; the 40, 60 and 78 
 
 ### 1. Skies are data plus one pure function (`sky.mats`, `sky.ground`, `light.true-colours`)
 
-- `logic/skies.ts`: `SKIES: Record<Mat, Sky>` with zenith, horizon and haze colours, cloud cover, sun colour and
+- `logic/sky-colours.ts` (the lint rule on stray colours only allows them in `*colours.ts`): `SKIES: Record<Mat, Sky>` with zenith, horizon and haze colours, cloud cover, sun colour and
   strength, and sky-light strength and tint. The ground colour is read from `MATS`, never repeated.
-- `skyColour(sky, direction)` gives the background without clouds. The shader in `renderer/lighting/sky-dome.ts`
+- `logic/sky.ts`: `skyColour(sky, direction)` gives the background without clouds. The shader in `renderer/lighting/sky-dome.ts`
   is the same formula plus noise clouds, which fade out towards the horizon. Unit tests prove `#down` and
   `#seam` on the function; one browser test compares a few rendered directions with it.
 - Starting values:
@@ -64,7 +64,8 @@ SwiftShader times vary by about a factor of two between runs; the 40, 60 and 78 
 - On a mat change the dome is drawn into a 1024² half-float cube map for `scene.background`, and its tinted version
   through `PMREMGenerator` for `scene.environment`. Both are cached per mat, and disposed with the view.
 - `renderer/lighting/scene-lighting.tsx` holds the sun, the sky and the ground, and replaces the two lights
-  and `SceneBackground` in both `table-view.tsx` and `thumbnail-view.tsx`, which keeps its neutral background.
+  and `SceneBackground` in `game-scene.tsx`, and the two lights in `thumbnail-view.tsx`, which keeps its neutral
+  background.
 - Tone mapping becomes `NeutralToneMapping`, exposure about 1.1: ACES, React Three Fiber's default, turned player
   reds pink. AgX was rejected: it greys saturated colours.
 - The ground under the table is a `ShadowMaterial` plane at −70 mm, with no raycast and no depth writes.
@@ -76,9 +77,9 @@ SwiftShader times vary by about a factor of two between runs; the 40, 60 and 78 
   fits the light's box to the table, the tray and 300 mm of height. That is about 0.6 mm per texel on a 6 × 4 ft
   table and 1.4 mm on the largest.
 - `shadowMap.autoUpdate` is off. A `ShadowUpdate` frame edge, last in the `FrameLoop`, sets `needsUpdate` when
-  a caster changed. It compares the casters' world matrices, geometry and visibility with those of the last
+  a caster changed, was added or was removed, such as a stand taken off the table. It compares the casters' world matrices, geometry and visibility with those of the last
   shadow draw. That finds previews, which move Three objects without any store, with no call to remember at
-  each place that moves something.
+  each place that moves something. It keeps its scratch objects at module level (`no-frame-allocation`).
 - Meshes set `castShadow` and `receiveShadow` where they are declared. The default is neither, so overlays need
   no change. Loaded models get theirs in `clippedClone` and `ScatterItems`.
 - Clipped materials set `clipShadows`, or cut-off parts would still cast (`light.shadow-clip`).
