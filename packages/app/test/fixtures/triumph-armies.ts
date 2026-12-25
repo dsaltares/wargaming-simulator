@@ -47,3 +47,32 @@ export function annAndBo(): GameState {
     game: "triumph",
   };
 }
+
+// req: army.lost-import
+/** "Ann" with 9 stands in reserve, one on the table, two lost and a lost camp; "Bo" with nothing. */
+export function annWithLosses(): GameState {
+  const onTable: Stand = { ...standAt(id("S", 0), BASE, 200, 300), troop: { type: "spear" } };
+  const reserve: Army["offTable"] = Array.from({ length: 9 }, (_, index) => ({
+    id: id("R", index),
+    place: "reserve",
+    troop: { type: "spear" },
+  }));
+  const lost: Army["offTable"] = [0, 1].map((index) => ({
+    id: id("L", index),
+    place: "lost",
+    troop: { type: "horde" },
+  }));
+  return {
+    ...annAndBo(),
+    stands: [onTable],
+    units: [unitFor(0, onTable, 1)],
+    armies: [
+      {
+        seat: 1,
+        list: { name: "Ur", cards: [] },
+        offTable: [...reserve, ...lost],
+        lostCamps: [{ id: id("K", 0), camp: "fortified-camp" }],
+      },
+    ],
+  };
+}

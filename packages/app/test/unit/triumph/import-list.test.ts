@@ -1,5 +1,5 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
-import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import { type GameState, GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
@@ -9,7 +9,7 @@ import {
   importListView,
   replacesText,
 } from "#/logic/triumph/import-list.ts";
-import { annAndBo } from "#test/fixtures/triumph-armies.ts";
+import { annAndBo, annWithLosses } from "#test/fixtures/triumph-armies.ts";
 import FANTASY from "#test/fixtures/triumph-army-builder/fantasy-list.en.json.txt?raw";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
@@ -94,6 +94,28 @@ describe("what an import replaces", () => {
     );
     expect(replacesText(game, 2, "Bo")).toBe(
       "This replaces Bo's army: 1 stand, 1 of them on the table.",
+    );
+  });
+
+  it("[army.lost-import#fresh] counts lost stands and the lost camp as stands off the table", () => {
+    const game = annWithLosses();
+
+    expect(decodeJson(GameStateSchema, encodeJson(GameStateSchema, game)).ok).toBe(true);
+    expect(replacesText(game, 1, "Ann")).toBe(
+      "This replaces Ann's army: 13 stands, 1 of them on the table.",
+    );
+  });
+
+  it("[army.lost-import#fresh] warns a player who has only a lost camp", () => {
+    const game: GameState = {
+      ...annWithLosses(),
+      stands: [],
+      units: [],
+      armies: [{ seat: 2, offTable: [], lostCamps: [{ id: "K".repeat(21), camp: "camp" }] }],
+    };
+
+    expect(replacesText(game, 2, "Bo")).toBe(
+      "This replaces Bo's army: 1 stand, 0 of them on the table.",
     );
   });
 

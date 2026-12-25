@@ -5,18 +5,24 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { type TakeOffPlace, takeOffCommand, takeOffEnabled } from "#/logic/triumph/take-off.ts";
+import { type TakeOffPlace, takeOffCommand, takeOffPlaces } from "#/logic/triumph/take-off.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 import { useSelectionInGame } from "#/renderer/selection-store-hooks.ts";
 
 export type TakeOffSubmenuProps = {
-  /** Whether units are selected, each stand a troop's, outside measure mode. */
-  enabled: boolean;
+  /** The places the selected units can go; none disables the submenu. */
+  places: readonly TakeOffPlace[];
   /** Takes the selected units off the table to `place`. */
   onTakeOff: (place: TakeOffPlace) => void;
 };
 
 type TakeOffStores = { store: GameStore; selection: SelectionStore };
+
+const PLACE_ITEMS: readonly { place: TakeOffPlace; label: string }[] = [
+  { place: "lost", label: "Lost" },
+  { place: "reserve", label: "Back to reserve" },
+  { place: "aside", label: "Set aside" },
+];
 
 // req: army.menu
 /** Applies one `army.take-off` of the selected units; pruning then empties the selection. */
@@ -33,22 +39,30 @@ export function useTakeOffSubmenu(
   stores: TakeOffStores,
   { measureOn }: { measureOn: boolean },
 ): TakeOffSubmenuProps {
-  const enabled = useSelectionInGame(stores.selection, stores.store, (view, state) =>
-    takeOffEnabled(view.selection, state, { measureOn }),
+  const places = useSelectionInGame(stores.selection, stores.store, (view, state) =>
+    takeOffPlaces(view.selection, state, { measureOn }),
   );
-  return { enabled, onTakeOff: (place) => takeOffSelected(stores, place) };
+  return { places, onTakeOff: (place) => takeOffSelected(stores, place) };
 }
 
 // req: army.menu
-/** The "Edit" menu's "Take off the table" submenu: "Back to reserve" and "Set aside". */
-export function TakeOffSubmenu({ enabled, onTakeOff }: TakeOffSubmenuProps) {
+/** The "Edit" menu's "Take off the table" submenu: "Lost", "Back to reserve" and "Set aside". */
+export function TakeOffSubmenu({ places, onTakeOff }: TakeOffSubmenuProps) {
+  const enabled = places.length > 0;
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger disabled={!enabled}>Take off the table</DropdownMenuSubTrigger>
       {enabled && (
         <DropdownMenuSubContent>
-          <DropdownMenuItem onSelect={() => onTakeOff("reserve")}>Back to reserve</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onTakeOff("aside")}>Set aside</DropdownMenuItem>
+          {PLACE_ITEMS.map(({ place, label }) => (
+            <DropdownMenuItem
+              key={place}
+              disabled={!places.includes(place)}
+              onSelect={() => onTakeOff(place)}
+            >
+              {label}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuSubContent>
       )}
     </DropdownMenuSub>

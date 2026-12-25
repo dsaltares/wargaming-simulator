@@ -11,6 +11,7 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
 import {
+  isDisabled,
   menuItem,
   menuLabels,
   openToolbarMenu,
@@ -81,7 +82,7 @@ describe('"Take off the table" in the "Edit" menu', () => {
     await show(game, { kind: "units", ids: [SPEAR, KNIGHTS] });
 
     const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
-    expect(menuLabels(submenu)).toEqual(["Back to reserve", "Set aside"]);
+    expect(menuLabels(submenu)).toEqual(["Lost", "Back to reserve", "Set aside"]);
     await userEvent.click(menuItem(submenu, "Back to reserve"));
     await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
 
@@ -93,9 +94,21 @@ describe('"Take off the table" in the "Edit" menu', () => {
       "Sspear000000000000000",
       "Sknights0000000000000",
     ]);
+  });
 
-    selection.dispatch({ type: "all", unitIds: [CAMP] });
-    expect(await takeOffEnabled()).toBe(false);
+  it("[army.menu#take-off] with the camp selected only Lost is enabled; the keyboard skips the others", async () => {
+    await show(triumphGame(), { kind: "units", ids: [CAMP] });
+
+    const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
+    expect(menuLabels(submenu)).toEqual(["Lost", "Back to reserve", "Set aside"]);
+    expect(isDisabled(menuItem(submenu, "Lost"))).toBe(false);
+    expect(menuItem(submenu, "Back to reserve").getAttribute("aria-disabled")).toBe("true");
+    expect(menuItem(submenu, "Set aside").getAttribute("aria-disabled")).toBe("true");
+
+    await expect.poll(() => document.activeElement).toBe(menuItem(submenu, "Lost"));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(menuItem(submenu, "Lost"));
+    await userEvent.keyboard("{Escape}");
   });
 
   it("[army.menu#take-off] undo brings the units back with their names and tokens", async () => {
@@ -111,16 +124,40 @@ describe('"Take off the table" in the "Edit" menu', () => {
     expect(store.getState().armies).toBeUndefined();
   });
 
-  it("[army.menu#take-off] disabled with nothing selected, with a camp in the selection and in measure mode", async () => {
+  it("[army.menu#take-off] disabled with nothing selected and in measure mode, enabled with a camp among the units", async () => {
     await show(triumphGame());
 
     expect(await takeOffEnabled()).toBe(false);
     selection.dispatch({ type: "all", unitIds: [SPEAR, CAMP] });
-    expect(await takeOffEnabled()).toBe(false);
+    expect(await takeOffEnabled()).toBe(true);
     selection.dispatch({ type: "all", unitIds: [SPEAR] });
     expect(await takeOffEnabled()).toBe(true);
     await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
     expect(await takeOffEnabled()).toBe(false);
+  });
+
+  it("[army.menu#lost] without a battle, Lost takes the Spear and the camp off as lost with one command", async () => {
+    const game = triumphGame();
+    await show(
+      {
+        ...game,
+        stands: game.stands.filter(({ id }) => id !== "Sknights0000000000000"),
+        units: game.units.filter(({ id }) => id !== KNIGHTS),
+      },
+      { kind: "units", ids: [SPEAR, CAMP] },
+    );
+
+    const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
+    await userEvent.click(menuItem(submenu, "Lost"));
+    await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
+
+    expect(applied).toEqual([
+      { type: "army.take-off", args: { unitIds: [SPEAR, CAMP], place: "lost" } },
+    ]);
+    expect(selected()?.ids).toEqual([]);
+    const army = store.getState().armies?.[0];
+    expect(army?.offTable.map(({ place }) => place)).toEqual(["lost"]);
+    expect(army?.lostCamps).toEqual([{ id: "Scamp0000000000000000", camp: "camp" }]);
   });
 
   it("[army.menu#take-off] a Generic game has no Take off the table", async () => {

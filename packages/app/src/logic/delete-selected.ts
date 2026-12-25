@@ -36,8 +36,8 @@ export function removeCommand(selection: Selection): RemoveCommand | null {
   }
 }
 
-// req: delete.selected, army.delete
-/** What "Delete" and its keys apply: an `army.take-off` during the deployment of a listed army, else `removeCommand`. */
+// req: delete.selected, army.delete, army.delete-lost
+/** What "Delete" and its keys apply: the pack's `army.take-off`, else `removeCommand`. */
 export function removeSelected(
   selection: Selection,
   game: GameState,
