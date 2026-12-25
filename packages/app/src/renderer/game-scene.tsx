@@ -12,6 +12,7 @@ import { FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { useInputEdges } from "./input-edges.ts";
 import { useLabelEdges } from "./label-edges.ts";
+import { SceneLighting } from "./lighting/scene-lighting.tsx";
 import { LooseLayer } from "./loose-layer.tsx";
 import { MeasureMesh } from "./measure-mesh.tsx";
 import { MoveFeedbackMesh, WheelFeedbackMesh } from "./move-feedback-mesh.tsx";
@@ -23,7 +24,6 @@ import {
   WHEEL_HANDLE_NAMES,
 } from "./rotate-handle.tsx";
 import { setScene } from "./scene-access.ts";
-import { attachSceneBackground } from "./scene-background.ts";
 import type { SceneProps } from "./scene-props.ts";
 import { StandMesh } from "./stand-mesh.tsx";
 import { TableMesh } from "./table-mesh.tsx";
@@ -40,15 +40,6 @@ function SceneAccess() {
     setScene({ scene, camera, renderer });
     return () => setScene(null);
   }, [scene, camera, renderer]);
-  return null;
-}
-
-// req: theme.scene
-/** Keeps the scene background in the theme's background colour. */
-function SceneBackground() {
-  const scene = useThree((state) => state.scene);
-  const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => attachSceneBackground(scene, invalidate), [scene, invalidate]);
   return null;
 }
 
@@ -79,8 +70,7 @@ export function GameScene(props: SceneProps) {
   );
   return (
     <>
-      <ambientLight intensity={1.5} />
-      <directionalLight position={[600, 1500, 900]} intensity={1.5} />
+      <SceneLighting store={store} />
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
       <DeploymentLayer store={store} showDeployment={props.showDeployment} />
@@ -110,7 +100,6 @@ export function GameScene(props: SceneProps) {
       <WheelFeedbackMesh drag={drag} store={store} />
       <PathDrawMesh terrain={terrain} />
       <SceneAccess />
-      <SceneBackground />
       <FrameLoop edges={edges} />
     </>
   );

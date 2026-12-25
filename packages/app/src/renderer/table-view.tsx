@@ -6,6 +6,7 @@ import { DrawHint } from "./draw-hint.tsx";
 import { browserPlatform, type ShellShortcuts } from "./game-keys-edge.ts";
 import { GameScene } from "./game-scene.tsx";
 import { createHoverStore } from "./hover-store.ts";
+import { VIEW_TONE_MAPPING } from "./lighting/scene-lighting.tsx";
 import { LooseLabel } from "./loose-label.tsx";
 import { MeasureLabel } from "./measure-label.tsx";
 import { MoveLabel, WheelLabel } from "./move-label.tsx";
@@ -52,6 +53,7 @@ export function TableView({
       <Canvas
         camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
         frameloop="demand"
+        gl={VIEW_TONE_MAPPING}
         events={noEvents}
       >
         <GameScene
