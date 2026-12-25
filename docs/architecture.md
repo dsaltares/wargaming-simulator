@@ -16,7 +16,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [reform and casualties] (RC), [table setup] (TS), [copy and paste] (CP), [game packs] (GP),
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
-[Triumph! card edges] (TCE), [Triumph! list import] (TLI).
+[Triumph! card edges] (TCE), [Triumph! list import] (TLI),
+[Triumph! casualties] (TCA).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -52,6 +53,7 @@ itself is in [add-software-factory] and
 [Triumph! setup]: ../openspec/changes/archive/2026-12-24-triumph-setup/design.md
 [Triumph! card edges]: ../openspec/changes/archive/2026-12-24-triumph-card-edges/design.md
 [Triumph! list import]: ../openspec/changes/archive/2026-12-24-triumph-list-import/design.md
+[Triumph! casualties]: ../openspec/changes/archive/2026-12-25-triumph-casualties/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -112,7 +114,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   mat }`, `terrain`, `stands`, `units`, `rolls`, optional `looseTokens`, optional `deployment`,
   optional `players`, optional `battle`, optional `armies`, optional `game`; `terrain` and `rolls` default to `[]` and
   `table.mat` to `grass` when missing, so older files and autosaves still load, and encoding
-  always writes them; an ID is unique across stands, on and off the table, units, terrain pieces, loose tokens and deployment zones and lines,
+  always writes them; an ID is unique across stands, on and off the table, lost camps, units, terrain pieces, loose tokens and deployment zones and lines,
   and `idsInUse(state)` is the one list every adding command checks against),
   `model/mat.ts` (`MAT_IDS`, `MatSchema`: the mat is only an ID in core), `model/base.ts` (rect, round and oval bases), `model/ids.ts` (21-char nanoid).
   One module per command in `commands/`, each exporting its args schema and `apply`:
@@ -182,21 +184,29 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   as `troop` does, and `stand.set-general` answers `no-troop`. Rejected: a 27th troop type (a camp
   has no fixed base and can't be the general), a terrain piece (no stand may overlap a camp), and
   recognising a camp by its unit's name.
-- **Triumph! armies.** (TLI §1, §3) Every stand in `stands` is on the table, and geometry relies on it, so
+- **Triumph! armies.** (TLI §1, §3; TCA §1, §2, §4) Every stand in `stands` is on the table, and geometry relies on it, so
   the others are in the state's optional `armies`: per seat, the imported list's name and battle cards, and
-  `offTable`, the stands in `reserve`, set `aside` or in `garrison` of a camp. A stand keeps its ID on and
-  off the table.
+  `offTable`, the stands in `reserve`, set `aside`, in `garrison` of a camp or `lost`. A stand keeps its ID on
+  and off the table. Every off-table stand has a troop, so lost camps are in the army's own optional `lostCamps`,
+  absent when empty, with only their ID and kind.
   - `triumph/army.ts`: `ArmiesSchema`, `BATTLE_CARDS` and pure helpers (`armyOf`, `withArmy`, which drops
-    an empty army and an empty field, `reserveOf`, `garrisonOf`, `halfPointsOf`, `campKindOf`).
+    an empty army and empty fields, `reserveOf`, `lostCampOf`, `garrisonOf`, `halfPointsOf`, `campKindOf`).
     `GameStateSchema` checks seats, IDs and garrisons across the state.
   - `army.import` replaces a player's units and army. `army.place` takes stands out of the reserve and
-    adds whole units as `unit.add` does. `army.take-off` is its reverse, `army.set-place` moves stands
-    between the three places, and `army.discard` drops them.
+    adds whole units as `unit.add` does. `army.take-off` is its reverse, to the reserve, aside or
+    lost, and with `lost` it takes camps too. `army.set-place` moves stands between the places, and
+    `army.discard` drops them, and lost camps.
+  - `triumph/losses.ts`: `lostHalfPoints(state, seat)` and `victorSeat(state)`, the one player who meets the
+    victory condition or `null`. Both are worked out from the state and never stored, and in core because a
+    network host or an AI will need them.
   - `triumph/garrison-follow.ts`: `applyCommand` runs `withGarrisonsFollowing` after each command that can
-    take a camp away, so its garrison goes back to the reserve in the same undo step.
+    take a camp away, so its garrison goes back to the reserve in the same undo step. `army.take-off` marks a lost camp's
+    garrison lost before that, so it stays lost.
   - Rejected: a flag on `stands` (every geometry function would have to skip them), comparing the
     imported list with the table (hand-added, deleted and dismounted stands make it wrong), and view
-    state (lost on reload, not undoable).
+    state (lost on reload, not undoable). For losses: a command of their own (the same as `army.take-off`),
+    a flag on stands that stay in `stands`, off-table stands without a troop, and a number of sacked camps
+    (the panel couldn't name them).
 - **Triumph! army lists.** (PF §4) `triumph/army-lists.json` holds the 656 lists: ID, name, years,
   ratings, topographies and notes, and nothing else from their private source. `army-lists.ts` parses
   it once with a strict schema and exports `ARMY_LISTS`, `armyList(id)` and `FactionSchema`, a known
@@ -515,7 +525,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and gives the target nearest the focus in the player's zone, or on their edge for a camp, and the
     predicate `pastePlan` passes to `findFreeOffset`. It follows the player chosen in "Add unit", not
     the step's, so adding for the other player works too.
-- **Triumph! armies in the app.** (TLI §4–§7) Lists come from Triumph! Army Builder as JSON the player
+- **Triumph! armies in the app.** (TLI §4–§7; TCA §3, §5) Lists come from Triumph! Army Builder as JSON the player
   pastes. Core knows nothing of that format.
   - `logic/triumph/builder-list.ts`: `readBuilderList(text)` gives the list or an error as a tag, and
     `import-list.ts` the dialog's texts and the `army.import`. Unknown fields are ignored, because the
@@ -523,12 +533,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     sample lists, which are invented, are fixtures in `app/test/fixtures/triumph-army-builder/`. Rejected:
     a file picker (the builder has no file), a clipboard button (Firefox and Safari ask for permission)
     and fetching by share link (needs CORS and an endpoint in the builder).
-  - `army-panel.ts` works out the "Armies" panel's sections, rows and choice from the state, and
-    `points.ts` words the points.
+  - `army-panel.ts` works out the "Armies" panel's sections, rows and choice from the state, with the
+    losses and the victory text; each row says which button it has. `points.ts` words the points.
   - `army-place.ts`: `armyPlaceArgs` puts the chosen stands in a `troopRow`, placed as "Add unit" places
     one. "Place as…" only changes the troops in the args, so it needs no command of its own.
-  - `take-off.ts`: "Take off the table", and `deploymentTakeOff`, which `delete-selected.ts` asks first: while
-    the "Deployment" card shows, Delete puts an imported army's stands back in reserve.
+  - `take-off.ts`: "Take off the table", and `deleteTakeOff`, which `delete-selected.ts` asks first: while
+    the "Deployment" card shows, Delete puts an imported army's stands back in reserve, and once the `battle`
+    is `done` it loses troops and camps. A game without a `battle` has no moment when it starts, so there
+    Delete only removes, as Cut always does. Rejected: a "Start battle" item, and counting every Delete.
 - **Players in the app.** (PF §3, §6–§8)
   - `logic/player-colours.ts`: `PLAYER_COLOUR_CATALOG`, each colour's name and value. Red and blue are
     `SIDE_COLOURS`, so the default players match deployment zones A and B. White and black were
@@ -1018,8 +1030,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     (placed at the view's centre and selected) and, with one loose token selected, its Number
     with − / + buttons. (TOK §7; TBR §5; LT §10)
   - `triumph/armies-panel.tsx`: an `<aside aria-label="Armies">` where the Tokens panel goes, with each
-    player's reserve, set aside stands and garrisons, and the buttons on the chosen stands in
-    `armies-choice.tsx`. It opens from the "Game" menu and the "Deployment" card: the toolbar has no room
+    player's losses, reserve, set aside stands and garrisons, and the buttons on the chosen stands in
+    `armies-choice.tsx`. Above them an `<output>`, there even while empty so that screen readers announce it,
+    says who meets the victory condition; a card on the table and a toast were rejected. (TCA §5) It opens from the "Game" menu and the "Deployment" card: the toolbar has no room
     left at 480 px. (TLI §6)
   - `triumph/import-list-dialog.tsx`: "Import list…" and its dialog, in the "Players" dialog and the
     wizard's first step. It hands the parsed list to its opener and applies nothing. The opener applies it
