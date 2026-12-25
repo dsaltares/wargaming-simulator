@@ -150,7 +150,7 @@ function isOrbitButton(event: { button: number; ctrlKey: boolean }): boolean {
 
 // req: camera.drag-pan
 /** The middle button, or the left one while Space is held, grabs the table. */
-function isPanButton(button: number, spaceHeld: boolean): boolean {
+function isPanButton(button: number, { spaceHeld }: { spaceHeld: boolean }): boolean {
   return button === 1 || (button === 0 && spaceHeld);
 }
 
@@ -162,7 +162,7 @@ function pointerDown(
   if (input.orbiting !== null || input.panning !== null) {
     return input;
   }
-  if (isPanButton(event.button, input.spaceHeld)) {
+  if (isPanButton(event.button, { spaceHeld: input.spaceHeld })) {
     const { button, hit } = event;
     return hit === null ? input : { ...input, panning: { button, anchor: hit, hit: null } };
   }
@@ -327,4 +327,8 @@ export function panDirection(input: CameraInput): PanDirection {
   const forward = Math.sign(sum.forward);
   const length = Math.hypot(right, forward) || 1;
   return { right: right / length, forward: forward / length };
+}
+
+export function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
+  return a.x === b.x && a.y === b.y;
 }

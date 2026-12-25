@@ -193,11 +193,14 @@ describe("terrain on the table", () => {
     const stand = await sceneObject(`stand:${id}`);
 
     for (const overlay of overlays) {
+      const meshes: Mesh[] = [];
       overlay.traverse((object) => {
         if (object instanceof Mesh) {
-          expect(material(object).depthTest).toBe(false);
+          meshes.push(object);
         }
       });
+      expect(meshes.length).toBeGreaterThan(0);
+      expect(meshes.map((mesh) => material(mesh).depthTest)).toEqual(meshes.map(() => false));
     }
     expect(overlays[0]?.renderOrder).toBeLessThan(stand.renderOrder);
     expect(overlays[1]?.renderOrder).toBeGreaterThan(stand.renderOrder);

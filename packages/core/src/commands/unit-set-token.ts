@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { MAX_TOKEN_COUNT, TokenKindSchema, withToken } from "#/model/tokens.ts";
-import { type CommandResult, commandError } from "./command-result.ts";
+import type { CommandResult } from "./command-result.ts";
+import { changeUnit } from "./unit-change.ts";
 
 // req: token.commands
 export const UnitSetTokenSchema = z.strictObject({
@@ -20,14 +21,5 @@ export function apply(
   state: GameState,
   { unitId, kind, count }: UnitSetToken["args"],
 ): CommandResult {
-  if (!state.units.some(({ id }) => id === unitId)) {
-    return commandError("unit-not-found", `No unit with ID ${unitId}`);
-  }
-  return {
-    ok: true,
-    state: {
-      ...state,
-      units: state.units.map((unit) => (unit.id === unitId ? withToken(unit, kind, count) : unit)),
-    },
-  };
+  return changeUnit(state, unitId, (unit) => withToken(unit, kind, count));
 }

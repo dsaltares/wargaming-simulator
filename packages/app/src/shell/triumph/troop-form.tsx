@@ -23,7 +23,7 @@ import {
 } from "#/logic/triumph/troop-form.ts";
 import { groupRuns, TROOPS } from "#/logic/triumph/troops.ts";
 import { PlayerField } from "#/shell/player-field.tsx";
-import { TextField } from "#/shell/unit-form-fields.tsx";
+import { UnitTextField } from "#/shell/unit-form-fields.tsx";
 
 type TroopFieldsProps = {
   fields: TroopFormFields;
@@ -114,7 +114,7 @@ function TroopPreview({ fields, players }: TroopFieldsProps) {
   );
 }
 
-/** The text fields' props for the fields the form shares with `TextField`. */
+/** The text fields' props for the fields the form shares with `UnitTextField`. */
 function textProps({ fields, errors, onChange }: TroopFieldsProps) {
   return {
     fields: { stands: fields.stands, width: fields.width, depth: fields.depth },
@@ -140,13 +140,13 @@ export function TroopFields(props: TroopFieldsProps) {
       <TroopTypePicker {...props} />
       {props.fields.choice.kind === "troop" ? (
         <>
-          <TextField field="stands" label="Stands" props={text} />
+          <UnitTextField field="stands" label="Stands" props={text} />
           <GeneralField {...props} />
         </>
       ) : (
         <>
-          <TextField field="width" label="Width" suffix="MU" props={text} />
-          <TextField field="depth" label="Depth" suffix="MU" props={text} />
+          <UnitTextField field="width" label="Width" suffix="MU" props={text} />
+          <UnitTextField field="depth" label="Depth" suffix="MU" props={text} />
         </>
       )}
       <TroopPreview {...props} />

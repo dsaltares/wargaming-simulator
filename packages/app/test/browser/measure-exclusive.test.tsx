@@ -44,10 +44,6 @@ function cursor(): string {
   return getComputedStyle(canvasElement()).cursor;
 }
 
-function hold(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 describe("measure mode pauses the stand tools", () => {
   let view: Camera;
 
@@ -123,7 +119,15 @@ describe("measure mode pauses the stand tools", () => {
     await expect.poll(() => bridge().getCamera().yaw).toBeCloseTo(30, 3);
     const orbited = bridge().getCamera();
     await userEvent.keyboard("{KeyW>}");
-    await hold(500);
+    await expect
+      .poll(
+        () => {
+          const { x, y } = bridge().getCamera().focus;
+          return Math.hypot(x - orbited.focus.x, y - orbited.focus.y);
+        },
+        { timeout: 5000 },
+      )
+      .toBeGreaterThan(100);
     await userEvent.keyboard("{/KeyW}");
 
     const { focus } = bridge().getCamera();

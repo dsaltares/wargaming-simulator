@@ -1,5 +1,7 @@
 import { createStore } from "zustand/vanilla";
+import type { GetStorage } from "#/logic/browser-storage.ts";
 import { loadShowDeployment, saveShowDeployment } from "#/logic/show-deployment.ts";
+import { getLocalStorage } from "./local-storage.ts";
 import type { ReadableStore } from "./view-store.ts";
 
 /** Whether the deployment is shown: the deployment layer reads it, "Show deployment" sets it. */
@@ -8,13 +10,9 @@ export type ShowDeploymentStore = ReadableStore<boolean> & {
   setShown(shown: boolean): void;
 };
 
-type ShowDeploymentStorage = () => Pick<Storage, "getItem" | "setItem">;
-
-const getLocalStorage: ShowDeploymentStorage = () => localStorage;
-
 // req: deploy.show
 export function createShowDeploymentStore(
-  getStorage: ShowDeploymentStorage = getLocalStorage,
+  getStorage: GetStorage = getLocalStorage,
 ): ShowDeploymentStore {
   const { setState, ...read } = createStore(() => loadShowDeployment(getStorage));
   return {

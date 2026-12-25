@@ -18,7 +18,7 @@ const SHORTCUTS: ReadonlyMap<string, GameShortcut> = new Map([
 /** The game shortcut a key press makes: Cmd on macOS, Ctrl elsewhere, by the character typed. */
 export function gameShortcut(
   { key, ctrl, meta, shift }: GameKey,
-  mac: boolean,
+  { mac }: { mac: boolean },
 ): GameShortcut | null {
   const modified = mac ? meta && !ctrl : ctrl && !meta;
   if (!modified) {

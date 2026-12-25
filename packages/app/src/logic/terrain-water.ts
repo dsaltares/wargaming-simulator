@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { AreaSize } from "@wargaming/core/model/terrain.ts";
 import { outlinePolygon } from "@wargaming/core/model/terrain-outline.ts";
@@ -28,8 +29,8 @@ function bankBehind(previous: PlanePoint, next: PlanePoint): number {
 export function coastWater(size: AreaSize): PlanePoint[] {
   const [left, right, ...shore] = outlinePolygon(size);
   const moved = shore.map((point, i) => {
-    const previous = shore[Math.max(0, i - 1)] as PlanePoint;
-    const next = shore[Math.min(shore.length - 1, i + 1)] as PlanePoint;
+    const previous = itemAt(shore, Math.max(0, i - 1));
+    const next = itemAt(shore, Math.min(shore.length - 1, i + 1));
     return { x: point.x, y: point.y - bankBehind(previous, next) };
   });
   return [left as PlanePoint, right as PlanePoint, ...moved];

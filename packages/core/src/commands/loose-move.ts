@@ -3,9 +3,9 @@ import type { GameState } from "#/model/game-state.ts";
 import { PointSchema } from "#/model/geometry.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { withLooseTokens } from "#/model/loose-tokens.ts";
-import { clampTableOffset } from "#/model/table-offset.ts";
-import { type CommandResult, commandError } from "./command-result.ts";
+import type { CommandResult } from "./command-result.ts";
 import { checkLooseList } from "./loose-checks.ts";
+import { movedByOffset } from "./offset-move.ts";
 
 // req: loose.commands
 /** Move loose tokens together: their IDs and the requested offset in mm (unclamped). */
@@ -22,23 +22,13 @@ export function apply(state: GameState, args: LooseMove["args"]): CommandResult 
   if (invalid !== undefined) {
     return invalid;
   }
-  // req: state.command-errors
-  // A command built in code may carry NaN, Infinity or fractions (state.integers).
-  const by = PointSchema.safeParse(args.by);
-  if (!by.success) {
-    return commandError(
-      "invalid-position",
-      `Offset must be whole millimetres: ${z.prettifyError(by.error)}`,
-    );
-  }
-  const listed = new Set(args.tokenIds);
-  const tokens = state.looseTokens ?? [];
-  const moving = tokens.filter(({ id }) => listed.has(id)).map(({ position }) => position);
-  const { x, y } = clampTableOffset(state.table, moving, by.data);
-  const moved = tokens.map((token) =>
-    listed.has(token.id)
-      ? { ...token, position: { x: token.position.x + x, y: token.position.y + y } }
-      : token,
-  );
-  return { ok: true, state: withLooseTokens(state, moved) };
+  const result = movedByOffset({
+    table: state.table,
+    items: state.looseTokens ?? [],
+    ids: args.tokenIds,
+    by: args.by,
+  });
+  return "invalid" in result
+    ? result.invalid
+    : { ok: true, state: withLooseTokens(state, result.moved) };
 }

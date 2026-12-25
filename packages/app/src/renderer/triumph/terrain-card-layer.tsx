@@ -10,8 +10,10 @@ import {
 } from "three";
 import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
 import type { AppliedStore } from "#/renderer/applied-store.ts";
+import { TERRAIN_CARD_COLOURS } from "#/renderer/colours.ts";
 import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useTable } from "#/renderer/game-store-hooks.ts";
+import { LabelMesh } from "#/renderer/label-mesh.tsx";
 import { drapedGeometry, type PlanMesh } from "#/renderer/terrain/drape-geometry.ts";
 import {
   boxBorders,
@@ -29,15 +31,6 @@ export const CARD_MARKER_PREFIX = "terrain-card-marker:";
 export const CARD_NUMBER_PREFIX = "terrain-card-number:";
 /** Over the deployment zones (0.2 to 0.3 mm), under flat terrain (`SURFACE_LIFT`). */
 const CARD_LIFT = 0.4;
-const COLOURS = {
-  border: "#f4f1e8",
-  coast: "#5b9bbf",
-  wave: "#0369a1",
-  stream: "#0284c7",
-  marker: "#059669",
-  bar: "#065f46",
-  number: "#ffffff",
-} as const;
 /**
  * Drawn in this order, each over the last, in the opaque pass after the table (0) and before the
  * stand outlines (from 0.5), which test no depth; none writes depth.
@@ -52,7 +45,6 @@ export const CARD_LAYERS = {
 } as const;
 const NUMBER_MM = { full: 60, half: 46 } as const;
 const FONT_PX = 96;
-const ALPHA_TEST = 0.5;
 
 const flat = () => CARD_LIFT;
 
@@ -93,7 +85,7 @@ function numberArt(text: string, heightMm: number) {
   const context = canvas.getContext("2d");
   if (context !== null) {
     context.font = `bold ${FONT_PX * 0.75}px sans-serif`;
-    context.fillStyle = COLOURS.number;
+    context.fillStyle = TERRAIN_CARD_COLOURS.number;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(text, FONT_PX / 2, FONT_PX / 2);
@@ -125,34 +117,14 @@ function MarkerNumber({ marker, planes }: { marker: MarkerMeshes; planes: Plane[
     [marker],
   );
   const geometry = useMemo(() => squareGeometry(marker.centre, art.size), [marker.centre, art]);
-  const material = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        map: art.texture,
-        alphaTest: ALPHA_TEST,
-        depthWrite: false,
-        clippingPlanes: planes,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
-    [art, planes],
-  );
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(
-    () => () => {
-      material.dispose();
-      art.texture.dispose();
-    },
-    [material, art],
-  );
   return (
-    <mesh
+    <LabelMesh
       name={`${CARD_NUMBER_PREFIX}${marker.number}`}
       geometry={geometry}
-      material={material}
-      renderOrder={CARD_LAYERS.number}
-      userData={{ shown: String(marker.number) }}
+      texture={art.texture}
+      planes={planes}
+      shown={String(marker.number)}
+      overlayOrder={CARD_LAYERS.number}
     />
   );
 }
@@ -177,17 +149,27 @@ const CardDrawing = memo(function CardDrawingView({
     <group name={TERRAIN_CARD_NAME} userData={{ card: current }}>
       <CardMesh
         mesh={coast.band}
-        colour={COLOURS.coast}
+        colour={TERRAIN_CARD_COLOURS.coast}
         layer={CARD_LAYERS.coast}
         planes={planes}
       />
-      <CardMesh mesh={coast.wave} colour={COLOURS.wave} layer={CARD_LAYERS.coast} planes={planes} />
-      <CardMesh mesh={borders} colour={COLOURS.border} layer={CARD_LAYERS.border} planes={planes} />
+      <CardMesh
+        mesh={coast.wave}
+        colour={TERRAIN_CARD_COLOURS.wave}
+        layer={CARD_LAYERS.coast}
+        planes={planes}
+      />
+      <CardMesh
+        mesh={borders}
+        colour={TERRAIN_CARD_COLOURS.border}
+        layer={CARD_LAYERS.border}
+        planes={planes}
+      />
       {arrows.map((arrow, i) => (
         <CardMesh
           key={String(i)}
           mesh={arrow}
-          colour={COLOURS.stream}
+          colour={TERRAIN_CARD_COLOURS.stream}
           layer={CARD_LAYERS.stream}
           planes={planes}
         />
@@ -196,14 +178,14 @@ const CardDrawing = memo(function CardDrawingView({
         <group key={marker.number}>
           <CardMesh
             mesh={marker.bars}
-            colour={COLOURS.bar}
+            colour={TERRAIN_CARD_COLOURS.bar}
             layer={CARD_LAYERS.bar}
             planes={planes}
           />
           <CardMesh
             name={`${CARD_MARKER_PREFIX}${marker.number}`}
             mesh={marker.disc}
-            colour={COLOURS.marker}
+            colour={TERRAIN_CARD_COLOURS.marker}
             layer={CARD_LAYERS.marker}
             planes={planes}
           />

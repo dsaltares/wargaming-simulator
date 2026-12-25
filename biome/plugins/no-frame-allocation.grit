@@ -1,0 +1,52 @@
+// Applied by biome.json to the renderer files that run on pointer moves and frames.
+language js
+
+or {
+  or {
+    `new $type()`,
+    `new $type($args)`
+  } as $made where {
+    $type <: or {
+      `Vector2`,
+      `Vector3`,
+      `Vector4`,
+      `Quaternion`,
+      `Euler`,
+      `Matrix3`,
+      `Matrix4`,
+      `Color`,
+      `Box3`,
+      `Sphere`,
+      `Ray`,
+      `Raycaster`,
+      `Plane`
+    },
+    $made <: within or {
+      JsFunctionDeclaration(),
+      JsArrowFunctionExpression(),
+      JsMethodObjectMember()
+    },
+    register_diagnostic(span=$made, message="This runs on every frame or pointer move, and each new Three object is garbage that ends in a stutter. Reuse one made at module level (`const scratch = new Vector3()`) and set it here.")
+  },
+  `$object.clone()` as $made where {
+    $made <: within or {
+      JsFunctionDeclaration(),
+      JsArrowFunctionExpression(),
+      JsMethodObjectMember()
+    },
+    register_diagnostic(span=$made, message="This runs on every frame or pointer move, and each clone is garbage that ends in a stutter. Copy into an object made at module level (`scratch.copy(source)`).")
+  },
+  or {
+    `$scene.getObjectByName($name)`,
+    `$scene.traverse($visit)`
+  } as $search where {
+    $search <: within or {
+      JsForOfStatement(),
+      JsForStatement(),
+      JsWhileStatement(),
+      `$list.forEach($callback)`,
+      `$list.map($callback)`
+    },
+    register_diagnostic(span=$search, message="Each search walks the whole scene, once per item here. Call namedObjects(scene) from #/renderer/named-objects.ts once before the loop and look names up in it.")
+  }
+}

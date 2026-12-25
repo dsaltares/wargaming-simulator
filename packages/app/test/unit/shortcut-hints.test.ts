@@ -16,7 +16,7 @@ const ACTIONS: readonly ShortcutAction[] = [
 
 describe("shortcutHint", () => {
   it("[shell.toolbar-icons] writes Ctrl shortcuts off macOS", () => {
-    expect(ACTIONS.map((action) => shortcutHint(action, false))).toEqual([
+    expect(ACTIONS.map((action) => shortcutHint(action, { mac: false }))).toEqual([
       "Ctrl+Z",
       "Ctrl+Shift+Z",
       "M",
@@ -31,7 +31,7 @@ describe("shortcutHint", () => {
   });
 
   it("[shell.toolbar-icons] writes ⌘ and ⇧ shortcuts on macOS", () => {
-    expect(ACTIONS.map((action) => shortcutHint(action, true))).toEqual([
+    expect(ACTIONS.map((action) => shortcutHint(action, { mac: true }))).toEqual([
       "⌘Z",
       "⇧⌘Z",
       "M",

@@ -1,4 +1,6 @@
+import { encodeGameFile } from "@wargaming/core/game-file.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { nanoid } from "nanoid";
 import { type Camera, Quaternion, Vector3 } from "three";
@@ -50,7 +52,6 @@ const testId = (id: string) => page.getByTestId(id);
 describe("Triumph! measures in MU", () => {
   let store: AppStore;
   let view: Camera;
-  let downloads: string[];
   let picks: PickedFile[];
 
   async function show(game: GameState) {
@@ -58,10 +59,9 @@ describe("Triumph! measures in MU", () => {
     localStorage.setItem("wargaming.units", '"cm"');
     localStorage.setItem("wargaming.snap", "false");
     store = createAppStore(game);
-    downloads = [];
     picks = [];
     const files: GameFiles = {
-      download: (text) => downloads.push(text),
+      download: () => undefined,
       pick: () => Promise.resolve(picks.shift() ?? null),
       now: () => new Date(2026, 11, 22, 9, 5),
     };
@@ -135,14 +135,13 @@ describe("Triumph! measures in MU", () => {
     await expect.element(testId("wheel-label")).toHaveTextContent("2.0 MU");
   });
 
-  it("[pack.follow#load] loading a Triumph! game hides Units and reads MU; a new Generic game marks Centimetres again", async () => {
-    await show(newGameFor(PACKS.triumph, nanoid));
-    await chooseToolbarItem(page, "Game", "Save game");
-    await startNewGame(page);
+  it("[pack.follow#load] loading a Triumph! game hides Units and reads MU", async () => {
+    await show(createNewGame());
     expect(menuLabels(await openToolbarMenu(page, "Game"))).toContain("Units");
     await userEvent.keyboard("{Escape}");
 
-    picks.push({ name: "triumph.json", text: downloads[0] ?? "" });
+    const saved = createAppStore(newGameFor(PACKS.triumph, nanoid)).getHistory();
+    picks.push({ name: "triumph.json", text: encodeGameFile(saved) });
     await chooseToolbarItem(page, "Game", "Load game…");
     await expect.poll(() => store.getState().game).toBe("triumph");
 
@@ -151,8 +150,13 @@ describe("Triumph! measures in MU", () => {
     await closeView();
     await measure({ x: -50, y: 0 }, { x: 50, y: 0 });
     await expect.element(testId("measure-label")).toHaveTextContent("5.0 MU");
+  });
 
-    await userEvent.keyboard("{KeyM}");
+  it("[pack.follow#load] a new Generic game after a Triumph! game marks Centimetres again", async () => {
+    await show(newGameFor(PACKS.triumph, nanoid));
+    expect(menuLabels(await openToolbarMenu(page, "Game"))).not.toContain("Units");
+    await userEvent.keyboard("{Escape}");
+
     await startNewGame(page);
     const units = await openToolbarMenu(page, "Game", "Units");
     expect(menuItem(units, "Centimetres").getAttribute("aria-checked")).toBe("true");

@@ -1,7 +1,7 @@
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { CampKindId } from "@wargaming/core/triumph/camp.ts";
 import type { Troop, TroopTypeId } from "@wargaming/core/triumph/troop.ts";
-import { wholeNumberIn } from "#/logic/unit-form.ts";
+import { wholeNumberIn } from "#/logic/formation-form.ts";
 import {
   CAMP_FORM_DEFAULTS,
   type CampFormErrors,

@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { GameState } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
 import { UnitNameSchema } from "#/model/unit.ts";
-import { type CommandResult, commandError } from "./command-result.ts";
+import type { CommandResult } from "./command-result.ts";
+import { changeUnit } from "./unit-change.ts";
 import { nameError } from "./unit-checks.ts";
 
 // req: state.unit-commands
@@ -20,14 +21,5 @@ export function apply(state: GameState, args: UnitRename["args"]): CommandResult
   if (invalidName !== undefined) {
     return invalidName;
   }
-  if (!state.units.some(({ id }) => id === unitId)) {
-    return commandError("unit-not-found", `No unit with ID ${unitId}`);
-  }
-  return {
-    ok: true,
-    state: {
-      ...state,
-      units: state.units.map((unit) => (unit.id === unitId ? { ...unit, name } : unit)),
-    },
-  };
+  return changeUnit(state, unitId, (unit) => ({ ...unit, name }));
 }

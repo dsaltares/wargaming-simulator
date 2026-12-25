@@ -105,8 +105,6 @@ function boxElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-testid="selection-box"]');
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 describe("the selection box", () => {
   let store: AppStore;
   let view: Camera;
@@ -282,7 +280,9 @@ describe("the selection box", () => {
       { target, coords: over({ x: -400, y: 100 }), keys: "[MouseLeft>]" },
       { target, coords: { x: 1270, y: 360 } },
     ]);
-    await wait(1000);
+    await expect
+      .poll(() => camera.getParams().focus.x, { timeout: 5000 })
+      .toBeGreaterThan(start.focus.x + 100);
 
     // Read in one go, between frames: the camera and the box both stepped in the last one.
     expect(camera.getParams().focus.x).toBeGreaterThan(start.focus.x);

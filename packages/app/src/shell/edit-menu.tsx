@@ -11,8 +11,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { GroupSpec } from "#/logic/group-form.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
-import type { GroupSpec } from "#/logic/unit-form.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
 import type { ClipboardMenuProps } from "./clipboard.ts";
 import { EditTerrainDialog, type EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
@@ -135,15 +135,15 @@ function ClipboardItems({ clipboard, mac }: { clipboard: ClipboardMenuProps; mac
       <DropdownMenuLabel>Clipboard</DropdownMenuLabel>
       <DropdownMenuItem disabled={!clipboard.canCopy} onSelect={clipboard.onCut}>
         Cut
-        <DropdownMenuShortcut>{shortcutHint("cut", mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("cut", { mac })}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!clipboard.canCopy} onSelect={clipboard.onCopy}>
         Copy
-        <DropdownMenuShortcut>{shortcutHint("copy", mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("copy", { mac })}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!clipboard.canPaste} onSelect={clipboard.onPaste}>
         Paste
-        <DropdownMenuShortcut>{shortcutHint("paste", mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>{shortcutHint("paste", { mac })}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
     </>
@@ -172,11 +172,15 @@ function EditMenuItems({
       <DropdownMenuLabel>Select</DropdownMenuLabel>
       <DropdownMenuItem disabled={!select.canSelectAll} onSelect={select.onSelectAll}>
         Select all
-        <DropdownMenuShortcut>{shortcutHint("select-all", select.mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>
+          {shortcutHint("select-all", { mac: select.mac })}
+        </DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!select.hasSelection} onSelect={select.onDeselectAll}>
         Deselect all
-        <DropdownMenuShortcut>{shortcutHint("deselect-all", select.mac)}</DropdownMenuShortcut>
+        <DropdownMenuShortcut>
+          {shortcutHint("deselect-all", { mac: select.mac })}
+        </DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>Unit</DropdownMenuLabel>

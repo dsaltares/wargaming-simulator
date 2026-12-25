@@ -21,7 +21,7 @@ export function reduceTerrainSelection(
 ): TerrainSelection {
   switch (event.type) {
     case "click":
-      return click(selection, event.pieceId, event.shift);
+      return click(selection, event.pieceId, { shift: event.shift });
     case "cleared":
       return selection.length === 0 ? selection : NOTHING;
     case "all":
@@ -30,7 +30,11 @@ export function reduceTerrainSelection(
 }
 
 // req: terrain-select.click
-function click(selection: TerrainSelection, pieceId: EntityId | null, shift: boolean) {
+function click(
+  selection: TerrainSelection,
+  pieceId: EntityId | null,
+  { shift }: { shift: boolean },
+) {
   if (pieceId === null) {
     return selection.length === 0 ? selection : NOTHING;
   }

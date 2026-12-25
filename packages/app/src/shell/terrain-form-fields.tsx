@@ -1,7 +1,6 @@
 import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import type { Outline } from "@wargaming/core/model/terrain-kinds.ts";
 import { useId } from "react";
-import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import {
   Select,
@@ -20,6 +19,7 @@ import {
   type TerrainFormField,
 } from "#/logic/terrain-form.ts";
 import type { Units } from "#/logic/units.ts";
+import { TextField } from "./text-field.tsx";
 
 /** An area's fields as typed, their messages, and a way to change them. */
 export type AreaFieldsProps = {
@@ -63,28 +63,14 @@ export function SizeField({
   label: string;
   props: SizeFieldProps;
 }) {
-  const id = useId();
-  const error = errors[field];
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="text"
-          value={fields[field] ?? ""}
-          aria-invalid={error !== undefined}
-          aria-describedby={error === undefined ? undefined : `${id}-error`}
-          onChange={(event) => onChange({ [field]: event.target.value })}
-        />
-        <span className="text-muted-foreground text-sm">{units}</span>
-      </div>
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-    </div>
+    <TextField
+      label={label}
+      value={fields[field] ?? ""}
+      error={errors[field]}
+      suffix={units}
+      onChange={(text) => onChange({ [field]: text })}
+    />
   );
 }
 

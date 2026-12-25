@@ -1,12 +1,7 @@
-import type {
-  CardBox,
-  CardLocation,
-  CardSide,
-  CoastSide,
-  CurrentCard,
-  StreamEnd,
-} from "./terrain-cards.ts";
-import { CARD_BOXES, cardOf } from "./terrain-cards.ts";
+import type { CardBox, CardLocation, CardSide, CoastSide, StreamEnd } from "./terrain-card-data.ts";
+import { CARD_BOXES } from "./terrain-card-data.ts";
+import type { CurrentCard } from "./terrain-cards.ts";
+import { cardOf } from "./terrain-cards.ts";
 
 /** Each of `CARD_BOXES` in words, in its order. */
 const BOX_WORDS = [

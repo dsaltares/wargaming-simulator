@@ -64,6 +64,23 @@ function turnPiece(event: KeyboardEvent, { terrain, store }: TerrainKeysOptions)
   return turn !== null;
 }
 
+// req: terrain-mode.toggle
+function isToggleKey(event: KeyboardEvent): boolean {
+  return event.code === "KeyT" && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
+function onFirstPress(
+  event: KeyboardEvent,
+  options: TerrainKeysOptions,
+  { mode }: { mode: boolean },
+): void {
+  if (isToggleKey(event)) {
+    switchTerrainMode(options, { on: !mode });
+  } else if (mode) {
+    onTerrainModeKey(event, options);
+  }
+}
+
 // req: terrain-mode.toggle, terrain-select.click, terrain-delete.selected, terrain-turn.keys
 // req: path-draw.points, path-draw.finish
 /**
@@ -77,16 +94,10 @@ export function attachTerrainKeys(options: TerrainKeysOptions): () => void {
     if (keyTaken(event, options) || busy()) {
       return;
     }
-    if (terrain.getState().mode && turnPiece(event, options)) {
-      return;
-    }
-    if (event.repeat) {
-      return;
-    }
-    if (event.code === "KeyT" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      switchTerrainMode(options, !terrain.getState().mode);
-    } else if (terrain.getState().mode) {
-      onTerrainModeKey(event, options);
+    const { mode } = terrain.getState();
+    const turned = mode && turnPiece(event, options);
+    if (!turned && !event.repeat) {
+      onFirstPress(event, options, { mode });
     }
   };
   window.addEventListener("keydown", onKeyDown);

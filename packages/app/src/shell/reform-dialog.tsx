@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import { closeOrderAllowed } from "#/logic/formation-form.ts";
 import {
-  closeOrderAllowed,
   faceLocked,
   type ReformFormFields,
   type ReformSpec,
@@ -22,7 +22,7 @@ import {
   reformFormDefaults,
   reformStaggers,
   withReformChanges,
-} from "#/logic/unit-form.ts";
+} from "#/logic/reform-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { FaceField, FormationFields, RedressField } from "./unit-form-fields.tsx";
 

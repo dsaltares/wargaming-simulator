@@ -43,7 +43,9 @@ export type ClipboardMenuProps = {
 
 function currentCopy({ store, selection, terrain }: ClipboardStores): TablePasteArgs | null {
   const view = terrain.getState();
-  return copySelection(store.getState(), selection.getSelection(), view.selection, view.mode);
+  return copySelection(store.getState(), selection.getSelection(), view.selection, {
+    terrainMode: view.mode,
+  });
 }
 
 // req: clip.copy, clip.storage-full, pack.clipboard
@@ -91,11 +93,11 @@ export function pasteClipboard(
   }
   const at = { x: roundMm(target.x), y: roundMm(target.y) };
   const game = store.getState();
-  const args = pastePlan(game, adaptedCopies(game, copies), at, newId);
+  const args = pastePlan(game, adaptedCopies(game, copies), at, { newId });
   if (args === "no-room") {
     return "no-room";
   }
-  switchTerrainMode(stores, isTerrainOnly(args));
+  switchTerrainMode(stores, { on: isTerrainOnly(args) });
   const result = store.dispatch({ type: "table.paste", args });
   if (!result.ok) {
     return "rejected";

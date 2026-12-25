@@ -16,7 +16,8 @@ export function dieIndex(object: Object3D): number {
 export function attachDicePoses(scene: Object3D, poses: DicePoseSource): FrameEdge {
   return {
     update() {
-      for (const die of scene.getObjectByName(DICE_GROUP_NAME)?.children ?? []) {
+      const dice = scene.getObjectByName(DICE_GROUP_NAME)?.children ?? [];
+      for (const die of dice) {
         const pose = poses(dieIndex(die));
         if (pose !== undefined) {
           die.position.set(...toThree(pose.position, pose.position.z));

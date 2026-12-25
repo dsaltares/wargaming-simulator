@@ -194,7 +194,7 @@ function closestFreeTurn(target: number, isFree: (delta: number) => boolean): nu
   return 0;
 }
 
-function turnedFacing(facing: number, delta: number): number {
+export function turnedFacing(facing: number, delta: number): number {
   return (((facing + delta) % 3600) + 3600) % 3600;
 }
 

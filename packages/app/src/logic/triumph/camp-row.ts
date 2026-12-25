@@ -1,6 +1,6 @@
 import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
 import { withPlayer } from "@wargaming/core/model/players.ts";
-import { DEFAULT_SKIRMISH_MM } from "#/logic/unit-form.ts";
+import { DEFAULT_SKIRMISH_MM } from "#/logic/formation-form.ts";
 import { CAMPS } from "./camps.ts";
 import type { PlayerCampSpec } from "./troop-form.ts";
 import { placeholderId } from "./troop-row.ts";

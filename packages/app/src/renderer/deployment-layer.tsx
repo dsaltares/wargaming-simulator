@@ -1,4 +1,5 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import { closedRing } from "@wargaming/core/lists.ts";
 import type { DeploymentLine, Zone } from "@wargaming/core/model/deployment.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
@@ -6,7 +7,8 @@ import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { memo, useEffect, useMemo } from "react";
 import { type BufferGeometry, MeshBasicMaterial, type Plane } from "three";
 import { polygonCentroid } from "#/logic/polygon-centroid.ts";
-import { SIDE_COLOURS } from "#/logic/table-setup.ts";
+import { SIDE_COLOURS } from "#/logic/side-colours.ts";
+import { DEPLOYMENT_LINE_COLOUR } from "./colours.ts";
 import { DeploymentLabel } from "./deployment-label.tsx";
 import { useEdgePlanes, useLocalClipping } from "./edge-planes.ts";
 import { useDeployment, useHills, useTable } from "./game-store-hooks.ts";
@@ -30,7 +32,6 @@ const FILL_LIFT = 0.2;
 const BAND_LIFT = 0.3;
 const BAND_HALF_WIDTH = 1;
 const FILL_OPACITY = 0.25;
-const LINE_COLOUR = "#ffffff";
 
 type Look = { hills: readonly TerrainPiece[]; planes: Plane[] };
 
@@ -73,10 +74,7 @@ function DrapedMesh({ name, mesh, lift, colour, opacity, look }: DrapedProps) {
 /** A zone: its translucent fill, its edge, and its name at its area centroid. */
 const ZoneMesh = memo(function ZoneView({ zone, look }: { zone: Zone; look: Look }) {
   const fill = useMemo(() => refine(polygonMesh(zone.outline)), [zone.outline]);
-  const edge = useMemo(
-    () => pathMesh([...zone.outline, zone.outline[0] as PlanePoint], BAND_HALF_WIDTH),
-    [zone.outline],
-  );
+  const edge = useMemo(() => pathMesh(closedRing(zone.outline), BAND_HALF_WIDTH), [zone.outline]);
   const centre = useMemo(() => polygonCentroid(zone.outline), [zone.outline]);
   const colour = SIDE_COLOURS[zone.side];
   return (
@@ -122,7 +120,7 @@ const LineMesh = memo(function LineView({ line, look }: { line: DeploymentLine; 
         mesh={band}
         name={DEPLOY_EDGE_NAME}
         lift={BAND_LIFT}
-        colour={LINE_COLOUR}
+        colour={DEPLOYMENT_LINE_COLOUR}
         opacity={1}
         look={look}
       />

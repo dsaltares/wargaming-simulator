@@ -1,5 +1,5 @@
 import type { Table } from "@wargaming/core/model/game-state.ts";
-import { type Camera, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { type Camera, Raycaster, Vector2, Vector3 } from "three";
 import {
   type Inset,
   initialCamera,
@@ -18,6 +18,8 @@ import {
 import type { CameraStore } from "./camera-store.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { keyBelongsElsewhere } from "./key-owners.ts";
+import { listen, listenOnWindow, type Remove } from "./listen.ts";
+import { pointIn, TABLE_PLANE } from "./picker.ts";
 import { applyPose } from "./three-mapping.ts";
 
 export type CameraInputEdge = FrameEdge & {
@@ -40,26 +42,10 @@ export type CameraInputOptions = {
 };
 
 type Dispatch = (event: CameraEvent) => void;
-type Remove = () => void;
 
 function measure(canvas: HTMLCanvasElement): Viewport {
   const { width, height } = canvas.getBoundingClientRect();
   return { width, height };
-}
-
-function pointIn(canvas: HTMLCanvasElement, event: MouseEvent): ScreenPoint {
-  const rect = canvas.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-}
-
-function listen<K extends keyof HTMLElementEventMap>(
-  target: HTMLElement,
-  type: K,
-  handler: (event: HTMLElementEventMap[K]) => void,
-  options?: AddEventListenerOptions,
-): Remove {
-  target.addEventListener(type, handler, options);
-  return () => target.removeEventListener(type, handler, options);
 }
 
 function listenOnDocument<K extends keyof DocumentEventMap>(
@@ -70,20 +56,12 @@ function listenOnDocument<K extends keyof DocumentEventMap>(
   return () => document.removeEventListener(type, handler);
 }
 
-function listenOnWindow<K extends keyof WindowEventMap>(
-  type: K,
-  handler: (event: WindowEventMap[K]) => void,
-): Remove {
-  window.addEventListener(type, handler);
-  return () => window.removeEventListener(type, handler);
-}
-
 /** What the key listeners read of the input: whether Space grabs, and whether it is held. */
 type KeyView = { pointerOver: () => boolean; spaceHeld: () => boolean };
 
 // req: camera.drag-pan-cursor
 /** Over the view, Space grabs the table: it never presses a focused button or scrolls. */
-function claimSpace(event: KeyboardEvent, owned: boolean): void {
+function claimSpace(event: KeyboardEvent, { owned }: { owned: boolean }): void {
   if (event.code === "Space" && owned) {
     event.preventDefault();
   }
@@ -94,13 +72,13 @@ function listenToKeys(dispatch: Dispatch, view: KeyView): Remove[] {
   return [
     listenOnWindow("keydown", (event) => {
       if (!keyBelongsElsewhere(event)) {
-        claimSpace(event, view.pointerOver() || view.spaceHeld());
+        claimSpace(event, { owned: view.pointerOver() || view.spaceHeld() });
         dispatch({ type: "keydown", code: event.code, key: event.key });
       }
     }),
     // A release always counts, so a key held while a menu opens is never stuck.
     listenOnWindow("keyup", (event) => {
-      claimSpace(event, view.spaceHeld());
+      claimSpace(event, { owned: view.spaceHeld() });
       dispatch({ type: "keyup", code: event.code, key: event.key });
     }),
     listenOnWindow("blur", () => dispatch({ type: "blur" })),
@@ -154,15 +132,13 @@ function listenToPointer(
   ];
 }
 
-/** The plane z = 0 (Three's y = 0), facing up. */
-const TABLE_PLANE = new Plane(new Vector3(0, 1, 0), 0);
+const raycaster = new Raycaster();
+const ndc = new Vector2();
+const hit = new Vector3();
 
 // req: camera.zoom
 /** The table-plane point under a screen point for the camera at `store`'s pose, or null. */
 function createTableHit(camera: Camera, store: CameraStore) {
-  const raycaster = new Raycaster();
-  const ndc = new Vector2();
-  const hit = new Vector3();
   return (point: ScreenPoint, viewport: Viewport): TablePoint | null => {
     applyPose(camera, poseFromParams(store.getParams()));
     camera.updateMatrixWorld();

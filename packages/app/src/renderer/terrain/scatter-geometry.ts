@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
@@ -128,7 +129,7 @@ export function itemShape(model: Object3D, item: ScatterItemId): ItemShape | nul
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   const materials = meshes.map((mesh) =>
-    Array.isArray(mesh.material) ? (mesh.material[0] as Material) : mesh.material,
+    Array.isArray(mesh.material) ? itemAt(mesh.material, 0) : mesh.material,
   );
   return { geometry, materials };
 }

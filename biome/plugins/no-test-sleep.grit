@@ -1,0 +1,10 @@
+// Applied to tests by biome.json. A timer that rejects or kills is a guard, not a sleep.
+language js
+
+or {
+  `new Promise(($resolve) => setTimeout($resolve, $ms))`,
+  `new Promise(($resolve, $reject) => setTimeout($resolve, $ms))`,
+  `new Promise(($resolve) => { setTimeout($resolve, $ms) })`
+} as $sleep where {
+  register_diagnostic(span=$sleep, message="A fixed sleep is too short on a loaded machine and wasted time on a fast one. Wait for the outcome with expect.poll or vi.waitFor; to show nothing happens, wait a number of frames with frames(n).")
+}

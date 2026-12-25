@@ -10,15 +10,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import { closeOrderAllowed } from "#/logic/formation-form.ts";
 import {
-  closeOrderAllowed,
   type GroupFormFields,
   type GroupSpec,
   groupFormDefaults,
   readGroupForm,
-} from "#/logic/unit-form.ts";
+} from "#/logic/group-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
-import { FormationFields, TextField } from "./unit-form-fields.tsx";
+import { FormationFields, UnitTextField } from "./unit-form-fields.tsx";
 
 type GroupDialogProps = {
   open: boolean;
@@ -89,7 +89,7 @@ function GroupForm({
         <DialogTitle>Group</DialogTitle>
         <DialogDescription>The {stands.length} selected stands become one unit.</DialogDescription>
       </DialogHeader>
-      <TextField field="name" label="Name" props={props} />
+      <UnitTextField field="name" label="Name" props={props} />
       <FormationFields props={props} units={units} closeOrder={closeOrderAllowed(stands)} />
       <DialogFooter>
         <DialogClose asChild>

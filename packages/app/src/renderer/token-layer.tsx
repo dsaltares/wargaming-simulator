@@ -4,6 +4,7 @@ import { memo } from "react";
 import { CylinderGeometry, MeshStandardMaterial } from "three";
 import { TOKEN_CATALOG } from "#/logic/token-catalog.ts";
 import { TOKEN_DISC_DIAMETER, type TokenDisc, tokenRow } from "#/logic/token-row.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { useHills, useTokenUnitIds, useUnit, useUnitStands } from "./game-store-hooks.ts";
 import { groundPose } from "./ground-pose.ts";
 import { shownCount, tokenDiscTexture } from "./token-disc-art.ts";
@@ -21,8 +22,6 @@ const DISC = new CylinderGeometry(
 )
   .rotateY(Math.PI / 2)
   .translate(0, DISC_THICKNESS / 2, 0);
-/** Discs never take pointer hits: they go to whatever is under them. */
-const NO_RAYCAST = () => undefined;
 const discMaterials = new Map<string, MeshStandardMaterial[]>();
 
 /** The disc's side, top and bottom, shared by every disc of the same kind and count. */

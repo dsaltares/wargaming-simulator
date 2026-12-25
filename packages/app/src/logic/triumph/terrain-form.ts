@@ -12,9 +12,9 @@ import {
   editedSize,
   heightError,
   type Range,
-  type TerrainFormErrors,
   type TerrainFormResult,
   valueIn,
+  withoutUndefined,
 } from "#/logic/terrain-form.ts";
 import { toTenths, toWholeMm } from "#/logic/units.ts";
 import {
@@ -155,14 +155,12 @@ export function readTriumphAreaForm(fields: TriumphAreaFields): TerrainFormResul
     width === undefined || depth === undefined
       ? undefined
       : areaOf(fields, toWholeMm(width, "mu"), toWholeMm(depth, "mu"));
-  const errors: TerrainFormErrors = {
-    ...(width === undefined ? { width: widthError(limits.width) } : {}),
-    ...(depth === undefined ? { depth: depthError(limits.depth) } : {}),
-    ...(area !== undefined && !wideEnoughAcross(area, fields.size)
-      ? { depth: acrossError(fields.size) }
-      : {}),
-    ...(fields.height !== undefined && height === undefined ? { height: heightError("mu") } : {}),
-  };
+  const badDepth = depth === undefined ? depthError(limits.depth) : undefined;
+  const errors = withoutUndefined({
+    width: width === undefined ? widthError(limits.width) : undefined,
+    depth: badDepth ?? tooNarrowError(area, fields.size),
+    height: unreadHeightError(fields, height),
+  });
   if (area === undefined || Object.keys(errors).length > 0) {
     return { errors, size: null };
   }
@@ -170,6 +168,16 @@ export function readTriumphAreaForm(fields: TriumphAreaFields): TerrainFormResul
     errors,
     size: height === undefined ? area : { ...area, height: toWholeMm(height, "mu") },
   };
+}
+
+// req: pack.terrain-ranges
+function unreadHeightError(fields: TriumphAreaFields, height?: number): string | undefined {
+  return fields.height !== undefined && height === undefined ? heightError("mu") : undefined;
+}
+
+// req: pack.terrain-across
+function tooNarrowError(area: AreaSize | undefined, size: TriumphAreaSize): string | undefined {
+  return area === undefined || wideEnoughAcross(area, size) ? undefined : acrossError(size);
 }
 
 function areaOf(fields: TriumphAreaFields, width: number, depth: number): AreaSize {

@@ -1,7 +1,7 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { type PlayerColour, playerOfUnit } from "@wargaming/core/model/players.ts";
-import { SIDE_COLOURS } from "./table-setup.ts";
+import { SIDE_COLOURS } from "./side-colours.ts";
 
 export type PlayerColourLook = { name: string; value: string };
 

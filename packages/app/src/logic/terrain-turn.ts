@@ -112,7 +112,7 @@ function moveTurn(
   if (piece === undefined) {
     return IDLE_PIECE_TURN;
   }
-  return { ...state, facing: bearing(piece.position, event.point, event.shift) };
+  return { ...state, facing: bearing(piece.position, event.point, { shift: event.shift }) };
 }
 
 // req: terrain-turn.handle

@@ -28,7 +28,7 @@ export function footprint(stand: Stand): Footprint {
       ];
       return {
         kind: "polygon",
-        points: local.map(([lu, lv]) => toTable(centre, cos, sin, lu, lv)),
+        points: local.map(([lu, lv]) => toTable(centre, { cos, sin }, lu, lv)),
       };
     }
     case "round":
@@ -39,6 +39,11 @@ export function footprint(stand: Stand): Footprint {
 }
 
 /** Local (u across the front, v toward it) to table coordinates at the given facing. */
-function toTable(centre: PlanePoint, cos: number, sin: number, u: number, v: number): PlanePoint {
+function toTable(
+  centre: PlanePoint,
+  { cos, sin }: { cos: number; sin: number },
+  u: number,
+  v: number,
+): PlanePoint {
   return { x: centre.x + u * cos + v * sin, y: centre.y - u * sin + v * cos };
 }

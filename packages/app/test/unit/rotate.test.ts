@@ -187,9 +187,9 @@ describe("rotate handle", () => {
   });
 
   it("[rotate.handle#hidden] shows only for a target and no drag", () => {
-    expect(showsHandle(NO_TURN, false)).toBe(false);
-    expect(showsHandle(NEW_UNIT, true)).toBe(false);
-    expect(showsHandle(NEW_UNIT, false)).toBe(true);
+    expect(showsHandle(NO_TURN, { dragging: false })).toBe(false);
+    expect(showsHandle(NEW_UNIT, { dragging: true })).toBe(false);
+    expect(showsHandle(NEW_UNIT, { dragging: false })).toBe(true);
   });
 
   it("[rotate.handle#regiment] sits at (25, -77.5) for the 7-stand regiment", () => {

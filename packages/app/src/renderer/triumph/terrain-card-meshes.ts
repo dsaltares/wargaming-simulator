@@ -1,13 +1,16 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import {
-  boxRect,
   CARD_BOXES,
-  CARD_TABLE_RECT,
-  type CardRect,
   type CardSide,
-  locationRect,
   type StreamEnd,
   type TerrainCard,
+} from "#/logic/triumph/terrain-card-data.ts";
+import {
+  boxRect,
+  CARD_TABLE_RECT,
+  type CardRect,
+  locationRect,
 } from "#/logic/triumph/terrain-cards.ts";
 import { type PlanMesh, pathMesh, polygonMesh } from "#/renderer/terrain/drape-geometry.ts";
 
@@ -81,7 +84,7 @@ export function boxBorders(): PlanMesh {
     CARD_BOXES.flatMap((box) => {
       const corners = rectOutline(boxRect(box));
       return corners.flatMap((corner, i) =>
-        dashes(corner, corners[(i + 1) % corners.length] as PlanePoint),
+        dashes(corner, itemAt(corners, (i + 1) % corners.length)),
       );
     }),
   );

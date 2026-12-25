@@ -8,7 +8,7 @@ import type { Unit } from "@wargaming/core/model/unit.ts";
 import { nanoid } from "nanoid";
 import { casualtiesCommand } from "#/logic/casualties.ts";
 import { handOverCommand } from "#/logic/player-menu.ts";
-import { type ReformSpec, unitReformArgs } from "#/logic/unit-form.ts";
+import { type ReformSpec, unitReformArgs } from "#/logic/reform-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import type { SelectionStore } from "#/renderer/selection-store.ts";
 
@@ -32,7 +32,11 @@ export function reformUnit(store: GameStore, unitId: EntityId, reform: ReformSpe
 
 // req: troop.menu
 /** Applies one `stand.set-general` of the stand. */
-export function setGeneral(store: GameStore, standId: EntityId, general: boolean): CommandResult {
+export function setGeneral(
+  store: GameStore,
+  standId: EntityId,
+  { general }: { general: boolean },
+): CommandResult {
   return store.dispatch({ type: "stand.set-general", args: { standId, general } });
 }
 

@@ -168,7 +168,10 @@ export function isLooseSelected(selection: Selection, looseId: EntityId): boolea
 
 // req: loose.select
 /** The kind and ID a press on `hit` picks: a token, or the stand with Alt, else its unit. */
-function picked(hit: StandHit | LooseHit, alt: boolean): { kind: SelectionKind; id: EntityId } {
+function picked(
+  hit: StandHit | LooseHit,
+  { alt }: { alt: boolean },
+): { kind: SelectionKind; id: EntityId } {
   if ("looseId" in hit) {
     return { kind: "loose", id: hit.looseId };
   }
@@ -181,7 +184,7 @@ function click(selection: Selection, event: Extract<SelectionEvent, { type: "cli
   if (hit === null) {
     return shift ? selection : only(selection, "units", undefined);
   }
-  const { kind, id } = picked(hit, alt);
+  const { kind, id } = picked(hit, { alt });
   return shift ? toggle(selection, kind, id) : only(selection, kind, id);
 }
 
@@ -204,7 +207,7 @@ function toggle(selection: Selection, kind: SelectionKind, id: EntityId): Select
 
 // req: drag.move
 function grab(selection: Selection, event: Extract<SelectionEvent, { type: "grabbed" }>) {
-  const { kind, id } = picked(event.hit, event.alt);
+  const { kind, id } = picked(event.hit, { alt: event.alt });
   if (selection.kind === kind && selection.ids.includes(id)) {
     return selection;
   }
@@ -214,7 +217,7 @@ function grab(selection: Selection, event: Extract<SelectionEvent, { type: "grab
 // req: select.box-catch, loose.select
 function boxed(selection: Selection, event: Extract<SelectionEvent, { type: "boxed" }>) {
   const kind: SelectionKind = event.alt ? "stands" : "units";
-  const caught = event.hits.map((hit) => picked(hit, event.alt).id);
+  const caught = event.hits.map((hit) => picked(hit, { alt: event.alt }).id);
   const ids = [...new Set(caught)];
   const next: Selection = { kind, ids };
   if (!event.shift) {

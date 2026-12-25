@@ -1,19 +1,16 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { PlaneGeometry } from "three";
 import type { GroundPose } from "#/renderer/ground-pose.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { STAND_RENDER_ORDER } from "#/renderer/overlay.ts";
 import { planSize } from "#/renderer/stand-base.tsx";
+import { UNIT_SQUARE } from "#/renderer/unit-square.ts";
 import { useStandArtTexture } from "./troop-texture-context.tsx";
 import type { StandArt } from "./troop-textures.ts";
 
 // req: troop.art, camp.art
 export const ART_PREFIX = "stand-art:";
-const UNIT_SQUARE = new PlaneGeometry(1, 1);
-/** The art never takes pointer hits: they belong to the base under it. */
-const NO_RAYCAST = () => undefined;
-
 // req: troop.art, camp.art
 /** The art a stand shows: its troop's, its camp's, or none. */
 export function standArt(stand: Stand): StandArt | undefined {

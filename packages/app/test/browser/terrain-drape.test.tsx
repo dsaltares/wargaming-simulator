@@ -169,30 +169,42 @@ describe("terrain draped over the ground", () => {
     window.__wargaming?.setGame({ ...tableWith(), terrain });
     await frames(2);
 
-    for (const [i, flat] of pieces.entries()) {
-      const group = await sceneObject(`terrain:${flat.id}`);
-      const index = i + 1;
-      const surface = group.getObjectByName(SURFACE_NAME);
-      const structures = instancedMeshes(group, [
-        "fence-post",
-        "hedge",
-        "stone-wall",
-        "pipeline-pipes",
-      ]);
-      expect(surface !== undefined || structures.length > 0, flat.kind).toBe(true);
-      if (surface instanceof Mesh) {
-        expect(liftError(surface, [HILL], 0.5 + 0.05 * index), flat.kind).toBeLessThan(0.01);
-        expect((surface.material as MeshStandardMaterial).clippingPlanes, flat.kind).toHaveLength(
-          4,
-        );
-      }
-      const water = group.getObjectByName(WATER_NAME);
-      if (water instanceof Mesh) {
-        expect(liftError(water, [HILL], 0.525 + 0.05 * index), flat.kind).toBeLessThan(0.01);
-      }
+    const drawn = await Promise.all(pieces.map(drawnFlat));
+    for (const { kind, surface, structures } of drawn) {
+      expect(surface !== undefined || structures.length > 0, kind).toBe(true);
       for (const structure of structures) {
-        expect(clippingPlaneCounts(structure), flat.kind).toEqual([4]);
+        expect(clippingPlaneCounts(structure), kind).toEqual([4]);
       }
+    }
+
+    const surfaces = drawn.flatMap(({ surface, ...rest }) => (surface ? { surface, ...rest } : []));
+    expect(surfaces.length).toBeGreaterThan(0);
+    for (const { kind, surface, index } of surfaces) {
+      expect(liftError(surface, [HILL], 0.5 + 0.05 * index), kind).toBeLessThan(0.01);
+      expect((surface.material as MeshStandardMaterial).clippingPlanes, kind).toHaveLength(4);
+    }
+
+    const waters = drawn.flatMap(({ water, ...rest }) => (water ? { water, ...rest } : []));
+    expect(waters.length).toBeGreaterThan(0);
+    for (const { kind, water, index } of waters) {
+      expect(liftError(water, [HILL], 0.525 + 0.05 * index), kind).toBeLessThan(0.01);
     }
   });
 });
+
+function meshNamed(group: Object3D, name: string): Mesh | undefined {
+  const object = group.getObjectByName(name);
+  return object instanceof Mesh ? object : undefined;
+}
+
+/** What is drawn of the i-th flat piece, whose drawing order counts from 1. */
+async function drawnFlat({ id, kind }: TerrainPiece, i: number) {
+  const group = await sceneObject(`terrain:${id}`);
+  return {
+    kind,
+    index: i + 1,
+    surface: meshNamed(group, SURFACE_NAME),
+    water: meshNamed(group, WATER_NAME),
+    structures: instancedMeshes(group, ["fence-post", "hedge", "stone-wall", "pipeline-pipes"]),
+  };
+}

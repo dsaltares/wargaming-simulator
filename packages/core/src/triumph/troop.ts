@@ -88,7 +88,10 @@ export const TroopSchema = z
 export type Troop = z.infer<typeof TroopSchema>;
 
 // req: troop.set-general
-export function withGeneral<T extends { troop: Troop }>(stand: T, general: boolean): T {
+export function withGeneral<T extends { troop: Troop }>(
+  stand: T,
+  { general }: { general: boolean },
+): T {
   const { general: _old, ...type } = stand.troop;
   return { ...stand, troop: general ? { ...type, general } : type };
 }

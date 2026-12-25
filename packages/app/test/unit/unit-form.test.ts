@@ -1,15 +1,14 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import { idsFrom } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
+import { type UnitFormFields, withFormation } from "#/logic/formation-form.ts";
 import {
   NEW_UNIT_FILES,
   newUnitLayout,
   readUnitForm,
-  type UnitFormFields,
   type UnitSpec,
   unitAddArgs,
   unitFormDefaults,
-  withFormation,
 } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 

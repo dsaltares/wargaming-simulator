@@ -1,8 +1,10 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { BufferGeometry, CircleGeometry, Float32BufferAttribute, PlaneGeometry } from "three";
+import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from "three";
 import type { RangeRing, RulerEnds } from "#/logic/measure.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
+import { UNIT_SQUARE } from "#/renderer/unit-square.ts";
 import { MEASURE_COLOUR } from "./colours.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import { useRange, useRuler } from "./measure-store-hooks.ts";
@@ -18,14 +20,10 @@ export const MEASURE_RING_NAME = "measure-ring";
 const RULER_HEIGHT = 0.5;
 const STRIP_WIDTH = 1.5;
 const DOT_DIAMETER = 3;
-const UNIT_SQUARE = new PlaneGeometry(1, 1);
 const DOT = new CircleGeometry(DOT_DIAMETER / 2, 32);
 /** A zero-length strip would have a singular matrix. */
 const MIN_LENGTH = 1e-3;
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0];
-/** Measurements never take pointer hits: they belong to the stands and the table. */
-const NO_RAYCAST = () => undefined;
-
 // req: terrain.render
 /** Drawn over the table and any hill: overlays skip the depth test. */
 function MeasureMaterial({ colour }: { colour: string }) {

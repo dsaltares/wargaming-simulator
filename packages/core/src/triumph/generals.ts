@@ -53,7 +53,7 @@ function withOrdinary(state: GameState, standIds: readonly EntityId[]): GameStat
   }
   const ordinary = new Set(standIds);
   const madeOrdinary = <T extends { id: EntityId; troop?: Troop }>(stand: T): T =>
-    ordinary.has(stand.id) && isGeneral(stand) ? withGeneral(stand, false) : stand;
+    ordinary.has(stand.id) && isGeneral(stand) ? withGeneral(stand, { general: false }) : stand;
   const { armies } = state;
   return {
     ...state,

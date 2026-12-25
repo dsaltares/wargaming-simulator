@@ -1,0 +1,8 @@
+// General code doesn't know which games exist: a pack says what differs. Applied by biome.json to
+// the app's general files, except the screens and layers that mount Triumph!'s own parts.
+language js
+
+JsModuleSource() as $source where {
+  $source <: r"[\"'](?:#|\.)/(?:.*/)?triumph/.*",
+  register_diagnostic(span=$source, message="General code must not name a game. Put what differs in the game's pack (#/logic/packs/terrain.ts for terrain, #/logic/packs/rules.ts for rules) and read it from there, or move this file into the triumph/ folder.")
+}

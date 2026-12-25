@@ -2,8 +2,10 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { memo, useSyncExternalStore } from "react";
-import { CircleGeometry, CylinderGeometry, PlaneGeometry } from "three";
+import { CircleGeometry, CylinderGeometry } from "three";
 import { useStore } from "zustand/react";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
+import { UNIT_SQUARE } from "#/renderer/unit-square.ts";
 import {
   COVER_COLOUR,
   FOCUS_COLOUR,
@@ -56,10 +58,7 @@ export const DRAWN_PARTS: readonly { prefix: string; lift: number }[] = [
 const WARNING_MARGIN = 3.5;
 // req: drag.swap
 const SWAP_TARGET_MARGIN = 0.75;
-const UNIT_SQUARE = new PlaneGeometry(1, 1);
 const UNIT_DISC = new CircleGeometry(0.5, 64);
-/** The highlight never takes pointer hits: they belong to the stand under it. */
-const NO_RAYCAST = () => undefined;
 // req: token.pips
 const PIP_DIAMETER = 12;
 const PIP_THICKNESS = 0.5;

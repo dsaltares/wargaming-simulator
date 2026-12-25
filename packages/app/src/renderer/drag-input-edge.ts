@@ -1,37 +1,28 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { Stand } from "@wargaming/core/model/game-state.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
-import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
-import {
-  type DragEvent,
-  type DragResult,
-  type DragState,
-  drawnStand,
-  IDLE_DRAG,
-  reduceDrag,
-} from "#/logic/drag.ts";
-import { type LooseHit, type StandHit, unitHolding } from "#/logic/selection.ts";
+import { IDLE_DRAG } from "#/logic/drag.ts";
 import { type BoxController, createBoxController } from "./box-controller.ts";
 import { showCursor } from "./canvas-cursor.ts";
-import type { DragStore } from "./drag-store.ts";
+import { type ClickWatcher, createClickWatcher } from "./click-watcher.ts";
+import {
+  createDragController,
+  type DragController,
+  type DragInputOptions,
+  type DragKeys,
+  hoverCursor,
+  type Modifiers,
+  overPiece,
+} from "./drag-controller.ts";
 import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
-import { groundPose, placeAt } from "./ground-pose.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createLooseDragController, type LooseDragController } from "./loose-drag-controller.ts";
 import { packOf } from "./pack-hooks.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
+import { trackPointer } from "./pointer-tracking.ts";
 import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController, standTurns } from "./rotate-controller.ts";
 import { ROTATE_HANDLE_NAME, WHEEL_HANDLE_NAMES } from "./rotate-handle.tsx";
-import type { SelectionStore } from "./selection-store.ts";
-import type { SnapStore } from "./snap-store.ts";
-import { DRAWN_PARTS } from "./stand-mesh.tsx";
-import { drawTokenRows } from "./token-preview.ts";
-import type { UnitsStore } from "./units-store.ts";
 import { wheelTurns } from "./wheel-turns.ts";
 
 export type DragInputEdge = FrameEdge & {
@@ -41,309 +32,6 @@ export type DragInputEdge = FrameEdge & {
   refresh(): void;
   dispose(): void;
 };
-
-export type DragInputOptions = {
-  canvas: HTMLCanvasElement;
-  camera: Camera;
-  scene: Scene;
-  store: GameStore;
-  selection: SelectionStore;
-  hover: HoverStore;
-  /** Where the drag state is published for the move feedback. */
-  dragStore: DragStore;
-  /** The chosen units, which a Shift wheel snaps to. */
-  units: UnitsStore;
-  /** Whether the "Snap" toggle is on: read at each move. */
-  snap: SnapStore;
-  invalidate: () => void;
-  /** False while measure mode is on: left presses, the hover cursor and the handle are paused. */
-  enabled: () => boolean;
-  /** The `selection-box` element, or null before it mounts. */
-  selectionBox: () => HTMLElement | null;
-  /** Whether Space is held: a left press then pans the view, so it picks nothing. */
-  spaceHeld: () => boolean;
-  /** Tells the camera a drag that edge pans started (`active`) or ended. */
-  edgeDrag: (active: boolean) => void;
-};
-
-// req: drag.cursor
-type Cursor = "default" | "grab" | "grabbing";
-
-/** The modifier keys held during a press. */
-type Modifiers = { shift: boolean; alt: boolean };
-
-type MoveEvent = Extract<DragEvent, { type: "move" }>;
-
-/** The modifier keys a drag reads live: Shift, and Ctrl or Meta, which skip snapping. */
-type DragKeys = { shift: boolean; snapKeys: boolean };
-
-type DragController = {
-  press(point: ScreenPoint, modifiers: Modifiers): boolean;
-  move(point: ScreenPoint | null, keys: DragKeys): void;
-  /** Shift, Ctrl or Meta pressed or released without the pointer moving. */
-  keys(held: DragKeys): void;
-  release(): void;
-  cancel(): void;
-  frame(): void;
-  busy(): boolean;
-  /** Sets the cursor for what is under the pointer. */
-  hover(): void;
-};
-
-type ControllerOptions = Omit<DragInputOptions, "camera"> & {
-  picker: Picker;
-  /** Whether a selection box is pressed: the cursor stays default meanwhile. */
-  boxing: () => boolean;
-  /** Whether loose tokens are dragged: the cursor stays `grabbing` meanwhile. */
-  looseDragging: () => boolean;
-};
-
-type ClickWatcher = {
-  press(point: ScreenPoint, modifiers: Modifiers): void;
-  move(point: ScreenPoint | null): void;
-  release(): void;
-  forget(): void;
-};
-
-// req: select.click, loose.select
-/**
- * The stand at a screen point and the unit holding it, else the loose token there, or null over
- * empty table: a stand wins over a token.
- */
-function hitAt(picker: Picker, store: GameStore, point: ScreenPoint): StandHit | LooseHit | null {
-  const standId = picker.standAt(point);
-  if (standId === null) {
-    const looseId = picker.looseAt(point);
-    return looseId === null ? null : { looseId };
-  }
-  const unit = unitHolding(store.getState(), standId);
-  return unit === undefined ? null : { standId, unitId: unit.id };
-}
-
-// req: select.click, select.toggle
-/** A left press and release without moving is a click: it goes to the selection. */
-function createClickWatcher(
-  picker: Picker,
-  store: GameStore,
-  selection: SelectionStore,
-): ClickWatcher {
-  let pressed: ({ at: ScreenPoint; hit: StandHit | LooseHit | null } & Modifiers) | null = null;
-  return {
-    press(point, modifiers) {
-      pressed = { at: point, hit: hitAt(picker, store, point), ...modifiers };
-    },
-    move(point) {
-      if (point === null || (pressed !== null && !samePixel(point, pressed.at))) {
-        pressed = null;
-      }
-    },
-    release() {
-      if (pressed !== null) {
-        const { hit, shift, alt } = pressed;
-        pressed = null;
-        selection.dispatch({ type: "click", hit, shift, alt });
-      }
-    },
-    forget() {
-      pressed = null;
-    },
-  };
-}
-
-function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
-  return a.x === b.x && a.y === b.y;
-}
-
-type GroupDrawer = {
-  /** Draws each listed stand where the drag state puts it. */
-  draw(standIds: readonly EntityId[], state: DragState): void;
-};
-
-// req: select.highlight, ground.stands, token.discs-draw
-// The outlines are the stand group's siblings, so they are moved along with it.
-function createGroupDrawer(scene: Scene, store: GameStore, invalidate: () => void): GroupDrawer {
-  const place = (terrain: readonly TerrainPiece[], stand: Stand) => {
-    for (const { prefix, lift } of DRAWN_PARTS) {
-      const object = scene.getObjectByName(`${prefix}${stand.id}`);
-      if (
-        object !== undefined &&
-        placeAt(object, groundPose(terrain, stand.position, stand.facing, lift))
-      ) {
-        invalidate();
-      }
-    }
-  };
-  return {
-    draw(standIds, state) {
-      const game = store.getState();
-      const listed = new Set(standIds);
-      const drawn = game.stands
-        .filter((stand) => listed.has(stand.id))
-        .map((stand) => ({ ...stand, ...drawnStand(state, stand, game) }));
-      for (const stand of drawn) {
-        place(game.terrain, stand);
-      }
-      if (drawTokenRows(scene, game, drawn)) {
-        invalidate();
-      }
-    },
-  };
-}
-
-const HANDLE_NAMES = [ROTATE_HANDLE_NAME, ...WHEEL_HANDLE_NAMES];
-
-// req: drag.cursor, rotate.drag, wheel.release
-function hoverCursor(picker: Picker, pointer: ScreenPoint | null, boxing: boolean): Cursor {
-  if (pointer === null || boxing) {
-    return "default";
-  }
-  const overHandle = HANDLE_NAMES.some((name) => picker.handleAt(pointer, name));
-  return overHandle || overPiece(picker, pointer) ? "grab" : "default";
-}
-
-// req: drag.cursor, drag.empty-table, select.box
-/** Whether a stand or a loose token is under the point. */
-function overPiece(picker: Picker, point: ScreenPoint): boolean {
-  return picker.standAt(point) !== null || picker.looseAt(point) !== null;
-}
-
-// req: drag.swap
-// Only a swap needs the stand under the pointer, looking through the dragged one.
-function swapCandidate(picker: Picker, state: DragState, at: ScreenPoint): EntityId | null {
-  return state.kind === "dragging" && state.swap !== undefined
-    ? picker.standAt(at, state.standIds[0])
-    : null;
-}
-
-// req: drag.move
-/** The press on the stand at a screen point, or null over empty table. */
-function pressEvent(picker: Picker, point: ScreenPoint, modifiers: Modifiers): DragEvent | null {
-  const standId = picker.standAt(point);
-  const grabbed = standId === null ? null : picker.tableAt(point);
-  return standId === null || grabbed === null
-    ? null
-    : { type: "press", standId, point: grabbed, ...modifiers };
-}
-
-// req: drag.straight, snap.skip
-/** A move to a table point: it snaps while the "Snap" toggle is on and neither Ctrl nor Meta is held. */
-function moveEvent(
-  point: MoveEvent["point"],
-  keys: DragKeys,
-  snap: SnapStore,
-  hoverStandId: EntityId | null,
-): MoveEvent {
-  return {
-    type: "move",
-    point,
-    shift: keys.shift,
-    snap: snap.getState() && !keys.snapKeys,
-    hoverStandId,
-  };
-}
-
-// req: drag.ghost, drag.swap
-/** Publishes a drag step: the drag state, the swap target, and the selection change to apply. */
-function publish({ dragStore, hover, selection }: ControllerOptions, result: DragResult) {
-  const { state, select } = result;
-  dragStore.setDrag(state);
-  hover.set({ swapTargetId: state.kind === "dragging" ? (state.swap?.targetId ?? null) : null });
-  if (select !== undefined) {
-    selection.dispatch(select);
-  }
-}
-
-// req: drag.move, drag.cursor, camera.edge-pan
-function createDragController(options: ControllerOptions): DragController {
-  const { canvas, scene, store, selection, invalidate, picker, enabled, boxing, snap } = options;
-  const { looseDragging } = options;
-  const drawer = createGroupDrawer(scene, store, invalidate);
-  let state: DragState = IDLE_DRAG;
-  let pointer: ScreenPoint | null = null;
-  // req: drag.straight, snap.skip
-  let keys: DragKeys = { shift: false, snapKeys: false };
-  // Stepping back from a taken end can be costly: moves only mark the preview stale, and it
-  // runs once per frame (and once more on release, to end where the pointer last was).
-  let stale = false;
-
-  // req: measure.exclusive
-  // In measure mode the cursor belongs to the measure edge.
-  const hover = () => {
-    if (enabled() && !looseDragging()) {
-      showCursor(canvas, hoverCursor(picker, pointer, boxing()));
-    }
-  };
-  const markStale = () => {
-    stale = true;
-    invalidate();
-  };
-  const reduce = (event: DragEvent) => {
-    const result = reduceDrag(state, event, store.getState(), selection.getSelection());
-    state = result.state;
-    publish(options, result);
-    return result;
-  };
-  // req: drag.clamp, drag.contact
-  const follow = () => {
-    stale = false;
-    const point = pointer === null ? null : picker.tableAt(pointer);
-    if (state.kind === "dragging" && pointer !== null && point !== null) {
-      const hoverStandId = swapCandidate(picker, state, pointer);
-      reduce(moveEvent(point, keys, snap, hoverStandId));
-      if (state.kind === "dragging") {
-        drawer.draw(state.standIds, state);
-      }
-    }
-  };
-  // req: drag.cancel
-  // A cancel, or a command that fails, leaves the group drawn at the preview: put it back.
-  const end = (event: DragEvent) => {
-    if (state.kind !== "dragging") {
-      return;
-    }
-    if (stale) {
-      follow();
-    }
-    const { standIds } = state;
-    const { command } = reduce(event);
-    if (command === undefined || !store.dispatch(command).ok) {
-      drawer.draw(standIds, IDLE_DRAG);
-    }
-    hover();
-  };
-  return {
-    press(point, modifiers) {
-      pointer = point;
-      const event = pressEvent(picker, point, modifiers);
-      if (event === null || reduce(event).state.kind !== "dragging") {
-        return false;
-      }
-      showCursor(canvas, "grabbing" satisfies Cursor);
-      return true;
-    },
-    move(point, held) {
-      pointer = point;
-      keys = held;
-      if (state.kind !== "dragging") {
-        hover();
-      } else {
-        markStale();
-      }
-    },
-    keys(held) {
-      const changed = held.shift !== keys.shift || held.snapKeys !== keys.snapKeys;
-      if (changed && state.kind === "dragging") {
-        markStale();
-      }
-      keys = held;
-    },
-    release: () => end({ type: "release" }),
-    cancel: () => end({ type: "cancel" }),
-    frame: follow,
-    busy: () => state.kind === "dragging",
-    hover,
-  };
-}
 
 type Gestures = {
   drag: DragController;
@@ -384,7 +72,12 @@ function startGesture(
 // req: rotate.drag, wheel.swing, select.box
 // req: measure.exclusive, pack.alt
 /** A left press goes to the handles first, then to the stands, then to the selection. */
-function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, event: PointerEvent) {
+export function press(
+  canvas: HTMLCanvasElement,
+  gestures: Gestures,
+  picker: Picker,
+  event: PointerEvent,
+) {
   const { rotate, wheel, click, enabled, spaceHeld, formations } = gestures;
   if (!isLeftPress(event, spaceHeld) || !enabled()) {
     click.forget();
@@ -405,7 +98,7 @@ function press(canvas: HTMLCanvasElement, gestures: Gestures, picker: Picker, ev
 }
 
 // req: drag.move, drag.cancel, rotate.drag, wheel.release, select.box, loose.drag, drag.cursor
-function release(gestures: Gestures) {
+export function release(gestures: Gestures) {
   gestures.rotate.release();
   gestures.wheel.release();
   gestures.drag.release();
@@ -522,13 +215,7 @@ function listenToHover(
     const looseId = at === null || standId !== null ? null : picker.looseAt(at);
     hover.set({ standId, looseId });
   };
-  const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
-  return [
-    listen(canvas, "pointerdown", trackEvent),
-    listen(canvas, "pointermove", trackEvent),
-    listen(canvas, "pointerup", trackEvent),
-    listen(canvas, "pointerleave", () => track(null)),
-  ];
+  return trackPointer(canvas, track);
 }
 
 // req: drag.cursor, rotate.drag, wheel.swing
@@ -543,7 +230,7 @@ function turningOptions(options: DragInputOptions, picker: Picker, box: BoxContr
     },
     hover: (point: ScreenPoint | null) => {
       if (enabled()) {
-        showCursor(canvas, hoverCursor(picker, point, box.active()));
+        showCursor(canvas, hoverCursor(picker, point, { boxing: box.active() }));
       }
     },
   };

@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "#/components/ui/select.tsx";
 import { PACK_ORDER, PACKS } from "#/logic/packs/index.ts";
-import { terrainCardsOffered } from "#/logic/triumph/terrain-cards.ts";
+import { PACK_TERRAIN } from "#/logic/packs/terrain.ts";
 
 type NewGameDialogProps = {
   open: boolean;
@@ -60,7 +60,7 @@ export function NewGameDialog({ open, onOpenChange, getState, onCreate }: NewGam
 function NewGameForm({ initial, onCreate }: { initial: GameId; onCreate: Create }) {
   const [game, setGame] = useState(initial);
   const [setUpBattle, setSetUpBattle] = useState(true);
-  const offered = terrainCardsOffered(game);
+  const offered = PACK_TERRAIN[game].terrainCards;
   const id = useId();
   const submit = (event: FormEvent) => {
     event.preventDefault();

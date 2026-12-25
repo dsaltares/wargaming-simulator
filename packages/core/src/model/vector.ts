@@ -2,6 +2,8 @@ import type { PlanePoint } from "./geometry.ts";
 
 export type Vector = PlanePoint;
 
+export const ZERO = { x: 0, y: 0 } as const satisfies Vector;
+
 export function add(p: Vector, q: Vector): Vector {
   return { x: p.x + q.x, y: p.y + q.y };
 }

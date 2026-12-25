@@ -11,21 +11,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
-import type { BasePreset, Pack } from "#/logic/packs/pack.ts";
+import type { CustomShape, UnitFormFields } from "#/logic/formation-form.ts";
 import {
-  type CustomShape,
   type FormationFormFields,
   type FormationType,
   MIXED_BASES_MESSAGE,
   type UnitFormErrors,
   type UnitFormField,
-  type UnitFormFields,
   withFormation,
-} from "#/logic/unit-form.ts";
+} from "#/logic/formation-form.ts";
+import type { BasePreset, Pack } from "#/logic/packs/pack.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
+import { TextField } from "./text-field.tsx";
 
 /** What every group of fields gets: the fields, their errors and a way to change them. */
 export type FieldsProps<F extends FormationFormFields = UnitFormFields> = {
@@ -35,7 +34,7 @@ export type FieldsProps<F extends FormationFormFields = UnitFormFields> = {
 };
 
 /** What a text field needs of either form's props. */
-type TextFieldProps = {
+type UnitTextFieldProps = {
   fields: Partial<UnitFormFields>;
   errors: UnitFormErrors;
   onChange: (changes: Partial<UnitFormFields>) => void;
@@ -63,7 +62,7 @@ const FACES: readonly Choice<Face>[] = [
 
 const CUSTOM_LABEL = "Custom";
 
-export function TextField({
+export function UnitTextField({
   field,
   label,
   suffix,
@@ -73,32 +72,16 @@ export function TextField({
   label: string;
   /** The unit the value is in, shown after the input. */
   suffix?: string;
-  props: TextFieldProps;
+  props: UnitTextFieldProps;
 }) {
-  const id = useId();
-  const error = errors[field];
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="text"
-          value={String(fields[field] ?? "")}
-          aria-invalid={error !== undefined}
-          aria-describedby={error === undefined ? undefined : `${id}-error`}
-          onChange={(event) => onChange({ [field]: event.target.value })}
-        />
-        {suffix === undefined ? null : (
-          <span className="text-muted-foreground text-sm">{suffix}</span>
-        )}
-      </div>
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-    </div>
+    <TextField
+      label={label}
+      value={String(fields[field] ?? "")}
+      error={errors[field]}
+      suffix={suffix}
+      onChange={(text) => onChange({ [field]: text })}
+    />
   );
 }
 
@@ -232,11 +215,11 @@ export function BaseFields({ props, pack }: { props: FieldsProps; pack: Pack }) 
         onChange={(shape) => onChange({ shape })}
       />
       {fields.shape === "round" ? (
-        <TextField field="diameter" label="Diameter" suffix="mm" props={props} />
+        <UnitTextField field="diameter" label="Diameter" suffix="mm" props={props} />
       ) : (
         <>
-          <TextField field="width" label="Width" suffix="mm" props={props} />
-          <TextField field="depth" label="Depth" suffix="mm" props={props} />
+          <UnitTextField field="width" label="Width" suffix="mm" props={props} />
+          <UnitTextField field="depth" label="Depth" suffix="mm" props={props} />
         </>
       )}
     </>
@@ -286,13 +269,13 @@ export function FormationFields({
       />
       {closeOrder ? null : <p className="text-muted-foreground text-sm">{MIXED_BASES_MESSAGE}</p>}
       {fields.formation === "close-order" ? (
-        <TextField field="files" label="Files" props={props} />
+        <UnitTextField field="files" label="Files" props={props} />
       ) : (
         <>
           {skirmishOptions}
-          {layoutSkirmish ? <TextField field="files" label="Files" props={props} /> : null}
-          <TextField field="chain" label="Chain" suffix={units} props={props} />
-          <TextField field="spread" label="Spread" suffix={units} props={props} />
+          {layoutSkirmish ? <UnitTextField field="files" label="Files" props={props} /> : null}
+          <UnitTextField field="chain" label="Chain" suffix={units} props={props} />
+          <UnitTextField field="spread" label="Spread" suffix={units} props={props} />
         </>
       )}
     </>

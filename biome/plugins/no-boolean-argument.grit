@@ -1,0 +1,13 @@
+// A boolean next to other arguments reads as `draw(game, true)` at the call. A lone boolean is
+// fine: the function's name says what it sets. Applied to packages/*/src/** by biome.json.
+language js
+
+JsFormalParameter(type_annotation=TsTypeAnnotation(ty=TsBooleanType())) as $flag where {
+  $flag <: within JsFunctionDeclaration(parameters=$parameters) where {
+    $parameters <: contains $flag,
+    $parameters <: contains JsFormalParameter() as $other where { not $other <: $flag }
+  },
+  not $flag <: within TsFunctionType(),
+  not $flag <: within TsMethodSignatureTypeMember(),
+  register_diagnostic(span=$flag, message="`true` says nothing at the call. Take an object, `{ closed }: { closed: boolean }`, so callers write `{ closed: true }`, or write two functions named for what each does.")
+}

@@ -1,5 +1,6 @@
 import type { DiceReroll } from "@wargaming/core/commands/dice-reroll.ts";
 import type { DiceRoll } from "@wargaming/core/commands/dice-roll.ts";
+import { itemAt } from "@wargaming/core/lists.ts";
 import {
   type Die,
   type DieKind,
@@ -25,7 +26,7 @@ export function drawInteger(count: number, next: RandomSource): number {
 }
 
 export function drawItem<T>(items: readonly T[], next: RandomSource): T {
-  return items[drawInteger(items.length, next)] as T;
+  return itemAt(items, drawInteger(items.length, next));
 }
 
 function drawFace(next: RandomSource): Face {

@@ -2,17 +2,15 @@ import type { Player } from "@wargaming/core/model/players.ts";
 import { describe, expect, it } from "vitest";
 import { armyFields, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import { withSideFactions } from "#/logic/triumph/battle-edges.ts";
+import { canRoll, startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
 import {
   battlefieldOptions,
-  canRoll,
   type Dice,
   invaded,
-  startWizard,
   type WizardAction,
   type WizardState,
   wizardFactions,
-  wizardReducer,
-} from "#/logic/triumph/terrain-wizard.ts";
+} from "#/logic/triumph/terrain-wizard-state.ts";
 
 const NAMES = { a: "Player 1", b: "Player 2" };
 

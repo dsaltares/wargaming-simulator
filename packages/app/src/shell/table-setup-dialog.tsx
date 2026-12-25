@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import {
   Select,
@@ -43,6 +42,7 @@ import {
 } from "#/logic/table-setup-form.ts";
 import type { Units } from "#/logic/units.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
+import { TextField } from "./text-field.tsx";
 
 export const OFF_TABLE_MESSAGE = "Some pieces would be off the table. Move them first.";
 
@@ -80,7 +80,29 @@ function sameSize(a: Table, b: Table): boolean {
 }
 
 // req: setup.dialog-apply, deploy.show, setup.view
-function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: SetupFormProps) {
+/** Applies the form's setup; whether it was applied, or changed nothing, rather than refused. */
+function applySetup(
+  form: TableSetupForm,
+  { store, units, onDeploymentApplied, onResize }: SetupFormProps,
+): { ok: boolean; offTable: boolean } {
+  const before = store.getState().table;
+  const args = setupCommand(form, store.getState(), units, nanoid);
+  const result = args === null ? null : store.dispatch({ type: "table.setup", args });
+  if (result?.ok === false) {
+    return { ok: false, offTable: result.error.code === "off-table" };
+  }
+  if (args?.deployment !== undefined) {
+    onDeploymentApplied();
+  }
+  if (!sameSize(before, store.getState().table)) {
+    onResize();
+  }
+  return { ok: true, offTable: false };
+}
+
+// req: setup.dialog-apply
+function SetupForm(props: SetupFormProps) {
+  const { store, units, onClose } = props;
   const [game] = useState(() => store.getState());
   const pack = usePack(store);
   const [form, setForm] = useState(() => initialForm(game, units));
@@ -94,19 +116,11 @@ function SetupForm({ store, units, onDeploymentApplied, onResize, onClose }: Set
     if (!canApply(form, units)) {
       return;
     }
-    const before = store.getState().table;
-    const args = setupCommand(form, store.getState(), units, nanoid);
-    const result = args === null ? null : store.dispatch({ type: "table.setup", args });
-    if (result?.ok && args?.deployment !== undefined) {
-      onDeploymentApplied();
-    }
-    if (result === null || result.ok) {
-      if (!sameSize(before, store.getState().table)) {
-        onResize();
-      }
+    const applied = applySetup(form, props);
+    if (applied.ok) {
       onClose();
     } else {
-      setOffTable(result.error.code === "off-table");
+      setOffTable(applied.offTable);
     }
   };
   return (
@@ -163,20 +177,20 @@ function SetupFields({ form, units, pack, hasDeployment, change }: FieldsProps) 
         onChange={(size) => change({ type: "size", size, units })}
       />
       <div className="grid grid-cols-2 gap-4">
-        <LengthField
+        <TextField
           label="Width"
           value={form.width}
           error={errors.width}
-          enabled={custom}
-          units={units}
+          disabled={!custom}
+          suffix={units}
           onChange={(text) => change({ type: "width", text })}
         />
-        <LengthField
+        <TextField
           label="Depth"
           value={form.depth}
           error={errors.depth}
-          enabled={custom}
-          units={units}
+          disabled={!custom}
+          suffix={units}
           onChange={(text) => change({ type: "depth", text })}
         />
       </div>
@@ -220,41 +234,6 @@ function SizeField({ value, pack, onChange }: SizeFieldProps) {
           {pack.customSize ? <SelectItem value="custom">Custom</SelectItem> : null}
         </SelectContent>
       </Select>
-    </div>
-  );
-}
-
-type LengthFieldProps = {
-  label: string;
-  value: string;
-  error: string | undefined;
-  enabled: boolean;
-  units: Units;
-  onChange: (text: string) => void;
-};
-
-function LengthField({ label, value, error, enabled, units, onChange }: LengthFieldProps) {
-  const id = useId();
-  return (
-    <div className="grid content-start gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="text"
-          value={value}
-          disabled={!enabled}
-          aria-invalid={error !== undefined}
-          aria-describedby={error === undefined ? undefined : `${id}-error`}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        <span className="text-muted-foreground text-sm">{units}</span>
-      </div>
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

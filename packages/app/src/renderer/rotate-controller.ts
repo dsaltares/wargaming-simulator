@@ -1,6 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
@@ -14,12 +14,11 @@ import {
   targetStands,
 } from "#/logic/rotate.ts";
 import { NO_TURN, turnTarget } from "#/logic/selection.ts";
-import { groundPose, placeAt } from "./ground-pose.ts";
+import { drawStands } from "./draw-stands.ts";
+import { namedObjects } from "./named-objects.ts";
 import { HANDLE_HEIGHT } from "./rotate-handle.tsx";
 import type { SelectionStore } from "./selection-store.ts";
-import { DRAWN_PARTS } from "./stand-mesh.tsx";
 import { facingToRotationY, toThree } from "./three-mapping.ts";
-import { drawTokenRows } from "./token-preview.ts";
 
 export type RotateController = {
   /** Starts a turn when the press is on the handle; returns whether it did. */
@@ -82,20 +81,6 @@ export type StandTurnsOptions = {
   enabled: () => boolean;
 };
 
-// req: rotate.drag, wheel.swing, ground.stands, token.discs-draw
-// The outlines are the stand group's siblings, so they are moved and turned along with it.
-export function drawStands(scene: Scene, game: GameState, stands: readonly Stand[]) {
-  let changed = false;
-  for (const stand of stands) {
-    for (const { prefix, lift } of DRAWN_PARTS) {
-      const object = scene.getObjectByName(`${prefix}${stand.id}`);
-      const pose = groundPose(game.terrain, stand.position, stand.facing, lift);
-      changed = (object !== undefined && placeAt(object, pose)) || changed;
-    }
-  }
-  return drawTokenRows(scene, game, stands) || changed;
-}
-
 // req: rotate.handle, rotate.drag, measure.exclusive
 /** The selected unit or stand, turned as `rotate.drag` says. */
 export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState> {
@@ -115,7 +100,9 @@ export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState>
     end: (state, how, game) => reduceRotate(state, { type: how }, game),
     handle(state, game) {
       const turned = target(game);
-      const pose = showsHandle(turned, dragging()) ? handlePose(state, turned, game) : null;
+      const pose = showsHandle(turned, { dragging: dragging() })
+        ? handlePose(state, turned, game)
+        : null;
       return pose === null ? [] : [pose];
     },
     draw: (state, game) => state.kind === "turning" && drawStands(scene, game, state.stands),
@@ -131,8 +118,9 @@ export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState>
 /** Shows the handles for the turn target, at its drawn facing. */
 function placeHandles<S extends TurnKind>(options: RotateControllerOptions<S>, state: S): void {
   const poses = options.subject.handle(state, options.store.getState());
+  const objects = namedObjects(options.scene);
   options.handleNames.forEach((name, index) => {
-    const handle = options.scene.getObjectByName(name);
+    const handle = objects.get(name);
     const pose = poses[index];
     if (handle === undefined) {
       return;

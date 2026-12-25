@@ -2,6 +2,7 @@ import type { Point } from "@wargaming/core/model/geometry.ts";
 import { useEffect, useMemo } from "react";
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial } from "three";
 import { useStore } from "zustand/react";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 import type { TerrainStore } from "./terrain-store.ts";
@@ -13,9 +14,6 @@ export const PATH_DRAW_POINTER_NAME = "path-draw-pointer";
 /** How far above the table the drawn path lies, in mm. */
 export const PATH_DRAW_LIFT = 0.5;
 const NO_POINTS: readonly Point[] = [];
-/** The drawing never takes pointer hits. */
-const NO_RAYCAST = () => undefined;
-
 /** A line over the table and any terrain: it skips the depth test and is drawn last. */
 function overlayLine(name: string, points: readonly Point[]): Line {
   const positions = points.flatMap((point) => toThree(point, PATH_DRAW_LIFT));
