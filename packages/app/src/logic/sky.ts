@@ -32,10 +32,6 @@ export function skyOfMat(mat: Mat): SkyWithGround {
 }
 
 // req: sky.ground
-/**
- * The background in a direction, without clouds, in linear components: from zenith to horizon
- * above, and below through haze to the mat's colour straight down.
- */
 export function skyColour(sky: SkyWithGround, direction: Vec3): LinearRgb {
   const up = elevation(direction);
   return up >= 0 ? colourAbove(sky, up) : colourBelow(sky, -up);
