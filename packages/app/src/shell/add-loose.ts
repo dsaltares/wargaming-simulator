@@ -20,7 +20,7 @@ export function addLooseAtFocus(
   newId: () => EntityId = nanoid,
 ): void {
   const game = store.getState();
-  const args = addLooseArgs(kind, camera.getParams().focus, game.table, newId(), game);
+  const args = addLooseArgs(kind, camera.getParams().focus, newId(), game);
   const result = store.dispatch({ type: "loose.add", args });
   if (result.ok) {
     selection.dispatch({ type: "addedLoose", looseId: args.token.id });

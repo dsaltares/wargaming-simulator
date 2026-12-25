@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import type { UnitFormFields } from "#/logic/formation-form.ts";
 import type { Pack } from "#/logic/packs/pack.ts";
 import type { PlayerChoice } from "#/logic/player-field.ts";
 import {
@@ -21,7 +22,6 @@ import {
 import {
   NEW_UNIT_FILES,
   readUnitForm,
-  type UnitFormFields,
   type UnitSpec,
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
@@ -29,7 +29,7 @@ import type { UnitsChoice } from "#/logic/units.ts";
 import type { AddUnitOpening, AddUnitStart } from "#/renderer/add-unit-store.ts";
 import { PlayerField } from "./player-field.tsx";
 import { TroopFields } from "./triumph/troop-form.tsx";
-import { BaseFields, FormationFields, TextField } from "./unit-form-fields.tsx";
+import { BaseFields, FormationFields, UnitTextField } from "./unit-form-fields.tsx";
 
 const DEFAULT_PRESETS: Partial<Record<GameId, string>> = { generic: "Square 25 mm" };
 
@@ -224,14 +224,14 @@ function AddUnitForm(props: FormProps & { units: UnitsChoice }) {
   const fieldsProps = { fields, errors, onChange };
   return (
     <AddUnitFormShell value={unit} onAdd={onAdd}>
-      <TextField field="name" label="Name" props={fieldsProps} />
+      <UnitTextField field="name" label="Name" props={fieldsProps} />
       <PlayerField
         players={players}
         seat={fields.player}
         onChange={(player) => onChange({ player })}
       />
       <BaseFields props={fieldsProps} pack={pack} />
-      <TextField field="stands" label="Stands" props={fieldsProps} />
+      <UnitTextField field="stands" label="Stands" props={fieldsProps} />
       <FormationFields
         props={fieldsProps}
         units={units}

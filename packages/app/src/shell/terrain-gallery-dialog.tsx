@@ -1,6 +1,7 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
+import type { ReactNode } from "react";
 import { type FormEvent, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -13,6 +14,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
+import { PACK_TERRAIN } from "#/logic/packs/terrain.ts";
 import {
   type GalleryTab,
   galleryTabs,
@@ -23,7 +25,6 @@ import {
 import {
   type AreaFormFields,
   type CoastFormFields,
-  coastEdges,
   type PathFormFields,
   readTerrainForm,
   type TerrainFormFields,
@@ -95,7 +96,7 @@ export function TerrainGalleryDialog({
 }
 
 /** The units the fields are typed in and the limits they are checked against. */
-type PanelForm = { units: Units; limits: TerrainLimits };
+type PanelContext = { units: Units; limits: TerrainLimits };
 
 type Chosen =
   | { kind: TerrainKind; fields: TerrainFormFields }
@@ -157,7 +158,7 @@ function FieldsPanel({
       return (
         <CoastPanel
           initial={fields}
-          edges={coastEdges(choice.gameId)}
+          edges={PACK_TERRAIN[choice.gameId].coastEdges}
           form={form}
           onBack={onBack}
           onAdd={onAdd}
@@ -248,6 +249,43 @@ function Tile({
   );
 }
 
+type PanelFormProps = {
+  description: string;
+  /** The submit button's text. */
+  confirm: string;
+  canConfirm: boolean;
+  onSubmit: () => void;
+  onBack: () => void;
+  children: ReactNode;
+};
+
+// req: gallery.area, gallery.coast, gallery.path
+/** The gallery's second step: a kind's fields between the title and "Back". */
+function PanelForm(props: PanelFormProps) {
+  const { description, confirm, canConfirm, onSubmit, onBack, children } = props;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSubmit();
+  };
+  return (
+    <form className="grid gap-4" onSubmit={submit}>
+      <DialogHeader>
+        <DialogTitle>Add terrain</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      {children}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onBack}>
+          Back
+        </Button>
+        <Button type="submit" disabled={!canConfirm}>
+          {confirm}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
 // req: gallery.area, terrain-form.validation
 function AreaPanel({
   initial,
@@ -262,18 +300,19 @@ function AreaPanel({
 }) {
   const [fields, setFields] = useState(initial);
   const { errors, size } = readTerrainForm(fields, units);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (size !== null && size.type === "area") {
       onAdd(size);
     }
   };
   return (
-    <form className="grid gap-4" onSubmit={submit}>
-      <DialogHeader>
-        <DialogTitle>Add terrain</DialogTitle>
-        <DialogDescription>Choose its outline and size.</DialogDescription>
-      </DialogHeader>
+    <PanelForm
+      description="Choose its outline and size."
+      confirm="Add"
+      canConfirm={size !== null}
+      onSubmit={submit}
+      onBack={onBack}
+    >
       <AreaFields
         props={{
           fields,
@@ -282,15 +321,7 @@ function AreaPanel({
           onChange: (changes) => setFields({ ...fields, ...changes }),
         }}
       />
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" disabled={size === null}>
-          Add
-        </Button>
-      </DialogFooter>
-    </form>
+    </PanelForm>
   );
 }
 
@@ -304,25 +335,26 @@ function CoastPanel({
 }: {
   initial: CoastFormFields;
   edges: readonly TableEdge[];
-  form: PanelForm;
+  form: PanelContext;
   onBack: () => void;
   onAdd: (size: NewTerrain["size"]) => void;
 }) {
   const [fields, setFields] = useState(initial);
   const [edge, setEdge] = useState(edges[0] ?? "left");
   const { errors, size } = readTerrainForm(fields, units, limits);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (size !== null && size.type === "coast") {
       onAdd({ type: "coast", edge, depth: size.depth });
     }
   };
   return (
-    <form className="grid gap-4" onSubmit={submit}>
-      <DialogHeader>
-        <DialogTitle>Add terrain</DialogTitle>
-        <DialogDescription>Choose the table edge it runs along and its depth.</DialogDescription>
-      </DialogHeader>
+    <PanelForm
+      description="Choose the table edge it runs along and its depth."
+      confirm="Add"
+      canConfirm={size !== null}
+      onSubmit={submit}
+      onBack={onBack}
+    >
       <EdgeField edge={edge} edges={edges} onChange={setEdge} />
       <CoastFields
         props={{
@@ -332,15 +364,7 @@ function CoastPanel({
           onChange: (changes) => setFields({ ...fields, ...changes }),
         }}
       />
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" disabled={size === null}>
-          Add
-        </Button>
-      </DialogFooter>
-    </form>
+    </PanelForm>
   );
 }
 
@@ -352,24 +376,25 @@ function PathPanel({
   onDraw,
 }: {
   initial: PathFormFields;
-  form: PanelForm;
+  form: PanelContext;
   onBack: () => void;
   onDraw: (width: number) => void;
 }) {
   const [fields, setFields] = useState(initial);
   const { errors, size } = readTerrainForm(fields, units, limits);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (size !== null && size.type === "path") {
       onDraw(size.width);
     }
   };
   return (
-    <form className="grid gap-4" onSubmit={submit}>
-      <DialogHeader>
-        <DialogTitle>Add terrain</DialogTitle>
-        <DialogDescription>Choose its width, then click on the table to draw it.</DialogDescription>
-      </DialogHeader>
+    <PanelForm
+      description="Choose its width, then click on the table to draw it."
+      confirm="Draw"
+      canConfirm={size !== null}
+      onSubmit={submit}
+      onBack={onBack}
+    >
       <PathFields
         props={{
           fields,
@@ -378,14 +403,6 @@ function PathPanel({
           onChange: (changes) => setFields({ ...fields, ...changes }),
         }}
       />
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" disabled={size === null}>
-          Draw
-        </Button>
-      </DialogFooter>
-    </form>
+    </PanelForm>
   );
 }

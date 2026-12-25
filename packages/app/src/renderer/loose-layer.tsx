@@ -8,6 +8,7 @@ import { CircleGeometry, CylinderGeometry, MeshStandardMaterial } from "three";
 import { useStore } from "zustand/react";
 import { LOOSE_CATALOG } from "#/logic/loose-catalog.ts";
 import { isLooseSelected } from "#/logic/selection.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
 import { useHills, useLooseToken, useLooseTokenIds } from "./game-store-hooks.ts";
 import { groundPose } from "./ground-pose.ts";
@@ -35,9 +36,6 @@ const HIGHLIGHT_RENDER_ORDER = 2;
 const HIGHLIGHT_DISC = new CircleGeometry(LOOSE_DIAMETER / 2 + HIGHLIGHT_MARGIN, 64).rotateX(
   -Math.PI / 2,
 );
-/** The outline never takes pointer hits: they belong to the disc over it. */
-const NO_RAYCAST = () => undefined;
-
 /** The disc's side, top and bottom, shared by every disc of the same kind and number. */
 function materialsOf({ kind, number }: LooseToken): MeshStandardMaterial[] {
   const key = `${kind}:${shownNumber(number)}`;

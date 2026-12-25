@@ -252,7 +252,7 @@ export function TokensPanel(props: TokensPanelProps) {
           <TokenRowControls key={row.kind} row={row} unit={unit} store={store} />
         ))}
       </div>
-      {showsWounds(pack.wounds, wounds) ? (
+      {showsWounds(wounds, { packWounds: pack.wounds }) ? (
         <section className="grid gap-3">
           <h3 className="font-medium">Wounds</h3>
           {wounds.map((row) => (

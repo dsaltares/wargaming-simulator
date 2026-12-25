@@ -46,13 +46,9 @@ describe("terrain in Triumph!", () => {
     await expect.element(dialog()).toBeVisible();
   }
 
-  async function fillAndExpect(label: string, value: string, error: string | null) {
+  async function fill(label: string, value: string) {
     await userEvent.fill(field(label), value);
-    if (error === null) {
-      await expect.element(field(label)).toHaveValue(value);
-    } else {
-      await expect.element(message(error)).toBeVisible();
-    }
+    await expect.element(field(label)).toHaveValue(value);
   }
 
   async function choose(label: string, option: string) {
@@ -134,9 +130,10 @@ describe("terrain in Triumph!", () => {
     await userEvent.click(tile("hill"));
 
     await expect.element(field("Height")).toHaveValue("1.0");
-    await fillAndExpect("Height", "0.4", HEIGHT_ERROR);
+    await fill("Height", "0.4");
+    await expect.element(message(HEIGHT_ERROR)).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
-    await fillAndExpect("Height", "2", null);
+    await fill("Height", "2");
     await expect.element(message(HEIGHT_ERROR)).not.toBeInTheDocument();
     await userEvent.click(dialogButton("Add"));
 
@@ -151,17 +148,21 @@ describe("terrain in Triumph!", () => {
     await openGallery();
     await userEvent.click(tile("wood"));
 
-    await fillAndExpect("Width", "8.1", "Enter a width from 4 to 8 MU.");
+    await fill("Width", "8.1");
+    await expect.element(message("Enter a width from 4 to 8 MU.")).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
     await choose("Size", "Large");
-    await fillAndExpect("Depth", "5.9", "Enter a depth from 6 to 8 MU.");
+    await fill("Depth", "5.9");
+    await expect.element(message("Enter a depth from 6 to 8 MU.")).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
     await choose("Size", "Small");
     await choose("Shape", "Edge");
-    await fillAndExpect("Width", "5.9", "Enter a width from 6 to 12 MU.");
+    await fill("Width", "5.9");
+    await expect.element(message("Enter a width from 6 to 12 MU.")).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
     await choose("Size", "Large");
-    await fillAndExpect("Depth", "6.1", "Enter a depth from 3 to 6 MU.");
+    await fill("Depth", "6.1");
+    await expect.element(message("Enter a depth from 3 to 6 MU.")).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
   });
 
@@ -171,12 +172,13 @@ describe("terrain in Triumph!", () => {
     await userEvent.click(tile("marsh"));
 
     await expect.element(field("Outline")).toHaveTextContent("Irregular 1");
-    await fillAndExpect("Width", "7", null);
-    await fillAndExpect("Depth", "6", null);
+    await fill("Width", "7");
+    await fill("Depth", "6");
     await expect.element(message(ACROSS_ERROR)).not.toBeInTheDocument();
     await expect.element(dialogButton("Add")).toBeEnabled();
     await userEvent.fill(field("Width"), "4");
-    await fillAndExpect("Depth", "4", ACROSS_ERROR);
+    await fill("Depth", "4");
+    await expect.element(message(ACROSS_ERROR)).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
     await choose("Outline", "Oval");
     await expect.element(message(ACROSS_ERROR)).not.toBeInTheDocument();
@@ -249,10 +251,12 @@ describe("terrain in Triumph!", () => {
     await userEvent.click(tile("river"));
 
     await expect.element(field("Width")).toHaveValue("1.5");
-    await fillAndExpect("Width", "0.9", STREAM_ERROR);
+    await fill("Width", "0.9");
+    await expect.element(message(STREAM_ERROR)).toBeVisible();
     await expect.element(dialogButton("Draw")).toBeDisabled();
-    await fillAndExpect("Width", "2.1", STREAM_ERROR);
-    await fillAndExpect("Width", "2", null);
+    await fill("Width", "2.1");
+    await expect.element(message(STREAM_ERROR)).toBeVisible();
+    await fill("Width", "2");
     await expect.element(message(STREAM_ERROR)).not.toBeInTheDocument();
     await userEvent.click(dialogButton("Draw"));
 
@@ -272,10 +276,12 @@ describe("terrain in Triumph!", () => {
     await userEvent.click(tile("road"));
 
     await expect.element(field("Width")).toHaveValue("1.0");
-    await fillAndExpect("Width", "1.1", ROAD_ERROR);
+    await fill("Width", "1.1");
+    await expect.element(message(ROAD_ERROR)).toBeVisible();
     await expect.element(dialogButton("Draw")).toBeDisabled();
-    await fillAndExpect("Width", "0.4", ROAD_ERROR);
-    await fillAndExpect("Width", "0.5", null);
+    await fill("Width", "0.4");
+    await expect.element(message(ROAD_ERROR)).toBeVisible();
+    await fill("Width", "0.5");
     await expect.element(message(ROAD_ERROR)).not.toBeInTheDocument();
     await expect.element(dialogButton("Draw")).toBeEnabled();
     await userEvent.keyboard("{Escape}");
@@ -292,10 +298,12 @@ describe("terrain in Triumph!", () => {
     const options = page.getByRole("option").elements();
     expect(options.map((option) => option.textContent)).toEqual(["Left", "Right"]);
     await userEvent.click(page.getByRole("option", { name: "Right", exact: true }));
-    await fillAndExpect("Depth", "1.4", COAST_ERROR);
+    await fill("Depth", "1.4");
+    await expect.element(message(COAST_ERROR)).toBeVisible();
     await expect.element(dialogButton("Add")).toBeDisabled();
-    await fillAndExpect("Depth", "3.1", COAST_ERROR);
-    await fillAndExpect("Depth", "3", null);
+    await fill("Depth", "3.1");
+    await expect.element(message(COAST_ERROR)).toBeVisible();
+    await fill("Depth", "3");
     await expect.element(message(COAST_ERROR)).not.toBeInTheDocument();
     await userEvent.click(dialogButton("Add"));
 

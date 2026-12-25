@@ -2,6 +2,7 @@ import { encodeAutosave, readAutosave } from "@wargaming/core/game-file.ts";
 import type { GameStore, Replayed } from "@wargaming/core/game-store.ts";
 import { startHistory } from "@wargaming/core/history.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { readStored, writeStored } from "#/logic/browser-storage.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 
 export const AUTOSAVE_KEY = "wargaming.game";
@@ -22,7 +23,7 @@ function newGameReplayed(): Replayed {
 // req: autosave.restore
 /** The autosaved game; a new game when there is none, with a message when it can't be read. */
 export function restoreAutosave(storage: AutosaveStorage): Restored {
-  const text = storage.getItem(AUTOSAVE_KEY);
+  const text = readStored(() => storage, AUTOSAVE_KEY);
   if (text === null) {
     return { replayed: newGameReplayed() };
   }
@@ -50,13 +51,10 @@ export function attachAutosave(
 ): () => void {
   let warned = false;
   return store.subscribe(() => {
-    try {
-      storage.setItem(AUTOSAVE_KEY, encodeAutosave(store.getHistory()));
-    } catch {
-      if (!warned) {
-        warned = true;
-        warn(STORAGE_FULL_MESSAGE);
-      }
+    const saved = writeStored(() => storage, AUTOSAVE_KEY, encodeAutosave(store.getHistory()));
+    if (!saved && !warned) {
+      warned = true;
+      warn(STORAGE_FULL_MESSAGE);
     }
   });
 }

@@ -6,6 +6,7 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { placeOver } from "./screen-label.ts";
 import type { TerrainStore } from "./terrain-store.ts";
+import { piecesLive } from "./terrain-store.ts";
 
 export type TerrainLabelProps = { labelRef: RefObject<HTMLDivElement | null> };
 
@@ -32,13 +33,6 @@ export type TerrainLabelEdgeOptions = {
 };
 
 // req: terrain-label.hover, terrain-mode.exclusive
-/** Whether the label may show: in terrain mode, with no path drawing in progress. */
-function labelled(terrain: TerrainStore): boolean {
-  const { mode, drawing } = terrain.getState();
-  return mode && drawing === null;
-}
-
-// req: terrain-label.hover, terrain-mode.exclusive
 /** Each frame, puts the label over the hovered piece's position, or hides it. */
 export function attachTerrainLabel(options: TerrainLabelEdgeOptions): FrameEdge {
   const { canvas, camera, hover, store, terrain, label } = options;
@@ -48,7 +42,7 @@ export function attachTerrainLabel(options: TerrainLabelEdgeOptions): FrameEdge 
       if (element === null) {
         return;
       }
-      const shown = labelled(terrain)
+      const shown = piecesLive(terrain)
         ? terrainLabel(store.getState(), hover.getState().pieceId)
         : null;
       element.hidden = shown === null;

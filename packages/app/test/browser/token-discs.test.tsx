@@ -9,7 +9,7 @@ import { tokenRow } from "#/logic/token-row.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import type { BridgeTokenDisc } from "#/shell/test-bridge.ts";
+import type { BridgeTokenDisc } from "#/shell/test-bridge-scene.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { frames, mountedCamera } from "./view-helpers.ts";
 

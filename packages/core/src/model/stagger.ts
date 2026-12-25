@@ -5,6 +5,8 @@ import type { PlanePoint, Point } from "./geometry.ts";
 import { cosF, sinF } from "./trig.ts";
 import { add, scale, sub } from "./vector.ts";
 
+export type Staggering = { files: number; chain: number; facing: number; centre: PlanePoint };
+
 // req: state.stagger
 // req: state.stagger-place
 /**
@@ -13,10 +15,7 @@ import { add, scale, sub } from "./vector.ts";
  */
 export function staggeredLayout(
   members: readonly { base: Base }[],
-  files: number,
-  chain: number,
-  facing: number,
-  centre: PlanePoint,
+  { files, chain, facing, centre }: Staggering,
 ): Point[] {
   if (members.length === 0) {
     return [];

@@ -4,7 +4,13 @@ import { unitFacing, unitStands } from "./formation.ts";
 import type { GameState, Stand } from "./game-state.ts";
 import type { PlanePoint, Point } from "./geometry.ts";
 import type { EntityId } from "./ids.ts";
-import { type GroupTurn, moveGroup, moveGroupFrom, turnedGroup } from "./placement.ts";
+import {
+  type GroupTurn,
+  moveGroup,
+  moveGroupFrom,
+  turnedFacing,
+  turnedGroup,
+} from "./placement.ts";
 import { cosF, sinF } from "./trig.ts";
 import type { Unit } from "./unit.ts";
 import { add, dot, scale, sub, type Vector } from "./vector.ts";
@@ -56,14 +62,10 @@ function sides(facing: number, corners: readonly PlanePoint[]): ContactEdge[] {
   ];
   return [
     { a: frontLeft, b: frontRight, outward: facing },
-    { a: frontRight, b: backRight, outward: turned(facing, 900) },
-    { a: backRight, b: backLeft, outward: turned(facing, 1800) },
-    { a: backLeft, b: frontLeft, outward: turned(facing, 2700) },
+    { a: frontRight, b: backRight, outward: turnedFacing(facing, 900) },
+    { a: backRight, b: backLeft, outward: turnedFacing(facing, 1800) },
+    { a: backLeft, b: frontLeft, outward: turnedFacing(facing, 2700) },
   ];
-}
-
-function turned(facing: number, by: number): number {
-  return (((facing + by) % 3600) + 3600) % 3600;
 }
 
 type Candidate = {
@@ -207,14 +209,14 @@ function pairSnap(
 // req: snap.contact
 /** The turn that makes the outward directions exactly opposite, if they are within 5°. */
 function squaringTurn(dragged: number, target: number): number | null {
-  const turn = turned(target - dragged, 0) - 1800;
+  const turn = turnedFacing(target - dragged, 0) - 1800;
   return Math.abs(turn) <= SNAP_TURN ? turn : null;
 }
 
 // req: snap.straight
 /** Whether a pair may snap on a straight drag: already square, the target facing along the line. */
 function facesAlong(turn: number, targetOutward: number, axis: number | undefined): boolean {
-  return axis === undefined || (turn === 0 && turned(targetOutward - axis, 0) % 1800 === 0);
+  return axis === undefined || (turn === 0 && turnedFacing(targetOutward - axis, 0) % 1800 === 0);
 }
 
 type Reach = { dragged: number; target: number };

@@ -58,7 +58,7 @@ export function reduceMeasure(
     case "move":
       return move(state, event.pointer, event.hovered, game.table);
     case "release":
-      return release(state, event.moved);
+      return release(state, { moved: event.moved });
     case "escape":
       return clearOrLeave(state);
     case "cancel":
@@ -117,7 +117,7 @@ export function samePiece(a: Anchor | null, b: Anchor | null): boolean {
 }
 
 // req: measure.lifetime
-function release(state: MeasureState, moved: boolean): MeasureState {
+function release(state: MeasureState, { moved }: { moved: boolean }): MeasureState {
   if (!moved) {
     return state.drag === null && state.shown === null
       ? state

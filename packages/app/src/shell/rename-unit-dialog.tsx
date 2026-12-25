@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import { readRenameForm } from "#/logic/unit-form.ts";
-import { TextField } from "./unit-form-fields.tsx";
+import { readRenameForm } from "#/logic/group-form.ts";
+import { UnitTextField } from "./unit-form-fields.tsx";
 
 type RenameUnitDialogProps = {
   /** The unit to rename; the dialog is open while it is set. */
@@ -63,7 +63,7 @@ function RenameForm({ unit, onRename }: { unit: Unit; onRename: (name: string) =
         <DialogTitle>Rename unit</DialogTitle>
         <DialogDescription>Choose a new name for "{unit.name}".</DialogDescription>
       </DialogHeader>
-      <TextField field="name" label="Name" props={props} />
+      <UnitTextField field="name" label="Name" props={props} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">

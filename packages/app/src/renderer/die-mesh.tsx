@@ -3,6 +3,7 @@ import { type DieKind, type Roll, rerollIndices } from "@wargaming/core/model/di
 import { useSyncExternalStore } from "react";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { DIE_SIZE } from "#/logic/dice-tray.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { dieMaterials } from "./die-face-art.ts";
 import { useGame } from "./game-store-hooks.ts";
 import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
@@ -11,9 +12,6 @@ import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 export const DICE_GROUP_NAME = "dice";
 export const DIE_PREFIX = "die:";
 const DIE_GEOMETRY = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 2, 2);
-/** Dice are never picked. */
-const NO_RAYCAST = () => undefined;
-
 function useLatestRoll(store: GameStore): Roll | undefined {
   return useGame(store, ({ rolls }) => rolls.at(-1));
 }
@@ -51,7 +49,7 @@ export function DiceMeshes({ store }: DiceMeshesProps) {
           key={name}
           name={name}
           geometry={DIE_GEOMETRY}
-          material={dieMaterials(kind, theme, failed)}
+          material={dieMaterials(kind, theme, { failed })}
           raycast={NO_RAYCAST}
         />
       ))}

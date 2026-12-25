@@ -1,11 +1,8 @@
 import { parseIdList } from "./ids.ts";
 
-// The structured fields at the top of epic and ticket bodies (see .github/ISSUE_TEMPLATE):
-//
-//   Change: add-measuring
+// Epic and ticket bodies start with these fields (see .github/ISSUE_TEMPLATE), one per line:
 //   Implements: measure.distance
 //   Scenarios: measure.distance#units, measure.distance#imperial
-//
 // followed by free text with an `## Acceptance criteria` section.
 
 export interface TicketFields {

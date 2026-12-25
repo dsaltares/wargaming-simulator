@@ -1,3 +1,4 @@
+import { closedRing, itemAt, lastOf } from "#/lists.ts";
 import type { PlanePoint } from "./geometry.ts";
 import type { AreaSize, TerrainPiece } from "./terrain.ts";
 import { TERRAIN_KINDS } from "./terrain-kinds.ts";
@@ -41,7 +42,7 @@ export function areaPolygon(piece: TerrainPose, size: AreaSize): PlanePoint[] {
 
 function centreLine(kind: TerrainPiece["kind"], points: readonly PlanePoint[]): PlanePoint[] {
   const smooth = kind === "river" || kind === "road";
-  return smooth ? chaikin(points, SMOOTH_PATH_ROUNDS, false) : [...points];
+  return smooth ? chaikin(points, SMOOTH_PATH_ROUNDS, { closed: false }) : [...points];
 }
 
 function modelRectangle(kind: TerrainPiece["kind"]): PlanePoint[] {
@@ -81,13 +82,13 @@ export function distanceToEdge(footprint: TerrainFootprint, point: PlanePoint): 
   if (footprint.kind === "path") {
     return Math.abs(distanceToLine(footprint.line, point) - footprint.halfWidth);
   }
-  return distanceToLine([...footprint.points, footprint.points[0] as PlanePoint], point);
+  return distanceToLine(closedRing(footprint.points), point);
 }
 
 /** Even-odd ray casting toward +x. */
 export function insidePolygon(points: readonly PlanePoint[], { x, y }: PlanePoint): boolean {
   let inside = false;
-  let previous = points[points.length - 1] as PlanePoint;
+  let previous = lastOf(points);
   for (const current of points) {
     const crosses = current.y > y !== previous.y > y;
     if (crosses) {
@@ -104,7 +105,7 @@ export function insidePolygon(points: readonly PlanePoint[], { x, y }: PlanePoin
 export function distanceToLine(line: readonly PlanePoint[], point: PlanePoint): number {
   let nearest = Number.POSITIVE_INFINITY;
   for (let i = 1; i < line.length; i++) {
-    const squared = squaredToSegment(line[i - 1] as PlanePoint, line[i] as PlanePoint, point);
+    const squared = squaredToSegment(itemAt(line, i - 1), itemAt(line, i), point);
     nearest = Math.min(nearest, squared);
   }
   return Math.sqrt(nearest);

@@ -66,3 +66,17 @@ export const WOUND_INK_COLOUR = "#ffffff";
 // req: token.discs
 export const TOKEN_INK_COLOUR = "#ffffff";
 export const TOKEN_BADGE_COLOUR = "#1f2937";
+// req: deploy.render
+export const DEPLOYMENT_LINE_COLOUR = "#ffffff";
+/** Multiplies a texture without changing it. */
+export const UNTINTED = "#ffffff";
+// req: card.overlay
+export const TERRAIN_CARD_COLOURS = {
+  border: "#f4f1e8",
+  coast: "#5b9bbf",
+  wave: "#0369a1",
+  stream: "#0284c7",
+  marker: "#059669",
+  bar: "#065f46",
+  number: "#ffffff",
+} as const;

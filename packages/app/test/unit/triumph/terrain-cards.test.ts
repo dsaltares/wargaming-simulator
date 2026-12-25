@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  boxRect,
-  type CardRect,
   type CardSide,
-  cardOf,
-  locationRect,
   TERRAIN_CARDS,
   type TerrainCard,
+} from "#/logic/triumph/terrain-card-data.ts";
+import {
+  boxRect,
+  type CardRect,
+  cardOf,
+  locationRect,
   turned,
 } from "#/logic/triumph/terrain-cards.ts";
 
@@ -62,7 +64,6 @@ function edgeOf(rect: CardRect, side: CardSide): number {
 }
 
 const BOTH_WAYS = TERRAIN_CARDS.flatMap((card) => [card, turned(card)]);
-const NUMBERS = [1, 2, 3, 4, 5, 6];
 
 describe("TERRAIN_CARDS", () => {
   it("[card.deck#cards] lists the 36 cards as the spec does", () => {
@@ -76,18 +77,18 @@ describe("TERRAIN_CARDS", () => {
   });
 
   it("places every marker inside its box and touching every side given, turned or not", () => {
-    for (const card of BOTH_WAYS) {
-      for (const number of NUMBERS) {
-        const location = card.locations[number - 1];
-        const box = boxRect(location?.box ?? "N");
-        const rect = locationRect(card, number);
-        expect(rect.minX).toBeGreaterThanOrEqual(box.minX);
-        expect(rect.maxX).toBeLessThanOrEqual(box.maxX);
-        expect(rect.minY).toBeGreaterThanOrEqual(box.minY);
-        expect(rect.maxY).toBeLessThanOrEqual(box.maxY);
-        for (const side of location?.sides ?? []) {
-          expect(edgeOf(rect, side)).toBe(edgeOf(box, side));
-        }
+    const markers = BOTH_WAYS.flatMap((card) =>
+      card.locations.map((location, i) => ({ location, rect: locationRect(card, i + 1) })),
+    );
+    expect(markers).toHaveLength(BOTH_WAYS.length * 6);
+    for (const { location, rect } of markers) {
+      const box = boxRect(location.box);
+      expect(rect.minX).toBeGreaterThanOrEqual(box.minX);
+      expect(rect.maxX).toBeLessThanOrEqual(box.maxX);
+      expect(rect.minY).toBeGreaterThanOrEqual(box.minY);
+      expect(rect.maxY).toBeLessThanOrEqual(box.maxY);
+      for (const side of location.sides) {
+        expect(edgeOf(rect, side)).toBe(edgeOf(box, side));
       }
     }
   });

@@ -196,8 +196,7 @@ describe("dragging a stand", () => {
     await frames(2);
 
     await userEvent.pointer({ target: canvasElement(), coords: rightEdge() });
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    await frames(2);
+    await frames(30);
 
     expect(camera.getParams().focus).toEqual({ x: 0, y: 0 });
   });

@@ -26,10 +26,6 @@ function block(
   return { centre: { x, y }, lift, size: { width, depth, height }, material };
 }
 
-function lifted(file: string, x: number, y: number, lift: number, turn = 0, scale = 1): ModelPart {
-  return { ...part(file, x, y, turn, scale), lift };
-}
-
 const PLINTH_STEP = 0.08;
 const COLUMN_XS = [-0.75, -0.25, 0.25, 0.75];
 const COLUMN_YS = [-0.5, 0.5];
@@ -45,14 +41,13 @@ export function ruinedTemple(): BuiltModel {
       block("stone", [0, 0, 0], [2, 1.4, PLINTH_STEP]),
       block("stone", [0, 0, PLINTH_STEP], [1.84, 1.24, PLINTH_STEP]),
     ],
-    parts: columns.map(({ x, y }, i) =>
-      lifted(
+    parts: columns.map((place, i) => ({
+      ...part(
         `${NATURE}/${DAMAGED_COLUMNS.has(i) ? "statue_columnDamaged" : "statue_column"}.glb`,
-        x,
-        y,
-        top,
+        place,
       ),
-    ),
+      lift: top,
+    })),
   };
 }
 
@@ -68,7 +63,7 @@ export function standingStones(): BuiltModel {
       const turn = Math.round((3600 * i) / MENHIRS.length);
       const x = RING_RADIUS * sinF(turn);
       const y = RING_RADIUS * cosF(turn);
-      return part(`${NATURE}/stone_tall${letter}.glb`, x, y, turn);
+      return part(`${NATURE}/stone_tall${letter}.glb`, { x, y, turn });
     }),
   };
 }
@@ -109,7 +104,9 @@ export function commsTower(): BuiltModel {
       ...mastBraces(),
       block("steel", [0, 0, deck], [0.6, 0.6, DECK_HEIGHT]),
     ],
-    parts: [lifted(`${SPACE}/satelliteDish_large.glb`, 0, 0, deck + DECK_HEIGHT, 0, 0.8)],
+    parts: [
+      { ...part(`${SPACE}/satelliteDish_large.glb`, { scale: 0.8 }), lift: deck + DECK_HEIGHT },
+    ],
   };
 }
 

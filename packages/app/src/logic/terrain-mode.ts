@@ -22,7 +22,7 @@ export type TerrainModeStores = {
  * Turns terrain mode on, clearing the stand selection and turning measure mode off, or off,
  * clearing the terrain selection and cancelling a path drawing.
  */
-export function switchTerrainMode(stores: TerrainModeStores, on: boolean): void {
+export function switchTerrainMode(stores: TerrainModeStores, { on }: { on: boolean }): void {
   const { terrain, selection, measure } = stores;
   const view = terrain.getState();
   if (view.mode === on) {

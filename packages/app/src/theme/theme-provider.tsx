@@ -9,9 +9,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { resolveTheme, type Theme, type ThemeChoice } from "#/logic/theme.ts";
+import { getLocalStorage } from "#/renderer/local-storage.ts";
 import { loadThemeChoice, saveThemeChoice } from "./theme-choice.ts";
 
-const getLocalStorage = (): Storage => localStorage;
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 type ThemeContextValue = {
@@ -42,7 +42,7 @@ function osPrefersDark(): boolean {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [choice, setChoiceState] = useState<ThemeChoice>(() => loadThemeChoice(getLocalStorage));
   const prefersDark = useSyncExternalStore(subscribeToOsTheme, osPrefersDark);
-  const theme = resolveTheme(choice, prefersDark);
+  const theme = resolveTheme(choice, { osPrefersDark: prefersDark });
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");

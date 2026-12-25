@@ -8,6 +8,7 @@ import {
   renderApp,
   resetTheme,
 } from "./theme-helpers.tsx";
+import { frames } from "./view-helpers.ts";
 
 beforeEach(resetTheme);
 
@@ -47,7 +48,7 @@ describe("theme choice", () => {
     await emulateOs("dark");
     await expect.poll(() => matchMedia("(prefers-color-scheme: dark)").matches).toBe(true);
     // Let any change listener run before checking that nothing changed.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await frames(3);
 
     expect(htmlIsDark()).toBe(false);
   });

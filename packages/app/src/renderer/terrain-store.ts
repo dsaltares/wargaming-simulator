@@ -127,3 +127,9 @@ export function finishDrawing(
     terrain.setTerrain({ ...terrain.getState(), selection: [piece.id], drawing: null });
   }
 }
+
+/** Whether the left button picks and drags pieces: terrain mode on, no path being drawn. */
+export function piecesLive(terrain: TerrainStore): boolean {
+  const { mode, drawing } = terrain.getState();
+  return mode && drawing === null;
+}

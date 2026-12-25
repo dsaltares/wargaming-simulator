@@ -18,8 +18,10 @@ export async function createInNewGameDialog(pack = "Generic"): Promise<void> {
   await expect.element(newGameField()).toHaveTextContent(pack);
   if (setUpBattleField().query() !== null) {
     await userEvent.click(setUpBattleField());
-    await expect.element(setUpBattleField()).not.toBeChecked();
   }
+  await expect
+    .poll(() => setUpBattleField().query()?.getAttribute("aria-checked") ?? "false")
+    .toBe("false");
   await userEvent.click(newGameDialog().getByRole("button", { name: "Create", exact: true }));
   await expect.element(newGameDialog()).not.toBeInTheDocument();
 }

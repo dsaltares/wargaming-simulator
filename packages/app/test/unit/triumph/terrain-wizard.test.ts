@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Army, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
+import { largeOptions } from "#/logic/triumph/terrain-pieces.ts";
 import {
   allowedKinds,
   coastBox,
@@ -10,27 +11,27 @@ import {
   type Topography,
 } from "#/logic/triumph/terrain-rules.ts";
 import {
-  advantageLines,
-  battlefieldOptions,
   canGoNext,
   canRoll,
-  contestLines,
+  layoutPieces,
+  placeable,
+  startingBattle,
+  startWizard,
+  wizardReducer,
+} from "#/logic/triumph/terrain-wizard.ts";
+import {
+  battlefieldOptions,
   type Dice,
   invaded,
   type Layout,
-  largeOptions,
-  layoutPieces,
   piecesStep,
-  placeable,
   scoreOptions,
   scoreSummary,
-  startingBattle,
-  startWizard,
   terrainScore,
   type WizardAction,
   type WizardState,
-  wizardReducer,
-} from "#/logic/triumph/terrain-wizard.ts";
+} from "#/logic/triumph/terrain-wizard-state.ts";
+import { advantageLines, contestLines } from "#/logic/triumph/terrain-wizard-text.ts";
 
 const NAMES = { a: "Player 1", b: "Player 2" };
 

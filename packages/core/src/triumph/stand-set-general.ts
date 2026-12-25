@@ -26,7 +26,7 @@ export function apply(
   if (troop === undefined) {
     return commandError("no-troop", `Stand ${standId} has no troop type`);
   }
-  const changed = withGeneral({ ...stand, troop }, general);
+  const changed = withGeneral({ ...stand, troop }, { general });
   const next = {
     ...state,
     stands: state.stands.map((other) => (other === stand ? changed : other)),

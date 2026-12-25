@@ -6,8 +6,8 @@ import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { type Category, TERRAIN_KINDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { memo, useEffect, useMemo } from "react";
 import { type Material, Mesh, MeshStandardMaterial, type Object3D, type Plane } from "three";
+import { PACK_TERRAIN } from "#/logic/packs/terrain.ts";
 import { CATEGORIES_INFO } from "#/logic/terrain-catalog.ts";
-import { showsCrestLines } from "#/logic/triumph/terrain.ts";
 import { TERRAIN_BASE_COLOURS } from "#/renderer/colours.ts";
 import { useEdgePlanes, useLocalClipping } from "#/renderer/edge-planes.ts";
 import { useHills, useTable, useTerrainIds, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
@@ -255,7 +255,7 @@ export function TerrainLayer({ store, terrain }: { store: GameStore; terrain: Te
   const ids = useTerrainIds(store);
   const planes = useEdgePlanes(table);
   const hillMaterial = useMatMaterial(table);
-  const crestLines = showsCrestLines(usePack(store).id);
+  const crestLines = PACK_TERRAIN[usePack(store).id].crestLines;
   useLocalClipping();
   useMemo(() => {
     hillMaterial.clippingPlanes = planes;

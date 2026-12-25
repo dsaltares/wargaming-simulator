@@ -50,7 +50,7 @@ function units(ids: readonly EntityId[]): Selection {
 }
 
 function copied(game: GameState, selection: Selection): TablePasteArgs {
-  const copy = copySelection(game, selection, [], false);
+  const copy = copySelection(game, selection, [], { terrainMode: false });
   if (copy === null) {
     throw new Error("expected something copied");
   }
@@ -58,7 +58,7 @@ function copied(game: GameState, selection: Selection): TablePasteArgs {
 }
 
 function planned(game: GameState, clipboard: TablePasteArgs, x: number, y: number) {
-  const plan = pastePlan(game, clipboard, { x, y }, newIds());
+  const plan = pastePlan(game, clipboard, { x, y }, { newId: newIds() });
   if (plan === "no-room") {
     throw new Error("expected a paste");
   }
@@ -73,7 +73,7 @@ function pastedInto(
   clipboard: TablePasteArgs,
   newId: () => EntityId = newIds(),
 ): GameState {
-  const plan = pastePlan(game, adaptedCopies(game, clipboard), { x: 0, y: 200 }, newId);
+  const plan = pastePlan(game, adaptedCopies(game, clipboard), { x: 0, y: 200 }, { newId });
   if (plan === "no-room") {
     throw new Error("expected a paste");
   }
@@ -191,7 +191,9 @@ describe("copySelection", () => {
   it("copies the selected loose tokens in list order", () => {
     const tokens = [objective("O1", 1, 0), objective("O2", 2, 100), objective("O3", 3, 200)];
     const game = { ...newGame(), looseTokens: tokens };
-    const copy = copySelection(game, { kind: "loose", ids: [id("O3"), id("O1")] }, [], false);
+    const copy = copySelection(game, { kind: "loose", ids: [id("O3"), id("O1")] }, [], {
+      terrainMode: false,
+    });
     expect(copy).toEqual({ units: [], terrain: [], looseTokens: [tokens[0], tokens[2]] });
   });
 
@@ -199,7 +201,7 @@ describe("copySelection", () => {
     const terrain = [house("H1", 0), house("H2", 300), house("H3", -300)];
     const game = { ...newGame(), terrain };
     const selection = units([NEW_GAME_UNIT_ID]);
-    expect(copySelection(game, selection, [id("H3"), id("H1")], true)).toEqual({
+    expect(copySelection(game, selection, [id("H3"), id("H1")], { terrainMode: true })).toEqual({
       units: [],
       terrain: [terrain[0], terrain[2]],
       looseTokens: [],
@@ -208,9 +210,11 @@ describe("copySelection", () => {
 
   it("copies nothing with nothing selected, in or out of terrain mode", () => {
     const game = { ...newGame(), terrain: [house("H1", 300)] };
-    expect(copySelection(game, NOTHING_SELECTED, [], false)).toBeNull();
-    expect(copySelection(game, units([NEW_GAME_UNIT_ID]), [], true)).toBeNull();
-    expect(copySelection(game, { kind: "stands", ids: [id("Gone")] }, [], false)).toBeNull();
+    expect(copySelection(game, NOTHING_SELECTED, [], { terrainMode: false })).toBeNull();
+    expect(copySelection(game, units([NEW_GAME_UNIT_ID]), [], { terrainMode: true })).toBeNull();
+    expect(
+      copySelection(game, { kind: "stands", ids: [id("Gone")] }, [], { terrainMode: false }),
+    ).toBeNull();
   });
 });
 
@@ -480,12 +484,12 @@ describe("pastePlan", () => {
     const stand = standAt(NEW_GAME_STAND_ID, { shape: "rect", width: 1829, depth: 1219 }, 0);
     const game = tableWithUnits({ unit: unitOf(NEW_GAME_UNIT_ID, [stand.id]), stands: [stand] });
     const copy = copied(game, units([NEW_GAME_UNIT_ID]));
-    expect(pastePlan(game, copy, { x: 0, y: 0 }, newIds())).toBe("no-room");
+    expect(pastePlan(game, copy, { x: 0, y: 0 }, { newId: newIds() })).toBe("no-room");
   });
 
   it("clamps two pieces near the east edge", () => {
     const game = { ...newGame(), terrain: [house("H", 0), house("R", 100)] };
-    const copy = copySelection(game, NOTHING_SELECTED, [id("H"), id("R")], true);
+    const copy = copySelection(game, NOTHING_SELECTED, [id("H"), id("R")], { terrainMode: true });
     expect(copy).not.toBeNull();
     const plan = planned(game, copy as TablePasteArgs, 900, 0);
     expect(plan.terrain).toEqual([{ ...house("New1", 814) }, { ...house("New2", 914) }]);
@@ -539,12 +543,9 @@ describe("pasted objective numbers", () => {
       ...newGame(),
       looseTokens: [objective("O1", 1, -100), objective("O3", 3, 0), marker],
     };
-    const copy = copySelection(
-      game,
-      { kind: "loose", ids: [id("O1"), id("O3"), id("M2")] },
-      [],
-      false,
-    );
+    const copy = copySelection(game, { kind: "loose", ids: [id("O1"), id("O3"), id("M2")] }, [], {
+      terrainMode: false,
+    });
     const plan = planned(game, copy as TablePasteArgs, 0, -300);
     expect(plan.looseTokens.map(({ kind, number }) => [kind, number])).toEqual([
       ["objective", 2],

@@ -1,73 +1,30 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { Point } from "@wargaming/core/model/geometry.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { type Camera, Line, type Scene } from "three";
-import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
-import {
-  IDLE_TERRAIN_DRAG,
-  reduceTerrainDrag,
-  type TerrainDragEvent,
-  type TerrainDragState,
-} from "#/logic/terrain-drag.ts";
+import { type ScreenPoint, samePixel } from "#/logic/camera-input.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
-import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
-import { PATH_DRAW_LIFT, PATH_DRAW_POINTER_NAME } from "./path-draw-mesh.tsx";
+import { listenToDrawing } from "./path-draw-input.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { pieceTurns } from "./piece-turns.ts";
+import { listenToLeftDrag, trackPointer } from "./pointer-tracking.ts";
 import { isLeftPress } from "./press-owner.ts";
 import { createRotateController, type RotateController } from "./rotate-controller.ts";
 import { TERRAIN_ROTATE_HANDLE_NAME } from "./rotate-handle.tsx";
-import type { SnapStore } from "./snap-store.ts";
-import { TERRAIN_HIGHLIGHT_PREFIX } from "./terrain/terrain-highlight.tsx";
-import { TERRAIN_PREFIX } from "./terrain/terrain-layer.tsx";
-import { addDrawnPoint, finishDrawing, selectPieces, type TerrainStore } from "./terrain-store.ts";
-import { toThree } from "./three-mapping.ts";
-
-export type TerrainInputOptions = {
-  canvas: HTMLCanvasElement;
-  camera: Camera;
-  scene: Scene;
-  store: GameStore;
-  terrain: TerrainStore;
-  hover: HoverStore;
-  /** Whether snapping is on: read at each move, as the "Snap" toggle sets it. */
-  snap: SnapStore;
-  invalidate: () => void;
-  /** Whether Space is held: a left press then pans the view, so it picks nothing. */
-  spaceHeld: () => boolean;
-  /** Tells the camera a drag that edge pans started (`active`) or ended. */
-  edgeDrag: (active: boolean) => void;
-};
+import {
+  type Cursor,
+  createDragController,
+  type DragController,
+  getTable,
+  type Press,
+  type TerrainInputOptions,
+} from "./terrain-drag-controller.ts";
+import { piecesLive, selectPieces } from "./terrain-store.ts";
 
 export type TerrainInputEdge = FrameEdge & {
   /** Whether pieces are dragged or turned, or a path drawn: keys then belong to that. */
   busy(): boolean;
   dispose(): void;
 };
-
-type Press = { at: ScreenPoint; pieceId: EntityId | null; shift: boolean };
-
-// req: terrain-drag.cursor, path-draw.points
-type Cursor = "default" | "grab" | "grabbing" | "crosshair";
-
-const NO_OFFSET: Point = { x: 0, y: 0 };
-
-function samePixel(a: ScreenPoint, b: ScreenPoint): boolean {
-  return a.x === b.x && a.y === b.y;
-}
-
-function getTable(store: GameStore) {
-  return store.getState().table;
-}
-
-/** Whether the left button picks and drags pieces: terrain mode on, no path being drawn. */
-function piecesLive(terrain: TerrainStore): boolean {
-  const { mode, drawing } = terrain.getState();
-  return mode && drawing === null;
-}
 
 // req: terrain-select.click
 /** A left press and release without moving, Ctrl not held, is a click: it goes to the selection. */
@@ -120,166 +77,14 @@ function listenToHover(options: TerrainInputOptions, picker: Picker, busy: () =>
     const on = point !== null && piecesLive(terrain) && !busy();
     hover.set({ pieceId: on ? picker.pieceAt(point, getTable(store)) : null });
   };
-  const trackEvent = (event: PointerEvent) => track(viewPoint(canvas, event));
   return [
-    listen(canvas, "pointerdown", trackEvent),
-    listen(canvas, "pointermove", trackEvent),
-    listen(canvas, "pointerup", trackEvent),
-    listen(canvas, "pointerleave", () => track(null)),
+    ...trackPointer(canvas, track),
     terrain.subscribe(() => {
       if (!terrain.getState().mode) {
         track(null);
       }
     }),
   ];
-}
-
-type Preview = {
-  /** Draws the dragged pieces and their outlines moved by the drag's offset, the rest in place. */
-  draw(state: TerrainDragState): void;
-};
-
-// req: terrain-drag.move
-// Each piece's group and outline hold table coordinates, so moving them by the offset is the preview.
-function createPreview(scene: Scene, invalidate: () => void): Preview {
-  let moved: readonly EntityId[] = [];
-  const place = (id: EntityId, offset: Point) => {
-    for (const prefix of [TERRAIN_PREFIX, TERRAIN_HIGHLIGHT_PREFIX]) {
-      const object = scene.getObjectByName(`${prefix}${id}`);
-      const [x, y, z] = toThree(offset);
-      if (object !== undefined && !object.position.equals({ x, y, z })) {
-        object.position.set(x, y, z);
-        invalidate();
-      }
-    }
-  };
-  return {
-    draw(state) {
-      const dragged = state.kind === "dragging" ? state.pieceIds : [];
-      for (const id of moved) {
-        if (!dragged.includes(id)) {
-          place(id, NO_OFFSET);
-        }
-      }
-      for (const id of dragged) {
-        place(id, state.kind === "dragging" ? state.offset : NO_OFFSET);
-      }
-      moved = dragged;
-    },
-  };
-}
-
-type DragController = {
-  press(event: PointerEvent): void;
-  move(point: ScreenPoint | null): void;
-  release(): void;
-  cancel(): void;
-  /** Sets the cursor for what is under the pointer. */
-  hover(): void;
-  frame(): void;
-  busy(): boolean;
-};
-
-// req: terrain-drag.cursor
-function hoverCursor(picker: Picker, store: GameStore, pointer: ScreenPoint | null): Cursor {
-  if (pointer === null) {
-    return "default";
-  }
-  return picker.pieceAt(pointer, getTable(store)) === null ? "default" : "grab";
-}
-
-// req: terrain-drag.move
-/** The press on the piece at a screen point, or null over empty table. */
-function pressEvent(
-  picker: Picker,
-  store: GameStore,
-  point: ScreenPoint,
-  shift: boolean,
-): TerrainDragEvent | null {
-  const pieceId = picker.pieceAt(point, getTable(store));
-  const grabbed = pieceId === null ? null : picker.tableAt(point);
-  return pieceId === null || grabbed === null
-    ? null
-    : { type: "press", pieceId, point: grabbed, shift };
-}
-
-// req: terrain-drag.move, terrain-drag.cursor
-function createDragController(
-  options: TerrainInputOptions,
-  picker: Picker,
-  turning: () => boolean,
-): DragController {
-  const { canvas, scene, store, terrain, invalidate } = options;
-  const preview = createPreview(scene, invalidate);
-  let state: TerrainDragState = IDLE_TERRAIN_DRAG;
-  let pointer: ScreenPoint | null = null;
-  let followed: TablePoint | null = null;
-  const reduce = (event: TerrainDragEvent) => {
-    const view = terrain.getState();
-    const result = reduceTerrainDrag(state, event, store.getState(), view.selection);
-    state = result.state;
-    if (result.select !== undefined) {
-      terrain.setTerrain({ ...view, selection: result.select });
-    }
-    invalidate();
-    return result;
-  };
-  // req: terrain-drag.move, terrain-drag.edge, camera.edge-pan
-  // Each frame too, so the pieces stay under the pointer while edge panning moves the camera.
-  const follow = () => {
-    const at = pointer === null || state.kind !== "dragging" ? null : picker.tableAt(pointer);
-    if (at !== null && (followed === null || at.x !== followed.x || at.y !== followed.y)) {
-      followed = at;
-      reduce({ type: "move", point: at, snap: options.snap.getState() });
-    }
-  };
-  // In other modes the cursor belongs to their edges; during a drag it stays `grabbing`.
-  const hover = () => {
-    if (piecesLive(terrain) && state.kind === "idle" && !turning()) {
-      showCursor(canvas, hoverCursor(picker, store, pointer) satisfies Cursor);
-    }
-  };
-  const end = (event: TerrainDragEvent) => {
-    if (state.kind !== "dragging") {
-      return;
-    }
-    const { command } = reduce(event);
-    if (command !== undefined) {
-      store.dispatch(command);
-    }
-    hover();
-  };
-  return {
-    press(event) {
-      pointer = pointIn(canvas, event);
-      followed = null;
-      const pressed = pressEvent(picker, store, pointer, event.shiftKey);
-      if (pressed === null || reduce(pressed).state.kind !== "dragging") {
-        return;
-      }
-      showCursor(canvas, "grabbing" satisfies Cursor);
-      if (event.isTrusted) {
-        // The release still arrives when it happens outside the view or the window.
-        canvas.setPointerCapture(event.pointerId);
-      }
-    },
-    move(point) {
-      pointer = point;
-      if (state.kind !== "dragging") {
-        hover();
-      } else {
-        follow();
-      }
-    },
-    release: () => end({ type: "release" }),
-    cancel: () => end({ type: "cancel" }),
-    hover,
-    frame() {
-      follow();
-      preview.draw(state);
-    },
-    busy: () => state.kind === "dragging",
-  };
 }
 
 // req: terrain-drag.move, terrain-drag.cursor
@@ -291,19 +96,11 @@ function listenToDrag(
 ): Remove[] {
   const { canvas, terrain } = options;
   return [
-    listen(canvas, "pointerdown", (event) => {
-      if (isLeftPress(event, options.spaceHeld) && piecesLive(terrain) && !turning()) {
-        drag.press(event);
-      }
-    }),
-    listen(canvas, "pointermove", (event) => drag.move(viewPoint(canvas, event))),
-    listen(canvas, "pointerup", (event) => {
-      if (event.button === 0) {
-        drag.release();
-      }
-    }),
-    listen(canvas, "lostpointercapture", drag.release),
-    listen(canvas, "pointerleave", () => drag.move(null)),
+    ...listenToLeftDrag(
+      canvas,
+      drag,
+      (event) => isLeftPress(event, options.spaceHeld) && piecesLive(terrain) && !turning(),
+    ),
     listenOnWindow("keydown", (event) => {
       if (event.key === "Escape") {
         drag.cancel();
@@ -376,89 +173,6 @@ function createPieceRotate(
     },
     hover: () => drag().hover(),
   });
-}
-
-// req: path-draw.points
-/** Draws the line from the path's last point to the pointer, or hides it. */
-function drawPointerLine(options: TerrainInputOptions, pointer: TablePoint | null): void {
-  const line = options.scene.getObjectByName(PATH_DRAW_POINTER_NAME);
-  if (!(line instanceof Line)) {
-    return;
-  }
-  const last = options.terrain.getState().drawing?.points.at(-1);
-  const shown = pointer !== null && last !== undefined;
-  if (shown) {
-    const position = line.geometry.getAttribute("position");
-    position.setXYZ(0, ...toThree(last, PATH_DRAW_LIFT));
-    position.setXYZ(1, ...toThree(pointer, PATH_DRAW_LIFT));
-    position.needsUpdate = true;
-    line.geometry.computeBoundingSphere();
-  }
-  if (shown || line.visible) {
-    line.visible = shown;
-    options.invalidate();
-  }
-}
-
-type DrawingInput = { removers: Remove[]; frame(): void };
-
-// req: path-draw.points, path-draw.finish
-/**
- * While a path is drawn, a left click adds the table point under the pointer, a double-click
- * adds its point and finishes the path, and the cursor is a crosshair.
- */
-function listenToDrawing(options: TerrainInputOptions, picker: Picker): DrawingInput {
-  const { canvas, terrain, store, invalidate } = options;
-  const drawing = () => terrain.getState().drawing !== null;
-  let pressed: ScreenPoint | null = null;
-  let pointer: TablePoint | null = null;
-  const track = (point: ScreenPoint | null) => {
-    pointer = drawing() && point !== null ? picker.tableAt(point) : null;
-    invalidate();
-  };
-  const add = (point: ScreenPoint) => {
-    const at = picker.tableAt(point);
-    if (at !== null) {
-      addDrawnPoint({ terrain, store }, at);
-    }
-  };
-  const removers = [
-    listen(canvas, "pointerdown", (event) => {
-      pressed = isLeftPress(event, options.spaceHeld) && drawing() ? pointIn(canvas, event) : null;
-    }),
-    listen(canvas, "pointermove", (event) => {
-      const point = viewPoint(canvas, event);
-      if (pressed !== null && (point === null || !samePixel(point, pressed))) {
-        pressed = null;
-      }
-      track(point);
-    }),
-    listen(canvas, "pointerup", (event) => {
-      if (event.button === 0 && pressed !== null && drawing()) {
-        add(pressed);
-      }
-      pressed = null;
-    }),
-    listen(canvas, "dblclick", (event) => {
-      if (event.button === 0 && !options.spaceHeld() && drawing()) {
-        add(pointIn(canvas, event));
-        finishDrawing({ terrain, store });
-      }
-    }),
-    listen(canvas, "pointerleave", () => {
-      pressed = null;
-      track(null);
-    }),
-    terrain.subscribe(() => {
-      if (drawing()) {
-        showCursor(canvas, "crosshair" satisfies Cursor);
-      } else {
-        pointer = null;
-      }
-      invalidate();
-    }),
-  ];
-  return { removers, frame: () => drawPointerLine(options, pointer) };
 }
 
 // req: terrain-select.click, terrain-label.hover, terrain-mode.exclusive, terrain-drag.move

@@ -1,14 +1,10 @@
+import { itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TableEdge } from "@wargaming/core/model/terrain-edge.ts";
 import { hasFlatSide, type TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import { type OutlineSize, outlinePolygon } from "@wargaming/core/model/terrain-outline.ts";
 import { toWholeMm } from "#/logic/units.ts";
-
-// req: pack.crest
-export function showsCrestLines(gameId: GameId): boolean {
-  return gameId === "triumph";
-}
 
 // req: pack.terrain
 export const TRIUMPH_TERRAIN_KINDS = [
@@ -130,7 +126,7 @@ export function legalAreaSize(area: OutlineSize, choice: TriumphSizeChoice): boo
  */
 export function smallestAcross(points: readonly PlanePoint[]): number {
   const hull = convexHull(points);
-  const at = (i: number) => hull[i % hull.length] as PlanePoint;
+  const at = (i: number) => itemAt(hull, i % hull.length);
   let least = Number.POSITIVE_INFINITY;
   let far = 1;
   // Rotating calipers: the farthest point from each edge moves on as the edge does.
@@ -162,11 +158,7 @@ function convexHull(points: readonly PlanePoint[]): PlanePoint[] {
     for (const point of ordered) {
       while (
         chain.length >= 2 &&
-        cross(
-          chain[chain.length - 2] as PlanePoint,
-          chain[chain.length - 1] as PlanePoint,
-          point,
-        ) <= 0
+        cross(itemAt(chain, chain.length - 2), lastOf(chain), point) <= 0
       ) {
         chain.pop();
       }

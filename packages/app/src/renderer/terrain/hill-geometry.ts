@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
@@ -50,7 +51,7 @@ function nearestOn(polygon: readonly PlanePoint[], point: PlanePoint): PlanePoin
   let nearest = point;
   let best = Number.POSITIVE_INFINITY;
   polygon.forEach((from, i) => {
-    const to = polygon[(i + 1) % polygon.length] as PlanePoint;
+    const to = itemAt(polygon, (i + 1) % polygon.length);
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const span = dx * dx + dy * dy;
@@ -66,6 +67,18 @@ function nearestOn(polygon: readonly PlanePoint[], point: PlanePoint): PlanePoin
   return nearest;
 }
 
+// req: ground.height, terrain.looks
+/** Finds a grid point's vertex on the hill: its point on the table and its height. */
+function hillVertices(piece: TerrainPiece, place: Place) {
+  const inset = flatSideOf(piece) ? FLAT_SIDE_INSET : 0;
+  const outline = piece.size.type === "area" ? outlinePolygon(piece.size) : [];
+  return (local: PlanePoint, row: number) => {
+    const sample = row === 0 ? { x: local.x, y: local.y + inset } : local;
+    const height = groundHeight([piece], place(sample));
+    return { point: place(height === 0 ? nearestOn(outline, local) : local), height };
+  };
+}
+
 // req: terrain.render, ground.height, terrain.looks
 /**
  * Each grid vertex, turned to the table, at the hill's own height; with a flat side, the first
@@ -74,15 +87,11 @@ function nearestOn(polygon: readonly PlanePoint[], point: PlanePoint): PlanePoin
  */
 function gridVertices(piece: TerrainPiece, grid: Grid, place: Place, table: TableSize): Vertices {
   const vertices: Vertices = { positions: [], uvs: [], heights: [] };
-  const inset = flatSideOf(piece) ? FLAT_SIDE_INSET : 0;
-  const outline = piece.size.type === "area" ? outlinePolygon(piece.size) : [];
+  const vertexAt = hillVertices(piece, place);
   for (let row = 0; row <= grid.rows; row += 1) {
     for (let column = 0; column <= grid.columns; column += 1) {
-      const local = gridPoint(grid, column, row);
-      const sample = row === 0 ? { x: local.x, y: local.y + inset } : local;
-      const height = groundHeight([piece], place(sample));
-      const at = height === 0 ? nearestOn(outline, local) : local;
-      pushVertex(vertices, place(at), height, table);
+      const { point, height } = vertexAt(gridPoint(grid, column, row), row);
+      pushVertex(vertices, point, height, table);
     }
   }
   return vertices;
@@ -98,7 +107,7 @@ function flatSideFace(grid: Grid, place: Place, vertices: Vertices, table: Table
   for (let column = 0; column <= grid.columns; column += 1) {
     const point = place(gridPoint(grid, column, 0));
     pushVertex(vertices, point, 0, table);
-    pushVertex(vertices, point, vertices.heights[column] as number, table);
+    pushVertex(vertices, point, itemAt(vertices.heights, column), table);
   }
   const index: number[] = [];
   for (let column = 0; column < grid.columns; column += 1) {

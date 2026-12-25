@@ -1,22 +1,11 @@
 import { Texture } from "three";
 import { describe, expect, it } from "vitest";
-import type { LoadTexture } from "#/renderer/texture-cache.ts";
 import { createTroopTextures } from "#/renderer/triumph/troop-textures.ts";
-
-type Pending = { url: string; resolve: (texture: Texture) => void; reject: (error: Error) => void };
-
-function controlledLoader() {
-  const pending: Pending[] = [];
-  const load: LoadTexture = (url) =>
-    new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
-  return { pending, load };
-}
-
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+import { controlledLoader, settled } from "#test/unit/controlled-loader.ts";
 
 describe("the troop art cache", () => {
   it("[troop.art] loads each type's and general's art once, by its URL", () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createTroopTextures(load);
 
     expect(textures.get({ kind: "troop", troop: { type: "spear" } })).toEqual({
@@ -32,7 +21,7 @@ describe("the troop art cache", () => {
   });
 
   it("[troop.art] loaded art is ready, named after its type, sRGB and anisotropic", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createTroopTextures(load);
     textures.get({ kind: "troop", troop: { type: "knights" } });
     textures.get({ kind: "troop", troop: { type: "knights", general: true } });
@@ -52,7 +41,7 @@ describe("the troop art cache", () => {
   });
 
   it("[camp.art] loads a camp's art once, by its URL, named after its kind", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createTroopTextures(load);
     textures.get({ kind: "camp", camp: "fortified-camp" });
     textures.get({ kind: "camp", camp: "fortified-camp" });
@@ -74,7 +63,7 @@ describe("the troop art cache", () => {
   });
 
   it("[troop.art-fallback] art that fails is failed and never loaded again", async () => {
-    const { pending, load } = controlledLoader();
+    const { pending, load } = controlledLoader<Texture>();
     const textures = createTroopTextures(load);
     let calls = 0;
     textures.subscribe(() => {

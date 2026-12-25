@@ -1,6 +1,3 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
-import type { Stand } from "@wargaming/core/model/game-state.ts";
-import type { TerrainKind } from "@wargaming/core/model/terrain-kinds.ts";
 import {
   Coins,
   Dices,
@@ -13,125 +10,32 @@ import {
   Undo2,
 } from "lucide-react";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { Tool } from "#/logic/measure.ts";
-import type { PlayerChoice } from "#/logic/player-field.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
-import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
-import { deploymentShown } from "#/logic/triumph/deployment-text.ts";
-import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
-import type { GroupSpec, UnitSpec } from "#/logic/unit-form.ts";
-import type { Units, UnitsChoice } from "#/logic/units.ts";
-import type { AddUnitStore } from "#/renderer/add-unit-store.ts";
-import { type HistoryControls, useGame } from "#/renderer/game-store-hooks.ts";
-import { usePack } from "#/renderer/pack-hooks.ts";
-import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
-import type { SnapStore } from "#/renderer/snap-store.ts";
-import type { ArmiesStore } from "#/renderer/triumph/armies-store.ts";
-import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.ts";
-import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
-import type { UnitsStore } from "#/renderer/units-store.ts";
-import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
-import { AddMenu } from "./add-menu.tsx";
-import type { NewTerrain } from "./add-terrain.ts";
-import type { ClipboardMenuProps } from "./clipboard.ts";
-import { EditMenu, type SelectMenuProps } from "./edit-menu.tsx";
-import type { EditTerrainDialogProps } from "./edit-terrain-dialog.tsx";
-import type { EditUnitSubmenuProps } from "./edit-unit-submenu.tsx";
+import { switchTerrainMode } from "#/logic/terrain-mode.ts";
+import { useDiceOpen } from "#/renderer/dice-store.ts";
+import { type HistoryControls, useHistory } from "#/renderer/game-store-hooks.ts";
+import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
+import { useTerrainMode } from "#/renderer/terrain-store-hooks.ts";
+import { useTokensOpen } from "#/renderer/tokens-store.ts";
+import { AddMenu, type AddMenuProps } from "./add-menu.tsx";
+import type { AppStores } from "./app-stores.ts";
+import { EditMenu, type EditMenuProps } from "./edit-menu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
-import type { PlayerSubmenuProps } from "./player-submenu.tsx";
 import { SnapToggle } from "./snap-toggle.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
-import type { TakeOffSubmenuProps } from "./triumph/take-off-submenu.tsx";
 
 type ToolbarProps = {
+  stores: AppStores;
   /** What the "Game" menu's items do. */
   game: GameMenuActions;
-  /** The game whose table the "Game" menu's "Table" submenu sets up. */
-  store: GameStore;
-  /** What the "Edit" menu's "Clipboard" items do, and when they are enabled. */
-  clipboard: ClipboardMenuProps;
-  /** What the "Edit" menu's "Select" items do, and when they are enabled. */
-  select: SelectMenuProps;
-  /** Returns the camera to the initial overview. */
-  onResetView: () => void;
-  /** The name the "Add unit" dialog offers when it opens. */
-  defaultUnitName: () => string;
-  /** The players the "Add unit" dialog offers and the one it starts at when it opens. */
-  playerChoice: () => PlayerChoice;
-  /** Adds the unit the "Add unit" dialog describes. */
-  onAddUnit: (unit: UnitSpec) => void;
-  /** Whether "Add unit" is open, which the "Deployment" card also opens. */
-  addUnit: AddUnitStore;
-  /** Adds the troops the Triumph! "Add unit" dialog describes. */
-  onAddTroops: (adds: TroopOrCamp) => void;
-  /** Whether the selection covers at least two stands, all of one player, outside measure mode. */
-  canGroup: boolean;
-  /** The stands the selection covers, in selection order. */
-  selectedStands: () => readonly Stand[];
-  /** Groups the selected stands into the unit the "Group" dialog describes. */
-  onGroup: (group: GroupSpec) => void;
-  /** The selected unit and what "Edit unit" does with it. */
-  editUnit: EditUnitSubmenuProps;
-  /** The players and the selected units' one, and what hands the units over. */
-  player: PlayerSubmenuProps;
-  /** Whether "Take off the table" is enabled, and what takes the selected units off. */
-  takeOff: TakeOffSubmenuProps;
-  /** Whether any stand is selected outside measure mode: "Delete" is disabled otherwise. */
-  canDelete: boolean;
-  /** Deletes every selected stand. */
-  onDelete: () => void;
-  /** The current measure tool, or null with measure mode off. */
-  tool: Tool | null;
-  /** Turns measure mode on with the tool, switches to it, or turns it off if it is current. */
-  onToggleTool: (tool: Tool) => void;
-  /** The "Terrain" button and the "Add terrain" and "Edit terrain" items: terrain mode, what adds a piece and what resizes one. */
-  terrainMode: TerrainControls;
-  /** Whether the dice panel is open. */
-  diceOpen: boolean;
-  /** Opens or closes the dice panel. */
-  onToggleDice: () => void;
-  /** Whether the Tokens panel is open. */
-  tokensOpen: boolean;
-  /** Opens or closes the Tokens panel. */
-  onToggleTokens: () => void;
-  /** The "Armies" panel, which the "Game" menu opens in a Triumph! game. */
-  armies: ArmiesStore;
-  /** Whether drags snap into contact. */
-  snap: SnapStore;
-  /** Whether the deployment is shown, which the "Table" menu shows and sets. */
-  showDeployment: ShowDeploymentStore;
-  /** The units distances are shown in. */
-  units: UnitsStore;
-  /** The current terrain card, which the "Table" menu's "Terrain card…" shows and sets. */
-  terrainCard: TerrainCardStore;
-  /** Where the "Terrain card" dialog's dice are drawn from. */
-  random: RandomSource;
-  /** The stores the "Set up battle" wizard turns terrain mode on in. */
-  terrainModes: TerrainModeStores;
-  /** Whether the "Set up battle" wizard is open. */
-  battleWizard: BattleWizardStore;
-  /** Whether "Undo" and "Redo" are enabled. */
-  history: HistoryControls;
-  onUndo: () => void;
-  onRedo: () => void;
+  add: AddMenuProps;
+  edit: EditMenuProps;
 };
 
-export type TerrainControls = {
-  /** Whether terrain mode is on. */
-  on: boolean;
-  onToggle: () => void;
-  /** Turns terrain mode on; "Add terrain" calls it as the gallery opens. */
-  enter: () => void;
-  /** Adds the piece the "Add terrain" gallery describes. */
-  onAdd: (piece: NewTerrain) => void;
-  /** Starts drawing a path of the kind and width, in mm, the gallery describes. */
-  onDraw: (kind: TerrainKind, width: number) => void;
-  /** The one selected area or path, and what resizes it. */
-  edit: EditTerrainControls;
-};
+type ButtonsProps = { stores: AppStores; mac: boolean };
 
-export type EditTerrainControls = Omit<EditTerrainDialogProps, "units" | "gameId">;
+const NO_HISTORY_CONTROLS: HistoryControls = { canUndo: false, canRedo: false };
 
 const TOOL_BUTTONS: readonly { tool: Tool; label: string; icon: LucideIcon }[] = [
   { tool: "ruler", label: "Ruler", icon: Ruler },
@@ -152,10 +56,9 @@ function GroupSeparator() {
  * menus, the measure and terrain tools, the Dice and Tokens panels, the Snap toggle, and "Reset
  * view" at its right end.
  */
-export function Toolbar(props: ToolbarProps) {
-  const { game, store, onResetView, units } = props;
-  const currentUnits = useUnits(units);
-  const unitsChoice = useUnitsChoice(units);
+export function Toolbar({ stores, game, add, edit }: ToolbarProps) {
+  const { camera } = stores;
+  const { mac } = game;
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS} disableHoverableContent>
       <div
@@ -163,143 +66,97 @@ export function Toolbar(props: ToolbarProps) {
         aria-label="App toolbar"
         className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
       >
-        <GameMenu
-          {...game}
-          store={store}
-          units={units}
-          showDeployment={props.showDeployment}
-          onResetView={onResetView}
-          terrainCard={props.terrainCard}
-          random={props.random}
-          terrainModes={props.terrainModes}
-          battleWizard={props.battleWizard}
-          armies={props.armies}
-        />
+        <GameMenu {...stores} {...game} onResetView={camera.requestReset} terrainModes={stores} />
         <GroupSeparator />
-        <HistoryButtons {...props} />
+        <HistoryButtons stores={stores} mac={mac} />
         <GroupSeparator />
-        <ToolbarMenus {...props} currentUnits={currentUnits} unitsChoice={unitsChoice} />
+        <AddMenu {...add} />
+        <EditMenu {...edit} />
         <GroupSeparator />
-        <ToolButtons {...props} />
+        <ToolButtons stores={stores} mac={mac} />
         <GroupSeparator />
-        <PanelButtons {...props} />
+        <PanelButtons stores={stores} />
         <GroupSeparator />
-        <SnapToggle snap={props.snap} />
+        <SnapToggle snap={stores.snap} />
         <div className="min-w-0 flex-1" />
         <ToolbarButton
           label="Reset view"
           icon={House}
-          shortcut={shortcutHint("reset-view", game.mac)}
-          onClick={onResetView}
+          shortcut={shortcutHint("reset-view", { mac })}
+          onClick={camera.requestReset}
         />
       </div>
     </TooltipProvider>
   );
 }
 
-// req: unit.add-dialog, unit.group-dialog, delete.selected, unit.edit-menu, select.menu
-// req: gallery.open, terrain-edit.dialog, clip.menu, pack.hidden
-function ToolbarMenus(props: ToolbarProps & { currentUnits: Units; unitsChoice: UnitsChoice }) {
-  const { terrainMode, currentUnits, unitsChoice } = props;
-  const pack = usePack(props.store);
-  const deploying = useGame(props.store, (game) => deploymentShown(game) !== null);
-  const { formations } = pack;
-  const troops = pack.troops.length > 0;
-  return (
-    <>
-      <AddMenu
-        defaultUnitName={props.defaultUnitName}
-        playerChoice={props.playerChoice}
-        onAddUnit={props.onAddUnit}
-        addUnit={props.addUnit}
-        onAddTroops={props.onAddTroops}
-        enterTerrainMode={terrainMode.enter}
-        onAddTerrain={terrainMode.onAdd}
-        onDrawTerrain={terrainMode.onDraw}
-        units={currentUnits}
-        unitsChoice={unitsChoice}
-        pack={pack}
-        deploying={deploying}
-      />
-      <EditMenu
-        clipboard={props.clipboard}
-        select={props.select}
-        group={{
-          enabled: props.canGroup,
-          defaultName: props.defaultUnitName,
-          selectedStands: props.selectedStands,
-          onGroup: props.onGroup,
-        }}
-        editUnit={props.editUnit}
-        player={props.player}
-        takeOff={props.takeOff}
-        editTerrain={terrainMode.edit}
-        canDelete={props.canDelete}
-        onDelete={props.onDelete}
-        units={currentUnits}
-        gameId={pack.id}
-        unitsChoice={unitsChoice}
-        formations={formations}
-        troops={troops}
-      />
-    </>
-  );
-}
-
-function HistoryButtons({ history, onUndo, onRedo, game }: ToolbarProps) {
+// req: history.controls, measure.exclusive
+function HistoryButtons({ stores: { store, measure }, mac }: ButtonsProps) {
+  const history = useHistory(store);
+  const { canUndo, canRedo } = useMeasureTool(measure) === null ? history : NO_HISTORY_CONTROLS;
   return (
     <>
       <ToolbarButton
         label="Undo"
         icon={Undo2}
-        shortcut={shortcutHint("undo", game.mac)}
-        disabled={!history.canUndo}
-        onClick={onUndo}
+        shortcut={shortcutHint("undo", { mac })}
+        disabled={!canUndo}
+        onClick={store.undo}
       />
       <ToolbarButton
         label="Redo"
         icon={Redo2}
-        shortcut={shortcutHint("redo", game.mac)}
-        disabled={!history.canRedo}
-        onClick={onRedo}
+        shortcut={shortcutHint("redo", { mac })}
+        disabled={!canRedo}
+        onClick={store.redo}
       />
     </>
   );
 }
 
-function ToolButtons({ tool, onToggleTool, terrainMode, game }: ToolbarProps) {
+// req: measure.mode, terrain-mode.toggle
+function ToolButtons({ stores, mac }: ButtonsProps) {
+  const { measure, terrain } = stores;
+  const current = useMeasureTool(measure);
+  const terrainOn = useTerrainMode(terrain);
   return (
     <>
-      {TOOL_BUTTONS.map((button) => (
+      {TOOL_BUTTONS.map(({ tool, label, icon }) => (
         <ToolbarButton
-          key={button.tool}
-          label={button.label}
-          icon={button.icon}
-          shortcut={shortcutHint(button.tool, game.mac)}
-          aria-pressed={tool === button.tool}
-          onClick={() => onToggleTool(button.tool)}
+          key={tool}
+          label={label}
+          icon={icon}
+          shortcut={shortcutHint(tool, { mac })}
+          aria-pressed={current === tool}
+          onClick={() => measure.dispatch({ type: "toggle", tool })}
         />
       ))}
       <ToolbarButton
         label="Terrain"
         icon={Mountain}
-        shortcut={shortcutHint("terrain", game.mac)}
-        aria-pressed={terrainMode.on}
-        onClick={terrainMode.onToggle}
+        shortcut={shortcutHint("terrain", { mac })}
+        aria-pressed={terrainOn}
+        onClick={() => switchTerrainMode(stores, { on: !terrain.getState().mode })}
       />
     </>
   );
 }
 
-function PanelButtons({ diceOpen, onToggleDice, tokensOpen, onToggleTokens }: ToolbarProps) {
+// req: dice.panel, token.panel
+function PanelButtons({ stores: { dice, tokens } }: Pick<ButtonsProps, "stores">) {
   return (
     <>
-      <ToolbarButton label="Dice" icon={Dices} aria-pressed={diceOpen} onClick={onToggleDice} />
+      <ToolbarButton
+        label="Dice"
+        icon={Dices}
+        aria-pressed={useDiceOpen(dice)}
+        onClick={dice.toggle}
+      />
       <ToolbarButton
         label="Tokens"
         icon={Coins}
-        aria-pressed={tokensOpen}
-        onClick={onToggleTokens}
+        aria-pressed={useTokensOpen(tokens)}
+        onClick={tokens.toggle}
       />
     </>
   );

@@ -28,7 +28,7 @@ export function placeTerrain(
     store.undo();
     return false;
   }
-  switchTerrainMode(stores, false);
+  switchTerrainMode(stores, { on: false });
   stores.selection.dispatch({ type: "cleared" });
   return true;
 }

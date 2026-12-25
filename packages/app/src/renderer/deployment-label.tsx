@@ -1,15 +1,15 @@
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   type BufferGeometry,
   CanvasTexture,
   Float32BufferAttribute,
-  MeshBasicMaterial,
   type Plane,
   SRGBColorSpace,
 } from "three";
+import { LabelMesh } from "./label-mesh.tsx";
 import { drapedGeometry, type PlanMesh, refine } from "./terrain/drape-geometry.ts";
 
 // req: deploy.render
@@ -22,7 +22,6 @@ const CAP_PX = FONT_PX * CAP_RATIO;
 const MM_PER_PX = CAP_HEIGHT_MM / CAP_PX;
 const PADDING_PX = 8;
 const FONT = `bold ${FONT_PX}px sans-serif`;
-const ALPHA_TEST = 0.5;
 
 type LabelArt = { texture: CanvasTexture; width: number; depth: number };
 
@@ -114,32 +113,13 @@ export function DeploymentLabel({
       ),
     [centre, art, hills, lift],
   );
-  const material = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        map: art.texture,
-        alphaTest: ALPHA_TEST,
-        clippingPlanes: planes,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
-    [art, planes],
-  );
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(
-    () => () => {
-      material.dispose();
-      art.texture.dispose();
-    },
-    [material, art],
-  );
   return (
-    <mesh
+    <LabelMesh
       name={`${DEPLOY_LABEL_PREFIX}${id}`}
       geometry={geometry}
-      material={material}
-      userData={{ shown: text }}
+      texture={art.texture}
+      planes={planes}
+      shown={text}
     />
   );
 }

@@ -87,11 +87,11 @@ export function GameMenu(props: GameMenuProps) {
           <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
           <DropdownMenuItem onSelect={onSaveGame}>
             Save game
-            <DropdownMenuShortcut>{shortcutHint("save", mac)}</DropdownMenuShortcut>
+            <DropdownMenuShortcut>{shortcutHint("save", { mac })}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onLoadGame}>
             Load game…
-            <DropdownMenuShortcut>{shortcutHint("load", mac)}</DropdownMenuShortcut>
+            <DropdownMenuShortcut>{shortcutHint("load", { mac })}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setPlayersOpen(true)}>Players…</DropdownMenuItem>
           {pack.id === "triumph" && (

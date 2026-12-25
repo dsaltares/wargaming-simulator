@@ -29,9 +29,12 @@ export function takeOffSelected({ store, selection }: TakeOffStores, place: Take
 
 // req: army.menu
 /** The "Take off the table" submenu's state, following the selection and the game. */
-export function useTakeOffSubmenu(stores: TakeOffStores, measureOn: boolean): TakeOffSubmenuProps {
+export function useTakeOffSubmenu(
+  stores: TakeOffStores,
+  { measureOn }: { measureOn: boolean },
+): TakeOffSubmenuProps {
   const enabled = useSelectionInGame(stores.selection, stores.store, (view, state) =>
-    takeOffEnabled(view.selection, state, measureOn),
+    takeOffEnabled(view.selection, state, { measureOn }),
   );
   return { enabled, onTakeOff: (place) => takeOffSelected(stores, place) };
 }

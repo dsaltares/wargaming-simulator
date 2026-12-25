@@ -1,5 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import type { ComponentProps } from "react";
 import { memo, useMemo, useSyncExternalStore } from "react";
 import { useStore } from "zustand/react";
 import { type Ghost, moveFeedback } from "#/logic/move-feedback.ts";
@@ -69,6 +70,16 @@ const GhostMesh = memo(function GhostView({
   );
 });
 
+type GhostsProps = {
+  ghosts: readonly Omit<ComponentProps<typeof GhostMesh>, "terrain">[];
+  terrain: readonly TerrainPiece[];
+};
+
+// req: drag.ghost
+function Ghosts({ ghosts, terrain }: GhostsProps) {
+  return ghosts.map((ghost) => <GhostMesh key={ghost.standId} {...ghost} terrain={terrain} />);
+}
+
 type MoveFeedbackMeshProps = { drag: DragStore; store: GameStore };
 
 // req: drag.ghost, drag.distance, snap.contact-line
@@ -86,9 +97,7 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   }
   return (
     <>
-      {feedback.ghosts.map((ghost) => (
-        <GhostMesh key={ghost.standId} {...ghost} terrain={game.terrain} />
-      ))}
+      <Ghosts ghosts={feedback.ghosts} terrain={game.terrain} />
       <group name={MOVE_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         <TableStrip from={feedback.from} to={feedback.to} colour={colour} />
       </group>
@@ -113,9 +122,7 @@ export function WheelFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   }
   return (
     <>
-      {feedback.ghosts.map((ghost) => (
-        <GhostMesh key={ghost.standId} {...ghost} terrain={game.terrain} />
-      ))}
+      <Ghosts ghosts={feedback.ghosts} terrain={game.terrain} />
       <group name={WHEEL_ARC_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         {arc.slice(1).map((to, index) => (
           <TableStrip key={`${to.x},${to.y}`} from={arc[index] ?? to} to={to} colour={colour} />

@@ -5,6 +5,8 @@ import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import { clampTableOffset } from "@wargaming/core/model/table-offset.ts";
+import { isZero, ZERO } from "@wargaming/core/model/vector.ts";
+import { reduceDragSteps } from "./drag-steps.ts";
 import { reduceSelection, type Selection, type SelectionEvent } from "./selection.ts";
 
 type Grabbed = Extract<SelectionEvent, { type: "grabbed" }>;
@@ -40,8 +42,6 @@ export type LooseDragResult = {
 
 export const IDLE_LOOSE_DRAG: LooseDragState = { kind: "idle" };
 
-const NO_OFFSET: Point = { x: 0, y: 0 };
-
 // req: loose.drag
 /** Decides the next drag state and, on a release that moved the tokens, the command to dispatch. */
 export function reduceLooseDrag(
@@ -50,16 +50,12 @@ export function reduceLooseDrag(
   game: GameState,
   selection: Selection,
 ): LooseDragResult {
-  switch (event.type) {
-    case "press":
-      return { state: state.kind === "idle" ? startDrag(event, game, selection) : state };
-    case "move":
-      return moveDrag(state, event.point, game);
-    case "release":
-      return releaseDrag(state);
-    case "cancel":
-      return { state: IDLE_LOOSE_DRAG };
-  }
+  return reduceDragSteps(state, event, {
+    idle: IDLE_LOOSE_DRAG,
+    start: (press) => startDrag(press, game, selection),
+    move: (move) => moveDrag(state, move.point, game),
+    release: () => releaseDrag(state),
+  });
 }
 
 // req: loose.drag
@@ -97,7 +93,7 @@ function startDrag(
     kind: "dragging",
     tokenIds: grabbed.ids.filter((id) => present.has(id)),
     grab: point,
-    offset: NO_OFFSET,
+    offset: ZERO,
     pending: grabbed === selection ? null : grab,
   };
 }
@@ -135,8 +131,4 @@ function releaseDrag(state: LooseDragState): LooseDragResult {
     state: IDLE_LOOSE_DRAG,
     command: { type: "loose.move", args: { tokenIds: [...state.tokenIds], by: state.offset } },
   };
-}
-
-function isZero({ x, y }: Point): boolean {
-  return x === 0 && y === 0;
 }

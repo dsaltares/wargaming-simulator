@@ -82,7 +82,7 @@ export function attachGameKeys(options: GameKeysOptions): () => void {
       return;
     }
     const key = { key: event.key, ctrl: event.ctrlKey, meta: event.metaKey, shift: event.shiftKey };
-    const shortcut = gameShortcut(key, options.mac);
+    const shortcut = gameShortcut(key, { mac: options.mac });
     const action = shortcut === null ? null : shortcutAction(shortcut, options);
     if (action !== null) {
       event.preventDefault();

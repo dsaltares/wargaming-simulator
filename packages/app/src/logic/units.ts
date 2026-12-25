@@ -1,5 +1,5 @@
-import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { z } from "zod";
+import { storedChoice } from "./browser-storage.ts";
 
 // req: measure.units-storage
 export const UNITS_STORAGE_KEY = "wargaming.units";
@@ -37,29 +37,8 @@ export function formatDistance(mm: number, units: Units): string {
 }
 
 // req: measure.units-storage
-/** The saved units; a missing, unreadable or unrecognised value means inches. */
-export function loadUnits(getStorage: () => Pick<Storage, "getItem">): UnitsChoice {
-  const text = readItem(getStorage);
-  if (text === null) {
-    return "in";
-  }
-  const result = decodeJson(UnitsChoice, text);
-  return result.ok ? result.value : "in";
-}
-
-// req: measure.units-storage
-export function saveUnits(getStorage: () => Pick<Storage, "setItem">, units: UnitsChoice): void {
-  try {
-    getStorage().setItem(UNITS_STORAGE_KEY, encodeJson(UnitsChoice, units));
-  } catch {
-    // Storage can be full or disabled; the choice still applies for this visit.
-  }
-}
-
-function readItem(getStorage: () => Pick<Storage, "getItem">): string | null {
-  try {
-    return getStorage().getItem(UNITS_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
+export const { load: loadUnits, save: saveUnits } = storedChoice(
+  UNITS_STORAGE_KEY,
+  UnitsChoice,
+  "in",
+);

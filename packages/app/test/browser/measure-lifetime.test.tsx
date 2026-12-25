@@ -36,10 +36,6 @@ function nothingDrawn(): boolean {
   return !drawn("measure-ruler") && !drawn("measure-ring");
 }
 
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 describe("measuring stays on the table, one measurement at a time", () => {
   let view: Camera;
 
@@ -90,7 +86,6 @@ describe("measuring stays on the table, one measurement at a time", () => {
       { target, coords: pixelOf(view, { x: -100, y: -100 }), keys: "[MouseLeft>]" },
       { target, coords: edge },
     ]);
-    await wait(500);
     await expect.poll(() => bridge().getCamera().focus.x, { timeout: 5000 }).toBeGreaterThan(100);
 
     // Read in one go, between frames: the camera and the ruler both stepped in the last one.
@@ -110,7 +105,9 @@ describe("measuring stays on the table, one measurement at a time", () => {
     const start = bridge().getCamera();
 
     await userEvent.keyboard("{KeyW>}");
-    await wait(500);
+    await expect
+      .poll(() => bridge().getCamera().focus.y, { timeout: 5000 })
+      .toBeGreaterThan(start.focus.y);
     await userEvent.keyboard("{/KeyW}");
     const { width, height } = canvasElement().getBoundingClientRect();
     wheelAt({ x: width / 2, y: height / 2 }, { deltaY: -100 });

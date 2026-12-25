@@ -3,8 +3,8 @@ import type { StandsRemove } from "@wargaming/core/commands/stands-remove.ts";
 import type { UnitsRemove } from "@wargaming/core/commands/units-remove.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { ArmyTakeOff } from "@wargaming/core/triumph/army-take-off.ts";
+import { rulesOf } from "./packs/rules.ts";
 import type { Selection } from "./selection.ts";
-import { deploymentTakeOff } from "./triumph/take-off.ts";
 
 // req: delete.selected
 /** Keys that delete the selection, read by the character they produce (`KeyboardEvent.key`). */
@@ -42,5 +42,5 @@ export function removeSelected(
   selection: Selection,
   game: GameState,
 ): RemoveCommand | ArmyTakeOff | null {
-  return deploymentTakeOff(selection, game) ?? removeCommand(selection);
+  return rulesOf(game).takeOff(selection, game) ?? removeCommand(selection);
 }

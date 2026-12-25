@@ -35,7 +35,7 @@
         "noExcessiveCognitiveComplexity": {
           "level": "error",
           "options": {
-            "maxAllowedComplexity": 15
+            "maxAllowedComplexity": 10
           }
         },
         "noExcessiveLinesPerFunction": {
@@ -45,7 +45,13 @@
             "skipBlankLines": true
           }
         },
-        "noExcessiveNestedTestSuites": "error"
+        "noExcessiveNestedTestSuites": "error",
+        "useMaxParams": {
+          "level": "error",
+          "options": {
+            "max": 4
+          }
+        }
       },
       "correctness": {
         "noUnusedImports": "error",
@@ -64,12 +70,20 @@
         "noReExportAll": "error"
       },
       "style": {
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 400,
+            "skipBlankLines": true
+          }
+        },
         "noNonNullAssertion": "error",
         "noParameterAssign": "error",
         "noNestedTernary": "error",
         "noEnum": "error",
         "noProcessEnv": "error",
         "useBlockStatements": "error",
+        "useErrorCause": "error",
         "useNamingConvention": "error",
         "useFilenamingConvention": {
           "level": "error",
@@ -82,6 +96,7 @@
         "noFocusedTests": "error",
         "noSkippedTests": "error",
         "noConsole": "error",
+        "noConditionalExpect": "error",
         "noImportCycles": "error",
         "noExplicitAny": "error",
         "noEvolvingTypes": "error",
@@ -97,10 +112,15 @@
       "linter": {
         "rules": {
           "complexity": {
-            "noExcessiveLinesPerFunction": "off"
+            "noExcessiveLinesPerFunction": "off",
+            "useMaxParams": "off"
+          },
+          "style": {
+            "noExcessiveLinesPerFile": "off"
           }
         }
-      }
+      },
+      "plugins": ["./biome/plugins/no-test-sleep.grit"]
     },
     {
       "includes": ["**/vite.config.ts", "**/vitest.config.ts"],
@@ -157,8 +177,72 @@
       }
     },
     {
+      "includes": ["packages/app/src/logic/triumph/terrain-card-data.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app/src/**",
+        "!packages/app/src/*/triumph/**",
+        "!packages/app/src/logic/packs/**",
+        "!packages/app/src/logic/players-form.ts",
+        "!packages/app/src/renderer/game-scene.tsx",
+        "!packages/app/src/renderer/scene-props.ts",
+        "!packages/app/src/renderer/stand-mesh.tsx",
+        "!packages/app/src/renderer/terrain/terrain-layer.tsx",
+        "!packages/app/src/shell/add-menu-wiring.ts",
+        "!packages/app/src/shell/add-menu.tsx",
+        "!packages/app/src/shell/add-unit-dialog.tsx",
+        "!packages/app/src/shell/app-stores.ts",
+        "!packages/app/src/shell/app.tsx",
+        "!packages/app/src/shell/edit-menu-wiring.ts",
+        "!packages/app/src/shell/edit-menu.tsx",
+        "!packages/app/src/shell/edit-terrain-dialog.tsx",
+        "!packages/app/src/shell/game-actions.ts",
+        "!packages/app/src/shell/game-menu.tsx",
+        "!packages/app/src/shell/players-dialog.tsx",
+        "!packages/app/src/shell/table-menu.tsx",
+        "!packages/app/src/shell/terrain-gallery-dialog.tsx",
+        "!packages/app/src/shell/workspace.tsx"
+      ],
+      "plugins": ["./biome/plugins/no-triumph-import.grit"]
+    },
+    {
+      "includes": ["packages/*/src/**"],
+      "plugins": ["./biome/plugins/no-boolean-argument.grit"]
+    },
+    {
       "includes": ["packages/core/src/**", "packages/app/src/**", "packages/server/src/**"],
-      "plugins": ["./biome/plugins/no-classes.grit"]
+      "plugins": ["./biome/plugins/no-classes.grit", "./biome/plugins/no-index-cast.grit"]
+    },
+    {
+      "includes": ["packages/app/src/**", "!packages/app/src/logic/browser-storage.ts"],
+      "plugins": ["./biome/plugins/storage-access.grit"]
+    },
+    {
+      "includes": [
+        "packages/app/src/**",
+        "!**/*colours.ts",
+        "!**/*-catalog.ts",
+        "!packages/app/src/logic/mats.ts"
+      ],
+      "plugins": ["./biome/plugins/no-stray-colour.grit"]
+    },
+    {
+      "includes": [
+        "packages/app/src/renderer/**",
+        "!packages/app/src/renderer/terrain/**",
+        "!packages/app/src/renderer/edge-planes.ts",
+        "!packages/app/src/renderer/scene-background.ts",
+        "!packages/app/src/renderer/thumbnail-view.tsx"
+      ],
+      "plugins": ["./biome/plugins/no-frame-allocation.grit"]
     },
     {
       "includes": [

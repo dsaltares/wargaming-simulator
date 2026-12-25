@@ -93,11 +93,8 @@ export function readBuilderList(text: string): BuilderListResult {
     return { ok: false, error: "not-builder" };
   }
   const { version, game, list } = envelope.value;
-  if (version !== 1) {
-    return failure(Number.isInteger(version) && Number(version) > 1 ? "newer" : "unreadable");
-  }
-  if (game !== "triumph") {
-    return failure(game === "fantasy" ? "fantasy" : "unreadable");
+  if (version !== 1 || game !== "triumph") {
+    return failure(unsupported(version, game));
   }
   const probe = FactionProbeSchema.safeParse(list);
   if (probe.success && armyList(probe.data.key) === undefined) {
@@ -105,6 +102,13 @@ export function readBuilderList(text: string): BuilderListResult {
   }
   const parsed = ListSchema.safeParse(list);
   return parsed.success ? fromData(parsed.data) : failure("unreadable");
+}
+
+function unsupported(version: unknown, game: unknown): "newer" | "fantasy" | "unreadable" {
+  if (version !== 1) {
+    return Number.isInteger(version) && Number(version) > 1 ? "newer" : "unreadable";
+  }
+  return game === "fantasy" ? "fantasy" : "unreadable";
 }
 
 function failure(error: "newer" | "fantasy" | "unreadable" | "no-troops"): BuilderListResult {
@@ -179,7 +183,7 @@ function standsAttached(options: readonly Option[], attachedTo: readonly string[
 function contingentTroops({ kind, options }: Contingent, applied: readonly CardApplied[]): Troop[] {
   return options.flatMap((option) =>
     option.lines.flatMap(({ troopType, stands }) => {
-      const troop = optionTroop(TROOP_TYPE_OF_CODE[troopType], option, kind === "allied", applied);
+      const troop = optionTroop(TROOP_TYPE_OF_CODE[troopType], option, kind, applied);
       return Array.from({ length: stands }, () => troop);
     }),
   );
@@ -188,7 +192,7 @@ function contingentTroops({ kind, options }: Contingent, applied: readonly CardA
 function optionTroop(
   type: Troop["type"],
   { description, battleLine }: Option,
-  ally: boolean,
+  kind: Contingent["kind"],
   applied: readonly CardApplied[],
 ): Troop {
   const halfPoints = halfPointsFor(type, description, applied);
@@ -196,7 +200,7 @@ function optionTroop(
   return {
     type,
     ...(halfPoints === TROOP_COSTS[type] * 2 ? {} : { halfPoints }),
-    ...(ally ? { ally } : {}),
+    ...(kind === "allied" ? { ally: true } : {}),
     ...(battleLine === "none" ? {} : { battleLine }),
     ...(note === "" ? {} : { note }),
   };

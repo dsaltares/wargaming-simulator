@@ -11,6 +11,7 @@ import {
 } from "#/components/ui/select.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
 import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
+import { largeOptions } from "#/logic/triumph/terrain-pieces.ts";
 import {
   allowedKinds,
   type Checkbox as CheckboxState,
@@ -22,13 +23,12 @@ import {
   streamBox,
   TOPOGRAPHY_NAMES,
 } from "#/logic/triumph/terrain-rules.ts";
+import type { PiecesStep as PiecesStepState } from "#/logic/triumph/terrain-wizard-state.ts";
 import {
-  largeOptions,
-  type PiecesStep as PiecesStepState,
   piecesStep,
   type WizardAction,
   type WizardState,
-} from "#/logic/triumph/terrain-wizard.ts";
+} from "#/logic/triumph/terrain-wizard-state.ts";
 
 type PiecesStepProps = {
   state: WizardState;

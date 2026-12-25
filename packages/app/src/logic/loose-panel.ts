@@ -1,4 +1,4 @@
-import type { GameState, Table } from "@wargaming/core/model/game-state.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import {
@@ -35,11 +35,10 @@ export function nextObjectiveNumber(taken: ReadonlySet<number>): number | undefi
 export function addLooseArgs(
   kind: LooseKind,
   focus: PlanePoint,
-  table: Table,
   id: EntityId,
   game: GameState,
 ): { token: LooseToken } {
-  const position = roundedOntoTable(focus, table);
+  const position = roundedOntoTable(focus, game.table);
   const number = kind === "objective" ? nextObjectiveNumber(objectiveNumbers(game)) : undefined;
   return { token: number === undefined ? { id, kind, position } : { id, kind, position, number } };
 }

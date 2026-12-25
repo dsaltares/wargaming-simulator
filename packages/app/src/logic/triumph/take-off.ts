@@ -32,7 +32,7 @@ function takeOffOf(units: readonly Unit[], place: TakeOffPlace): ArmyTakeOff {
 export function takeOffEnabled(
   selection: Selection,
   state: GameState,
-  measureOn: boolean,
+  { measureOn }: { measureOn: boolean },
 ): boolean {
   const units = selectedUnits(selection, state);
   return (

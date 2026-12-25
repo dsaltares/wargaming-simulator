@@ -5,13 +5,13 @@ import {
 } from "@wargaming/core/model/deployment.ts";
 import type { Size } from "@wargaming/core/model/geometry.ts";
 import { describe, expect, it } from "vitest";
+import { SIDE_COLOURS } from "#/logic/side-colours.ts";
 import {
   CLOSE_ENCOUNTER_ARC,
   type Layout,
   MAP_GROUPS,
   type MapDef,
   mirror,
-  SIDE_COLOURS,
   SIZE_PRESETS,
   withIds,
 } from "#/logic/table-setup.ts";

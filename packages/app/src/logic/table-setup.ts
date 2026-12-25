@@ -24,13 +24,6 @@ export const SIZE_PRESETS: readonly SizePreset[] = [
   { id: "triumph", name: "Triumph! (960 × 640 mm)", width: 960, depth: 640 },
 ];
 
-// req: deploy.render
-export const SIDE_COLOURS: Record<ZoneSide, string> = {
-  a: "#d64545",
-  b: "#3d6fd6",
-  neutral: "#9e9e9e",
-};
-
 export type ZoneDraft = Omit<Zone, "id">;
 export type LineDraft = Omit<DeploymentLine, "id">;
 export type Layout = { zones: ZoneDraft[]; lines: LineDraft[] };
@@ -59,15 +52,11 @@ export function edge(size: Size): PlanePoint {
   return { x: size.width / 2, y: size.depth / 2 };
 }
 
+/** Two coordinates on one axis, low then high. */
+type Span = readonly [number, number];
+
 // req: deploy.zones-geometry
-export function rect(
-  name: string,
-  side: ZoneSide,
-  x0: number,
-  x1: number,
-  y0: number,
-  y1: number,
-): ZoneDraft {
+export function rect(name: string, side: ZoneSide, [x0, x1]: Span, [y0, y1]: Span): ZoneDraft {
   return poly(name, side, [
     { x: x0, y: y0 },
     { x: x1, y: y0 },
@@ -114,8 +103,8 @@ function northSouthStrips(size: Size, inchesFromCentre: number): Layout {
   const { x: east, y: north } = edge(size);
   const y = inMm(inchesFromCentre);
   return zonesOnly(
-    rect(ZONE_A, "a", -east, east, y, north),
-    rect(ZONE_B, "b", -east, east, -north, -y),
+    rect(ZONE_A, "a", [-east, east], [y, north]),
+    rect(ZONE_B, "b", [-east, east], [-north, -y]),
   );
 }
 
@@ -124,8 +113,8 @@ function westEastStrips(size: Size, inchesFromCentre: number): Layout {
   const { x: east, y: north } = edge(size);
   const x = inMm(inchesFromCentre);
   return zonesOnly(
-    rect(ZONE_A, "a", -east, -x, -north, north),
-    rect(ZONE_B, "b", x, east, -north, north),
+    rect(ZONE_A, "a", [-east, -x], [-north, north]),
+    rect(ZONE_B, "b", [x, east], [-north, north]),
   );
 }
 
@@ -135,12 +124,12 @@ function flankAttack(size: Size): Layout {
   const flank = east - inMm(18);
   const y = inMm(12);
   return zonesOnly(
-    rect(ZONE_A, "a", -flank, flank, y, north),
-    rect("Right Flank", "a", -east, -flank, y, north),
-    rect("Left Flank", "a", flank, east, y, north),
-    rect(ZONE_B, "b", -flank, flank, -north, -y),
-    rect("Left Flank", "b", -east, -flank, -north, -y),
-    rect("Right Flank", "b", flank, east, -north, -y),
+    rect(ZONE_A, "a", [-flank, flank], [y, north]),
+    rect("Right Flank", "a", [-east, -flank], [y, north]),
+    rect("Left Flank", "a", [flank, east], [y, north]),
+    rect(ZONE_B, "b", [-flank, flank], [-north, -y]),
+    rect("Left Flank", "b", [-east, -flank], [-north, -y]),
+    rect("Right Flank", "b", [flank, east], [-north, -y]),
   );
 }
 
@@ -169,7 +158,10 @@ function breakPoint(size: Size): Layout {
   const { x: east, y: north } = edge(size);
   const x = east - inMm(9);
   const y = inMm(9);
-  return zonesOnly(rect(ZONE_A, "a", -x, x, y, north), rect(ZONE_B, "b", -x, x, -north, -y));
+  return zonesOnly(
+    rect(ZONE_A, "a", [-x, x], [y, north]),
+    rect(ZONE_B, "b", [-x, x], [-north, -y]),
+  );
 }
 
 // req: deploy.zones-geometry
@@ -177,7 +169,10 @@ function battleMarchMeeting(size: Size): Layout {
   const { x: east, y: north } = edge(size);
   const x = east - inMm(11);
   const y = inMm(7.5);
-  return zonesOnly(rect(ZONE_A, "a", -east, x, y, north), rect(ZONE_B, "b", -x, east, -north, -y));
+  return zonesOnly(
+    rect(ZONE_A, "a", [-east, x], [y, north]),
+    rect(ZONE_B, "b", [-x, east], [-north, -y]),
+  );
 }
 
 // req: deploy.zones-geometry
@@ -265,15 +260,19 @@ function triumphZones(size: Size): Layout {
   const depth = 160;
   return {
     zones: [
-      rect(ZONE_A, "a", -east, east, north - depth, north),
-      rect(ZONE_B, "b", -east, east, -north, -north + depth),
+      rect(ZONE_A, "a", [-east, east], [north - depth, north]),
+      rect(ZONE_B, "b", [-east, east], [-north, -north + depth]),
     ],
     lines: gridLines(size, 3, 2),
   };
 }
 
-function map(id: string, name: string, layout: (size: Size) => Layout, mirrorable = false): MapDef {
-  return { id, name, mirrorable, layout };
+function map(id: string, name: string, layout: (size: Size) => Layout): MapDef {
+  return { id, name, mirrorable: false, layout };
+}
+
+function mirrorableMap(id: string, name: string, layout: (size: Size) => Layout): MapDef {
+  return { id, name, mirrorable: true, layout };
 }
 
 // req: deploy.catalog
@@ -285,7 +284,7 @@ export const MAP_GROUPS: readonly MapGroup[] = [
     maps: [
       map("tow-open-battle", "Open Battle", (size) => northSouthStrips(size, 12)),
       map("tow-flank-attack", "Flank Attack", flankAttack),
-      map("tow-meeting-engagement", "Meeting Engagement", diagonalMeeting, true),
+      mirrorableMap("tow-meeting-engagement", "Meeting Engagement", diagonalMeeting),
       map("tow-mountain-pass", "Mountain Pass", (size) => westEastStrips(size, 12)),
       map("tow-break-point", "Break Point", breakPoint),
       map("tow-command-and-control", "Command and Control", (size) => northSouthStrips(size, 12)),
@@ -297,11 +296,11 @@ export const MAP_GROUPS: readonly MapGroup[] = [
     size: "battle-march",
     maps: [
       map("bm-pitched-battle", "Pitched Battle", (size) => northSouthStrips(size, 7.5)),
-      map("bm-close-encounter", "Close Encounter", closeEncounter, true),
-      map("bm-opposed-flanks", "Opposed Flanks", opposedFlanks, true),
-      map("bm-meeting-engagement", "Meeting Engagement", battleMarchMeeting, true),
+      mirrorableMap("bm-close-encounter", "Close Encounter", closeEncounter),
+      mirrorableMap("bm-opposed-flanks", "Opposed Flanks", opposedFlanks),
+      mirrorableMap("bm-meeting-engagement", "Meeting Engagement", battleMarchMeeting),
       map("bm-mountain-pass", "Mountain Pass", (size) => westEastStrips(size, 11)),
-      map("bm-outflank", "Outflank", outflank, true),
+      mirrorableMap("bm-outflank", "Outflank", outflank),
     ],
   },
   {

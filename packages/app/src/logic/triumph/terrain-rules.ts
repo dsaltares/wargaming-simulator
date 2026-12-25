@@ -1,3 +1,4 @@
+import { itemAt } from "@wargaming/core/lists.ts";
 import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 
@@ -57,7 +58,7 @@ const PIECE_COUNTS: Record<Topography, readonly number[]> = {
 
 // req: tgen.table
 export function piecesFor(topography: Topography, score: number): number {
-  return PIECE_COUNTS[topography][score - LOWEST_SCORE] as number;
+  return itemAt(PIECE_COUNTS[topography], score - LOWEST_SCORE);
 }
 
 // req: tgen.table
@@ -216,7 +217,7 @@ function pickKinds(topography: Topography, choices: PiecesChoices, random: Rando
   const { compulsory } = TOPOGRAPHY_TYPES[topography];
   const pieces = choices.pieces;
   if (compulsory !== "coast") {
-    (pieces[drawInteger(pieces.length, random)] as PieceChoice).kind = compulsory;
+    itemAt(pieces, drawInteger(pieces.length, random)).kind = compulsory;
   }
   pieces.forEach((piece, index) => {
     piece.kind ??= drawItem(allowedKinds(topography, choices, index), random);

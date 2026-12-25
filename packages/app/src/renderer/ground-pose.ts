@@ -6,10 +6,14 @@ import { facingToRotationY, toThree } from "./three-mapping.ts";
 
 export type GroundPose = {
   position: [x: number, y: number, z: number];
-  quaternion: Quaternion;
+  quaternion: [x: number, y: number, z: number, w: number];
 };
 
 const UP = new Vector3(0, 1, 0);
+// Reused by every call: a drag poses each part of each stand on every frame.
+const normalAxis = new Vector3();
+const turn = new Quaternion();
+const tilt = new Quaternion();
 
 // req: ground.stands
 /**
@@ -23,11 +27,11 @@ export function groundPose(
   lift = 0,
 ): GroundPose {
   const normal = groundNormal(terrain, centre);
-  const tilt = new Quaternion().setFromUnitVectors(UP, new Vector3(normal.x, normal.z, -normal.y));
-  const turn = new Quaternion().setFromAxisAngle(UP, facingToRotationY(facing));
+  tilt.setFromUnitVectors(UP, normalAxis.set(normal.x, normal.z, -normal.y));
+  turn.setFromAxisAngle(UP, facingToRotationY(facing));
   return {
     position: toThree(centre, groundHeight(terrain, centre) + lift),
-    quaternion: tilt.multiply(turn),
+    quaternion: tilt.multiply(turn).toArray(),
   };
 }
 
@@ -35,14 +39,15 @@ export function groundPose(
 /** Puts the object at the pose; returns whether it moved or turned. */
 export function placeAt(object: Object3D, { position, quaternion }: GroundPose): boolean {
   const [x, y, z] = position;
+  turn.fromArray(quaternion);
   const same =
     object.position.x === x &&
     object.position.y === y &&
     object.position.z === z &&
-    object.quaternion.equals(quaternion);
+    object.quaternion.equals(turn);
   if (!same) {
     object.position.set(x, y, z);
-    object.quaternion.copy(quaternion);
+    object.quaternion.copy(turn);
   }
   return !same;
 }

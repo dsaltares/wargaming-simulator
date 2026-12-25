@@ -34,7 +34,7 @@ const HINTS: Record<ShortcutAction, { other: string; mac: string }> = {
 
 // req: shell.toolbar-icons, file.menu, select.menu, unit.casualty, clip.menu
 /** The shortcut an action's tooltip or menu item shows, as macOS or other platforms write it. */
-export function shortcutHint(action: ShortcutAction, mac: boolean): string {
+export function shortcutHint(action: ShortcutAction, { mac }: { mac: boolean }): string {
   const hint = HINTS[action];
   return mac ? hint.mac : hint.other;
 }

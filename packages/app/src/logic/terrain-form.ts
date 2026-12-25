@@ -6,7 +6,7 @@ import {
   TERRAIN_KINDS,
   type TerrainKind,
 } from "@wargaming/core/model/terrain-kinds.ts";
-import { type MuLimit, TRIUMPH_COAST_EDGES, triumphTerrain } from "./triumph/terrain.ts";
+import { PACK_TERRAIN, type SizeLimit } from "./packs/terrain.ts";
 import { toTenths, toWholeMm, type Units } from "./units.ts";
 
 /** An area's fields as typed; only a hill has a Height. */
@@ -60,17 +60,6 @@ const COAST_DEPTH_RANGE: Record<Units, Range> = {
   mu: { min: 1.5, max: 3 },
 };
 
-// req: gallery.coast
-/** The edges a coast's Edge field offers in a Generic game, the first one chosen. */
-export const COAST_EDGES: readonly TableEdge[] = ["left", "right", "far", "near"];
-
-// req: gallery.coast
-// req: gallery.coast, pack.terrain-ranges
-/** The edges a coast's Edge field offers in the game, the first one chosen. */
-export function coastEdges(gameId: GameId): readonly TableEdge[] {
-  return triumphTerrain(gameId, "coast") === undefined ? COAST_EDGES : TRIUMPH_COAST_EDGES;
-}
-
 /** The ranges a path's Width and a coast's Depth are checked against, in the units typed. */
 export type TerrainLimits = { pathWidth: Range; coastDepth: Range };
 
@@ -80,13 +69,13 @@ export function genericLimits(units: Units): TerrainLimits {
 }
 
 // req: pack.terrain-ranges
-/** The kind's limits in the game: Triumph!'s for its streams, roads and coasts, else the units'. */
+/** The kind's limits in the game: the game's own, else the units'. */
 export function terrainLimits(gameId: GameId, kind: TerrainKind, units: Units): TerrainLimits {
-  const triumph = triumphTerrain(gameId, kind);
+  const own = PACK_TERRAIN[gameId].kinds[kind];
   const generic = genericLimits(units);
   return {
-    pathWidth: triumph?.width ?? generic.pathWidth,
-    coastDepth: triumph?.depth ?? generic.coastDepth,
+    pathWidth: own?.width ?? generic.pathWidth,
+    coastDepth: own?.depth ?? generic.coastDepth,
   };
 }
 
@@ -135,17 +124,17 @@ export function terrainFormDefaults(
   gameId: GameId = "generic",
 ): TerrainFormFields | null {
   const fields = kindDefaults(kind, units);
-  const triumph = triumphTerrain(gameId, kind);
-  if (fields?.type === "path" && triumph?.width !== undefined) {
-    return { type: "path", width: startText(triumph.width) };
+  const own = PACK_TERRAIN[gameId].kinds[kind];
+  if (fields?.type === "path" && own?.width !== undefined) {
+    return { type: "path", width: startText(own.width) };
   }
-  if (fields?.type === "coast" && triumph?.depth !== undefined) {
-    return { type: "coast", depth: startText(triumph.depth) };
+  if (fields?.type === "coast" && own?.depth !== undefined) {
+    return { type: "coast", depth: startText(own.depth) };
   }
   return fields;
 }
 
-function startText({ start }: MuLimit): string {
+function startText({ start }: SizeLimit): string {
   return start.toFixed(1);
 }
 
@@ -278,7 +267,7 @@ export function valueIn(text: string, { min, max }: Range): number | undefined {
   return value >= min && value <= max ? value : undefined;
 }
 
-function withoutUndefined(errors: TerrainFormErrors): TerrainFormErrors {
+export function withoutUndefined(errors: TerrainFormErrors): TerrainFormErrors {
   return Object.fromEntries(
     Object.entries(errors).filter(([, message]) => message !== undefined),
   ) as TerrainFormErrors;
@@ -297,6 +286,15 @@ export function editedSize(
     const field = before.type === "path" ? "width" : "depth";
     return before.type === after.type && kept(field) ? before : after;
   }
+  return withKept(before, after, kept);
+}
+
+/** `after` with the exact mm of `before` for each field still as it was shown. */
+function withKept(
+  before: AreaSize,
+  after: AreaSize,
+  kept: (field: TerrainFormField) => boolean,
+): AreaSize {
   const height = kept("height") ? before.height : after.height;
   return {
     ...after,

@@ -3,8 +3,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { checkCode, loadSources } from "./checks/code.ts";
 import { checkEpic } from "./checks/epic.ts";
-import { checkPr, type PrInput, scanCitations } from "./checks/pr.ts";
+import { checkPr, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
 import { checkTickets } from "./checks/tickets.ts";
 import {
@@ -15,12 +16,13 @@ import {
   pickBranchPr,
   prBranch,
 } from "./cleanup.ts";
-import { type FactoryConfig, loadConfig } from "./config.ts";
+import { loadConfig } from "./config.ts";
+import type { Context } from "./context.ts";
 import { loadEpic } from "./epic.ts";
 import { GhCli, type GitHub, type PullRequest } from "./github.ts";
 import { type Orca, OrcaCli, type OrcaWorktree } from "./orca.ts";
 import { branchFor, type PrState, planTick, prForTicket, readyTickets } from "./plan.ts";
-import { readReports, type TestCase } from "./reports.ts";
+import { currentPrNumber, githubPrInput, localPrInput, tryReports } from "./pr-input.ts";
 import {
   CannotRun,
   type CheckResult,
@@ -31,12 +33,12 @@ import {
 } from "./result.ts";
 import { loadSpecRepo } from "./specs.ts";
 import { buildStatus, formatStatus } from "./status.ts";
-import { closingIssues, parseTicket, ticketFromBranch } from "./tickets.ts";
 
 const USAGE = `factory: gates and state for the software factory
 
 Usage:
   factory check spec [--skip-openspec]          IDs, uniqueness, clarifications; openspec validate --strict
+  factory check code                            copied helpers, too many imports, long comments
   factory check tickets <epic>                  the ticket gate for an epic (number or change ID)
   factory check pr [<pr>] [--apply-labels]      traceability and protected paths (default: this branch)
   factory check epic <epic> [--run-tests]       all tickets closed, every scenario proved
@@ -51,14 +53,6 @@ Options:
 
 Exit codes: 0 pass, 1 fail (findings printed), 2 usage, 3 cannot run, 4 pending.`;
 
-interface Context {
-  root: string;
-  config: FactoryConfig;
-  json: boolean;
-  github(): GitHub;
-  orca(): Orca;
-}
-
 function repoRoot(): string {
   if (process.env.FACTORY_ROOT) {
     return process.env.FACTORY_ROOT;
@@ -68,14 +62,6 @@ function repoRoot(): string {
   } catch {
     return process.cwd();
   }
-}
-
-function git(root: string, args: string[]): string {
-  return execFileSync("git", args, {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
 }
 
 function print(ctx: Context, value: unknown, text: string): void {
@@ -96,17 +82,6 @@ function runTests(ctx: Context): void {
   // A failing test still writes its report; the gate decides what the failures mean.
   if (result.error) {
     throw new CannotRun(`Could not run \`${ctx.config.tests.command}\`: ${result.error.message}`);
-  }
-}
-
-function tryReports(ctx: Context): TestCase[] | undefined {
-  try {
-    return readReports(ctx.root, ctx.config.tests.reports);
-  } catch (error) {
-    if (error instanceof CannotRun && error.message.startsWith("No test reports")) {
-      return undefined;
-    }
-    throw error;
   }
 }
 
@@ -138,7 +113,7 @@ function openspecValidate(root: string): Finding[] {
 
 // ---- commands ------------------------------------------------------------------------------
 
-function cmdCheckSpec(ctx: Context, skipOpenspec: boolean): number {
+function cmdCheckSpec(ctx: Context, { skipOpenspec }: { skipOpenspec: boolean }): number {
   const result = checkSpec(loadSpecRepo(ctx.root));
   if (!skipOpenspec) {
     const extra = openspecValidate(ctx.root);
@@ -155,52 +130,30 @@ function cmdCheckTickets(ctx: Context, epicRef: string): number {
   return report(ctx, checkTickets(loadSpecRepo(ctx.root), epic, ctx.config));
 }
 
-function localPrInput(ctx: Context): PrInput {
-  const branch = git(ctx.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
-  let base = "origin/main";
-  try {
-    git(ctx.root, ["rev-parse", "--verify", base]);
-  } catch {
-    base = "main";
+function labelForHuman(ctx: Context, prNumber: number, findings: Finding[]): void {
+  const gh = ctx.github();
+  const { needsHuman } = ctx.config.labels;
+  if (gh.pullRequest(prNumber).labels.includes(needsHuman)) {
+    return;
   }
-  const changed = new Set(
-    [
-      ...git(ctx.root, ["diff", "--name-only", `${base}...HEAD`]).split("\n"),
-      ...git(ctx.root, ["diff", "--name-only", "HEAD"]).split("\n"),
-      ...git(ctx.root, ["ls-files", "--others", "--exclude-standard"]).split("\n"),
-    ].filter(Boolean),
+  gh.addLabels(prNumber, [needsHuman]);
+  const why = findings
+    .filter((f) => f.rule === "protected-paths" || f.rule === "spec-pr")
+    .map((f) => f.message)
+    .join(" ");
+  gh.comment(
+    prNumber,
+    `**needs-human**: ${why}\n\nAutomation leaves this PR alone; merge it yourself when you are happy with it.\n\n<!-- factory-escalation -->`,
   );
-  const number = ticketFromBranch(branch, ctx.config.branches.ticket);
-  const ticket =
-    number === undefined
-      ? undefined
-      : { number, fields: parseTicket(ctx.github().issue(number).body) };
-  return { subject: `branch ${branch}`, files: [...changed], ticket, citations: [] };
 }
 
-function cmdCheckPr(ctx: Context, prArg: string | undefined, applyLabels: boolean): number {
-  const gh = ctx.github();
-  let prNumber = prArg ? Number(prArg.replace(/^#/, "")) : undefined;
-  if (prNumber === undefined) {
-    const branch = git(ctx.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
-    prNumber = gh.pullRequestForBranch(branch)?.number;
-  }
-
-  let input: PrInput;
-  if (prNumber === undefined) {
-    input = localPrInput(ctx);
-  } else {
-    const pr = gh.pullRequest(prNumber);
-    const fromBranch = ticketFromBranch(pr.headRefName, ctx.config.branches.ticket);
-    const number = closingIssues(pr.body)[0] ?? fromBranch;
-    input = {
-      subject: `PR #${pr.number}`,
-      files: gh.pullRequestFiles(pr.number),
-      ticket:
-        number === undefined ? undefined : { number, fields: parseTicket(gh.issue(number).body) },
-      citations: [],
-    };
-  }
+function cmdCheckPr(
+  ctx: Context,
+  prArg: string | undefined,
+  { applyLabels }: { applyLabels: boolean },
+): number {
+  const prNumber = currentPrNumber(ctx, prArg);
+  const input = prNumber === undefined ? localPrInput(ctx) : githubPrInput(ctx, prNumber);
   input.citations = scanCitations(ctx.root, ctx.config);
   input.tests = tryReports(ctx);
   if (input.ticket && !input.tests) {
@@ -211,24 +164,12 @@ function cmdCheckPr(ctx: Context, prArg: string | undefined, applyLabels: boolea
 
   const result = checkPr(loadSpecRepo(ctx.root), ctx.config, input);
   if (applyLabels && prNumber !== undefined && result.data?.humanMerge) {
-    const pr = gh.pullRequest(prNumber);
-    if (!pr.labels.includes(ctx.config.labels.needsHuman)) {
-      gh.addLabels(prNumber, [ctx.config.labels.needsHuman]);
-      gh.comment(
-        prNumber,
-        `**needs-human**: ${result.findings
-          .filter((f) => f.rule === "protected-paths" || f.rule === "spec-pr")
-          .map((f) => f.message)
-          .join(
-            " ",
-          )}\n\nAutomation leaves this PR alone; merge it yourself when you are happy with it.\n\n<!-- factory-escalation -->`,
-      );
-    }
+    labelForHuman(ctx, prNumber, result.findings);
   }
   return report(ctx, result);
 }
 
-function cmdCheckEpic(ctx: Context, epicRef: string, run: boolean): number {
+function cmdCheckEpic(ctx: Context, epicRef: string, { run }: { run: boolean }): number {
   const epic = loadEpic(ctx.github(), ctx.config, epicRef);
   const allClosed = epic.tickets.every((t) => t.state === "closed");
   if (run && allClosed) {
@@ -270,7 +211,7 @@ function cmdNext(ctx: Context, epicRef: string): number {
   return EXIT.pass;
 }
 
-function cmdStatus(ctx: Context, epicRef: string | undefined, run: boolean): number {
+function cmdStatus(ctx: Context, epicRef: string | undefined, { run }: { run: boolean }): number {
   if (run) {
     runTests(ctx);
   }
@@ -311,7 +252,7 @@ function factoryPr(
   return branch ? pickBranchPr(gh.pullRequestsForBranch(branch)) : undefined;
 }
 
-function cmdCleanup(ctx: Context, dryRun: boolean): number {
+function cmdCleanup(ctx: Context, { dryRun }: { dryRun: boolean }): number {
   const gh = ctx.github();
   const orca = ctx.orca();
   const project = `github:${gh.repo}`.toLowerCase();
@@ -352,8 +293,8 @@ function cmdCleanup(ctx: Context, dryRun: boolean): number {
 
 // ---- dispatch ------------------------------------------------------------------------------
 
-export function main(argv: string[]): number {
-  const { values, positionals } = parseArgs({
+function parseCli(argv: string[]) {
+  return parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
@@ -365,20 +306,19 @@ export function main(argv: string[]): number {
       "dry-run": { type: "boolean", default: false },
     },
   });
-  const [command, sub, arg] = positionals;
-  if (values.help || !command) {
-    console.log(USAGE);
-    return values.help ? EXIT.pass : EXIT.usage;
-  }
+}
 
+type Flags = ReturnType<typeof parseCli>["values"];
+
+function createContext(json: boolean): Context {
   const root = repoRoot();
   const config = loadConfig(root);
   let gh: GitHub | undefined;
   let orca: Orca | undefined;
-  const ctx: Context = {
+  return {
     root,
     config,
-    json: values.json ?? false,
+    json,
     github: () => {
       gh ??= new GhCli(root, config.repo);
       return gh;
@@ -388,38 +328,55 @@ export function main(argv: string[]): number {
       return orca;
     },
   };
+}
 
-  const need = (value: string | undefined, what: string): string => {
-    if (!value) {
-      throw new UsageError(`Missing ${what}`);
-    }
-    return value;
-  };
+function need(value: string | undefined, what: string): string {
+  if (!value) {
+    throw new UsageError(`Missing ${what}`);
+  }
+  return value;
+}
 
+function runCheck(ctx: Context, flags: Flags, [sub, arg]: string[]): number {
+  switch (sub) {
+    case "spec":
+      return cmdCheckSpec(ctx, { skipOpenspec: flags["skip-openspec"] });
+    case "code":
+      return report(ctx, checkCode(loadSources(ctx.root)));
+    case "tickets":
+      return cmdCheckTickets(ctx, need(arg, "<epic>"));
+    case "pr":
+      return cmdCheckPr(ctx, arg, { applyLabels: flags["apply-labels"] });
+    case "epic":
+      return cmdCheckEpic(ctx, need(arg, "<epic>"), { run: flags["run-tests"] });
+    default:
+      throw new UsageError(`Unknown check "${sub ?? ""}"`);
+  }
+}
+
+export function main(argv: string[]): number {
+  const { values, positionals } = parseCli(argv);
+  const [command, ...rest] = positionals;
+  const [sub, arg] = rest;
+  if (values.help || !command) {
+    console.log(USAGE);
+    return values.help ? EXIT.pass : EXIT.usage;
+  }
+
+  const ctx = createContext(values.json);
   switch (command) {
     case "check":
-      switch (sub) {
-        case "spec":
-          return cmdCheckSpec(ctx, values["skip-openspec"] ?? false);
-        case "tickets":
-          return cmdCheckTickets(ctx, need(arg, "<epic>"));
-        case "pr":
-          return cmdCheckPr(ctx, arg, values["apply-labels"] ?? false);
-        case "epic":
-          return cmdCheckEpic(ctx, need(arg, "<epic>"), values["run-tests"] ?? false);
-        default:
-          throw new UsageError(`Unknown check "${sub ?? ""}"`);
-      }
+      return runCheck(ctx, values, rest);
     case "ready":
       return cmdReady(ctx, need(sub, "<epic>"));
     case "next":
       return cmdNext(ctx, need(sub, "<epic>"));
     case "status":
-      return cmdStatus(ctx, sub, values["run-tests"] ?? false);
+      return cmdStatus(ctx, sub, { run: values["run-tests"] });
     case "escalate":
       return cmdEscalate(ctx, need(sub, "<issue|pr>"), need(arg, '"<why>"'));
     case "cleanup":
-      return cmdCleanup(ctx, values["dry-run"] ?? false);
+      return cmdCleanup(ctx, { dryRun: values["dry-run"] });
     default:
       throw new UsageError(`Unknown command "${command}"`);
   }

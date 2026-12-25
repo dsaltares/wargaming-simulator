@@ -16,7 +16,7 @@
     "build": "yarn workspace @wargaming/app build",
     "check": "yarn typecheck && yarn lint && yarn test && yarn spec",
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
-    "lint": "biome check .",
+    "lint": "biome check . && yarn factory check code",
     "format": "biome check --write .",
     "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test",
     "spec": "yarn factory check spec"

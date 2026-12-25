@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import type { BridgeLooseDisc } from "#/shell/test-bridge.ts";
+import type { BridgeLooseDisc } from "#/shell/test-bridge-scene.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { mountedCamera } from "./view-helpers.ts";
 

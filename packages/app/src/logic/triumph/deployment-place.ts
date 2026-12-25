@@ -117,7 +117,10 @@ function troopPlace({ table, side, row, focus }: PlaceInput): DeploymentPlace {
 }
 
 // req: battle.place-camp
-function campPlace({ table, side, row, focus }: PlaceInput, late: boolean): DeploymentPlace {
+function campPlace(
+  { table, side, row, focus }: PlaceInput,
+  { late }: { late: boolean },
+): DeploymentPlace {
   const line = edgeLine(table, side);
   const along = widthRange(table, late ? "table" : "third");
   const range = offsetRanges(rowStands(row), along, line.zone);
@@ -154,5 +157,7 @@ export function deploymentPlace(
   const facing = FACING_ENEMY[SIDE_EDGES[side]];
   const input = { table: game.table, side, row: facing === 0 ? row : turnedRow(row), focus };
   const isCamp = rowStands(row).some((stand) => stand.camp !== undefined);
-  return isCamp ? campPlace(input, shown.battle.lateCamps.includes(side)) : troopPlace(input);
+  return isCamp
+    ? campPlace(input, { late: shown.battle.lateCamps.includes(side) })
+    : troopPlace(input);
 }

@@ -16,6 +16,7 @@ import { showCursor } from "./canvas-cursor.ts";
 import type { DragStore } from "./drag-store.ts";
 import { placeAt } from "./ground-pose.ts";
 import { looseDiscName, looseDiscPose } from "./loose-layer.tsx";
+import { type NamedObjects, namedObjects } from "./named-objects.ts";
 import type { Picker } from "./picker.ts";
 import type { SelectionStore } from "./selection-store.ts";
 
@@ -48,8 +49,8 @@ type Preview = {
 // The selection ring is the disc's child, so moving the disc moves it too.
 function createPreview(scene: Scene, invalidate: () => void): Preview {
   let moved: readonly EntityId[] = [];
-  const place = (token: LooseToken, game: GameState) => {
-    const disc = scene.getObjectByName(looseDiscName(token.id));
+  const place = (objects: NamedObjects, token: LooseToken, game: GameState) => {
+    const disc = objects.get(looseDiscName(token.id));
     const index: unknown = disc?.userData.index;
     if (disc !== undefined && typeof index === "number") {
       if (placeAt(disc, looseDiscPose(game.terrain, token.position, index))) {
@@ -59,15 +60,16 @@ function createPreview(scene: Scene, invalidate: () => void): Preview {
   };
   return {
     draw(tokens, game) {
+      const objects = namedObjects(scene);
       const drawn = new Set(tokens.map(({ id }) => id));
       const back = new Set(moved.filter((id) => !drawn.has(id)));
       for (const token of game.looseTokens ?? []) {
         if (back.has(token.id)) {
-          place(token, game);
+          place(objects, token, game);
         }
       }
       for (const token of tokens) {
-        place(token, game);
+        place(objects, token, game);
       }
       moved = [...drawn];
     },

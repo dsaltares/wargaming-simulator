@@ -7,6 +7,7 @@ import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, type Plane }
 import { footprintOutline } from "#/logic/terrain-highlight.ts";
 import { SELECTION_COLOUR } from "#/renderer/colours.ts";
 import { useHills } from "#/renderer/game-store-hooks.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { OVERLAY_RENDER_ORDER } from "#/renderer/overlay.ts";
 import { toThree } from "#/renderer/three-mapping.ts";
 
@@ -14,9 +15,6 @@ import { toThree } from "#/renderer/three-mapping.ts";
 export const TERRAIN_HIGHLIGHT_PREFIX = "terrain-selected:";
 /** How far above the ground the outline lies. */
 const HIGHLIGHT_LIFT = 0.5;
-/** The outline never takes pointer hits. */
-const NO_RAYCAST = () => undefined;
-
 function outlineGeometry(piece: TerrainPiece, hills: readonly TerrainPiece[]): BufferGeometry {
   const positions = footprintOutline(terrainFootprint(piece)).flatMap((point) =>
     toThree(point, groundHeight(hills, point) + HIGHLIGHT_LIFT),

@@ -7,6 +7,8 @@ import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { moveGroup, straightOffset, turnedAndMoved } from "@wargaming/core/model/placement.ts";
 import { cosF, sinF } from "@wargaming/core/model/trig.ts";
+import { isZero, ZERO } from "@wargaming/core/model/vector.ts";
+import { reduceDragSteps } from "./drag-steps.ts";
 import {
   reduceSelection,
   type Selection,
@@ -66,8 +68,6 @@ export type DragResult = { state: DragState; command?: Command; select?: Selecti
 
 export const IDLE_DRAG: DragState = { kind: "idle" };
 
-const NO_DELTA: Point = { x: 0, y: 0 };
-
 /** Decides the next drag state and, on a release that moved the group, the command to dispatch. */
 export function reduceDrag(
   state: DragState,
@@ -75,17 +75,12 @@ export function reduceDrag(
   game: GameState,
   selection: Selection,
 ): DragResult {
-  switch (event.type) {
-    case "press":
-      return { state: state.kind === "idle" ? startDrag(event, game, selection) : state };
-    case "move":
-      return moveDrag(state, event, game);
-    case "release":
-      return releaseDrag(state);
-    case "cancel":
-      // req: drag.cancel
-      return { state: IDLE_DRAG };
-  }
+  return reduceDragSteps(state, event, {
+    idle: IDLE_DRAG,
+    start: (press) => startDrag(press, game, selection),
+    move: (move) => moveDrag(state, move, game),
+    release: () => releaseDrag(state),
+  });
 }
 
 export type DrawnStand = { position: Point; facing: number };
@@ -140,7 +135,7 @@ function startDrag(
     start: position,
     // req: drag.straight
     axis: grabbed.kind === "units" ? unitFacing(unit, game.stands) : stand.facing,
-    delta: NO_DELTA,
+    delta: ZERO,
     grab,
     selected: false,
     grabbed,
@@ -196,7 +191,7 @@ function nextDelta(
     return { delta: target, swap: swapAt(state.swap, game, hoverStandId) };
   }
   if (state.held) {
-    return { delta: NO_DELTA };
+    return { delta: ZERO };
   }
   const line = shift ? lineFacing(state.axis, target) : undefined;
   const by = line === undefined ? target : straightOffset(game, state.standIds, target, line);
@@ -303,8 +298,4 @@ function moved({ delta, snap, selected }: Dragging): boolean {
     return !isZero(delta);
   }
   return !isZero(snap.by) || snap.turn !== 0;
-}
-
-function isZero({ x, y }: Point): boolean {
-  return x === 0 && y === 0;
 }

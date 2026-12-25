@@ -1,3 +1,4 @@
+import { closedRing, itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import { groundHeight } from "@wargaming/core/model/ground.ts";
 import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
@@ -114,7 +115,7 @@ function between(random: Random, min: number, max: number): number {
 }
 
 function pick<T>(random: Random, items: readonly T[]): T {
-  return items[Math.floor(random() * items.length)] as T;
+  return itemAt(items, Math.floor(random() * items.length));
 }
 
 function randomTurn(random: Random): number {
@@ -126,16 +127,19 @@ type PathScatter = (line: readonly PlanePoint[], random: Random) => ScatterItem[
 
 // req: terrain.looks
 const AREA_SCATTERS: Partial<Record<TerrainKind, AreaScatter>> = {
-  wood: (size, random) => scatterInside(size, random, 2500, tree),
+  wood: (size, random) => scatterInside(size, random, { mm2PerItem: 2500, look: tree }),
   field: cropRows,
-  rough: (size, random) => scatterInside(size, random, 1500, stone),
-  rocks: (size, random) => scatterInside(size, random, 1000, rockMass),
-  "mushroom-grove": (size, random) => scatterInside(size, random, 3000, mushroom),
-  "steep-hill": (size, random) => scatterInside(size, random, 1500, stone, onSlope(size)),
-  "wooded-hill": (size, random) => scatterInside(size, random, 2500, tree),
+  rough: (size, random) => scatterInside(size, random, { mm2PerItem: 1500, look: stone }),
+  rocks: (size, random) => scatterInside(size, random, { mm2PerItem: 1000, look: rockMass }),
+  "mushroom-grove": (size, random) =>
+    scatterInside(size, random, { mm2PerItem: 3000, look: mushroom }),
+  "steep-hill": (size, random) =>
+    scatterInside(size, random, { mm2PerItem: 1500, look: stone, where: onSlope(size) }),
+  "wooded-hill": (size, random) => scatterInside(size, random, { mm2PerItem: 2500, look: tree }),
   marsh: marsh,
-  dunes: (size, random) => scatterInside(size, random, 2000, dune),
-  oasis: (size, random) => scatterInside(size, random, 2000, palm, outOfPool(size)),
+  dunes: (size, random) => scatterInside(size, random, { mm2PerItem: 2000, look: dune }),
+  oasis: (size, random) =>
+    scatterInside(size, random, { mm2PerItem: 2000, look: palm, where: outOfPool(size) }),
   village: village,
 };
 
@@ -201,14 +205,14 @@ type Inset = (point: PlanePoint) => boolean;
 
 /** Whether a point lies inside the outline and at least `inset` mm from its edge. */
 function insetOf(outline: readonly PlanePoint[], inset = INSET): Inset {
-  const closed = [...outline, outline[0] as PlanePoint];
+  const closed = closedRing(outline);
   return (point) => insidePolygon(outline, point) && distanceToLine(closed, point) >= inset;
 }
 
 /** Shoelace area of a closed polygon. */
 export function polygonArea(points: readonly PlanePoint[]): number {
   let twice = 0;
-  let previous = points[points.length - 1] as PlanePoint;
+  let previous = lastOf(points);
   for (const current of points) {
     twice += previous.x * current.y - current.x * previous.y;
     previous = current;
@@ -216,19 +220,22 @@ export function polygonArea(points: readonly PlanePoint[]): number {
   return Math.abs(twice) / 2;
 }
 
+type Scattering = { mm2PerItem: number; look: (random: Random) => Look; where?: Inset };
+
 // req: terrain.looks
 /** One item per `mm2PerItem` of outline (at least 1), by rejection sampling inside the inset. */
 function scatterInside(
   size: AreaSize,
   random: Random,
-  mm2PerItem: number,
-  look: (random: Random) => Look,
-  where: Inset = () => true,
+  { mm2PerItem, look, where = () => true }: Scattering,
 ): ScatterItem[] {
   const outline = outlinePolygon(size);
   const count = Math.max(1, Math.floor(polygonArea(outline) / mm2PerItem));
   const inset = insetOf(outline);
-  const points = samplePoints((point) => inset(point) && where(point), size, count, random);
+  const points = samplePoints(
+    { inset: (point) => inset(point) && where(point), size, count },
+    random,
+  );
   return points.map((point) => ({ ...look(random), ...point, turn: randomTurn(random) }));
 }
 
@@ -249,9 +256,13 @@ function onSlope(size: AreaSize): Inset {
  */
 function marsh(size: AreaSize, random: Random): ScatterItem[] {
   const outline = outlinePolygon(size);
-  const closed = [...outline, outline[0] as PlanePoint];
+  const closed = closedRing(outline);
   const inside = (point: PlanePoint) => distanceToLine(closed, point) >= MARSH_INSET;
-  const patches = scatterInside(size, random, 1000, marshPatch, inside);
+  const patches = scatterInside(size, random, {
+    mm2PerItem: 1000,
+    look: marshPatch,
+    where: inside,
+  });
   const lilies = patches
     .filter(({ item }) => item === "marsh-pool")
     .flatMap((pool) => (random() < LILY_CHANCE ? [lilyOn(pool, random)] : []));
@@ -272,12 +283,14 @@ function lilyOn(pool: ScatterItem, random: Random): ScatterItem {
   };
 }
 
+type Sampling = { inset: Inset; size: AreaSize; count: number; apart?: number };
+
 // req: terrain.looks
 /**
  * Up to `count` points where `inset` holds, each at least `apart` mm from the others; those
  * found when the attempts run out.
  */
-function samplePoints(inset: Inset, size: AreaSize, count: number, random: Random, apart = 0) {
+function samplePoints({ inset, size, count, apart = 0 }: Sampling, random: Random) {
   const points: PlanePoint[] = [];
   const free = (point: PlanePoint) =>
     points.every((other) => Math.hypot(point.x - other.x, point.y - other.y) >= apart);
@@ -312,7 +325,7 @@ function village(size: AreaSize, random: Random): ScatterItem[] {
   const outline = outlinePolygon(size);
   const count = Math.max(1, Math.floor(polygonArea(outline) / 4000));
   const inset = insetOf(outline, VILLAGE_INSET);
-  const found = samplePoints(inset, size, count, random, HOUSE_SPACING);
+  const found = samplePoints({ inset, size, count, apart: HOUSE_SPACING }, random);
   const points = found.length > 0 ? found : [{ x: 0, y: 0 }];
   return points.map((point) => ({ ...house(random), ...point, turn: randomTurn(random) }));
 }
@@ -347,8 +360,8 @@ function stationsAlong(line: readonly PlanePoint[], step: number): Station[] {
   let walked = 0;
   let next = 0;
   for (let i = 1; i < line.length; i++) {
-    const p = line[i - 1] as PlanePoint;
-    const q = line[i] as PlanePoint;
+    const p = itemAt(line, i - 1);
+    const q = itemAt(line, i);
     const direction = { x: q.x - p.x, y: q.y - p.y };
     const span = length(direction);
     for (; next <= walked + span; next += step) {
@@ -397,14 +410,14 @@ function fence(line: readonly PlanePoint[]): ScatterItem[] {
   const posts = stationsAlong(line, POST_STEP);
   const rails = posts
     .slice(1)
-    .map((station, i) => spanning("fence-rails", (posts[i] as Station).point, station.point));
+    .map((station, i) => spanning("fence-rails", itemAt(posts, i).point, station.point));
   return [...posts.map(upright("fence-post", POST_HEIGHT)), ...rails];
 }
 
 // req: terrain.looks
 /** One item per centre-line segment. */
 function segments(line: readonly PlanePoint[], item: ScatterItemId): ScatterItem[] {
-  return line.slice(1).map((q, i) => spanning(item, line[i] as PlanePoint, q));
+  return line.slice(1).map((q, i) => spanning(item, itemAt(line, i), q));
 }
 
 // req: terrain.looks

@@ -21,13 +21,8 @@ import {
 const TOLERANCE_MM = 2;
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
-const HOLD_MS = 500;
 // WebKit and Firefox under CI load can take longer than poll's 1 s default.
 const SLOW_ENGINE = { timeout: 5000 };
-
-function hold(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 describe("browser engines", () => {
   const errors: unknown[] = [];
@@ -79,9 +74,10 @@ describe("browser engines", () => {
 
     const zoomed = camera.getParams();
     await userEvent.keyboard("{KeyW>}");
-    await hold(HOLD_MS);
+    await expect
+      .poll(() => camera.getParams().focus.y, SLOW_ENGINE)
+      .toBeGreaterThan(zoomed.focus.y);
     await userEvent.keyboard("{/KeyW}");
-    expect(camera.getParams().focus.y).toBeGreaterThan(zoomed.focus.y);
 
     expect(errors).toEqual([]);
   });

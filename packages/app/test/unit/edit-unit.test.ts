@@ -10,20 +10,18 @@ import {
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
+import { MIXED_BASES_MESSAGE, NAME_ERROR, withFormation } from "#/logic/formation-form.ts";
+import { readRenameForm } from "#/logic/group-form.ts";
 import {
   faceLocked,
-  MIXED_BASES_MESSAGE,
-  NAME_ERROR,
   readReformForm,
-  readRenameForm,
   redressShown,
   reformFilesDefaults,
   reformFormDefaults,
   reformStaggers,
   unitReformArgs,
-  withFormation,
   withReformChanges,
-} from "#/logic/unit-form.ts";
+} from "#/logic/reform-form.ts";
 import { ungroupNames } from "#/logic/unit-names.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { standsOf, ungroupUnit } from "#/shell/edit-unit.ts";

@@ -43,7 +43,7 @@ export function replaceGame(stores: GameActionStores, replayed: Replayed): void 
   measure.dispatch({ type: "off" });
   lastPlayer.clear();
   terrainCard.clear();
-  switchTerrainMode(stores, false);
+  switchTerrainMode(stores, { on: false });
 }
 
 // req: file.new-game

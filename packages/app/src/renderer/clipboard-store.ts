@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "#/logic/browser-storage.ts";
 import { type ClipboardContents, encodeClipboard, readClipboard } from "#/logic/clipboard.ts";
 import { createViewStore, type ReadableStore } from "./view-store.ts";
 
@@ -31,25 +32,16 @@ export function memoryStorage(): ClipboardStorage {
   };
 }
 
-function tryStore(storage: ClipboardStorage, contents: ClipboardContents): boolean {
-  try {
-    storage.setItem(CLIPBOARD_KEY, encodeClipboard(contents));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // req: clip.storage, clip.storage-full, pack.clipboard
 export function createClipboardStore(storage: ClipboardStorage): ClipboardStore {
   const stored = (): ClipboardView => ({
-    contents: readClipboard(storage.getItem(CLIPBOARD_KEY)),
+    contents: readClipboard(readStored(() => storage, CLIPBOARD_KEY)),
   });
   const { read, set } = createViewStore(stored());
   return {
     ...read,
     set(contents) {
-      if (!tryStore(storage, contents)) {
+      if (!writeStored(() => storage, CLIPBOARD_KEY, encodeClipboard(contents))) {
         return false;
       }
       set({ contents });

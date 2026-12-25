@@ -1,5 +1,6 @@
 import { CylinderGeometry, SphereGeometry } from "three";
 import { HANDLE_REACH } from "#/logic/rotate.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { SELECTION_COLOUR } from "./colours.ts";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 
@@ -21,9 +22,6 @@ export const HANDLE_HIT_RADIUS = 6;
 const SPHERE = new SphereGeometry(2, 24, 16);
 /** The stick runs from the ball back to what the handle turns: 1 mm thick. */
 const STEM = new CylinderGeometry(0.5, 0.5, HANDLE_REACH, 12);
-/** Hits are tested against the hit radius, never against the meshes. */
-const NO_RAYCAST = () => undefined;
-
 // req: rotate.handle, rotate.stick, terrain.render, terrain-turn.handle
 /**
  * A rotate handle, in its own frame: the ball at the origin and the stick toward what it turns
