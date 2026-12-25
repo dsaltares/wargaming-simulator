@@ -2,7 +2,7 @@ import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { encodeGameFile, readGameFile } from "@wargaming/core/game-file.ts";
 import { record, startHistory } from "@wargaming/core/history.ts";
-import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import { type GameState, GameStateSchema, type Stand } from "@wargaming/core/model/game-state.ts";
 import { okState, standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Army } from "@wargaming/core/triumph/army.ts";
 import { describe, expect, it } from "vitest";
@@ -13,8 +13,10 @@ import {
   armyRows,
   campToGarrison,
   NO_ARMY_TEXT,
+  victoryText,
 } from "#/logic/triumph/army-panel.ts";
 import { annAndBo } from "#test/fixtures/triumph-armies.ts";
+import { BO_CAMP_UNIT, boAboutToLose } from "#test/fixtures/triumph-losses.ts";
 import { importSample, newTriumphGame, placeGeneral } from "#test/fixtures/triumph-sample.ts";
 
 function imported(): GameState {
@@ -266,5 +268,48 @@ describe("an army saved and loaded", () => {
       "Set aside: 2 stands, 8 points",
       "Garrison: 1 stand, 4 points",
     ]);
+  });
+});
+
+const LOSE_BO_CAMP: Command = {
+  type: "army.take-off",
+  args: { unitIds: [BO_CAMP_UNIT], place: "lost" },
+};
+
+const ANN_MEETS_IT =
+  "Ann meets the victory condition: Bo has lost 24 points, and Ann 4 points. It counts at the end of a turn.";
+
+describe("the victory condition in the panel", () => {
+  it("[army.victory#panel] appears once Bo has lost 16 points", () => {
+    const before = boAboutToLose();
+    expect(GameStateSchema.safeParse(before).success).toBe(true);
+    const after = okState(applyCommand(before, LOSE_BO_CAMP));
+
+    expect(victoryText(before)).toBeUndefined();
+    expect(victoryText(after)).toBe(ANN_MEETS_IT);
+  });
+
+  it("[army.victory#panel] names the players as they are named now", () => {
+    const after = okState(applyCommand(boAboutToLose(), LOSE_BO_CAMP));
+    const renamed = {
+      ...after,
+      players: [
+        { seat: 1, name: "Nebuchadnezzar of Babylon", colour: "red" },
+        { seat: 2, name: "Bo", colour: "blue" },
+      ],
+    } satisfies GameState;
+
+    expect(victoryText(renamed)).toBe(
+      "Nebuchadnezzar of Babylon meets the victory condition: Bo has lost 24 points, and Nebuchadnezzar of Babylon 4 points. It counts at the end of a turn.",
+    );
+  });
+
+  it("[army.victory#panel] reads the same in a saved and loaded game", () => {
+    const history = record(startHistory(boAboutToLose()), LOSE_BO_CAMP);
+
+    const read = readGameFile(encodeGameFile(history));
+    const loaded = read.ok ? read.replayed.states.at(-1) : undefined;
+
+    expect(loaded && victoryText(loaded)).toBe(ANN_MEETS_IT);
   });
 });

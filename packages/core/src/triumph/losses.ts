@@ -1,4 +1,5 @@
 import type { GameState } from "#/model/game-state.ts";
+import { playersOf } from "#/model/players.ts";
 import type { Seat } from "#/model/seat.ts";
 import { armyOf, halfPointsOf } from "./army.ts";
 
@@ -18,4 +19,23 @@ export function lostHalfPoints(state: GameState, seat: Seat): number {
     .filter(({ place }) => place === "lost")
     .reduce((sum, { troop }) => sum + halfPointsOf(troop), 0);
   return stands + (army?.lostCamps?.length ?? 0) * LOST_CAMP_HALF_POINTS;
+}
+
+// req: army.victory
+/**
+ * The seat of the player who meets the victory condition: the other has lost at least 16 points
+ * and more than they have. Null unless the game has two players.
+ */
+export function victorSeat(state: GameState): Seat | null {
+  const players = playersOf(state);
+  if (players.length !== 2) {
+    return null;
+  }
+  const lost = players.map(({ seat }) => ({ seat, halfPoints: lostHalfPoints(state, seat) }));
+  const winner = lost.find(({ halfPoints }) =>
+    lost.some(
+      (other) => other.halfPoints >= VICTORY_LOST_POINTS * 2 && halfPoints < other.halfPoints,
+    ),
+  );
+  return winner?.seat ?? null;
 }

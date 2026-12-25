@@ -16,6 +16,7 @@ import {
   LOST_CAMP_HALF_POINTS,
   lostHalfPoints,
   VICTORY_LOST_POINTS,
+  victorSeat,
 } from "@wargaming/core/triumph/losses.ts";
 import { TROOP_COSTS, type Troop, type TroopTypeId } from "@wargaming/core/triumph/troop.ts";
 import { CAMPS } from "./camps.ts";
@@ -275,6 +276,24 @@ function armyPart(game: GameState, { seat, name }: Player): ArmyPart {
 /** Each player's part of the "Armies" panel, in the players' order. */
 export function armyParts(game: GameState): ArmyPart[] {
   return playersOf(game).map((player) => armyPart(game, player));
+}
+
+// req: army.victory
+/**
+ * "<player> meets the victory condition: <other> has lost <points>, and <player> <points>. It
+ * counts at the end of a turn.", or undefined while nobody meets it.
+ */
+export function victoryText(game: GameState): string | undefined {
+  const seat = victorSeat(game);
+  const players = playersOf(game);
+  const victor = players.find((player) => player.seat === seat);
+  const other = players.find((player) => player.seat !== seat);
+  if (victor === undefined || other === undefined) {
+    return undefined;
+  }
+  const otherLost = pointsText(lostHalfPoints(game, other.seat));
+  const victorLost = pointsText(lostHalfPoints(game, victor.seat));
+  return `${victor.name} meets the victory condition: ${other.name} has lost ${otherLost}, and ${victor.name} ${victorLost}. It counts at the end of a turn.`;
 }
 
 // req: army.garrison-button
