@@ -10,6 +10,7 @@ import {
   armyParts,
   chosenIn,
   rowKey,
+  victoryText,
 } from "#/logic/triumph/army-panel.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
 import { type ArmiesStore, useChosen, useScrollTo } from "#/renderer/triumph/armies-store.ts";
@@ -254,16 +255,28 @@ function ArmyLines({ part, stores, armies }: ArmyLinesProps) {
   );
 }
 
+// req: army.victory
+/** A live region announces only changes inside it, so it is there, out of the layout, while empty. */
+function Victory({ text }: { text: string | undefined }) {
+  return (
+    <output aria-label="Victory condition" className="font-medium empty:sr-only">
+      {text}
+    </output>
+  );
+}
+
 const partKey = (seat: Seat) => `seat-${seat}`;
 
-// req: army.panel, army.panel-army, army.panel-rows, army.choose
+// req: army.panel, army.panel-army, army.panel-rows, army.choose, army.victory
 /** The 320 px panel showing each player's army, where the Tokens panel goes. */
 export function ArmiesPanel({ armies, ...stores }: ArmiesPanelProps) {
-  const parts = armyParts(useGame(stores.store));
+  const game = useGame(stores.store);
+  const parts = armyParts(game);
+  const victory = victoryText(game);
   return (
     <aside
       aria-label="Armies"
-      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-background p-4 shadow-lg"
+      className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto wrap-anywhere border-l bg-background p-4 shadow-lg"
     >
       <div className="flex items-start gap-2">
         <h2 className="flex-1 font-medium">Armies</h2>
@@ -271,6 +284,7 @@ export function ArmiesPanel({ armies, ...stores }: ArmiesPanelProps) {
           <XIcon />
         </Button>
       </div>
+      <Victory text={victory} />
       {parts.map((part) => (
         <Part key={partKey(part.seat)} part={part} stores={stores} armies={armies} />
       ))}
