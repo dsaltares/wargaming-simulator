@@ -8,12 +8,22 @@ import {
   BATTLE_CARDS,
   garrisonOf,
   halfPointsOf,
+  type LostCamp,
   type OffTablePlace,
   type OffTableStand,
 } from "@wargaming/core/triumph/army.ts";
+import {
+  LOST_CAMP_HALF_POINTS,
+  lostHalfPoints,
+  VICTORY_LOST_POINTS,
+} from "@wargaming/core/triumph/losses.ts";
 import { TROOP_COSTS, type Troop, type TroopTypeId } from "@wargaming/core/triumph/troop.ts";
+import { CAMPS } from "./camps.ts";
 import { pointsText, standsText } from "./points.ts";
 import { TROOPS } from "./troops.ts";
+
+/** The buttons below a row: the reserve's "−", "+" and "All", "Back to reserve" or a lost camp's "Remove". */
+export type RowButton = "choose" | "back-to-reserve" | "remove";
 
 /** Equal stands of one place, chosen and moved by their IDs. */
 export type ArmyRow = {
@@ -23,6 +33,7 @@ export type ArmyRow = {
   /** What each of its stands is worth. */
   halfPoints: number;
   standIds: EntityId[];
+  button: RowButton;
   /** A garrison's "in <camp's unit>". */
   camp?: string;
   /** A set aside bowmen's "Each can support <n> stands.". */
@@ -100,6 +111,7 @@ export function armyRows(stands: readonly OffTableStand[]): ArmyRow[] {
           details: rowDetails(troop),
           halfPoints: halfPointsOf(troop),
           standIds: [id],
+          button: place === "reserve" ? "choose" : "back-to-reserve",
         },
       });
     } else {
@@ -177,21 +189,51 @@ function withPlaceTexts(game: GameState, stands: readonly OffTableStand[], row: 
 }
 
 // req: army.panel-army
+function placeSection(game: GameState, stands: readonly OffTableStand[], place: OffTablePlace) {
+  const here = stands.filter((stand) => stand.place === place);
+  return {
+    place,
+    heading: countText(
+      PLACE_LABELS[place],
+      here.map(({ troop }) => troop),
+    ),
+    rows: armyRows(here).map((row) => withPlaceTexts(game, here, row)),
+  };
+}
+
+// req: army.lost-section
+function lostCampRow({ id, camp }: LostCamp): ArmyRow {
+  return {
+    name: CAMPS[camp].name,
+    count: 1,
+    details: `${pointsText(LOST_CAMP_HALF_POINTS)} each`,
+    halfPoints: LOST_CAMP_HALF_POINTS,
+    standIds: [id],
+    button: "remove",
+  };
+}
+
+// req: army.lost-section
+/** "Lost: <n> stands, <points> of 16 points", the lost stands' rows and a row for each lost camp. */
+function lostSection(game: GameState, army: Army): ArmySection {
+  const stands = army.offTable.filter(({ place }) => place === "lost");
+  const camps = army.lostCamps ?? [];
+  const points = lostHalfPoints(game, army.seat) / 2;
+  return {
+    place: "lost",
+    heading: `Lost: ${standsText(stands.length + camps.length)}, ${points} of ${VICTORY_LOST_POINTS} points`,
+    rows: [...armyRows(stands), ...camps.map(lostCampRow)],
+  };
+}
+
+// req: army.panel-army, army.lost-section
 function armySections(game: GameState, army: Army | undefined): ArmySection[] {
   const offTable = army?.offTable ?? [];
-  return (["reserve", "aside", "garrison"] as const)
-    .map((place) => {
-      const stands = offTable.filter((stand) => stand.place === place);
-      return {
-        place,
-        heading: countText(
-          PLACE_LABELS[place],
-          stands.map(({ troop }) => troop),
-        ),
-        rows: armyRows(stands).map((row) => withPlaceTexts(game, stands, row)),
-      };
-    })
-    .filter(({ place, rows }) => place === "reserve" || rows.length > 0);
+  const lost = army === undefined ? [] : [lostSection(game, army)];
+  const others = (["reserve", "aside", "garrison"] as const).map((place) =>
+    placeSection(game, offTable, place),
+  );
+  return [...lost, ...others].filter(({ place, rows }) => place === "reserve" || rows.length > 0);
 }
 
 function troopsOnTable(game: GameState, seat: Seat): Troop[] {

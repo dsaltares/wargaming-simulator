@@ -76,8 +76,8 @@ function RowChooser({ row, armies, detailsId }: RowChooserProps) {
   );
 }
 
-// req: army.aside-button
-/** "Back to reserve" under a set aside or garrison row: its first stand goes back to the reserve. */
+// req: army.aside-button, army.lost-section
+/** "Back to reserve" under a set aside, garrison or lost row: its first stand goes back to the reserve. */
 function BackToReserve({
   row,
   store,
@@ -102,10 +102,45 @@ function BackToReserve({
   );
 }
 
+// req: army.lost-section
+/** "Remove" under a lost camp's row: one `army.discard` with the camp. */
+function RemoveLostCamp({
+  row,
+  store,
+  detailsId,
+}: Omit<RowProps, "armies"> & { detailsId: string }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="justify-self-start"
+      aria-label={`Remove: ${row.name}`}
+      aria-describedby={detailsId}
+      onClick={() =>
+        store.dispatch({ type: "army.discard", args: { standIds: row.standIds.slice(0, 1) } })
+      }
+    >
+      Remove
+    </Button>
+  );
+}
+
 type RowProps = { row: ArmyRow; armies: ArmiesStore; store: AddUnitStores["store"] };
 
-// req: army.panel-rows, army.choose, army.aside-button, army.garrison-button
-function Row({ row, armies, store, place }: RowProps & { place: ArmySection["place"] }) {
+// req: army.choose, army.aside-button, army.lost-section
+function RowButtons({ row, armies, store, detailsId }: RowProps & { detailsId: string }) {
+  switch (row.button) {
+    case "choose":
+      return <RowChooser row={row} armies={armies} detailsId={detailsId} />;
+    case "back-to-reserve":
+      return <BackToReserve row={row} store={store} detailsId={detailsId} />;
+    case "remove":
+      return <RemoveLostCamp row={row} store={store} detailsId={detailsId} />;
+  }
+}
+
+// req: army.panel-rows, army.choose, army.aside-button, army.garrison-button, army.lost-section
+function Row({ row, armies, store }: RowProps) {
   const detailsId = useId();
   return (
     <li className="grid gap-0.5">
@@ -118,11 +153,7 @@ function Row({ row, armies, store, place }: RowProps & { place: ArmySection["pla
         {row.details}
       </p>
       {row.support === undefined ? null : <p className="text-xs">{row.support}</p>}
-      {place === "reserve" ? (
-        <RowChooser row={row} armies={armies} detailsId={detailsId} />
-      ) : (
-        <BackToReserve row={row} store={store} detailsId={detailsId} />
-      )}
+      <RowButtons row={row} armies={armies} store={store} detailsId={detailsId} />
     </li>
   );
 }
@@ -145,13 +176,7 @@ function Section({ section, seat, stores, armies }: SectionProps) {
       </h4>
       <ul className="grid gap-2">
         {section.rows.map((row) => (
-          <Row
-            key={rowKey(row)}
-            row={row}
-            armies={armies}
-            store={stores.store}
-            place={section.place}
-          />
+          <Row key={rowKey(row)} row={row} armies={armies} store={stores.store} />
         ))}
       </ul>
       {choosing ? (
