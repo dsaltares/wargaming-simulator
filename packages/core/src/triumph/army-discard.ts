@@ -20,10 +20,7 @@ const isOffTableOrLostCamp: IsListable = (state, id) =>
   isOffTable(state, id) || lostCampOf(state, id) !== undefined;
 
 // req: army.set-place, army.discard
-/**
- * Why the stands can't be moved or dropped: none, one listed twice, or one that isn't off the
- * table (or, for `isListable`, isn't what it accepts).
- */
+/** Why the stands can't be listed: none, one listed twice, or one `isListable` refuses. */
 export function offTableListError(
   state: GameState,
   standIds: readonly EntityId[],
