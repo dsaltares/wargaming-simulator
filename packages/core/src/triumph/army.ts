@@ -136,7 +136,7 @@ export function armyOf(state: GameState, seat: Seat): Army | undefined {
 
 // req: army.state
 /**
- * The state with `army` in its seat's place; an empty army without a list, an empty `lostCamps`
+ * The state with `given` in its seat's place; an empty army without a list, an empty `lostCamps`
  * and an empty field are left out.
  */
 export function withArmy(state: GameState, given: Army): GameState {
