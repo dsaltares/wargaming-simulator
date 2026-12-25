@@ -179,6 +179,13 @@ export function offTableStandOf(
   return undefined;
 }
 
+// req: army.lost-camps
+export function lostCampOf(state: GameState, id: EntityId): LostCamp | undefined {
+  return (state.armies ?? [])
+    .flatMap(({ lostCamps = [] }) => lostCamps)
+    .find((camp) => camp.id === id);
+}
+
 // req: army.off-table
 /** The stand with `place`, and `camp` when it is a garrison, its fields in the schema's order. */
 export function withPlace(
