@@ -262,20 +262,21 @@ describe("the sun and the sky", () => {
     expect(look()).toEqual(lookOf("desert"));
   });
 
-  it("[light.sky#shade] the side of a loaded barn facing away from the sun gets soft light on every mat", async () => {
-    await show({ terrain: [barnPiece()] });
-    await expect.poll(barnMaterial, { timeout: 10000 }).toBeDefined();
-    const material = barnMaterial() as Material;
+  it.each(MAT_ORDER)(
+    "[light.sky#shade] the side of a loaded barn facing away from the sun gets soft light on %s",
+    async (mat) => {
+      await show({ terrain: [barnPiece()] });
+      await expect.poll(barnMaterial, { timeout: 10000 }).toBeDefined();
 
-    for (const mat of MAT_ORDER) {
       store.dispatch({ type: "table.set-mat", args: { mat } });
+
       expect(look().softLight).toBe(`sky-light:${mat}`);
-      const light = softLightOnShadedSide(material);
+      const light = softLightOnShadedSide(barnMaterial() as Material);
       for (const component of ["r", "g", "b"] as const) {
-        expect(light[component], `${component} on ${mat}`).toBeGreaterThan(0);
+        expect(light[component], component).toBeGreaterThan(0);
       }
-    }
-  });
+    },
+  );
 
   it("[sky.mats] a still scene draws no frames, and the sky is drawn once per mat", async () => {
     const bakes = vi.spyOn(CubeCamera.prototype, "update");
