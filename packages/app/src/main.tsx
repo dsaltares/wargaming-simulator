@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { advancedLightingOf } from "./logic/lighting-query.ts";
 import { thumbnailKind } from "./logic/terrain-thumbnail.ts";
 import { ThumbnailView } from "./renderer/thumbnail-view.tsx";
 import { App } from "./shell/app.tsx";
@@ -23,7 +24,7 @@ function page() {
       autosave={window.localStorage}
       clipboard={window.localStorage}
       restoreMessage={message}
-      enableAdvancedLighting
+      enableAdvancedLighting={advancedLightingOf(window.location.search)}
     />
   );
 }
