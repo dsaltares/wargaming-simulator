@@ -47,6 +47,8 @@ export type SceneProps = {
   keys: GameKeysContext;
   /** Whether the player prefers reduced motion: dice then land at once. */
   prefersReducedMotion: () => boolean;
+  /** Bakes each mat's sky as backdrop and soft light; flat colours when off. */
+  enableAdvancedLighting?: boolean;
 };
 
 type GameKeysContext = {

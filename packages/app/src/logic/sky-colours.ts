@@ -98,3 +98,20 @@ export const SKY_GRADIENT = {
   /** Exponent of the fade from haze to the mat's colour straight down. */
   groundCurve: 0.6,
 };
+
+// req: sky.mats
+/** How the clouds look. They are still: the sky never animates. */
+export const SKY_CLOUDS = {
+  /** The cloud colour, before shading. */
+  colour: "#ffffff",
+  /** How far a cloud's colour goes from the horizon colour towards `colour`. */
+  brightness: 0.7,
+  /** How much a full overcast darkens the clouds. */
+  overcastShade: 0.35,
+  /** Noise cells per unit of the cloud layer: larger means smaller clouds. */
+  scale: 2.5,
+  /** How soft a cloud's edge is, in noise units. */
+  softness: 0.25,
+  /** The sine of the elevation below which clouds fade out towards the horizon. */
+  fadeBand: 0.3,
+};

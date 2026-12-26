@@ -128,17 +128,25 @@ describe('the factions in the "Set up battle" wizard', () => {
     expect(optionNames()).toEqual(["Dry", "Delta"]);
   });
 
-  it("[tgen.faction#change] Early Sumerian shows 2, 2 and Delta, and No faction gives back 0, 0 and no topography", async () => {
+  it("[tgen.faction#change] Early Sumerian shows 2, 2 and Delta", async () => {
     await openWizard(triumphGame());
     await choose(PLAYER_A, "Invasion rating", "3");
 
     await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
+
     await expect.element(field(PLAYER_A, "Invasion rating")).toHaveTextContent("2");
     await expect.element(field(PLAYER_A, "Maneuver rating")).toHaveTextContent("2");
+    await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Delta");
+  });
+
+  it("[tgen.faction#change] after Early Sumerian, No faction gives back 0, 0 and no topography", async () => {
+    await openWizard(triumphGame());
+    await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
     await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Delta");
 
     await userEvent.click(factionField(PLAYER_A));
     await userEvent.click(option("No faction"));
+
     await expect.element(field(PLAYER_A, "Invasion rating")).toHaveTextContent("0");
     await expect.element(field(PLAYER_A, "Maneuver rating")).toHaveTextContent("0");
     for (const box of player(PLAYER_A).getByRole("checkbox").elements()) {
