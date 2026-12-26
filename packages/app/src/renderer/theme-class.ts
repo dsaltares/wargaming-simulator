@@ -1,6 +1,6 @@
 import type { Theme } from "#/logic/theme.ts";
 
-// req: theme.scene, measure.ruler
+// req: measure.ruler
 /** The theme the page shows: the `dark` class on <html>, which the theme provider keeps. */
 export function htmlTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
