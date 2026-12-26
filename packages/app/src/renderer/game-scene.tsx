@@ -70,7 +70,7 @@ export function GameScene(props: SceneProps) {
   );
   return (
     <>
-      <SceneLighting store={store} />
+      <SceneLighting store={store} enableAdvancedLighting={props.enableAdvancedLighting ?? false} />
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
       <DeploymentLayer store={store} showDeployment={props.showDeployment} />

@@ -23,6 +23,7 @@ function page() {
       autosave={window.localStorage}
       clipboard={window.localStorage}
       restoreMessage={message}
+      enableAdvancedLighting
     />
   );
 }

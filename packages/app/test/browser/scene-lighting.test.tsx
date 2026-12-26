@@ -3,6 +3,7 @@ import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { StrictMode } from "react";
 import {
+  type Color,
   CubeCamera,
   type DirectionalLight,
   FloatType,
@@ -14,6 +15,7 @@ import {
   RenderTarget,
   RGBAFormat,
   Scene,
+  SRGBColorSpace,
   type Texture,
   Vector3,
   WebGLRenderTarget,
@@ -177,7 +179,15 @@ describe("the sun and the sky", () => {
       now: () => new Date(2026, 11, 25, 9, 0),
     };
     const matTextures = createMatTextures(recordingLoader(options.failing).load);
-    await render(<App store={store} camera={camera} files={files} matTextures={matTextures} />);
+    await render(
+      <App
+        store={store}
+        camera={camera}
+        files={files}
+        matTextures={matTextures}
+        enableAdvancedLighting
+      />,
+    );
     await mountedCamera();
     await expect.poll(() => look().background).toBe("sky:grass");
   }
@@ -286,6 +296,24 @@ describe("the sun and the sky", () => {
     expect(skies.filter((name) => name.startsWith("sky:"))).toEqual(["sky:grass", "sky:desert"]);
   });
 
+  it("[sky.mats] without advanced lighting the view bakes nothing and shows the mat's horizon", async () => {
+    const backgrounds = vi.spyOn(CubeCamera.prototype, "update");
+    const lights = vi.spyOn(PMREMGenerator.prototype, "fromScene");
+    await resetTheme();
+    store = createAppStore(createNewGame());
+    await render(<App store={store} matTextures={createMatTextures(recordingLoader().load)} />);
+    await mountedCamera();
+    store.dispatch({ type: "table.set-mat", args: { mat: "desert" } });
+
+    const background = viewScene().background as Color;
+    expect(background.isColor).toBe(true);
+    expect(`#${background.getHexString(SRGBColorSpace)}`).toBe(SKIES.desert.horizon);
+    expect(viewScene().environment).toBe(null);
+    expect(sun().intensity).toBe(SKIES.desert.sunStrength);
+    expect(backgrounds).not.toHaveBeenCalled();
+    expect(lights).not.toHaveBeenCalled();
+  });
+
   it("[sky.mats] mounting and unmounting the view under StrictMode leaves no render target behind", async () => {
     const backgrounds = vi.spyOn(CubeCamera.prototype, "update");
     const lights = vi.spyOn(PMREMGenerator.prototype, "fromScene");
@@ -296,7 +324,7 @@ describe("the sun and the sky", () => {
     const matTextures = createMatTextures(recordingLoader().load);
     const screen = await render(
       <StrictMode>
-        <App store={store} matTextures={matTextures} />
+        <App store={store} matTextures={matTextures} enableAdvancedLighting />
       </StrictMode>,
     );
     await mountedCamera();

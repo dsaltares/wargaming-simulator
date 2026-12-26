@@ -78,6 +78,7 @@ export type AppStores = {
   files: GameFiles;
   random: RandomSource;
   prefersReducedMotion?: () => boolean;
+  enableAdvancedLighting?: boolean;
 };
 
 export function createAppStores(props: AppProps): AppStores {
@@ -95,6 +96,7 @@ export function createAppStores(props: AppProps): AppStores {
     files = BROWSER_FILES,
     random = cryptoRandom(),
     prefersReducedMotion,
+    enableAdvancedLighting,
   } = props;
   return {
     store,
@@ -118,6 +120,7 @@ export function createAppStores(props: AppProps): AppStores {
     files,
     random,
     prefersReducedMotion,
+    enableAdvancedLighting,
   };
 }
 
@@ -188,4 +191,9 @@ export type AppProps = {
   troopTextures?: TroopTextures;
   /** Loads a terrain model or scattered item; from `public/terrain/models/` when omitted. */
   terrainModels?: LoadModel;
+  /**
+   * Bakes each mat's sky as backdrop and soft light; flat colours when omitted, as in browser
+   * tests, where every test's new WebGL context would bake again.
+   */
+  enableAdvancedLighting?: boolean;
 };
