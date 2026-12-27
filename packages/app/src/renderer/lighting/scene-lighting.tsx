@@ -148,7 +148,10 @@ function sunShadow(mapSize: number | undefined) {
 }
 
 // req: sky.ground
-/** Catches the table's and the tray's shadows below the table top; never picked, never hides. */
+/**
+ * Catches the table's and the tray's shadows below the table top; never picked, never hides.
+ * Without shadows it would show nothing, so it is left out.
+ */
 function Ground() {
   return (
     <mesh
@@ -168,7 +171,7 @@ type SceneLightingProps = {
   store: GameStore;
   /** Bakes each mat's sky as backdrop and soft light; flat colours when off. */
   enableAdvancedLighting: boolean;
-  /** The width of the sun's square shadow map in texels; no shadows when omitted. */
+  /** The width of the sun's square shadow map in texels; no shadows and no ground when omitted. */
   shadowMapSize?: number;
 };
 
@@ -213,7 +216,7 @@ export function SceneLighting({
         {...sunShadow(shadowMapSize)}
       />
       {enableAdvancedLighting ? null : <ambientLight ref={ambient} />}
-      <Ground />
+      {shadowMapSize === undefined ? null : <Ground />}
     </>
   );
 }
