@@ -5,15 +5,15 @@ import { DEFAULT_PLAYERS } from "@wargaming/core/model/players.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
-import type { Camera } from "three";
+import { type Camera, type Color, type Material, Mesh } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { chooseTheme, htmlIsDark, resetTheme } from "./theme-helpers.tsx";
+import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -50,6 +50,20 @@ function shownLabel(): string | null {
 /** Which of the stands have their warning outline drawn. */
 function warned(...ids: string[]): string[] {
   return ids.filter((id) => getScene()?.getObjectByName(`stand-warning:${id}`)?.visible);
+}
+
+/** The colours of a stand's warning outline. */
+function warningColours(id: string): string[] {
+  const colours: string[] = [];
+  getScene()
+    ?.getObjectByName(`stand-warning:${id}`)
+    ?.traverse((object) => {
+      if (object instanceof Mesh) {
+        const material = object.material as Material & { color: Color };
+        colours.push(material.color.getHexString());
+      }
+    });
+  return colours;
 }
 
 describe("the unit label and coherency warning", () => {
@@ -219,5 +233,19 @@ describe("the unit label and coherency warning", () => {
     seen.push(warned(...SKIRMISH_IDS));
 
     expect(seen).toEqual([[], SKIRMISH_IDS, []]);
+  });
+
+  it("[unit.coherency-warning#outline] the outline is the same red in the dark theme", async () => {
+    await show(skirmishers("Skinks", 0, 40, 300));
+    const third = SKIRMISH_IDS[2] ?? "";
+    await expect.poll(() => warned(third)).toEqual([third]);
+    const inLight = warningColours(third);
+    expect(inLight.length).toBeGreaterThan(0);
+
+    await chooseTheme("dark");
+    await expect.poll(htmlIsDark).toBe(true);
+    await frames(2);
+
+    expect(warningColours(third)).toEqual(inLight);
   });
 });

@@ -3,7 +3,6 @@ import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace } from "three";
 import type { Vec3 } from "#/logic/camera.ts";
 import { DIE_FACES } from "#/logic/dice-faces.ts";
 import { dot } from "#/logic/quaternion.ts";
-import type { Theme } from "#/logic/theme.ts";
 import { DIE_COLOURS } from "./colours.ts";
 
 const TEXTURE_SIZE = 128;
@@ -123,19 +122,18 @@ function drawFace(context: CanvasRenderingContext2D, kind: DieKind, face: Face) 
   }
 }
 
-function faceTexture(kind: DieKind, { face, turn }: SideFace, theme: Theme): CanvasTexture {
+function faceTexture(kind: DieKind, { face, turn }: SideFace): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = TEXTURE_SIZE;
   canvas.height = TEXTURE_SIZE;
   const context = canvas.getContext("2d");
-  const colours = DIE_COLOURS[theme];
   if (context !== null) {
-    context.fillStyle = colours.face;
+    context.fillStyle = DIE_COLOURS.face;
     context.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
     context.translate(TEXTURE_SIZE / 2, TEXTURE_SIZE / 2);
     context.rotate(turn);
     context.translate(-TEXTURE_SIZE / 2, -TEXTURE_SIZE / 2);
-    context.fillStyle = colours.ink;
+    context.fillStyle = DIE_COLOURS.ink;
     drawFace(context, kind, face);
   }
   const texture = new CanvasTexture(canvas);
@@ -146,28 +144,26 @@ function faceTexture(kind: DieKind, { face, turn }: SideFace, theme: Theme): Can
 const textures = new Map<string, CanvasTexture[]>();
 const materials = new Map<string, MeshStandardMaterial[]>();
 
-/** A kind's six face textures in the theme, in box side order: drawn once, then shared. */
-function kindTextures(kind: DieKind, theme: Theme): CanvasTexture[] {
-  const key = `${kind}:${theme}`;
-  let set = textures.get(key);
+/** A kind's six face textures in box side order: drawn once, then shared. */
+function kindTextures(kind: DieKind): CanvasTexture[] {
+  let set = textures.get(kind);
   if (set === undefined) {
-    set = BOX_SIDES.map((side) => faceTexture(kind, sideFace(side), theme));
-    textures.set(key, set);
+    set = BOX_SIDES.map((side) => faceTexture(kind, sideFace(side)));
+    textures.set(kind, set);
   }
   return set;
 }
 
-// req: dice.tray, dice.tray-failed
+// req: dice.tray, dice.tray-failed, theme.canvas
 /** The shared materials of a die of `kind`, one per box side; `failed` ones are see-through. */
 export function dieMaterials(
   kind: DieKind,
-  theme: Theme,
   { failed }: { failed: boolean },
 ): MeshStandardMaterial[] {
-  const key = `${kind}:${theme}:${failed}`;
+  const key = `${kind}:${failed}`;
   let set = materials.get(key);
   if (set === undefined) {
-    set = kindTextures(kind, theme).map(
+    set = kindTextures(kind).map(
       (map) =>
         new MeshStandardMaterial({
           map,
