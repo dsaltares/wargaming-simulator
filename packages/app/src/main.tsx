@@ -19,14 +19,15 @@ function page() {
     return <ThumbnailView kind={thumbnail} />;
   }
   const { store, message } = storeFromAutosave(window.localStorage);
+  const advancedLighting = advancedLightingOf(window.location.search);
   return (
     <App
       store={store}
       autosave={window.localStorage}
       clipboard={window.localStorage}
       restoreMessage={message}
-      enableAdvancedLighting={advancedLightingOf(window.location.search)}
-      shadowMapSize={SHADOW_MAP_SIZE}
+      enableAdvancedLighting={advancedLighting}
+      shadowMapSize={advancedLighting ? SHADOW_MAP_SIZE : undefined}
     />
   );
 }
