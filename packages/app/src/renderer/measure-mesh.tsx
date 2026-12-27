@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute } from "three";
 import type { RangeRing, RulerEnds } from "#/logic/measure.ts";
 import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
@@ -9,7 +9,6 @@ import { MEASURE_COLOUR } from "./colours.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import { useRange, useRuler } from "./measure-store-hooks.ts";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
-import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { toThree } from "./three-mapping.ts";
 
 // req: measure.ruler
@@ -24,13 +23,13 @@ const DOT = new CircleGeometry(DOT_DIAMETER / 2, 32);
 /** A zero-length strip would have a singular matrix. */
 const MIN_LENGTH = 1e-3;
 const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0];
-// req: terrain.render
+// req: terrain.render, theme.canvas
 /** Drawn over the table and any hill: overlays skip the depth test. */
-function MeasureMaterial({ colour }: { colour: string }) {
-  return <meshBasicMaterial color={colour} depthTest={false} depthWrite={false} />;
+function MeasureMaterial() {
+  return <meshBasicMaterial color={MEASURE_COLOUR} depthTest={false} depthWrite={false} />;
 }
 
-function Dot({ at, colour }: { at: PlanePoint; colour: string }) {
+function Dot({ at }: { at: PlanePoint }) {
   return (
     <mesh
       geometry={DOT}
@@ -39,16 +38,16 @@ function Dot({ at, colour }: { at: PlanePoint; colour: string }) {
       raycast={NO_RAYCAST}
       renderOrder={OVERLAY_RENDER_ORDER}
     >
-      <MeasureMaterial colour={colour} />
+      <MeasureMaterial />
     </mesh>
   );
 }
 
-type TableStripProps = { from: PlanePoint; to: PlanePoint; colour: string };
+type TableStripProps = { from: PlanePoint; to: PlanePoint };
 
 // req: measure.ruler, drag.distance
 /** A flat strip on the table from end to end, just above it. */
-export function TableStrip({ from, to, colour }: TableStripProps) {
+export function TableStrip({ from, to }: TableStripProps) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
@@ -66,7 +65,7 @@ export function TableStrip({ from, to, colour }: TableStripProps) {
         scale={[Math.max(Math.hypot(dx, dy), MIN_LENGTH), STRIP_WIDTH, 1]}
         raycast={NO_RAYCAST}
       >
-        <MeasureMaterial colour={colour} />
+        <MeasureMaterial />
       </mesh>
     </group>
   );
@@ -74,19 +73,19 @@ export function TableStrip({ from, to, colour }: TableStripProps) {
 
 // req: measure.ruler
 /** A flat strip from end to end with a dot on each end. */
-function Ruler({ ends: { from, to }, colour }: { ends: RulerEnds; colour: string }) {
+function Ruler({ ends: { from, to } }: { ends: RulerEnds }) {
   return (
     <group name={MEASURE_RULER_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
-      <TableStrip from={from} to={to} colour={colour} />
-      <Dot at={from} colour={colour} />
-      <Dot at={to} colour={colour} />
+      <TableStrip from={from} to={to} />
+      <Dot at={from} />
+      <Dot at={to} />
     </group>
   );
 }
 
 // req: measure.range
 /** A closed line through the ring's points, drawn whole even beyond the table. */
-function Ring({ ring: { points }, colour }: { ring: RangeRing; colour: string }) {
+function Ring({ ring: { points } }: { ring: RangeRing }) {
   const geometry = useMemo(() => {
     const positions = points.flatMap((point) => toThree(point, RULER_HEIGHT));
     return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -99,7 +98,7 @@ function Ring({ ring: { points }, colour }: { ring: RangeRing; colour: string })
       raycast={NO_RAYCAST}
       renderOrder={OVERLAY_RENDER_ORDER}
     >
-      <lineBasicMaterial color={colour} depthTest={false} />
+      <lineBasicMaterial color={MEASURE_COLOUR} depthTest={false} />
     </lineLoop>
   );
 }
@@ -107,13 +106,12 @@ function Ring({ ring: { points }, colour }: { ring: RangeRing; colour: string })
 type MeasureMeshProps = { measure: MeasureStore; store: GameStore };
 
 // req: measure.ruler, measure.range
-/** The shown measurement, or the live one while dragging, in the theme's measure colour. */
+/** The shown measurement, or the live one while dragging, in the measure colour. */
 export function MeasureMesh({ measure, store }: MeasureMeshProps) {
   const ruler = useRuler(measure, store);
   const range = useRange(measure, store);
-  const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
   if (ruler !== null) {
-    return <Ruler ends={ruler} colour={colour} />;
+    return <Ruler ends={ruler} />;
   }
-  return range === null ? null : <Ring ring={range} colour={colour} />;
+  return range === null ? null : <Ring ring={range} />;
 }

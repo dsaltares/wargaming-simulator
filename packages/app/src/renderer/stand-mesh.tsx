@@ -1,7 +1,7 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { memo, useSyncExternalStore } from "react";
+import { memo } from "react";
 import { CircleGeometry, CylinderGeometry } from "three";
 import { useStore } from "zustand/react";
 import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
@@ -22,7 +22,6 @@ import { STAND_RENDER_ORDER } from "./overlay.ts";
 import type { SelectionStore } from "./selection-store.ts";
 import { useIsSelected } from "./selection-store-hooks.ts";
 import { type BaseMaterialProps, BaseShape, planSize, STAND_HEIGHT } from "./stand-base.tsx";
-import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 import { type TokensStore, useIsFocused } from "./tokens-store.ts";
 import { ART_PREFIX, StandArtMesh, standArt } from "./triumph/troop-art.tsx";
 import { woundsTexture } from "./wound-pip-art.ts";
@@ -224,7 +223,6 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
   const swapTarget = useIsSwapTarget(hover, id);
   const focused = useIsFocused(tokens, id);
   const isCovered = useIsCovered(covered, id);
-  const theme = useSyncExternalStore(subscribeToHtmlTheme, htmlTheme);
   const hills = useHills(store);
   const baseColour = usePlayerColour(store, id);
   if (stand === undefined) {
@@ -256,7 +254,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
         base={stand.base}
         pose={outlinePose}
         visible={warned}
-        style={{ ...WARNING, colour: WARNING_COLOUR[theme] }}
+        style={{ ...WARNING, colour: WARNING_COLOUR }}
       />
       <Outline
         id={stand.id}

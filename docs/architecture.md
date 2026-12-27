@@ -814,7 +814,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   resolved against the game state on each render. (SOT §5; MEA §2)
 - **Measurements on screen.** `measure-mesh.tsx` draws the ruler strip (`measure-ruler`) or the
   range ring (`measure-ring`: the footprint grown by the radius, from 256 support points)
-  0.5 mm above the table in the theme's `measure` colour. The label is a DOM element
+  0.5 mm above the table in `MEASURE_COLOUR`. The label is a DOM element
   (`measure-label.tsx`, `data-testid="measure-label"`) projected over the canvas each frame,
   so it stays crisp and tests can read it. (MEA §4)
 - **Units on screen.** Hovering a stand shows its unit's and player's names in `unit-label.tsx`
@@ -927,7 +927,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   and whether it is shown: view state in memory only, cleared by `replaceGame`. (TTW §1, §2)
 - **Dice on screen.** `dice-tray-mesh.tsx` (`dice-tray`: felt floor and rim) and
   `die-mesh.tsx` (`die:<i>`: a rounded 16 mm cube). `die-face-art.ts` draws each kind's faces
-  once into canvas textures in the theme's colours (pips, numerals, "Misfire", arrows, "Hit!")
+  once into canvas textures in `DIE_COLOURS` (pips, numerals, "Misfire", arrows, "Hit!")
   and gives a failed D6 opacity 0.4. Dice are never picked. (DICE §6)
 - **Mapping and names.** Core `(x, y)` maps to Three `(x, 0, −y)`, and facing to
   `rotation.y = −facing·π/1800`. Objects are named for tests: `table`, `stand:<id>`,
@@ -1038,7 +1038,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     wizard's first step. It hands the parsed list to its opener and applies nothing. The opener applies it
     on "Save" or the first "Roll", so "Cancel" still cancels. (TLI §5)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
-    `index.html` applies it before first paint. The units are saved in
+    `index.html` applies it before first paint. Nothing in `renderer/` reads it: the 3D view looks
+    the same in both themes, and only the page around it and the HTML labels over it follow it. The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
     toggle is saved in `localStorage["wargaming.snap"]` (`logic/snap-choice.ts`: anything but
     JSON `false` means on), "Show deployment" in `localStorage["wargaming.show-deployment"]`,

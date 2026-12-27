@@ -1,18 +1,17 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { ComponentProps } from "react";
-import { memo, useMemo, useSyncExternalStore } from "react";
+import { memo, useMemo } from "react";
 import { useStore } from "zustand/react";
 import { type Ghost, moveFeedback } from "#/logic/move-feedback.ts";
 import { wheelArc } from "#/logic/wheel-feedback.ts";
-import { MEASURE_COLOUR, STAND_COLOUR } from "./colours.ts";
+import { STAND_COLOUR } from "./colours.ts";
 import type { DragStore } from "./drag-store.ts";
 import { useGame } from "./game-store-hooks.ts";
 import { groundPose } from "./ground-pose.ts";
 import { TableStrip } from "./measure-mesh.tsx";
 import { OVERLAY_RENDER_ORDER } from "./overlay.ts";
 import { type BaseLook, BaseShape } from "./stand-base.tsx";
-import { htmlTheme, subscribeToHtmlTheme } from "./theme-class.ts";
 
 // req: drag.ghost
 export const GHOST_PREFIX = "stand-ghost:";
@@ -91,7 +90,6 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   const state = useStore(drag, (view) => view.drag);
   const game = useGame(store);
   const feedback = useMemo(() => moveFeedback(state, game), [state, game]);
-  const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
   if (feedback === null) {
     return null;
   }
@@ -99,11 +97,11 @@ export function MoveFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
     <>
       <Ghosts ghosts={feedback.ghosts} terrain={game.terrain} />
       <group name={MOVE_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
-        <TableStrip from={feedback.from} to={feedback.to} colour={colour} />
+        <TableStrip from={feedback.from} to={feedback.to} />
       </group>
       {feedback.contact !== null && (
         <group name={CONTACT_LINE_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
-          <TableStrip from={feedback.contact.from} to={feedback.contact.to} colour={colour} />
+          <TableStrip from={feedback.contact.from} to={feedback.contact.to} />
         </group>
       )}
     </>
@@ -116,7 +114,6 @@ export function WheelFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
   const feedback = useStore(drag, (view) => view.wheel);
   const game = useGame(store);
   const arc = useMemo(() => (feedback === null ? [] : wheelArc(feedback)), [feedback]);
-  const colour = MEASURE_COLOUR[useSyncExternalStore(subscribeToHtmlTheme, htmlTheme)];
   if (feedback === null) {
     return null;
   }
@@ -125,7 +122,7 @@ export function WheelFeedbackMesh({ drag, store }: MoveFeedbackMeshProps) {
       <Ghosts ghosts={feedback.ghosts} terrain={game.terrain} />
       <group name={WHEEL_ARC_NAME} renderOrder={OVERLAY_RENDER_ORDER}>
         {arc.slice(1).map((to, index) => (
-          <TableStrip key={`${to.x},${to.y}`} from={arc[index] ?? to} to={to} colour={colour} />
+          <TableStrip key={`${to.x},${to.y}`} from={arc[index] ?? to} to={to} />
         ))}
       </group>
     </>
