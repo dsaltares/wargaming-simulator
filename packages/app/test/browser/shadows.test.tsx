@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { trayRect } from "#/logic/dice-tray.ts";
+import { SHADOW_MAP_SIZE } from "#/renderer/lighting/scene-lighting.tsx";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -94,7 +95,7 @@ describe("the sun's shadows", () => {
   async function show() {
     await resetTheme();
     store = createAppStore(createNewGame());
-    await render(<App store={store} />);
+    await render(<App store={store} shadowMapSize={SHADOW_MAP_SIZE} />);
     return mountedCamera();
   }
 

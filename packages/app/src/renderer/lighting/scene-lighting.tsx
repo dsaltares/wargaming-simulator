@@ -30,8 +30,6 @@ const GROUND_SHADOW_OPACITY = 0.35;
 // req: light.shadow-area
 /** 4096² over the largest table is about 1.4 mm per texel. */
 export const SHADOW_MAP_SIZE = 4096;
-/** Enough for tests, which check where shadows are drawn, not how they look. */
-export const TEST_SHADOW_MAP_SIZE = 512;
 const SHADOW_SOFTNESS = 4;
 /** A base is only 3 mm tall: a larger bias loses its shadow. */
 const SHADOW_NORMAL_BIAS = 0.6;
@@ -137,6 +135,18 @@ function followMatColours({ scene, sun, ambient, store, invalidate }: PlainTarge
   };
 }
 
+// req: light.shadow-area
+function sunShadow(mapSize: number | undefined) {
+  return mapSize === undefined
+    ? {}
+    : {
+        castShadow: true,
+        "shadow-mapSize": [mapSize, mapSize] as const,
+        "shadow-radius": SHADOW_SOFTNESS,
+        "shadow-normalBias": SHADOW_NORMAL_BIAS,
+      };
+}
+
 // req: sky.ground
 /** Catches the table's and the tray's shadows below the table top; never picked, never hides. */
 function Ground() {
@@ -158,7 +168,8 @@ type SceneLightingProps = {
   store: GameStore;
   /** Bakes each mat's sky as backdrop and soft light; flat colours when off. */
   enableAdvancedLighting: boolean;
-  shadowMapSize: number;
+  /** The width of the sun's square shadow map in texels; no shadows when omitted. */
+  shadowMapSize?: number;
 };
 
 // req: light.sun, light.sky, sky.mats, light.shadow-area, sky.ground
@@ -199,10 +210,7 @@ export function SceneLighting({
         ref={sun}
         name={SUN_NAME}
         position={[x * SUN_DISTANCE, y * SUN_DISTANCE, z * SUN_DISTANCE]}
-        castShadow
-        shadow-mapSize={[shadowMapSize, shadowMapSize]}
-        shadow-radius={SHADOW_SOFTNESS}
-        shadow-normalBias={SHADOW_NORMAL_BIAS}
+        {...sunShadow(shadowMapSize)}
       />
       {enableAdvancedLighting ? null : <ambientLight ref={ambient} />}
       <Ground />

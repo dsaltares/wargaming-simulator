@@ -54,7 +54,7 @@ export function TableView({
         camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
         frameloop="demand"
         gl={VIEW_TONE_MAPPING}
-        shadows={VIEW_SHADOWS}
+        shadows={props.shadowMapSize === undefined ? false : VIEW_SHADOWS}
         events={noEvents}
       >
         <GameScene

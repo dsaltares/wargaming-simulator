@@ -200,8 +200,8 @@ export type AppProps = {
    */
   enableAdvancedLighting?: boolean;
   /**
-   * The width of the sun's square shadow map in texels; a small one when omitted, as in browser
-   * tests, whose software WebGL slows down with a large one.
+   * The width of the sun's square shadow map in texels; no shadows when omitted, as in browser
+   * tests, where every test's new WebGL context would compile the shadow shaders again.
    */
   shadowMapSize?: number;
 };
