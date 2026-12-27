@@ -12,7 +12,7 @@ import { FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { useInputEdges } from "./input-edges.ts";
 import { useLabelEdges } from "./label-edges.ts";
-import { SceneLighting } from "./lighting/scene-lighting.tsx";
+import { SceneLighting, TEST_SHADOW_MAP_SIZE } from "./lighting/scene-lighting.tsx";
 import { LooseLayer } from "./loose-layer.tsx";
 import { MeasureMesh } from "./measure-mesh.tsx";
 import { MoveFeedbackMesh, WheelFeedbackMesh } from "./move-feedback-mesh.tsx";
@@ -70,7 +70,11 @@ export function GameScene(props: SceneProps) {
   );
   return (
     <>
-      <SceneLighting store={store} enableAdvancedLighting={props.enableAdvancedLighting ?? false} />
+      <SceneLighting
+        store={store}
+        enableAdvancedLighting={props.enableAdvancedLighting ?? false}
+        shadowMapSize={props.shadowMapSize ?? TEST_SHADOW_MAP_SIZE}
+      />
       <TableMesh table={table} />
       <TerrainLayer store={store} terrain={terrain} />
       <DeploymentLayer store={store} showDeployment={props.showDeployment} />

@@ -79,6 +79,7 @@ export type AppStores = {
   random: RandomSource;
   prefersReducedMotion?: () => boolean;
   enableAdvancedLighting?: boolean;
+  shadowMapSize?: number;
 };
 
 export function createAppStores(props: AppProps): AppStores {
@@ -97,6 +98,7 @@ export function createAppStores(props: AppProps): AppStores {
     random = cryptoRandom(),
     prefersReducedMotion,
     enableAdvancedLighting,
+    shadowMapSize,
   } = props;
   return {
     store,
@@ -121,6 +123,7 @@ export function createAppStores(props: AppProps): AppStores {
     random,
     prefersReducedMotion,
     enableAdvancedLighting,
+    shadowMapSize,
   };
 }
 
@@ -196,4 +199,9 @@ export type AppProps = {
    * tests, where every test's new WebGL context would bake again.
    */
   enableAdvancedLighting?: boolean;
+  /**
+   * The width of the sun's square shadow map in texels; a small one when omitted, as in browser
+   * tests, whose software WebGL slows down with a large one.
+   */
+  shadowMapSize?: number;
 };

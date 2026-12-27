@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { advancedLightingOf } from "./logic/lighting-query.ts";
 import { thumbnailKind } from "./logic/terrain-thumbnail.ts";
+import { SHADOW_MAP_SIZE } from "./renderer/lighting/scene-lighting.tsx";
 import { ThumbnailView } from "./renderer/thumbnail-view.tsx";
 import { App } from "./shell/app.tsx";
 import { storeFromAutosave } from "./shell/autosave.ts";
@@ -25,6 +26,7 @@ function page() {
       clipboard={window.localStorage}
       restoreMessage={message}
       enableAdvancedLighting={advancedLightingOf(window.location.search)}
+      shadowMapSize={SHADOW_MAP_SIZE}
     />
   );
 }

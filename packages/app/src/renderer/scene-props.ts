@@ -49,6 +49,8 @@ export type SceneProps = {
   prefersReducedMotion: () => boolean;
   /** Bakes each mat's sky as backdrop and soft light; flat colours when off. */
   enableAdvancedLighting?: boolean;
+  /** The width of the sun's square shadow map in texels; a small one when omitted. */
+  shadowMapSize?: number;
 };
 
 type GameKeysContext = {

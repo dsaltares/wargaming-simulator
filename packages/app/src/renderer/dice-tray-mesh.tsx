@@ -28,12 +28,17 @@ export function DiceTrayMesh({ table }: DiceTrayMeshProps) {
   const { centre, width, depth } = trayRect(table);
   return (
     <group name={DICE_TRAY_NAME} position={toThree(centre, TRAY_FLOOR)}>
-      <mesh position={[0, -FLOOR_THICKNESS / 2, 0]}>
+      <mesh position={[0, -FLOOR_THICKNESS / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[width, FLOOR_THICKNESS, depth]} />
         <meshStandardMaterial color={TRAY_FELT_COLOUR} />
       </mesh>
       {walls(width, depth).map((wall) => (
-        <mesh key={`${wall.x},${wall.y}`} position={toThree(wall, RIM / 2)}>
+        <mesh
+          key={`${wall.x},${wall.y}`}
+          position={toThree(wall, RIM / 2)}
+          castShadow
+          receiveShadow
+        >
           <boxGeometry args={[wall.width, RIM, wall.depth]} />
           <meshStandardMaterial color={TRAY_RIM_COLOUR} />
         </mesh>

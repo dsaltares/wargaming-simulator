@@ -8,22 +8,38 @@ import {
   type DirectionalLight,
   LinearSRGBColorSpace,
   NeutralToneMapping,
+  PCFShadowMap,
   type Scene,
   type WebGLRenderer,
 } from "three";
 import { hexToLinear } from "#/logic/linear-colour.ts";
+import { GROUND_DEPTH, SUN_DISTANCE, shadowArea } from "#/logic/shadow-area.ts";
 import { averageSkyLight, sunColour } from "#/logic/sky.ts";
 import { SKIES } from "#/logic/sky-colours.ts";
 import { sunDirection } from "#/logic/sun.ts";
+import { NO_RAYCAST } from "#/renderer/no-raycast.ts";
 import { createSkyMaps } from "./sky-maps.ts";
 
 export const SUN_NAME = "sun";
+export const GROUND_NAME = "sky-ground";
 
-/** Any distance: only the direction from the table matters for a directional light. */
-const SUN_DISTANCE = 3000;
+/** Wide enough to reach past any shadow on the largest table, in mm. */
+const GROUND_SIZE = 20000;
+const GROUND_SHADOW_OPACITY = 0.35;
+
+// req: light.shadow-area
+/** 4096² over the largest table is about 1.4 mm per texel. */
+export const SHADOW_MAP_SIZE = 4096;
+/** Enough for tests, which check where shadows are drawn, not how they look. */
+export const TEST_SHADOW_MAP_SIZE = 512;
+const SHADOW_SOFTNESS = 4;
+/** A base is only 3 mm tall: a larger bias loses its shadow. */
+const SHADOW_NORMAL_BIAS = 0.6;
 
 /** The renderer settings of the game view: ACES turned player reds pink, AgX greys them. */
 export const VIEW_TONE_MAPPING = { toneMapping: NeutralToneMapping, toneMappingExposure: 1.1 };
+/** `PCFSoftShadowMap` was removed from Three; `radius` softens the PCF one. */
+export const VIEW_SHADOWS = { enabled: true, type: PCFShadowMap };
 
 type SkyTarget = {
   scene: Scene;
@@ -39,18 +55,40 @@ function showSun(sun: DirectionalLight, mat: Mat): void {
   sun.intensity = SKIES[mat].sunStrength;
 }
 
-/** Calls `show` with the table's mat now and whenever it changes. Returns the unsubscribe. */
-function followMat(store: GameStore, show: (mat: Mat) => void): () => void {
-  let shown: Mat | null = null;
+/** Calls `show` with what `select` reads from the game now and whenever it changes. */
+function follow<T>(store: GameStore, select: () => T, show: (value: T) => void): () => void {
+  let shown: T | undefined;
   const update = () => {
-    const { mat } = store.getState().table;
-    if (mat !== shown) {
-      shown = mat;
-      show(mat);
+    const value = select();
+    if (value !== shown) {
+      shown = value;
+      show(value);
     }
   };
   update();
   return store.subscribe(update);
+}
+
+function followMat(store: GameStore, show: (mat: Mat) => void): () => void {
+  return follow(store, () => store.getState().table.mat, show);
+}
+
+// req: light.shadow-area
+/**
+ * Fits the sun's shadow box to the table and the tray in the store's own listener, so it follows
+ * the table's size, undo and redo included, before the next frame. Returns the unsubscribe.
+ */
+function followTableSize(store: GameStore, sun: DirectionalLight, invalidate: () => void) {
+  const size = () => {
+    const { width, depth } = store.getState().table;
+    return `${width}x${depth}`;
+  };
+  return follow(store, size, () => {
+    const { width, depth } = store.getState().table;
+    Object.assign(sun.shadow.camera, shadowArea({ width, depth }));
+    sun.shadow.camera.updateProjectionMatrix();
+    invalidate();
+  });
 }
 
 // req: sky.mats, light.sky
@@ -99,15 +137,40 @@ function followMatColours({ scene, sun, ambient, store, invalidate }: PlainTarge
   };
 }
 
+// req: sky.ground
+/** Catches the table's and the tray's shadows below the table top; never picked, never hides. */
+function Ground() {
+  return (
+    <mesh
+      name={GROUND_NAME}
+      position={[0, -GROUND_DEPTH, 0]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      raycast={NO_RAYCAST}
+      receiveShadow
+    >
+      <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
+      <shadowMaterial opacity={GROUND_SHADOW_OPACITY} depthWrite={false} />
+    </mesh>
+  );
+}
+
 type SceneLightingProps = {
   store: GameStore;
   /** Bakes each mat's sky as backdrop and soft light; flat colours when off. */
   enableAdvancedLighting: boolean;
+  shadowMapSize: number;
 };
 
-// req: light.sun, light.sky, sky.mats
-/** One sun fixed to the table, and the sky of the table's mat as backdrop and soft light. */
-export function SceneLighting({ store, enableAdvancedLighting }: SceneLightingProps) {
+// req: light.sun, light.sky, sky.mats, light.shadow-area, sky.ground
+/**
+ * One sun fixed to the table, casting shadows over the table and the tray, the sky of the table's
+ * mat as backdrop and soft light, and the ground below.
+ */
+export function SceneLighting({
+  store,
+  enableAdvancedLighting,
+  shadowMapSize,
+}: SceneLightingProps) {
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
@@ -125,6 +188,10 @@ export function SceneLighting({ store, enableAdvancedLighting }: SceneLightingPr
       ? undefined
       : followMatColours({ scene, sun: light, ambient: ambient.current, store, invalidate });
   }, [scene, renderer, store, invalidate, enableAdvancedLighting]);
+  useLayoutEffect(
+    () => (sun.current === null ? undefined : followTableSize(store, sun.current, invalidate)),
+    [store, invalidate],
+  );
   const { x, y, z } = sunDirection();
   return (
     <>
@@ -132,8 +199,13 @@ export function SceneLighting({ store, enableAdvancedLighting }: SceneLightingPr
         ref={sun}
         name={SUN_NAME}
         position={[x * SUN_DISTANCE, y * SUN_DISTANCE, z * SUN_DISTANCE]}
+        castShadow
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
+        shadow-radius={SHADOW_SOFTNESS}
+        shadow-normalBias={SHADOW_NORMAL_BIAS}
       />
       {enableAdvancedLighting ? null : <ambientLight ref={ambient} />}
+      <Ground />
     </>
   );
 }
