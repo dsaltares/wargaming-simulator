@@ -1199,13 +1199,12 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
   that every test page shares, which made it most of the suite's time.
 - Most `account.*` scenarios run against `createApp` with an in-memory database, collected emails and a fake
   clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`. (ACC §7)
-- CI gives each kind of test a machine: `unit`, `integration` (the server), `e2e` (with the engine
-  smoke) and the browser tests by folder: `browser-units`, `browser-terrain`, `browser-triumph`, and
-  `browser-app` for all outside those. `test` merges their coverage and applies the gate below.
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
-- Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.
-  (WS §7)
+- Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`, from the
+  unit tests alone. (WS §7)
+- CI gives each kind of test a machine: `unit`, `integration` (the server), `e2e` (with the engine
+  smoke) and `browser`. The `test` check passes when they all did.
 
 ## Run it
 

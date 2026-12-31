@@ -103,8 +103,7 @@ export default mergeConfig(
         },
       ],
       passWithNoTests: true,
-      // V8 coverage refuses Firefox and WebKit, so scripts/test.ts runs `engines` on its own
-      // with coverage off.
+      // scripts/test.ts turns coverage off for all but the unit tests.
       coverage: {
         enabled: hasLogic,
         provider: "v8",
