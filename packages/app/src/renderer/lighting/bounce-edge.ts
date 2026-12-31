@@ -84,7 +84,6 @@ function tallestPiece(scene: Scene): number {
 
 const CAMERA_POSE_LENGTH = 7;
 
-/** Tells whether the camera moved since the last call. */
 function cameraTracker(camera: Camera) {
   const last = new Float64Array(CAMERA_POSE_LENGTH);
   const now = new Float64Array(CAMERA_POSE_LENGTH);
@@ -262,12 +261,7 @@ function followChanges(bounce: Bounce): () => void {
 }
 
 // req: light.bounce, light.bounce-update
-/**
- * Works bounced light out over frames after the terrain, the mat, the table's size, a terrain
- * model or a mat texture changes, pausing while the player drags, turns, rolls or moves the
- * camera, and swaps in each finished grid as a whole. Asks for frames only while work is left.
- * Runs after the shadow update, whose request for a shadow draw means something moved.
- */
+/** The bounced light edge: see design §4. Runs after the shadow update. */
 export function attachBounceEdge(options: BounceEdgeOptions): BounceEdge {
   const state: BounceState = {
     schedule: bounceChanged(0),
