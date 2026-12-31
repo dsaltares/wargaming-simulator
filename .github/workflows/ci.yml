@@ -91,9 +91,10 @@ jobs:
       - if: env.NEEDED == 'true'
         run: yarn ${{ matrix.task }}
 
-  # The tests, split over machines. Browser tests need Chromium, Firefox and WebKit (design §9).
-  # Playwright's image ships them with their system libraries, so nothing is installed per run. Its
-  # tag must match the `playwright` version in yarn.lock.
+  # The tests, a machine for each kind. The browser tests are the slowest, so each folder of
+  # app/test/browser has its own, with `browser-app` for all outside them. Playwright's image ships
+  # the browsers with their system libraries, so nothing is installed per run (design §9). Its tag
+  # must match the `playwright` version in yarn.lock.
   test-part:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -102,12 +103,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { part: browser-1, app: "--browser 1/3" }
-          - { part: browser-2, app: "--browser 2/3" }
-          - { part: browser-3, app: "--browser 3/3" }
-          - { part: rest, app: "--rest" }
-    name: test-${{ matrix.part }}
+        part: [unit, integration, e2e, browser-app, browser-units, browser-terrain, browser-triumph]
+    name: ${{ matrix.part }}
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Firefox refuses to start as root when HOME belongs to another user.
@@ -126,10 +123,22 @@ jobs:
             echo "playwright is $installed but the test container is v1.66.0: bump the image tag in ci.yml"
             exit 1
           fi
+      - if: startsWith(matrix.part, 'browser-')
+        run: yarn workspace @wargaming/app test --part ${{ matrix.part }}
+      - if: matrix.part == 'unit'
+        run: yarn workspace @wargaming/app test --part unit
+      # Every other package, so a new one is tested from its first day.
+      - if: ${{ !cancelled() && matrix.part == 'unit' }}
+        run: >-
+          yarn workspaces foreach -A --exclude wargaming-simulator --exclude @wargaming/app
+          --exclude @wargaming/server run test
+      - if: matrix.part == 'integration'
+        run: yarn workspace @wargaming/server test:integration
+      - if: matrix.part == 'e2e'
+        run: yarn workspace @wargaming/server test:e2e
       # Xvfb gives headed Firefox a display, and with it software WebGL 2.
-      - run: xvfb-run -a yarn workspace @wargaming/app test ${{ matrix.app }}
-      - if: ${{ !cancelled() && matrix.part == 'rest' }}
-        run: yarn workspaces foreach -A --exclude wargaming-simulator --exclude @wargaming/app run test
+      - if: ${{ !cancelled() && matrix.part == 'e2e' }}
+        run: xvfb-run -a yarn workspace @wargaming/app test --part engines
       - if: always()
         uses: actions/upload-artifact@v4
         with:
