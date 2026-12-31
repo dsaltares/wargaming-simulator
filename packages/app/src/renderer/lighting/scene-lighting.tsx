@@ -36,8 +36,12 @@ const SHADOW_NORMAL_BIAS = 0.6;
 
 /** The renderer settings of the game view: ACES turned player reds pink, AgX greys them. */
 export const VIEW_TONE_MAPPING = { toneMapping: NeutralToneMapping, toneMappingExposure: 1.1 };
-/** `PCFSoftShadowMap` was removed from Three; `radius` softens the PCF one. */
-export const VIEW_SHADOWS = { enabled: true, type: PCFShadowMap };
+// req: light.shadow-area, light.shadow-follow
+/**
+ * `PCFSoftShadowMap` was removed from Three; `radius` softens the PCF one. The map is kept between
+ * frames and redrawn only when `useShadowUpdate` asks.
+ */
+export const VIEW_SHADOWS = { enabled: true, type: PCFShadowMap, autoUpdate: false };
 
 type SkyTarget = {
   scene: Scene;

@@ -83,12 +83,17 @@ function HillMesh({ store, piece, index, look }: HillMeshProps) {
 
 type ModelKind = { category: Category; size: { width: number; depth: number } };
 
-// req: terrain.models
+// req: terrain.models, light.shadow-follow
 /** A box over the model's footprint, standing on the ground. */
 function Placeholder({ kind, look }: { kind: ModelKind; look: TerrainLook }) {
   const { category, size } = kind;
   return (
-    <mesh name={PLACEHOLDER_NAME} position={[0, PLACEHOLDER_HEIGHT / 2, 0]}>
+    <mesh
+      name={PLACEHOLDER_NAME}
+      position={[0, PLACEHOLDER_HEIGHT / 2, 0]}
+      castShadow
+      receiveShadow
+    >
       <boxGeometry args={[size.width, PLACEHOLDER_HEIGHT, size.depth]} />
       <meshStandardMaterial
         color={CATEGORIES_INFO[category].colour}
@@ -98,8 +103,11 @@ function Placeholder({ kind, look }: { kind: ModelKind; look: TerrainLook }) {
   );
 }
 
-// req: terrain.clip
-/** The piece's own copy of a cached model, its materials copied too and cut at the planes. */
+// req: terrain.clip, light.shadow-follow
+/**
+ * The piece's own copy of a cached model, its materials copied too and cut at the planes, and
+ * its meshes casting and receiving shadows.
+ */
 function clippedClone(
   model: Object3D,
   planes: Plane[],
@@ -114,6 +122,8 @@ function clippedClone(
   };
   object.traverse((child) => {
     if (child instanceof Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
       child.material = Array.isArray(child.material)
         ? child.material.map(clip)
         : clip(child.material);

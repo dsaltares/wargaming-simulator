@@ -246,6 +246,7 @@ export const StandMesh = memo(function StandView(props: StandMeshProps) {
             material: standMaterial(baseColour),
             frontName: `stand-front:${stand.id}`,
             renderOrder: STAND_RENDER_ORDER,
+            shadows: true,
           }}
         />
       </group>
