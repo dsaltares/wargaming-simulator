@@ -6,7 +6,7 @@ import { createBackgroundTasks } from "#/auth/background-tasks.ts";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { migrateToLatest } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
-import type { Email } from "#/email/email.ts";
+import type { Email, SendEmail } from "#/email/email.ts";
 import { collectEmails } from "./emails.ts";
 import { type Fetch, listen } from "./listen.ts";
 
@@ -25,13 +25,17 @@ export type TestApp = {
   close: () => Promise<void>;
 };
 
-export type TestAppOptions = { publicUrl?: string };
+export type TestAppOptions = {
+  publicUrl?: string;
+  /** Sends the emails instead of collecting them, which leaves `emails` empty. */
+  sendEmail?: SendEmail;
+};
 
 /** `createApp` on a free port, with a migrated in-memory database and emails collected, not sent. */
 export async function startTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = openDatabase(IN_MEMORY);
   await migrateToLatest(db);
-  const { emails, sendEmail } = collectEmails();
+  const collected = collectEmails();
   const background = createBackgroundTasks();
   let fetchApp: Fetch = () => new Response(null, { status: 503 });
   const running = await listen({ fetch: (request) => fetchApp(request) });
@@ -39,7 +43,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   const auth = createAuth({
     db,
     settings: { publicUrl, secret: TEST_SECRET },
-    sendEmail,
+    sendEmail: options.sendEmail ?? collected.sendEmail,
     background,
   });
   fetchApp = createApp({ staticDir: STATIC_DIR, db, auth }).fetch;
@@ -47,7 +51,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     url: running.url,
     publicUrl,
     db,
-    emails,
+    emails: collected.emails,
     settled: background.settled,
     close: async () => {
       await running.close();

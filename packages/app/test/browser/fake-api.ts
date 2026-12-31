@@ -24,6 +24,8 @@ export type FakeApiOptions = {
   timeoutMs?: number;
   /** Requests, such as `POST /api/auth/sign-up/email`, that the server refuses with the given status. */
   refusals?: Record<string, number>;
+  /** Reset tokens that still work, each with the address of its account. */
+  resetTokens?: Record<string, string>;
 };
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
@@ -31,6 +33,8 @@ export type FakeApi = {
   client: AppAuthClient;
   /** Each request's method and path, such as `POST /api/auth/sign-in/email`. */
   requests: string[];
+  /** Each request's whole URL, and its body. */
+  outgoing: { url: string; body: string }[];
   signedInAs: () => string | null;
   /** The emails the server sent, in order. */
   emails: FakeEmail[];
@@ -43,6 +47,8 @@ export type FakeApi = {
 
 const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
 const EmailBodySchema = z.object({ email: z.string() });
+
+const ResetBodySchema = z.object({ token: z.string(), newPassword: z.string() });
 
 const CONFIRM_SUBJECT = "Confirm your email address";
 const AnySchema = z.unknown();
@@ -86,8 +92,11 @@ function waitFor(gate: Promise<void>, signal: AbortSignal | null | undefined): P
 }
 
 export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
-  const accounts = [...(options.accounts ?? [])];
+  // Copies, since resetting a password changes the account.
+  const accounts = (options.accounts ?? []).map((account) => ({ ...account }));
+  const resetTokens = new Map(Object.entries(options.resetTokens ?? {}));
   const requests: string[] = [];
+  const outgoing: { url: string; body: string }[] = [];
   const emails: FakeEmail[] = [];
   let signedInAs = options.signedInAs ?? null;
   let down = options.down ?? false;
@@ -136,6 +145,31 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       emails.push({ to: email, subject: taken ? "You already have an account" : CONFIRM_SUBJECT });
       return json(200, { token: null, user: { email, emailVerified: false } });
     },
+    "POST /api/auth/request-password-reset": (body) => {
+      const asked = decodeJson(EmailBodySchema, body);
+      if (asked.ok && findAccount(({ email }) => email === asked.value.email) !== undefined) {
+        emails.push({ to: asked.value.email, subject: "Reset your password" });
+      }
+      return json(200, {
+        status: true,
+        message: "If this email exists in our system, check your email for the reset link",
+      });
+    },
+    "POST /api/auth/reset-password": (body) => {
+      const reset = decodeJson(ResetBodySchema, body);
+      const owner = reset.ok ? resetTokens.get(reset.value.token) : undefined;
+      const account = findAccount(({ email }) => email === owner);
+      if (!reset.ok || account === undefined) {
+        return json(400, { code: "INVALID_TOKEN", message: "Invalid token" });
+      }
+      resetTokens.delete(reset.value.token);
+      account.password = reset.value.newPassword;
+      account.confirmed = true;
+      if (signedInAs === account.email) {
+        signedInAs = null;
+      }
+      return json(200, { status: true });
+    },
     "POST /api/auth/send-verification-email": (body) => {
       const sent = decodeJson(EmailBodySchema, body);
       const account = findAccount(({ email }) => sent.ok && email === sent.value.email);
@@ -164,12 +198,14 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     }
     const route = routes[`${request.method} ${path}`];
     const body = await request.text();
+    outgoing.push({ url: request.url, body });
     return route === undefined ? json(404, { error: "not-found" }) : route(body);
   };
 
   return {
     client: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
     requests,
+    outgoing,
     signedInAs: () => signedInAs,
     emails,
     accounts,

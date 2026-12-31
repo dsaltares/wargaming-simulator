@@ -9,7 +9,7 @@ import {
 } from "#/logic/sign-up-form.ts";
 import { useAuthClient } from "./auth-context.tsx";
 import { CheckEmail } from "./check-email.tsx";
-import { FormField, FormMessage } from "./form-field.tsx";
+import { FormField, FormMessage, NewPasswordFields } from "./form-field.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { authRequest, useSingleRequest } from "./use-request.ts";
 
@@ -63,20 +63,7 @@ function SignUpForm({ onSent }: { onSent: (email: string) => void }) {
         autoComplete="email"
         error={errors.email}
       />
-      <FormField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="new-password"
-        error={errors.password}
-      />
-      <FormField
-        label="Repeat password"
-        name="repeatPassword"
-        type="password"
-        autoComplete="new-password"
-        error={errors.repeatPassword}
-      />
+      <NewPasswordFields label="Password" errors={errors} />
       <FormMessage message={message} />
       <Button type="submit" disabled={pending}>
         Create account
