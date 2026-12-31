@@ -4,7 +4,7 @@ import { TERRAIN_KIND_IDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { chromium, type Page } from "playwright";
 import { createServer } from "vite";
 
-// `yarn workspace @wargaming/app thumbnails`: renders each kind's `?thumbnail=<kind>` page on the
+// `yarn workspace @wargaming/app thumbnails`: renders each kind's `/play?thumbnail=<kind>` page on the
 // dev server and saves it as public/terrain/thumbs/<kind>.png (design §7 "Thumbnails").
 const root = fileURLToPath(new URL("..", import.meta.url));
 const THUMBS = fileURLToPath(new URL("../public/terrain/thumbs/", import.meta.url));
@@ -38,7 +38,7 @@ try {
     deviceScaleFactor: 1,
   });
   for (const kind of TERRAIN_KIND_IDS) {
-    await page.goto(`${base}?thumbnail=${kind}`);
+    await page.goto(`${base}play?thumbnail=${kind}`);
     await settled(page);
     await page.screenshot({ path: `${THUMBS}${kind}.png` });
     process.stdout.write(`${kind}.png\n`);

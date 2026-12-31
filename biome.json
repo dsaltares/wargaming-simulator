@@ -311,6 +311,26 @@
       }
     },
     {
+      "includes": ["packages/app/src/shell/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["#/pages/**"],
+                    "message": "Imports point down: pages → shell → renderer → logic → core. Move what you need to the lower layer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "packages/app/src/renderer/**",
         "packages/app/src/components/**",
@@ -325,8 +345,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["#/shell/**"],
-                    "message": "Imports point down: shell → renderer → logic → core. Move what you need to the lower layer."
+                    "group": ["#/pages/**", "#/shell/**"],
+                    "message": "Imports point down: pages → shell → renderer → logic → core. Move what you need to the lower layer."
                   }
                 ]
               }
@@ -377,8 +397,14 @@
                     "message": "View logic in src/logic/ is pure: rendering and React belong in src/renderer/ and src/shell/."
                   },
                   {
-                    "group": ["#/shell/**", "#/renderer/**", "#/components/**", "#/theme/**"],
-                    "message": "Imports point down: shell → renderer → logic → core. Move what you need to the lower layer."
+                    "group": [
+                      "#/pages/**",
+                      "#/shell/**",
+                      "#/renderer/**",
+                      "#/components/**",
+                      "#/theme/**"
+                    ],
+                    "message": "Imports point down: pages → shell → renderer → logic → core. Move what you need to the lower layer."
                   }
                 ]
               }
