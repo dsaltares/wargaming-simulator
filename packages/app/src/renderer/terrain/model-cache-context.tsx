@@ -22,3 +22,8 @@ export function useTerrainModel(key: string): ModelState {
   }
   return useSyncExternalStore(terrainModels.subscribe, () => terrainModels.get(key));
 }
+
+/** The page's terrain model cache; none in a view mounted without one, as in some tests. */
+export function useTerrainModels(): ModelCache | null {
+  return useContext(TerrainModelsContext);
+}

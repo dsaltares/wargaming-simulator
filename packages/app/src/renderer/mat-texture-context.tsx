@@ -24,3 +24,8 @@ export function useMatTexture(mat: Mat): TextureState {
   }
   return useSyncExternalStore(matTextures.subscribe, () => matTextures.get(mat));
 }
+
+/** The page's mat texture cache; none in a view mounted without one, as in some tests. */
+export function useMatTextures(): MatTextures | null {
+  return useContext(MatTexturesContext);
+}
