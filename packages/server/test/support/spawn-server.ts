@@ -27,7 +27,9 @@ const VARIABLES: Record<keyof Env, string> = {
   resendApiKey: "RESEND_API_KEY",
   emailFrom: "EMAIL_FROM",
 };
-export type Started = { child: ChildProcess; stdout: string; stderr: string };
+/** A server's output so far, which keeps growing while it runs. */
+export type Output = { stdout: string; stderr: string };
+export type Started = { child: ChildProcess; stdout: string; stderr: string; output: Output };
 export type Exited = { code: number | null; stdout: string; stderr: string };
 
 /**
@@ -37,26 +39,27 @@ export type Exited = { code: number | null; stdout: string; stderr: string };
  */
 export function startServer(env: Env = {}): Promise<Started> {
   const child = runMain(env);
+  const output: Output = { stdout: "", stderr: "" };
   return new Promise((resolve, reject) => {
-    let stdout = "";
-    let stderr = "";
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error(`main.ts did not start within ${STARTUP_TIMEOUT_MS} ms`));
     }, STARTUP_TIMEOUT_MS);
     child.stderr?.on("data", (chunk) => {
-      stderr += String(chunk);
+      output.stderr += String(chunk);
     });
     child.stdout?.on("data", (chunk) => {
-      stdout += String(chunk);
-      if (stdout.includes("Listening on")) {
+      output.stdout += String(chunk);
+      if (output.stdout.includes("Listening on")) {
         clearTimeout(timer);
-        resolve({ child, stdout, stderr });
+        resolve({ child, stdout: output.stdout, stderr: output.stderr, output });
       }
     });
     child.once("exit", (code) => {
       clearTimeout(timer);
-      reject(new Error(`main.ts exited with code ${code} before listening: ${stderr.trim()}`));
+      reject(
+        new Error(`main.ts exited with code ${code} before listening: ${output.stderr.trim()}`),
+      );
     });
   });
 }

@@ -1,9 +1,11 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { createAuth } from "./auth/auth.ts";
+import { createBackgroundTasks } from "./auth/background-tasks.ts";
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { migrateToLatest } from "./db/migrator.ts";
-import { missingEmailSettings } from "./email/send-email.ts";
+import { createSendEmail, missingEmailSettings } from "./email/send-email.ts";
 
 // req: server.port
 const result = readConfig();
@@ -11,7 +13,7 @@ if (!result.ok) {
   console.error(result.message);
   process.exit(1);
 }
-const { port, staticDir, databasePath, production, email } = result.config;
+const { port, staticDir, databasePath, production, email, auth: authSettings } = result.config;
 
 // req: email.log
 const missingEmail = missingEmailSettings(email);
@@ -35,7 +37,16 @@ if (!migrated.ok) {
   process.exit(1);
 }
 
-const server = serve({ fetch: createApp({ staticDir, db }).fetch, port }, (info) => {
+// req: account.sign-up
+const sendEmail = createSendEmail(email, { print: console.log, logError: console.error });
+const auth = createAuth({
+  db,
+  settings: authSettings,
+  sendEmail,
+  background: createBackgroundTasks(),
+});
+
+const server = serve({ fetch: createApp({ staticDir, db, auth }).fetch, port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);
 });
 

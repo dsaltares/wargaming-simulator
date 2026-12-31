@@ -8,7 +8,10 @@ export type Config = {
   databasePath: string;
   production: boolean;
   email: EmailSettings;
+  auth: AuthSettings;
 };
+/** The server's public address, with no path, and the secret that signs sessions and links. */
+export type AuthSettings = { publicUrl: string; secret: string };
 export type ConfigResult = { ok: true; config: Config } | { ok: false; message: string };
 
 const DEFAULT_PORT = 8080;
@@ -24,6 +27,10 @@ const DEFAULT_DATABASE_PATH = resolve(
   "../../../.data/db.sqlite",
 );
 
+// req: server.settings
+/** Outside production only: a production server must be given its own (design §6). */
+const DEVELOPMENT_SECRET = "wargaming-simulator-development-secret-not-for-production";
+
 // req: server.port
 /** The port from `PORT`: unset means 8080; anything but an integer from 1 to 65535 is an error. */
 export function parsePort(value: string | undefined): number | undefined {
@@ -38,6 +45,7 @@ export function parsePort(value: string | undefined): number | undefined {
 // req: server.database
 // req: email.send
 // req: email.log
+// req: server.settings
 /** The only place the server reads `process.env`. */
 export function readConfig(): ConfigResult {
   const value = process.env.PORT;
@@ -54,5 +62,12 @@ export function readConfig(): ConfigResult {
     emailFrom: process.env.EMAIL_FROM || undefined,
   };
   const production = process.env.NODE_ENV === "production";
-  return { ok: true, config: { port, staticDir: STATIC_DIR, databasePath, production, email } };
+  const auth = {
+    publicUrl: process.env.BETTER_AUTH_URL || `http://localhost:${port}`,
+    secret: process.env.BETTER_AUTH_SECRET || DEVELOPMENT_SECRET,
+  };
+  return {
+    ok: true,
+    config: { port, staticDir: STATIC_DIR, databasePath, production, email, auth },
+  };
 }

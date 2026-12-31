@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import type { Kysely } from "kysely";
 import { ApiErrorSchema, HealthSchema } from "./api-schemas.ts";
+import { AUTH_BASE_PATH, type Auth } from "./auth/auth.ts";
 import type { Database } from "./db/schema.ts";
 import { jsonResponse } from "./json-response.ts";
 
@@ -10,14 +11,20 @@ export type AppOptions = {
   /** The built app: the folder holding `index.html` and `assets/`. */
   staticDir: string;
   db: Kysely<Database>;
+  auth: Auth;
 };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const NO_CACHE = "no-cache";
 
 /** The server's routes: the API under `/api/`, then the built app's files, then the SPA fallback. */
-export function createApp({ staticDir }: AppOptions): Hono {
+export function createApp({ staticDir, auth }: AppOptions): Hono {
   const app = new Hono();
+
+  // req: account.sign-up
+  // req: account.confirm
+  // req: account.sign-in
+  app.on(["GET", "POST"], `${AUTH_BASE_PATH}/*`, (c) => auth.handler(c.req.raw));
 
   // req: server.health
   app.get("/api/health", (c) => jsonResponse(c, HealthSchema, { status: "ok" }, 200));

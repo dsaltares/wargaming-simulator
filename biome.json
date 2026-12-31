@@ -178,6 +178,16 @@
       }
     },
     {
+      "includes": ["packages/server/src/auth/auth.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/factory/src/github.ts"],
       "linter": {
         "rules": {
