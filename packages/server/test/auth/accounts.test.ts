@@ -181,6 +181,28 @@ describe("signing in and out", () => {
     expect(response.status).toBe(401);
     expect(await browser.user()).toBeNull();
   });
+
+  it("[account.sign-out#one-browser] ends the first browser's session only, even with its old cookie put back", async () => {
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    const first = browserOn(running);
+    const second = browserOn(running);
+    await first.signIn("ana@example.com", PASSWORD);
+    await second.signIn("ana@example.com", PASSWORD);
+    const oldCookie = first.cookies.get(SESSION_COOKIE);
+
+    const signedOut = await first.signOut();
+    const afterSignOut = await first.user();
+    if (oldCookie !== undefined) {
+      first.cookies.set(SESSION_COOKIE, oldCookie);
+    }
+
+    expect(signedOut.status).toBe(200);
+    expect(oldCookie).toBeDefined();
+    expect(afterSignOut).toBeNull();
+    expect(await first.user()).toBeNull();
+    expect((await second.user())?.email).toBe("ana@example.com");
+  });
 });
 
 describe("the session cookie", () => {

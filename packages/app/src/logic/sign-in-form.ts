@@ -1,0 +1,34 @@
+import { z } from "zod";
+import {
+  EmailSchema,
+  FAILED_MESSAGE,
+  type RequestFailure,
+  TOO_MANY_MESSAGE,
+  UNREACHABLE_MESSAGE,
+} from "./form.ts";
+
+export const MISMATCH_MESSAGE = "That email and password don't match an account";
+
+// req: account.sign-in
+export const SignInFormSchema = z.strictObject({
+  email: EmailSchema,
+  password: z.string().min(1, "Enter your password"),
+});
+
+export type SignInFields = z.input<typeof SignInFormSchema>;
+export type SignIn = z.output<typeof SignInFormSchema>;
+
+// req: account.sign-in
+/** The sign-in form's message for a refused or unanswered request. */
+export function signInFailureMessage(failure: RequestFailure): string {
+  if (failure.kind === "unreachable") {
+    return UNREACHABLE_MESSAGE;
+  }
+  if (failure.status === 401) {
+    return MISMATCH_MESSAGE;
+  }
+  if (failure.status === 429) {
+    return TOO_MANY_MESSAGE;
+  }
+  return FAILED_MESSAGE;
+}

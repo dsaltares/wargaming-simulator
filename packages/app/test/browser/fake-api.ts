@@ -1,0 +1,132 @@
+import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import { z } from "zod";
+import { type AppAuthClient, createAppAuthClient } from "#/pages/auth-client.ts";
+
+export type FakeAccount = { email: string; password: string; username: string | null };
+
+export type FakeApiOptions = {
+  accounts?: FakeAccount[];
+  /** The address of the account this browser starts signed in to. */
+  signedInAs?: string;
+  /** Every request fails as if the server couldn't be reached. */
+  down?: boolean;
+  /** Requests get no answer until `release()`, or until the client gives up. */
+  held?: boolean;
+  timeoutMs?: number;
+};
+
+/** The server's accounts API as browser tests of the pages see it, recording every request. */
+export type FakeApi = {
+  client: AppAuthClient;
+  /** Each request's method and path, such as `POST /api/auth/sign-in/email`. */
+  requests: string[];
+  signedInAs: () => string | null;
+  release: () => void;
+  /** From now on every request fails as if the server couldn't be reached. */
+  goDown: () => void;
+};
+
+const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
+const AnySchema = z.unknown();
+
+const FAR_FUTURE = "2099-01-01T00:00:00.000Z";
+
+function json(status: number, body: unknown): Response {
+  return new Response(encodeJson(AnySchema, body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function sessionBody(account: FakeAccount) {
+  const user = {
+    id: `user-${account.email}`,
+    email: account.email,
+    emailVerified: true,
+    name: "",
+    image: null,
+    username: account.username,
+    createdAt: FAR_FUTURE,
+    updatedAt: FAR_FUTURE,
+  };
+  const session = {
+    id: `session-${account.email}`,
+    userId: user.id,
+    token: "token",
+    expiresAt: FAR_FUTURE,
+    createdAt: FAR_FUTURE,
+    updatedAt: FAR_FUTURE,
+  };
+  return { session, user };
+}
+
+function waitFor(gate: Promise<void>, signal: AbortSignal | null | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+    void gate.then(resolve);
+  });
+}
+
+export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
+  const accounts = options.accounts ?? [];
+  const requests: string[] = [];
+  let signedInAs = options.signedInAs ?? null;
+  let down = options.down ?? false;
+  let release = () => {};
+  const gate = options.held
+    ? new Promise<void>((resolve) => {
+        release = resolve;
+      })
+    : Promise.resolve();
+
+  const findAccount = (match: (account: FakeAccount) => boolean) => accounts.find(match);
+  const routes: Record<string, (body: string) => Response> = {
+    "GET /api/auth/get-session": () => {
+      const account = findAccount(({ email }) => email === signedInAs);
+      return json(200, account === undefined ? null : sessionBody(account));
+    },
+    "POST /api/auth/sign-in/email": (body) => {
+      const sent = decodeJson(SignInBodySchema, body);
+      const account = sent.ok
+        ? findAccount(
+            ({ email, password }) => email === sent.value.email && password === sent.value.password,
+          )
+        : undefined;
+      if (account === undefined) {
+        return json(401, {
+          code: "INVALID_EMAIL_OR_PASSWORD",
+          message: "Invalid email or password",
+        });
+      }
+      signedInAs = account.email;
+      return json(200, { redirect: false, token: "token", user: sessionBody(account).user });
+    },
+    "POST /api/auth/sign-out": () => {
+      signedInAs = null;
+      return json(200, { success: true });
+    },
+  };
+
+  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    requests.push(`${request.method} ${path}`);
+    if (down) {
+      throw new TypeError("Failed to fetch");
+    }
+    await waitFor(gate, init?.signal ?? request.signal);
+    const route = routes[`${request.method} ${path}`];
+    const body = await request.text();
+    return route === undefined ? json(404, { error: "not-found" }) : route(body);
+  };
+
+  return {
+    client: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
+    requests,
+    signedInAs: () => signedInAs,
+    release: () => release(),
+    goDown: () => {
+      down = true;
+    },
+  };
+}
