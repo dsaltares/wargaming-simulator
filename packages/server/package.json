@@ -12,7 +12,9 @@
   "scripts": {
     "start": "node src/main.ts",
     "typecheck": "tsc -b tsconfig.json",
-    "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/server.json"
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=../../reports/tests/server.json",
+    "test:integration": "vitest run --project server --reporter=default --reporter=json --outputFile.json=../../reports/tests/server-integration.json",
+    "test:e2e": "vitest run --project e2e --reporter=default --reporter=json --outputFile.json=../../reports/tests/server-e2e.json"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.12",
