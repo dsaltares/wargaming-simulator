@@ -1,7 +1,14 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { EmailSettings } from "./email/email.ts";
 
-export type Config = { port: number; staticDir: string; databasePath: string };
+export type Config = {
+  port: number;
+  staticDir: string;
+  databasePath: string;
+  production: boolean;
+  email: EmailSettings;
+};
 export type ConfigResult = { ok: true; config: Config } | { ok: false; message: string };
 
 const DEFAULT_PORT = 8080;
@@ -29,6 +36,8 @@ export function parsePort(value: string | undefined): number | undefined {
 
 // req: server.port
 // req: server.database
+// req: email.send
+// req: email.log
 /** The only place the server reads `process.env`. */
 export function readConfig(): ConfigResult {
   const value = process.env.PORT;
@@ -40,5 +49,10 @@ export function readConfig(): ConfigResult {
     };
   }
   const databasePath = process.env.DATABASE_URL || DEFAULT_DATABASE_PATH;
-  return { ok: true, config: { port, staticDir: STATIC_DIR, databasePath } };
+  const email = {
+    resendApiKey: process.env.RESEND_API_KEY || undefined,
+    emailFrom: process.env.EMAIL_FROM || undefined,
+  };
+  const production = process.env.NODE_ENV === "production";
+  return { ok: true, config: { port, staticDir: STATIC_DIR, databasePath, production, email } };
 }

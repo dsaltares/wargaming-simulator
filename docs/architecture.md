@@ -1085,7 +1085,9 @@ codec. `db/` holds the database: `client.ts` opens the SQLite file at `DATABASE_
 `foreign_keys`) in Kysely, `schema.ts` types the tables, and `migrator.ts` lists the migrations
 (`migrations/001-accounts.ts`, …) by hand and runs each `up` in its own transaction, since Kysely
 doesn't undo a failed one on SQLite. `main.ts` migrates, then listens; `createApp` takes the database
-as an argument, so tests use an in-memory one. `yarn dev` (`scripts/dev.ts`) runs the server under
+as an argument, so tests use an in-memory one. `email/` sends emails: a `SendEmail` returns a result and never
+throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to Resend over `fetch` (10-second timeout, no SDK);
+otherwise it prints each email. `templates.ts` builds the subject, HTML and text over one `layout`. `yarn dev` (`scripts/dev.ts`) runs the server under
 `node --watch` beside Vite, which proxies `/api`. One Docker image (`node:24-slim`, two stages)
 runs `packages/server/src/main.ts`, deployed to the homelab, with the database in the `/data`
 volume. (WS §5, §6)

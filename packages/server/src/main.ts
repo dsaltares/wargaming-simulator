@@ -3,6 +3,7 @@ import { createApp } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { migrateToLatest } from "./db/migrator.ts";
+import { missingEmailSettings } from "./email/send-email.ts";
 
 // req: server.port
 const result = readConfig();
@@ -10,7 +11,15 @@ if (!result.ok) {
   console.error(result.message);
   process.exit(1);
 }
-const { port, staticDir, databasePath } = result.config;
+const { port, staticDir, databasePath, production, email } = result.config;
+
+// req: email.log
+const missingEmail = missingEmailSettings(email);
+if (production && missingEmail.length > 0) {
+  console.warn(
+    `Warning: emails are printed, not sent. Set ${missingEmail.join(" and ")} to send them through Resend.`,
+  );
+}
 
 // req: server.database
 // req: server.migrate

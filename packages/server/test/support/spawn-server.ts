@@ -8,10 +8,26 @@ const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 const STARTUP_TIMEOUT_MS = 10_000;
 
 /** The server's environment, by the names of its variables. */
-export type Env = { port?: string; databaseUrl?: string };
+export type Env = {
+  port?: string;
+  databaseUrl?: string;
+  nodeEnv?: string;
+  betterAuthUrl?: string;
+  betterAuthSecret?: string;
+  resendApiKey?: string;
+  emailFrom?: string;
+};
 
-const VARIABLES: Record<keyof Env, string> = { port: "PORT", databaseUrl: "DATABASE_URL" };
-export type Started = { child: ChildProcess; stdout: string };
+const VARIABLES: Record<keyof Env, string> = {
+  port: "PORT",
+  databaseUrl: "DATABASE_URL",
+  nodeEnv: "NODE_ENV",
+  betterAuthUrl: "BETTER_AUTH_URL",
+  betterAuthSecret: "BETTER_AUTH_SECRET",
+  resendApiKey: "RESEND_API_KEY",
+  emailFrom: "EMAIL_FROM",
+};
+export type Started = { child: ChildProcess; stdout: string; stderr: string };
 export type Exited = { code: number | null; stdout: string; stderr: string };
 
 /**
@@ -35,7 +51,7 @@ export function startServer(env: Env = {}): Promise<Started> {
       stdout += String(chunk);
       if (stdout.includes("Listening on")) {
         clearTimeout(timer);
-        resolve({ child, stdout });
+        resolve({ child, stdout, stderr });
       }
     });
     child.once("exit", (code) => {
