@@ -49,6 +49,22 @@ describe("setting a new password", () => {
     expect(api.signedInAs()).toBeNull();
   });
 
+  it("says when there were too many attempts, and keeps the password", async () => {
+    const api = createFakeApi({
+      accounts: [ANA],
+      resetTokens: { [TOKEN]: ANA.email },
+      refusals: { "POST /api/auth/reset-password": 429 },
+    });
+    await openPage(api, `/reset-password?token=${TOKEN}`);
+
+    await setPassword(NEW_PASSWORD);
+
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("Too many attempts. Try again later.");
+    expect(passwordOf(api, ANA.email)).toBe(ANA.password);
+  });
+
   it("[account.reset#used] a link that already set a password reads That link doesn't work any more", async () => {
     const api = withResetLink();
     await openPage(api, `/reset-password?token=${TOKEN}`);

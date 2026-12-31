@@ -5,6 +5,7 @@ import { ANA, expectLocation, header, openPage, submitSignIn } from "./pages-hel
 
 const MISMATCH = "That email and password don't match an account";
 const UNREACHABLE = "The server can't be reached. Try again in a moment.";
+const TOO_MANY = "Too many attempts. Try again later.";
 
 const formMessage = () => page.getByRole("alert");
 const signInButton = () => page.getByRole("button", { name: "Sign in", exact: true });
@@ -67,6 +68,19 @@ describe("signing in", () => {
     api.release();
     await expectLocation("/");
     expect(signInRequests(api.requests)).toHaveLength(1);
+  });
+
+  it("[account.limits-total#sign-in] says when there were too many attempts", async () => {
+    const api = createFakeApi({
+      accounts: [ANA],
+      refusals: { "POST /api/auth/sign-in/email": 429 },
+    });
+    await openPage(api, "/sign-in");
+
+    await submitSignIn(ANA.email, ANA.password);
+
+    await expect.element(formMessage()).toHaveTextContent(TOO_MANY);
+    expect(api.signedInAs()).toBeNull();
   });
 
   it("says the server can't be reached when every request fails", async () => {

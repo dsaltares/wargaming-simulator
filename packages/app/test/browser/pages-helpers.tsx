@@ -2,8 +2,8 @@ import { MemoryRouter, useLocation } from "react-router";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, render } from "vitest-browser-react";
+import { ApiProvider } from "#/pages/api-provider.tsx";
 import { AppRoutes } from "#/pages/app-routes.tsx";
-import { AuthClientProvider } from "#/pages/auth-context.tsx";
 import type { FakeAccount, FakeApi } from "./fake-api.ts";
 
 export const ANA: FakeAccount = {
@@ -22,12 +22,12 @@ export async function openPage(api: FakeApi, path: string): Promise<void> {
   await cleanup();
   localStorage.clear();
   await render(
-    <AuthClientProvider client={api.client}>
+    <ApiProvider clients={api.clients}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
         <LocationProbe />
       </MemoryRouter>
-    </AuthClientProvider>,
+    </ApiProvider>,
   );
 }
 

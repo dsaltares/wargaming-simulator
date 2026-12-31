@@ -40,8 +40,13 @@ export function isUnconfirmed(failure: RequestFailure | "busy"): boolean {
 }
 
 export const PASSWORD_CHANGED_NOTICE = "password-changed";
+export const LINK_FAILED_NOTICE = "link-failed";
 
-const NOTICES = new Map([[PASSWORD_CHANGED_NOTICE, "Your password was changed"]]);
+// req: account.confirm
+const NOTICES = new Map([
+  [PASSWORD_CHANGED_NOTICE, "Your password was changed"],
+  [LINK_FAILED_NOTICE, "That link doesn't work any more. Sign in to get a new one."],
+]);
 
 // req: account.reset
 /** What `/sign-in?notice=…` says above the form; an unknown notice says nothing. */

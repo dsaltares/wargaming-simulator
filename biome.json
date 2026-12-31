@@ -235,6 +235,10 @@
       "plugins": ["./biome/plugins/no-triumph-import.grit"]
     },
     {
+      "includes": ["packages/app/**"],
+      "plugins": ["./biome/plugins/no-server-import.grit"]
+    },
+    {
       "includes": ["packages/*/src/**"],
       "plugins": ["./biome/plugins/no-boolean-argument.grit"]
     },

@@ -2,9 +2,16 @@ import { betterAuth } from "better-auth";
 import type { Kysely } from "kysely";
 import type { AuthSettings } from "#/config.ts";
 import type { Database } from "#/db/schema.ts";
-import type { SendEmail } from "#/email/email.ts";
+import type { Email, Log, SendEmail } from "#/email/email.ts";
 import { accountExistsEmail, confirmEmail, resetPasswordEmail } from "#/email/templates.ts";
 import type { BackgroundTasks } from "./background-tasks.ts";
+import {
+  type EmailLimits,
+  ipAddressOptions,
+  isEmailRefused,
+  type LimitSettings,
+  rateLimitOptions,
+} from "./limits.ts";
 
 export const AUTH_BASE_PATH = "/api/auth";
 /** Where a confirmation link leads; that page sends a failed link on to `/sign-in` (design §2). */
@@ -22,6 +29,9 @@ export type AuthDependencies = {
   settings: AuthSettings;
   sendEmail: SendEmail;
   background: BackgroundTasks;
+  limitSettings: LimitSettings;
+  limits: EmailLimits;
+  warn: Log;
 };
 
 export type Auth = ReturnType<typeof createAuth>;
@@ -35,8 +45,12 @@ export type Auth = ReturnType<typeof createAuth>;
 // req: account.secrets
 // req: account.forgot
 // req: account.reset
+// req: account.limits
+// req: account.limits-total
 /** Better Auth at `/api/auth/*`, on our own tables (design §2). */
-export function createAuth({ db, settings, sendEmail, background }: AuthDependencies) {
+export function createAuth(dependencies: AuthDependencies) {
+  const { db, settings, sendEmail, background, limitSettings } = dependencies;
+  const sendConfirmation = confirmationSender(dependencies);
   return betterAuth({
     baseURL: settings.publicUrl,
     basePath: AUTH_BASE_PATH,
@@ -60,8 +74,11 @@ export function createAuth({ db, settings, sendEmail, background }: AuthDependen
       requireEmailVerification: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      onExistingUserSignUp: async ({ user }) => {
-        await sendEmail({ to: user.email, ...accountExistsEmail(settings.publicUrl) });
+      onExistingUserSignUp: async ({ user }, request) => {
+        await sendConfirmation(request, {
+          to: user.email,
+          ...accountExistsEmail(settings.publicUrl),
+        });
       },
       resetPasswordTokenExpiresIn: HOUR_SECONDS,
       revokeSessionsOnPasswordReset: true,
@@ -80,16 +97,37 @@ export function createAuth({ db, settings, sendEmail, background }: AuthDependen
       sendOnSignIn: false,
       autoSignInAfterVerification: true,
       expiresIn: HOUR_SECONDS,
-      sendVerificationEmail: async ({ user, token }) => {
-        await sendEmail({
+      sendVerificationEmail: async ({ user, token }, request) => {
+        await sendConfirmation(request, {
           to: user.email,
           ...confirmEmail(confirmLink(settings.publicUrl, token)),
         });
       },
     },
-    rateLimit: { enabled: false },
-    advanced: { backgroundTasks: { handler: background.run } },
+    rateLimit: rateLimitOptions(limitSettings.enabled),
+    advanced: {
+      backgroundTasks: { handler: background.run },
+      ipAddress: ipAddressOptions(limitSettings),
+    },
   });
+}
+
+// req: account.limits
+// req: account.limits-total
+/**
+ * Sends a confirmation or "You already have an account", unless its address asked too often or the
+ * daily total is spent: then it logs a warning, without the email's link.
+ */
+function confirmationSender({ sendEmail, limits, warn }: AuthDependencies) {
+  return async (request: Request | undefined, email: Email): Promise<void> => {
+    if (isEmailRefused(request)) {
+      warn(`Warning: "${email.subject}" was not sent: its address asked for too many emails`);
+    } else if (!(await limits.allowDailyEmail())) {
+      warn(`Warning: "${email.subject}" was not sent: the daily total of emails is spent`);
+    } else {
+      await sendEmail(email);
+    }
+  };
 }
 
 // req: account.confirm

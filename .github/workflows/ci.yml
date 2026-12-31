@@ -186,7 +186,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t wargaming-simulator .
-      - run: docker run -d --name wargaming-simulator -p 8080:8080 wargaming-simulator
+      # The settings production needs (design §6). The secret is a throwaway value for this check only.
+      - run: |
+          docker run -d --name wargaming-simulator -p 8080:8080 \
+            -e BETTER_AUTH_URL=http://localhost:8080 \
+            -e BETTER_AUTH_SECRET=ci-throwaway-secret-of-32-characters-or-more \
+            -v wargaming-data:/data wargaming-simulator
       - name: Wait for /api/health
         run: |
           for _ in $(seq 1 60); do
@@ -199,8 +204,21 @@ jobs:
           echo "/api/health did not return 200 within 60 s"
           docker logs wargaming-simulator
           exit 1
+      # Proves the database works on Linux: the account is written, and its confirmation email printed.
+      - name: Sign up once
+        run: |
+          status="$(curl -s -o response.json -w '%{http_code}' http://localhost:8080/api/auth/sign-up/email \
+            -H 'content-type: application/json' -H 'origin: http://localhost:8080' \
+            -d '{"name":"","email":"ci@example.com","password":"a-password-for-ci"}')"
+          cat response.json; echo
+          docker logs wargaming-simulator 2>&1 | tee server.log
+          if [ "$status" != "200" ]; then
+            echo "Sign-up returned $status"
+            exit 1
+          fi
+          grep -q "ci@example.com" server.log || { echo "No confirmation email for ci@example.com"; exit 1; }
       - if: always()
-        run: docker rm -f wargaming-simulator
+        run: docker rm -f wargaming-simulator && docker volume rm -f wargaming-data
 
   # Traceability and protected paths. Fails, and labels the PR needs-human, when a human must
   # merge it (protected paths, spec PRs).

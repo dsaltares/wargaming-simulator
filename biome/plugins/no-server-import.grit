@@ -1,0 +1,15 @@
+// The app may import the API's type and nothing else from the server, so no server code reaches
+// the browser (design §3). Applied by biome.json to the app's files.
+language js
+
+or {
+  JsModuleSource() as $source where {
+    $source <: r"[\"']@wargaming/server(?:/.*)?[\"']",
+    not $source <: within `import type { $names } from "@wargaming/server/trpc/router.ts"`
+  },
+  JsImportCallExpression(arguments=contains JsStringLiteralExpression() as $source) where {
+    $source <: r"[\"']@wargaming/server(?:/.*)?[\"']"
+  }
+} where {
+  register_diagnostic(span=$source, message="The app imports only `import type { … } from \"@wargaming/server/trpc/router.ts\"` from the server. Move shared code to @wargaming/core.")
+}

@@ -1,9 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
+import { ApiProvider } from "./pages/api-provider.tsx";
 import { AppRoutes } from "./pages/app-routes.tsx";
 import { createAppAuthClient } from "./pages/auth-client.ts";
-import { AuthClientProvider } from "./pages/auth-context.tsx";
+import { createAppTrpcClient } from "./pages/trpc-client.ts";
 import { ThemeProvider } from "./theme/theme-provider.tsx";
 import "./index.css";
 
@@ -15,11 +16,11 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <ThemeProvider>
-      <AuthClientProvider client={createAppAuthClient()}>
+      <ApiProvider clients={{ auth: createAppAuthClient(), trpc: createAppTrpcClient() }}>
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>
-      </AuthClientProvider>
+      </ApiProvider>
     </ThemeProvider>
   </StrictMode>,
 );

@@ -1115,7 +1115,11 @@ codec. `db/` holds the database: `client.ts` opens the SQLite file at `DATABASE_
 doesn't undo a failed one on SQLite. `main.ts` migrates, then listens; `createApp` takes the database
 as an argument, so tests use an in-memory one. `email/` sends emails: a `SendEmail` returns a result and never
 throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to Resend over `fetch` (10-second timeout, no SDK);
-otherwise it prints each email. `templates.ts` builds the subject, HTML and text over one `layout`. `yarn dev` (`scripts/dev.ts`) runs the server under
+otherwise it prints each email. `templates.ts` builds the subject, HTML and text over one `layout`. `auth/limits.ts` holds the limits, on in production only: Better Auth's limiter does the per-IP rules
+through `customRules`, on a rate-limiter-flexible store of each server's own, and rate-limiter-flexible, in memory,
+counts requests per address and the daily total of confirmation emails. `auth/auth-request.ts` gives Better Auth
+the connection's address in a header of ours (unless `IP_ADDRESS_HEADERS` names the proxy's) and counts each request
+for emails against its address; over that limit a sign-up goes on but sends nothing. `yarn dev` (`scripts/dev.ts`) runs the server under
 `node --watch` beside Vite, which proxies `/api`. `yarn seed` (`scripts/seed.ts`, which the server never
 imports) migrates the same database and restores two confirmed accounts, hashing with Better Auth's
 `hashPassword`; it refuses `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages)

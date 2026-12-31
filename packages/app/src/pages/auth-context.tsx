@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
+import type { PlayerWithUsername } from "#/logic/page-access.ts";
 import { type SessionStatus, sessionStatus } from "#/logic/session-status.ts";
 import type { AppAuthClient } from "./auth-client.ts";
 
@@ -23,7 +24,7 @@ export function useAuthClient(): AppAuthClient {
 }
 
 /** The signed-in player as the session gives them. */
-export type SignedInUser = { username?: string | null | undefined };
+export type SignedInUser = PlayerWithUsername;
 
 // req: page.header
 // req: page.home
