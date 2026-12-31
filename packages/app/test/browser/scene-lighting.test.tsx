@@ -1,80 +1,35 @@
 import type { Mat } from "@wargaming/core/model/mat.ts";
-import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { StrictMode } from "react";
 import {
   type Color,
   CubeCamera,
   type DirectionalLight,
-  FloatType,
-  type Material,
-  Mesh,
-  PerspectiveCamera,
-  PlaneGeometry,
   PMREMGenerator,
   RenderTarget,
-  RGBAFormat,
-  Scene,
   SRGBColorSpace,
-  type Texture,
-  Vector3,
-  WebGLRenderTarget,
+  type WebGLRenderTarget,
 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { MAT_ORDER } from "#/logic/mats.ts";
 import { SKIES } from "#/logic/sky-colours.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
 import { createMatTextures } from "#/renderer/mat-textures.ts";
-import { getScene, getViewRenderer } from "#/renderer/scene-access.ts";
-import { PLACEHOLDER_NAME, TERRAIN_PREFIX } from "#/renderer/terrain/terrain-layer.tsx";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles, PickedFile } from "#/shell/file-io.ts";
+import { look, sun, sunDirection, viewScene } from "./lighting-helpers.ts";
 import { recordingLoader } from "./mat-texture-helpers.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
 import { frames, mountedCamera } from "./view-helpers.ts";
 
 const DEGREE = 180 / Math.PI;
-const BARN_ID = "BaRNXq8_Pw3rTz-k7Ld5A";
 const SNOW_GAME = `{"format":"wargaming-game","version":1,"initial":{"table":{"width":1829,"depth":1219,"mat":"snow"},"terrain":[],"stands":[],"units":[],"rolls":[]},"commands":[],"step":0}`;
 
 const undoButton = () =>
   page.getByRole("toolbar").getByRole("button", { name: "Undo", exact: true });
-
-function viewScene(): Scene {
-  const scene = getScene();
-  if (scene === null) {
-    throw new Error("No scene mounted");
-  }
-  return scene;
-}
-
-function sun(): DirectionalLight {
-  return viewScene().getObjectByName("sun") as DirectionalLight;
-}
-
-/** The unit direction from the table towards the sun. */
-function sunDirection(): Vector3 {
-  const light = sun();
-  light.updateMatrixWorld();
-  light.target.updateMatrixWorld();
-  const from = new Vector3().setFromMatrixPosition(light.target.matrixWorld);
-  return new Vector3().setFromMatrixPosition(light.matrixWorld).sub(from).normalize();
-}
-
-/** The background, the sun's colour and strength, and the soft light the scene shows. */
-function look() {
-  const scene = viewScene();
-  return {
-    background: (scene.background as Texture | null)?.name,
-    sun: sun().color.getHexString(),
-    strength: sun().intensity,
-    softLight: scene.environment?.name,
-  };
-}
 
 function lookOf(mat: Mat) {
   return {
@@ -107,70 +62,14 @@ function firstFrameAfterChange(store: AppStore) {
   };
 }
 
-function barnPiece(): TerrainPiece {
-  return {
-    id: BARN_ID,
-    kind: "barn",
-    position: { x: 0, y: 0 },
-    facing: 0,
-    size: { type: "model" },
-  };
-}
-
-/** A material of the loaded barn model, once it has replaced its placeholder. */
-function barnMaterial(): Material | undefined {
-  const materials: Material[] = [];
-  viewScene()
-    .getObjectByName(`${TERRAIN_PREFIX}${BARN_ID}`)
-    ?.traverse((object) => {
-      if (
-        object instanceof Mesh &&
-        object.name !== PLACEHOLDER_NAME &&
-        object.parent?.name !== PLACEHOLDER_NAME
-      ) {
-        materials.push(...[object.material].flat());
-      }
-    });
-  return materials.find((material) => "isMeshStandardMaterial" in material);
-}
-
-/**
- * The soft light on a vertical surface of `material` facing away from the sun: a 1 × 1 render of
- * it lit only by the view's `scene.environment`.
- */
-function softLightOnShadedSide(material: Material) {
-  const renderer = getViewRenderer();
-  if (renderer === null) {
-    throw new Error("No renderer mounted");
-  }
-  const away = sunDirection().negate().setY(0).normalize();
-  const probe = new Scene();
-  probe.environment = viewScene().environment;
-  const wall = new Mesh(new PlaneGeometry(10, 10), material);
-  wall.lookAt(away);
-  probe.add(wall);
-  const camera = new PerspectiveCamera(5, 1, 1, 1000);
-  camera.position.copy(away).multiplyScalar(50);
-  camera.lookAt(0, 0, 0);
-  const target = new WebGLRenderTarget(1, 1, { type: FloatType, format: RGBAFormat });
-  renderer.setRenderTarget(target);
-  renderer.render(probe, camera);
-  renderer.setRenderTarget(null);
-  const pixel = new Float32Array(4);
-  renderer.readRenderTargetPixels(target, 0, 0, 1, 1, pixel);
-  target.dispose();
-  wall.geometry.dispose();
-  return { r: pixel[0] ?? 0, g: pixel[1] ?? 0, b: pixel[2] ?? 0 };
-}
-
 describe("the sun and the sky", () => {
   let store: AppStore;
   let camera: CameraStore;
   let picks: (PickedFile | null)[];
 
-  async function show(options: { failing?: string[]; terrain?: TerrainPiece[] } = {}) {
+  async function show(options: { failing?: string[] } = {}) {
     await resetTheme();
-    store = createAppStore({ ...createNewGame(), terrain: options.terrain ?? [] });
+    store = createAppStore({ ...createNewGame(), terrain: [] });
     camera = createCameraStore();
     picks = [];
     const files: GameFiles = {
@@ -261,22 +160,6 @@ describe("the sun and the sky", () => {
     await expect.poll(() => store.getState().table.mat).toBe("desert");
     expect(look()).toEqual(lookOf("desert"));
   });
-
-  it.each(MAT_ORDER)(
-    "[light.sky#shade] the side of a loaded barn facing away from the sun gets soft light on %s",
-    async (mat) => {
-      await show({ terrain: [barnPiece()] });
-      await expect.poll(barnMaterial, { timeout: 10000 }).toBeDefined();
-
-      store.dispatch({ type: "table.set-mat", args: { mat } });
-
-      expect(look().softLight).toBe(`sky-light:${mat}`);
-      const light = softLightOnShadedSide(barnMaterial() as Material);
-      for (const component of ["r", "g", "b"] as const) {
-        expect(light[component], component).toBeGreaterThan(0);
-      }
-    },
-  );
 
   it("[sky.mats] a still scene draws no frames, and the sky is drawn once per mat", async () => {
     const bakes = vi.spyOn(CubeCamera.prototype, "update");

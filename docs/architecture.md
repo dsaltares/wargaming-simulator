@@ -1127,13 +1127,16 @@ volume. (WS §5, §6)
 |---|---|---|
 | Unit (vitest, Node) | nearly every scenario: core, and all of `app/src/logic/` | `core/test`, `app/test/unit` |
 | Browser integration (vitest browser mode, Chromium) | wiring only a browser shows: edges, rendering, cursors, toolbar, theme | `app/test/browser` |
+| Pixels (vitest browser mode, Chromium) | what only a drawn pixel shows: soft light, bounced light, sky colours | `app/test/browser/**/*.pixels.test.ts(x)` |
 | Engine smoke (Chromium, Firefox, WebKit) | `shell.browsers#engines`, the trig margin in each engine | `app/test/browser/engines.test.tsx` |
 | Server and e2e (Node + Playwright) | the server, and the production build at 1280 × 800 | `server/test`, `server/test/e2e` |
 
 - The lowest layer that can observe a scenario proves it. Time is injected (`update(dt)`), so
   timed scenarios step frames and never sleep. Assertions read state and named Three objects,
-  never pixels. The exceptions are the sky dome and bounced light, whose tests read values back from
-  small render targets. (WS §3, §7; BL)
+  never pixels, except in the `pixels` project. (WS §3, §7; BL)
+- Browser tests don't rasterise (`no-drawing.ts`): scenes mount, compile shaders and run frames,
+  but draw calls are skipped and `readPixels` throws. Software WebGL draws in one GPU process
+  that every test page shares, which made it most of the suite's time.
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.

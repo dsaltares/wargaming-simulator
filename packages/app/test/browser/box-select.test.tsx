@@ -283,6 +283,8 @@ describe("the selection box", () => {
     await expect
       .poll(() => camera.getParams().focus.x, { timeout: 5000 })
       .toBeGreaterThan(start.focus.x + 100);
+    // The unit starts beyond the right edge: only panning brings it inside the box.
+    await expect.poll(() => over({ x: 600, y: 50 }).x, { timeout: 5000 }).toBeLessThan(1240);
 
     // Read in one go, between frames: the camera and the box both stepped in the last one.
     expect(camera.getParams().focus.x).toBeGreaterThan(start.focus.x);
