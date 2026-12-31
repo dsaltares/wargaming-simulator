@@ -1157,6 +1157,8 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Browser tests don't rasterise (`no-drawing.ts`): scenes mount, compile shaders and run frames,
   but draw calls are skipped and `readPixels` throws. Software WebGL draws in one GPU process
   that every test page shares, which made it most of the suite's time.
+- CI splits the tests over four machines (`test-part` in `ci.yml`): three share the browser tests,
+  the fourth runs the rest. The `test` check then merges their coverage and applies the gate below.
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.

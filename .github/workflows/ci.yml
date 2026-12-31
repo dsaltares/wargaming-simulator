@@ -62,7 +62,7 @@ jobs:
           printf 'code=%s\nspec=%s\ndocker=%s\n' "$code" "$spec" "$docker" | tee -a "$GITHUB_OUTPUT"
 
   # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
-  # `yarn factory check spec`). `test` has its own job below. A task with nothing to check skips
+  # `yarn factory check spec`). `test` has its own jobs below. A task with nothing to check skips
   # its steps, not the job: a matrix job skipped whole reports under an unexpanded name.
   check:
     needs: changes
@@ -91,14 +91,23 @@ jobs:
       - if: env.NEEDED == 'true'
         run: yarn ${{ matrix.task }}
 
-  # Browser tests need Chromium, Firefox and WebKit (design §9). Playwright's image ships them
-  # with their system libraries, so nothing is installed per run. Its tag must match the
-  # `playwright` version in yarn.lock.
-  test:
+  # The tests, split over machines. Browser tests need Chromium, Firefox and WebKit (design §9).
+  # Playwright's image ships them with their system libraries, so nothing is installed per run. Its
+  # tag must match the `playwright` version in yarn.lock.
+  test-part:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: browser-1, app: "--browser 1/3" }
+          - { part: browser-2, app: "--browser 2/3" }
+          - { part: browser-3, app: "--browser 3/3" }
+          - { part: rest, app: "--rest" }
+    name: test-${{ matrix.part }}
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Firefox refuses to start as root when HOME belongs to another user.
@@ -118,13 +127,46 @@ jobs:
             exit 1
           fi
       # Xvfb gives headed Firefox a display, and with it software WebGL 2.
-      - run: xvfb-run -a yarn test
+      - run: xvfb-run -a yarn workspace @wargaming/app test ${{ matrix.app }}
+      - if: ${{ !cancelled() && matrix.part == 'rest' }}
+        run: yarn workspaces foreach -A --exclude wargaming-simulator --exclude @wargaming/app run test
       - if: always()
         uses: actions/upload-artifact@v4
         with:
+          name: test-part-${{ matrix.part }}
+          path: reports/
+          if-no-files-found: ignore
+
+  # The required check for the tests: every part passed, and together they meet the coverage
+  # thresholds. always(): were it skipped after a failed part, it would count as passed.
+  test:
+    needs: [changes, test-part]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Coverage names files by absolute path, which is /__w/… only in a container.
+    container: node:24-slim
+    steps:
+      - if: needs.test-part.result != 'success'
+        run: |
+          echo "A part of the tests did not pass: ${{ needs.test-part.result }}"
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-part-*
+          path: reports/
+          merge-multiple: true
+      - run: yarn workspace @wargaming/app test --merge
+      - uses: actions/upload-artifact@v4
+        with:
           name: test-reports
           path: reports/tests/
-          if-no-files-found: ignore
 
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:
@@ -155,7 +197,7 @@ jobs:
   # merge it (protected paths, spec PRs).
   factory-pr:
     if: github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure')
-    needs: [changes, check, test]
+    needs: [changes, check, test-part]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -170,14 +212,15 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      - if: needs.test.result == 'success'
+      - if: needs.test-part.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          name: test-reports
-          path: reports/tests/
+          pattern: test-part-*
+          path: reports/
+          merge-multiple: true
       # The PR changed no code, so its test names are main's: take main's latest reports, which
       # still catch a spec change that strands a scenario ID a test carries.
-      - if: needs.test.result == 'skipped'
+      - if: needs.test-part.result == 'skipped'
         name: Download main's latest test reports
         env:
           GH_TOKEN: ${{ github.token }}
