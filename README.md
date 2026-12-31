@@ -63,6 +63,7 @@ Then open http://localhost:5173.
 | `yarn dev` | The app at http://localhost:5173: Vite, and the server on 8080 restarting on changes, which Vite proxies `/api` to. Ctrl+C stops both |
 | `yarn start` | Builds the app, then serves it with the production server at http://localhost:8080 (`PORT` changes the port) |
 | `yarn build` | Writes the production app to `packages/app/dist` |
+| `yarn seed` | Puts back the two accounts below in the local database |
 | `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 -v wargaming-data:/data -e BETTER_AUTH_URL=http://localhost:8080 -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" wargaming-simulator` | The production image at http://localhost:8080, keeping its database in the `wargaming-data` volume. It needs both settings: its public address, and a secret of 32 characters or more. A new secret signs everyone out; the data stays |
 
 The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and applies pending
@@ -141,7 +142,9 @@ never auto-merged: you merge them.
 | `docs/factory/conventions.md` | Issue formats, labels, review protocol |
 | `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands) |
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
-| `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` |
+| `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` (accounts, email, database) |
+| `packages/server/scripts/` | `yarn dev`, `yarn start` and `yarn seed` |
+| `packages/server/test/e2e/` | End-to-end tests: the built app and the server in Chromium |
 | `Dockerfile` | The production image: the server and the built app |
 | `.env.example` | The server's settings, for a local `.env` |
 | `.data/` | The local database, ignored by git |
