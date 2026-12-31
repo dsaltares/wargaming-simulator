@@ -1,0 +1,28 @@
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import type { Kysely } from "kysely";
+import type { Auth } from "#/auth/auth.ts";
+import type { Database } from "#/db/schema.ts";
+import { appRouter, type TrpcContext } from "./router.ts";
+
+export const TRPC_BASE_PATH = "/api/trpc";
+
+export type TrpcDependencies = { db: Kysely<Database>; auth: Auth };
+
+/** Who is signed in, without renewing the session: tRPC couldn't send the new cookie (design §3). */
+async function contextOf(request: Request, { db, auth }: TrpcDependencies): Promise<TrpcContext> {
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: true },
+  });
+  return { db, userId: session?.user.id ?? null };
+}
+
+/** tRPC at `/api/trpc/*`, through its fetch adapter. */
+export function handleTrpc(request: Request, dependencies: TrpcDependencies): Promise<Response> {
+  return fetchRequestHandler({
+    endpoint: TRPC_BASE_PATH,
+    req: request,
+    router: appRouter,
+    createContext: () => contextOf(request, dependencies),
+  });
+}

@@ -74,13 +74,14 @@ describe("the page header", () => {
     expect(api.signedInAs()).toBe(ANA.email);
   });
 
-  it("a player without a username has only Sign out", async () => {
+  it('[page.header#no-username] at /privacy, a player without a username sees "Wargaming Simulator" and "Sign out"', async () => {
     const api = createFakeApi({
       accounts: [{ ...ANA, username: null }],
       signedInAs: ANA.email,
     });
-    await openPage(api, "/");
+    await openPage(api, "/privacy");
 
+    await expect.element(link("Wargaming Simulator")).toBeVisible();
     await expect.element(header().getByRole("button", { name: "Sign out" })).toBeVisible();
     expect(link("Sign in").query()).toBeNull();
     expect(header().getByRole("button").all()).toHaveLength(1);

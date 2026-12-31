@@ -91,6 +91,11 @@ export class Browser {
     return this.post("/api/auth/reset-password", { token, newPassword });
   }
 
+  /** `account.setUsername` through tRPC, as the `/username` page sends it. */
+  setUsername(username: string): Promise<Response> {
+    return this.post("/api/trpc/account.setUsername", { username });
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }

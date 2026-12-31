@@ -46,7 +46,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     sendEmail: options.sendEmail ?? collected.sendEmail,
     background,
   });
-  fetchApp = createApp({ staticDir: STATIC_DIR, db, auth }).fetch;
+  fetchApp = createApp({ staticDir: STATIC_DIR, db, auth, publicUrl }).fetch;
   return {
     url: running.url,
     publicUrl,

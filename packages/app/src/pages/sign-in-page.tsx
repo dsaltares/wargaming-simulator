@@ -26,6 +26,7 @@ function fieldsOf(form: HTMLFormElement): SignInFields {
 // req: account.reset
 export function SignInPage() {
   const client = useAuthClient();
+  const { refetch } = client.useSession();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [errors, setErrors] = useState<FieldErrors<SignInFields>>({});
@@ -44,6 +45,8 @@ export function SignInPage() {
     }
     const failure = await run(() => authRequest(() => client.signIn.email(value)));
     if (failure === null) {
+      // A page that needs an account must see the new session, or it sends the player back here.
+      await refetch();
       await navigate(nextPathOf(searchParams.get("next")), { replace: true });
     } else if (isUnconfirmed(failure)) {
       setUnconfirmed(value.email);
