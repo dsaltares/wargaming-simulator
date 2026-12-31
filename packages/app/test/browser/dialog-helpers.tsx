@@ -1,6 +1,5 @@
 import { type ReactElement, useState } from "react";
 import { render } from "vitest-browser-react";
-import "#/index.css";
 
 type OpenProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
