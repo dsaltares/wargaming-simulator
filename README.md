@@ -3,6 +3,31 @@
 A tool to play wargames, built by a spec-driven software factory: a human approves specs,
 agents implement them, and mechanical gates decide what merges.
 
+The app is live at https://wargaming.saltares.dev, hosted in the homelab.
+
+## Releases
+
+Every merge to `main` goes live once CI passes on it. The "Release" workflow
+(`.github/workflows/release.yml`) builds the image of the commit CI tested, pushes it to
+`ghcr.io/dsaltares/wargaming-simulator` (tags `main` and `sha-<commit>`), and runs
+`.github/deploy/deploy.sh` on the host over SSH. A release succeeds only when the host runs that
+commit and reports itself healthy; it then ends with `wargaming-simulator is running <commit>`.
+Releases queue one after another and are never cancelled; merges in quick succession skip to the
+newest.
+
+A failed release fails its "Release" run in the repository's Actions tab, and GitHub emails about
+it. The run's log has the reason and the container's last 50 log lines.
+
+To go back, re-run an older successful "Release" run (GitHub keeps them for 30 days), or revert the
+change on `main`.
+
+The workflow needs, in the `production` environment or the repository:
+
+| Kind | Names |
+|---|---|
+| Secrets | `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` |
+| Variables | `DEPLOY_COMPOSE_DIR`, `DEPLOY_SERVICE` |
+
 ## Requirements
 
 | Tool | Version | Notes |
