@@ -44,10 +44,10 @@ export async function openSession(): Promise<Session> {
   return { browser, context, page, errors };
 }
 
-/** Opens the served app and waits until the 3D view has framed the table. */
+/** Opens the served table at /play and waits until the 3D view has framed the table. */
 export async function openApp(page: Page): Promise<void> {
   // Baking the sky takes seconds a load on CI's software GL.
-  await page.goto(`${inject("baseUrl")}/?lighting=basic`);
+  await page.goto(`${inject("baseUrl")}/play?lighting=basic`);
   await tableFramed(page);
 }
 
