@@ -5,6 +5,7 @@ import type { DiceStore } from "./dice-store.ts";
 import type { DragStore } from "./drag-store.ts";
 import type { ShellShortcuts } from "./game-keys-edge.ts";
 import type { HoverStore } from "./hover-store.ts";
+import type { BouncedLightSettings } from "./lighting/bounce-edge.ts";
 import type { MeasureStore } from "./measure-store.ts";
 import type { SelectionStore } from "./selection-store.ts";
 import type { ShowDeploymentStore } from "./show-deployment-store.ts";
@@ -51,6 +52,8 @@ export type SceneProps = {
   enableAdvancedLighting?: boolean;
   /** The width of the sun's square shadow map in texels; no shadows when omitted. */
   shadowMapSize?: number;
+  /** Sizes the probe grids of bounced light; no bounced light when omitted. */
+  bouncedLight?: BouncedLightSettings;
 };
 
 type GameKeysContext = {

@@ -14,7 +14,6 @@ import { createDiceStore, type DiceStore } from "#/renderer/dice-store.ts";
 import { createDragStore, type DragStore } from "#/renderer/drag-store.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { createLastPlayerStore, type LastPlayerStore } from "#/renderer/last-player-store.ts";
-import type { MatTextures } from "#/renderer/mat-textures.ts";
 import { createMeasureStore, type MeasureStore } from "#/renderer/measure-store.ts";
 import {
   createSelectionStore,
@@ -26,7 +25,6 @@ import {
   type ShowDeploymentStore,
 } from "#/renderer/show-deployment-store.ts";
 import { createSnapStore, type SnapStore } from "#/renderer/snap-store.ts";
-import type { LoadModel } from "#/renderer/terrain/model-cache.ts";
 import {
   createTerrainStore,
   followGame as followTerrain,
@@ -54,6 +52,7 @@ import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
+import type { ViewProps } from "./view-props.ts";
 
 /** Everything the page's parts read and change; made once, so it never changes identity. */
 export type AppStores = {
@@ -78,10 +77,8 @@ export type AppStores = {
   files: GameFiles;
   random: RandomSource;
   prefersReducedMotion?: () => boolean;
-  enableAdvancedLighting?: boolean;
-  shadowMapSize?: number;
   onHome: () => void;
-};
+} & Pick<ViewProps, "enableAdvancedLighting" | "shadowMapSize" | "bouncedLight">;
 
 export function createAppStores(props: AppProps): AppStores {
   const { store = createAppStore(createNewGame()) } = props;
@@ -100,6 +97,7 @@ export function createAppStores(props: AppProps): AppStores {
     prefersReducedMotion,
     enableAdvancedLighting,
     shadowMapSize,
+    bouncedLight,
     onHome = () => undefined,
   } = props;
   return {
@@ -126,6 +124,7 @@ export function createAppStores(props: AppProps): AppStores {
     prefersReducedMotion,
     enableAdvancedLighting,
     shadowMapSize,
+    bouncedLight,
     onHome,
   };
 }
@@ -162,7 +161,10 @@ export function useStoreLinks(stores: AppStores): void {
   );
 }
 
-export type AppProps = {
+export type AppProps = ViewProps & {
+  /** The page's troop art cache; one loading from `public/triumph/` when omitted. Tests pass fakes. */
+  troopTextures?: TroopTextures;
+
   /** The game to show; a new game when omitted. Tests pass their own to apply commands. */
   store?: AppStore;
   /** The camera's view state; a fresh one when omitted. Tests pass their own to read it. */
@@ -191,22 +193,6 @@ export type AppProps = {
   prefersReducedMotion?: () => boolean;
   /** Where dice results are drawn from; the browser's cryptographic source when omitted. Tests pass fakes. */
   random?: RandomSource;
-  /** The page's mat texture cache; one loading from `public/mats/` when omitted. Tests pass fakes. */
-  matTextures?: MatTextures;
-  /** The page's troop art cache; one loading from `public/triumph/` when omitted. Tests pass fakes. */
-  troopTextures?: TroopTextures;
-  /** Loads a terrain model or scattered item; from `public/terrain/models/` when omitted. */
-  terrainModels?: LoadModel;
-  /**
-   * Bakes each mat's sky as backdrop and soft light; flat colours when omitted, as in browser
-   * tests, where every test's new WebGL context would bake again.
-   */
-  enableAdvancedLighting?: boolean;
-  /**
-   * The width of the sun's square shadow map in texels; no shadows when omitted, as in browser
-   * tests, where every test's new WebGL context would compile the shadow shaders again.
-   */
-  shadowMapSize?: number;
   /** What "Home" in the "Game" menu does; nothing when omitted, as in browser tests. */
   onHome?: () => void;
 };
