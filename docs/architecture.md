@@ -1081,8 +1081,14 @@ budget and the licence. One atlas was rejected: about 80 MB of video memory, and
 devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP per kind of camp
 (200 kB budget) from the same mod, under the same licence file and with a like test. (CMP §4)
 `config.ts` is the only reader of `process.env`. JSON goes through `jsonResponse` and the
-codec. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed
-to the homelab. (WS §5, §6)
+codec. `db/` holds the database: `client.ts` opens the SQLite file at `DATABASE_URL` (WAL,
+`foreign_keys`) in Kysely, `schema.ts` types the tables, and `migrator.ts` lists the migrations
+(`migrations/001-accounts.ts`, …) by hand and runs each `up` in its own transaction, since Kysely
+doesn't undo a failed one on SQLite. `main.ts` migrates, then listens; `createApp` takes the database
+as an argument, so tests use an in-memory one. `yarn dev` (`scripts/dev.ts`) runs the server under
+`node --watch` beside Vite, which proxies `/api`. One Docker image (`node:24-slim`, two stages)
+runs `packages/server/src/main.ts`, deployed to the homelab, with the database in the `/data`
+volume. (WS §5, §6)
 
 ## Testing
 

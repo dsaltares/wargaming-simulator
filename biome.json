@@ -157,6 +157,17 @@
       }
     },
     {
+      "includes": ["packages/server/scripts/dev.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off",
+            "useNamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/server/src/main.ts"],
       "linter": {
         "rules": {

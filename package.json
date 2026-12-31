@@ -11,7 +11,7 @@
   "scripts": {
     "factory": "node packages/factory/src/cli.ts",
     "openspec": "OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 openspec",
-    "dev": "yarn workspace @wargaming/app dev",
+    "dev": "node packages/server/scripts/dev.ts",
     "start": "node packages/server/scripts/start.ts",
     "build": "yarn workspace @wargaming/app build",
     "check": "yarn typecheck && yarn lint && yarn test && yarn spec",

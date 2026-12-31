@@ -1,12 +1,15 @@
 import { extname, join, relative, sep } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
+import type { Kysely } from "kysely";
 import { ApiErrorSchema, HealthSchema } from "./api-schemas.ts";
+import type { Database } from "./db/schema.ts";
 import { jsonResponse } from "./json-response.ts";
 
 export type AppOptions = {
   /** The built app: the folder holding `index.html` and `assets/`. */
   staticDir: string;
+  db: Kysely<Database>;
 };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";

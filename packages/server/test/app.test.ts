@@ -1,22 +1,28 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "#/app.ts";
+import { IN_MEMORY, openDatabase } from "#/db/client.ts";
+import type { Database } from "#/db/schema.ts";
 import { listen, type Running } from "./support/listen.ts";
 
 const STATIC_DIR = fileURLToPath(new URL("./fixtures/app", import.meta.url));
 const HASHED_ASSET = "/assets/index-a1b2c3d4.js";
 
 let server: Running;
+let db: Kysely<Database>;
 let indexHtml: string;
 
 beforeAll(async () => {
-  server = await listen(createApp({ staticDir: STATIC_DIR }));
+  db = openDatabase(IN_MEMORY);
+  server = await listen(createApp({ staticDir: STATIC_DIR, db }));
   indexHtml = await readFile(new URL("./fixtures/app/index.html", import.meta.url), "utf8");
 });
 
 afterAll(async () => {
   await server.close();
+  await db.destroy();
 });
 
 function get(path: string): Promise<Response> {
