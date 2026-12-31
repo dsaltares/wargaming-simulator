@@ -33,6 +33,18 @@ const listModelFiles: BrowserCommand<[]> = () =>
     path.slice(MODELS_DIR.length),
   );
 
+const PIXEL_TESTS = "test/browser/**/*.pixels.test.{ts,tsx}";
+
+// Vitest names each project's instances in place, so projects can't share one object.
+const chromium = () => ({
+  enabled: true,
+  provider: playwright(),
+  headless: true,
+  viewport: { width: 1280, height: 800 },
+  instances: [{ browser: "chromium" as const }],
+  commands: { emulateColorScheme, releaseOutsideWindow, listModelFiles },
+});
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -51,16 +63,18 @@ export default mergeConfig(
           test: {
             name: "browser",
             include: ["test/browser/**/*.test.{ts,tsx}"],
-            exclude: ["test/browser/engines.test.tsx"],
+            exclude: ["test/browser/engines.test.tsx", PIXEL_TESTS],
+            setupFiles: ["test/browser/setup.ts", "test/browser/no-drawing.ts"],
+            browser: chromium(),
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: "pixels",
+            include: [PIXEL_TESTS],
             setupFiles: ["test/browser/setup.ts"],
-            browser: {
-              enabled: true,
-              provider: playwright(),
-              headless: true,
-              viewport: { width: 1280, height: 800 },
-              instances: [{ browser: "chromium" }],
-              commands: { emulateColorScheme, releaseOutsideWindow, listModelFiles },
-            },
+            browser: chromium(),
           },
         },
         {

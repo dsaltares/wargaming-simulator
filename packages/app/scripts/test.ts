@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 const REPORTS = "../../reports/tests";
 
 const runs = [
-  ["--project unit --project browser", `${REPORTS}/app.json`],
+  ["--project unit --project browser --project pixels", `${REPORTS}/app.json`],
   ["--project engines --coverage.enabled=false", `${REPORTS}/app-engines.json`],
 ];
 
