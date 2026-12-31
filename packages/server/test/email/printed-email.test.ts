@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createSendEmail, missingEmailSettings } from "#/email/send-email.ts";
 import { confirmEmail } from "#/email/templates.ts";
-import { type Started, startServer, stopServer } from "#test/support/spawn-server.ts";
+import { Browser } from "#test/support/browser.ts";
+import { lastLinkIn } from "#test/support/emails.ts";
+import {
+  type Started,
+  startServer,
+  stopServer,
+  waitForOutput,
+} from "#test/support/spawn-server.ts";
 
 const LINK = "https://wargames.example/confirm/token-abc";
 let running: Started | undefined;
@@ -44,6 +51,21 @@ describe("without an email service", () => {
       "EMAIL_FROM",
     ]);
     expect(missingEmailSettings({ resendApiKey: "key1", emailFrom: "a@b.c" })).toEqual([]);
+  });
+
+  it("[email.log#local] a local server prints the confirmation email, and its link confirms the account", async () => {
+    running = await startServer({ port: "9195" });
+    const publicUrl = "http://localhost:9195";
+    const browser = new Browser(publicUrl);
+
+    expect((await browser.signUp("ana@example.com", "correct horse battery")).status).toBe(200);
+    const output = await waitForOutput(running.output, "Confirm your email address");
+    const link = lastLinkIn(output, publicUrl);
+    await browser.open(link);
+
+    expect(output).toContain("ana@example.com");
+    expect(link).toContain("token=");
+    expect(await browser.user()).toMatchObject({ email: "ana@example.com", emailVerified: true });
   });
 
   it("[email.log#warning] a production server with only EMAIL_FROM starts and warns naming RESEND_API_KEY", async () => {

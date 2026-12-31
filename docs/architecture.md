@@ -1088,7 +1088,9 @@ doesn't undo a failed one on SQLite. `main.ts` migrates, then listens; `createAp
 as an argument, so tests use an in-memory one. `email/` sends emails: a `SendEmail` returns a result and never
 throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to Resend over `fetch` (10-second timeout, no SDK);
 otherwise it prints each email. `templates.ts` builds the subject, HTML and text over one `layout`. `yarn dev` (`scripts/dev.ts`) runs the server under
-`node --watch` beside Vite, which proxies `/api`. One Docker image (`node:24-slim`, two stages)
+`node --watch` beside Vite, which proxies `/api`. `yarn seed` (`scripts/seed.ts`, which the server never
+imports) migrates the same database and restores two confirmed accounts, hashing with Better Auth's
+`hashPassword`; it refuses `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages)
 runs `packages/server/src/main.ts`, deployed to the homelab, with the database in the `/data`
 volume. (WS §5, §6)
 
@@ -1114,4 +1116,5 @@ volume. (WS §5, §6)
 ```sh
 corepack enable && yarn install && yarn dev     # http://localhost:5173
 yarn start                                      # production build at http://localhost:8080
+yarn seed                                       # ana@example.com and bo@example.com, password1234
 ```

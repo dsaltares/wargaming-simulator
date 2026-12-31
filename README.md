@@ -44,6 +44,16 @@ The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and 
 migrations when it starts. Delete `.data/` to start over. Settings are listed in `.env.example`:
 copy it to `.env`, which `yarn dev` reads.
 
+`yarn seed` makes two confirmed accounts in that database, ready to sign in to, even while
+`yarn dev` runs. Running it again puts them back as they were, and touches no other account:
+
+| Email | Username | Password |
+|---|---|---|
+| `ana@example.com` | Ana | `password1234` |
+| `bo@example.com` | Bo | `password1234` |
+
+To be both players at once, sign in to the second account in another browser or a private window.
+
 ### Controls
 
 | Input | |

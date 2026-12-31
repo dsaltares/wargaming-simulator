@@ -3,8 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { vi } from "vitest";
 
 const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
+const SEED = fileURLToPath(new URL("../../scripts/seed.ts", import.meta.url));
 const STARTUP_TIMEOUT_MS = 10_000;
 
 /** The server's environment, by the names of its variables. */
@@ -66,7 +68,28 @@ export function startServer(env: Env = {}): Promise<Started> {
 
 /** Runs `main.ts` to completion, as `startServer` does, and returns its exit code and output. */
 export function runToExit(env: Env = {}): Promise<Exited> {
-  const child = runMain(env);
+  return outputOf(runMain(env));
+}
+
+/** Runs `yarn seed`'s script to completion with only `env` as its environment. */
+export function runSeed(env: Env): Promise<Exited> {
+  return outputOf(spawnScript(SEED, env));
+}
+
+/** Resolves with the server's output once its standard output holds `text`. */
+export async function waitForOutput(output: Output, text: string): Promise<string> {
+  await vi.waitFor(
+    () => {
+      if (!output.stdout.includes(text)) {
+        throw new Error(`The output never held "${text}": ${output.stdout}`);
+      }
+    },
+    { timeout: STARTUP_TIMEOUT_MS },
+  );
+  return output.stdout;
+}
+
+function outputOf(child: ChildProcess): Promise<Exited> {
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
@@ -99,20 +122,20 @@ export function temporaryFolder(): string {
 
 function runMain(env: Env): ChildProcess {
   if (env.databaseUrl !== undefined) {
-    return spawnMain(env);
+    return spawnScript(MAIN, env);
   }
   const folder = temporaryFolder();
-  const child = spawnMain({ ...env, databaseUrl: join(folder, "db.sqlite") });
+  const child = spawnScript(MAIN, { ...env, databaseUrl: join(folder, "db.sqlite") });
   child.once("exit", () => rmSync(folder, { recursive: true, force: true }));
   return child;
 }
 
-function spawnMain(env: Env): ChildProcess {
+function spawnScript(script: string, env: Env): ChildProcess {
   const variables = Object.entries(env).map(([name, value]) => [
     VARIABLES[name as keyof Env],
     value,
   ]);
-  return spawn(process.execPath, [MAIN], {
+  return spawn(process.execPath, [script], {
     env: Object.fromEntries(variables),
     stdio: ["ignore", "pipe", "pipe"],
   });
