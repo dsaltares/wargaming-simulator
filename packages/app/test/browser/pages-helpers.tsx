@@ -13,8 +13,12 @@ export const ANA: FakeAccount = {
 };
 
 function LocationProbe() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="location">{`${pathname}${search}`}</output>;
+  const { pathname, search, state } = useLocation();
+  return (
+    <output data-testid="location" data-state={state === null ? "none" : "some"}>
+      {`${pathname}${search}`}
+    </output>
+  );
 }
 
 /** The pages at `path`, as `main.tsx` shows them, asking `api` who is signed in. */
@@ -34,6 +38,11 @@ export async function openPage(api: FakeApi, path: string): Promise<void> {
 /** Waits until the page shown is at `path`. */
 export async function expectLocation(path: string): Promise<void> {
   await expect.poll(() => page.getByTestId("location").element().textContent).toBe(path);
+}
+
+/** Whether the history entry shown carries a state besides its address: `"none"` or `"some"`. */
+export function locationState(): string | null {
+  return page.getByTestId("location").element().getAttribute("data-state");
 }
 
 export const header = () => page.getByRole("banner");

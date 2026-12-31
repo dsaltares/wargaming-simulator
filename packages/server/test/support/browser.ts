@@ -104,6 +104,11 @@ export class Browser {
     return this.post("/api/trpc/account.setUsername", { username });
   }
 
+  /** `account.delete` through tRPC, as the dialog on `/account` sends it. */
+  deleteAccount(username: string): Promise<Response> {
+    return this.post("/api/trpc/account.delete", { username });
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }

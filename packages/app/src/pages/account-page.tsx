@@ -5,6 +5,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { readForm } from "#/logic/form.ts";
 import { UsernameFormSchema, usernameFailure } from "#/logic/username-form.ts";
 import { type SignedInUser, useAuthClient, useSessionStatus } from "./auth-context.tsx";
+import { DeleteAccountDialog } from "./delete-account-dialog.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { useTrpc } from "./trpc-client.ts";
@@ -88,9 +89,7 @@ function AccountDetails({ user }: { user: SignedInUser }) {
         <Button variant="outline" onClick={() => void signOut()}>
           Sign out
         </Button>
-        <Button variant="outline" className="text-destructive">
-          Delete account…
-        </Button>
+        <DeleteAccountDialog username={user.username ?? ""} />
       </div>
     </div>
   );
