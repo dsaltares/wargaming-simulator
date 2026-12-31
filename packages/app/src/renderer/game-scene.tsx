@@ -13,6 +13,7 @@ import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { useInputEdges } from "./input-edges.ts";
 import { useLabelEdges } from "./label-edges.ts";
 import { SceneLighting } from "./lighting/scene-lighting.tsx";
+import { useShadowUpdate } from "./lighting/shadow-update.ts";
 import { LooseLayer } from "./loose-layer.tsx";
 import { MeasureMesh } from "./measure-mesh.tsx";
 import { MoveFeedbackMesh, WheelFeedbackMesh } from "./move-feedback-mesh.tsx";
@@ -54,6 +55,7 @@ function useFocusFollowsTable(store: AppliedStore, camera: CameraStore): void {
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray, card.overlay
 // req: terrain.render, terrain-turn.handle, path-draw.points, token.discs, loose.cover-outline
+// req: light.shadow-follow
 export function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover, tokens } = props;
   const covered = useMemo(() => createCoveredStore(store, drag), [store, drag]);
@@ -64,9 +66,10 @@ export function GameScene(props: SceneProps) {
   useFocusFollowsTable(props.store, props.camera);
   const labelEdges = useLabelEdges(props);
   const diceEdges = useDiceEdges(props);
+  const shadowEdges = useShadowUpdate(props.shadowMapSize !== undefined);
   const edges = useMemo(
-    () => [...inputEdges, ...diceEdges, ...labelEdges],
-    [inputEdges, diceEdges, labelEdges],
+    () => [...inputEdges, ...diceEdges, ...labelEdges, ...shadowEdges],
+    [inputEdges, diceEdges, labelEdges, shadowEdges],
   );
   return (
     <>

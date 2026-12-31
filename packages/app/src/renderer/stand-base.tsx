@@ -26,12 +26,17 @@ export type BaseLook = {
   raycast?: Mesh["raycast"];
   /** The draw order of the base's inner group, which would otherwise reset its parent's. */
   renderOrder?: number;
+  /** Whether the base casts and receives the sun's shadows. */
+  shadows?: boolean;
 };
 
 type PlanSizeProps = { width: number; depth: number; look: BaseLook };
 
-function hits({ raycast }: BaseLook): { raycast?: Mesh["raycast"] } {
-  return raycast === undefined ? {} : { raycast };
+// req: light.shadow-follow
+/** The props every part of the base shares: its pointer hits and its shadows. */
+function hits({ raycast, shadows }: BaseLook) {
+  const shading = shadows === true ? { castShadow: true, receiveShadow: true } : {};
+  return raycast === undefined ? shading : { ...shading, raycast };
 }
 
 /** A box with a thin box on its front edge; front toward -z (Three's north), bottom at 0. */
