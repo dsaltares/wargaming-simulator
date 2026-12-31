@@ -91,11 +91,10 @@ jobs:
       - if: env.NEEDED == 'true'
         run: yarn ${{ matrix.task }}
 
-  # The tests, a machine for each kind. The browser tests are the slowest, so each folder of
-  # app/test/browser has its own, with `browser-app` for all outside them. Playwright's image ships
-  # the browsers with their system libraries, so nothing is installed per run (design §9). Its tag
-  # must match the `playwright` version in yarn.lock.
-  test-part:
+  # The tests, a machine for each kind. Playwright's image ships Chromium, Firefox and WebKit with
+  # their system libraries, so nothing is installed per run (design §9). Its tag must match the
+  # `playwright` version in yarn.lock.
+  test-kind:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -103,8 +102,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [unit, integration, e2e, browser-app, browser-units, browser-terrain, browser-triumph]
-    name: ${{ matrix.part }}
+        kind: [unit, integration, e2e, browser]
+    name: ${{ matrix.kind }}
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Firefox refuses to start as root when HOME belongs to another user.
@@ -123,59 +122,41 @@ jobs:
             echo "playwright is $installed but the test container is v1.66.0: bump the image tag in ci.yml"
             exit 1
           fi
-      - if: startsWith(matrix.part, 'browser-')
-        run: yarn workspace @wargaming/app test --part ${{ matrix.part }}
-      - if: matrix.part == 'unit'
-        run: yarn workspace @wargaming/app test --part unit
+      - if: matrix.kind == 'unit' || matrix.kind == 'browser'
+        run: yarn workspace @wargaming/app test ${{ matrix.kind }}
       # Every other package, so a new one is tested from its first day.
-      - if: ${{ !cancelled() && matrix.part == 'unit' }}
+      - if: ${{ !cancelled() && matrix.kind == 'unit' }}
         run: >-
           yarn workspaces foreach -A --exclude wargaming-simulator --exclude @wargaming/app
           --exclude @wargaming/server run test
-      - if: matrix.part == 'integration'
-        run: yarn workspace @wargaming/server test:integration
-      - if: matrix.part == 'e2e'
-        run: yarn workspace @wargaming/server test:e2e
+      - if: matrix.kind == 'integration' || matrix.kind == 'e2e'
+        run: yarn workspace @wargaming/server test:${{ matrix.kind }}
       # Xvfb gives headed Firefox a display, and with it software WebGL 2.
-      - if: ${{ !cancelled() && matrix.part == 'e2e' }}
-        run: xvfb-run -a yarn workspace @wargaming/app test --part engines
+      - if: ${{ !cancelled() && matrix.kind == 'e2e' }}
+        run: xvfb-run -a yarn workspace @wargaming/app test engines
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-part-${{ matrix.part }}
-          path: reports/
+          name: test-kind-${{ matrix.kind }}
+          path: reports/tests/
           if-no-files-found: ignore
 
-  # The required check for the tests: every part passed, and together they meet the coverage
-  # thresholds. always(): were it skipped after a failed part, it would count as passed.
+  # The required check for the tests. always(): were it skipped after a failure, it would count as
+  # passed.
   test:
-    needs: [changes, test-part]
+    needs: [changes, test-kind]
     if: always() && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Coverage names files by absolute path, which is /__w/… only in a container.
-    container: node:24-slim
     steps:
-      - if: needs.test-part.result != 'success'
+      - if: needs.test-kind.result != 'success'
         run: |
-          echo "A part of the tests did not pass: ${{ needs.test-part.result }}"
+          echo "Not every kind of test passed: ${{ needs.test-kind.result }}"
           exit 1
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable
-      - run: yarn install --immutable
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: test-part-*
-          path: reports/
-          merge-multiple: true
-      - run: yarn workspace @wargaming/app test --merge
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact/merge@v4
         with:
           name: test-reports
-          path: reports/tests/
+          pattern: test-kind-*
 
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:
@@ -224,7 +205,7 @@ jobs:
   # merge it (protected paths, spec PRs).
   factory-pr:
     if: github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure')
-    needs: [changes, check, test-part]
+    needs: [changes, check, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -239,15 +220,14 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      - if: needs.test-part.result == 'success'
+      - if: needs.test.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          pattern: test-part-*
-          path: reports/
-          merge-multiple: true
+          name: test-reports
+          path: reports/tests/
       # The PR changed no code, so its test names are main's: take main's latest reports, which
       # still catch a spec change that strands a scenario ID a test carries.
-      - if: needs.test-part.result == 'skipped'
+      - if: needs.test.result == 'skipped'
         name: Download main's latest test reports
         env:
           GH_TOKEN: ${{ github.token }}
