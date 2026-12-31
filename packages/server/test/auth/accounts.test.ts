@@ -1,0 +1,228 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { escapeHtml, IGNORE_LINE } from "#/email/layout.ts";
+import { Browser } from "#test/support/browser.ts";
+import { advanceMinutes, fakeDate, goToDay } from "#test/support/clock.ts";
+import { linkIn } from "#test/support/emails.ts";
+import { startTestApp, type TestApp, type TestAppOptions } from "#test/support/test-app.ts";
+
+const PASSWORD = "correct horse battery";
+const SESSION_COOKIE = "better-auth.session_token";
+
+let app: TestApp | undefined;
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await app?.close();
+  app = undefined;
+});
+
+async function start(options: TestAppOptions = {}): Promise<TestApp> {
+  app = await startTestApp(options);
+  return app;
+}
+
+function browserOn(running: TestApp): Browser {
+  return new Browser(running.url, running.publicUrl);
+}
+
+/** Signs `email` up in `browser`, waits for its email, and returns the email's link. */
+async function signUp(running: TestApp, browser: Browser, email: string): Promise<string> {
+  const response = await browser.signUp(email, PASSWORD);
+  expect(response.status).toBe(200);
+  await running.settled();
+  return linkIn(running.emails.at(-1), running.publicUrl);
+}
+
+/** A browser signed in to a confirmed account for `email`. */
+async function confirmedBrowser(running: TestApp, email: string): Promise<Browser> {
+  const browser = browserOn(running);
+  await browser.open(await signUp(running, browser, email));
+  return browser;
+}
+
+async function storedUser(running: TestApp, email: string) {
+  return await running.db
+    .selectFrom("users")
+    .selectAll()
+    .where("email", "=", email)
+    .executeTakeFirst();
+}
+
+describe("signing up", () => {
+  it("creates an unconfirmed account, emails its confirmation and starts no session", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    const response = await browser.signUp("Ana@Example.com", PASSWORD);
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(running.emails.map(({ to, subject }) => ({ to, subject }))).toEqual([
+      { to: "ana@example.com", subject: "Confirm your email address" },
+    ]);
+    expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
+    expect(browser.cookies.size).toBe(0);
+    expect(await browser.user()).toBeNull();
+  });
+
+  it("refuses a sign-up that sets the username", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    const response = await browser.signUp("ana@example.com", PASSWORD, { username: "Ana" });
+    await running.settled();
+
+    expect(response.status).toBe(400);
+    expect(await storedUser(running, "ana@example.com")).toBeUndefined();
+    expect(running.emails).toEqual([]);
+  });
+
+  it("leaves unconfirmed a sign-up that says its address is confirmed", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    await browser.signUp("ana@example.com", PASSWORD, { emailVerified: true });
+
+    expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
+  });
+
+  it("[email.content#confirm] emails the same link in HTML and text, how long it works, and the ignore line", async () => {
+    const running = await start({ publicUrl: "https://wargames.example" });
+
+    await signUp(running, browserOn(running), "ana@example.com");
+
+    const [email] = running.emails;
+    const link = linkIn(email, "https://wargames.example");
+    expect(link.startsWith("https://wargames.example/")).toBe(true);
+    expect(email?.html).toContain(`href="${escapeHtml(link)}"`);
+    expect(email?.text).toContain("1 hour");
+    expect(email?.html).toContain("1 hour");
+    expect(email?.text).toContain(IGNORE_LINE);
+    expect(email?.html).toContain(escapeHtml(IGNORE_LINE));
+  });
+
+  it("ends the confirmation link with its token", async () => {
+    const running = await start();
+
+    const link = new URL(await signUp(running, browserOn(running), "ana@example.com"));
+
+    expect([...link.searchParams.keys()].at(-1)).toBe("token");
+    expect(link.href.endsWith(link.searchParams.get("token") ?? "")).toBe(true);
+  });
+});
+
+describe("confirming", () => {
+  it("confirms the address, signs the browser in and opens /username", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+    const link = await signUp(running, browser, "ana@example.com");
+
+    const response = await browser.open(link);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/username");
+    expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(1);
+    expect(await browser.user()).toMatchObject({
+      email: "ana@example.com",
+      emailVerified: true,
+      username: null,
+    });
+  });
+
+  it("refuses a link opened after an hour, leaving the account unconfirmed", async () => {
+    fakeDate();
+    const running = await start();
+    const browser = browserOn(running);
+    const link = await signUp(running, browser, "ana@example.com");
+
+    advanceMinutes(61);
+    const response = await browser.open(link);
+
+    expect(response.headers.get("location")).toMatch(/^\/username\?error=/);
+    expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
+    expect(await browser.user()).toBeNull();
+  });
+});
+
+describe("signing in and out", () => {
+  it("refuses an unconfirmed address", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+    await signUp(running, browser, "ana@example.com");
+
+    const response = await browser.signIn("ana@example.com", PASSWORD);
+
+    expect(response.status).toBe(403);
+    expect(await browser.user()).toBeNull();
+  });
+
+  it("signs a confirmed account in, and out again", async () => {
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    const browser = browserOn(running);
+
+    const signedIn = await browser.signIn("ANA@example.com", PASSWORD);
+    const user = await browser.user();
+    const signedOut = await browser.signOut();
+
+    expect(signedIn.status).toBe(200);
+    expect(user?.email).toBe("ana@example.com");
+    expect(signedOut.status).toBe(200);
+    expect(await browser.user()).toBeNull();
+  });
+
+  it("refuses a wrong password", async () => {
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    const browser = browserOn(running);
+
+    const response = await browser.signIn("ana@example.com", "a wrong password");
+
+    expect(response.status).toBe(401);
+    expect(await browser.user()).toBeNull();
+  });
+});
+
+describe("the session cookie", () => {
+  it("is the only cookie, HttpOnly, and not Secure on an http address", async () => {
+    const running = await start();
+    const browser = await confirmedBrowser(running, "ana@example.com");
+
+    await browser.signIn("ana@example.com", PASSWORD);
+
+    expect([...browser.cookies.keys()]).toEqual([SESSION_COOKIE]);
+    const attributes = browser.cookies.get(SESSION_COOKIE)?.attributes;
+    expect(attributes?.has("httponly")).toBe(true);
+    expect(attributes?.has("secure")).toBe(false);
+  });
+
+  it("is Secure when the public address is https", async () => {
+    const running = await start({ publicUrl: "https://wargames.example" });
+    const browser = await confirmedBrowser(running, "ana@example.com");
+
+    await browser.signIn("ana@example.com", PASSWORD);
+
+    expect([...browser.cookies.keys()]).toEqual([`__Secure-${SESSION_COOKIE}`]);
+    const attributes = browser.cookies.get(`__Secure-${SESSION_COOKIE}`)?.attributes;
+    expect(attributes?.has("httponly")).toBe(true);
+    expect(attributes?.has("secure")).toBe(true);
+  });
+});
+
+describe("staying signed in", () => {
+  it("[account.session#renewed] keeps a session used within 400 days, and ends one that wasn't", async () => {
+    fakeDate();
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    const browser = browserOn(running);
+    await browser.signIn("ana@example.com", PASSWORD);
+
+    const signedIn: Record<number, boolean> = {};
+    for (const day of [300, 600, 1001]) {
+      goToDay(day);
+      signedIn[day] = (await browser.user()) !== null;
+    }
+
+    expect(signedIn).toEqual({ 300: true, 600: true, 1001: false });
+  });
+});
