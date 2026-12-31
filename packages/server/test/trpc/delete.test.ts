@@ -1,4 +1,5 @@
 import { encodeJson } from "@wargaming/core/codec.ts";
+import { WRONG_USERNAME_MESSAGE } from "@wargaming/core/model/username.ts";
 import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -73,6 +74,7 @@ describe("deleting the account", () => {
     const response = await player.deleteAccount("Bo");
 
     expect(response.status).toBe(400);
+    expect(await response.text()).toContain(WRONG_USERNAME_MESSAGE);
     expect(await userCount(running)).toBe(1);
     expect(await player.user()).toMatchObject({ email: ANA_EMAIL, username: "Ana" });
   });

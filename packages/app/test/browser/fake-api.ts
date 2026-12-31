@@ -3,6 +3,7 @@ import {
   USERNAME_RULES_MESSAGE,
   USERNAME_TAKEN_MESSAGE,
   UsernameSchema,
+  WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { z } from "zod";
 import type { ApiClients } from "#/pages/api-provider.tsx";
@@ -217,7 +218,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       }
       const sent = decodeJson(UsernameBodySchema, body);
       if (!sent.ok || sent.value.username !== player.username) {
-        return trpcError(400, "BAD_REQUEST", "That isn't your username");
+        return trpcError(400, "BAD_REQUEST", WRONG_USERNAME_MESSAGE);
       }
       accounts.splice(accounts.indexOf(player), 1);
       signedInAs = null;

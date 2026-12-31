@@ -1,3 +1,4 @@
+import { WRONG_USERNAME_MESSAGE } from "@wargaming/core/model/username.ts";
 import { z } from "zod";
 import {
   FAILED_MESSAGE,
@@ -6,7 +7,6 @@ import {
   UNREACHABLE_MESSAGE,
 } from "./form.ts";
 
-export const WRONG_USERNAME_MESSAGE = "That isn't your username";
 export const ACCOUNT_DELETED_MESSAGE = "Your account was deleted";
 
 // req: account.delete

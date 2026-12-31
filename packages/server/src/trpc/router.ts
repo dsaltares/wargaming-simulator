@@ -1,5 +1,9 @@
 import { initTRPC, TRPCError } from "@trpc/server";
-import { USERNAME_TAKEN_MESSAGE, UsernameSchema } from "@wargaming/core/model/username.ts";
+import {
+  USERNAME_TAKEN_MESSAGE,
+  UsernameSchema,
+  WRONG_USERNAME_MESSAGE,
+} from "@wargaming/core/model/username.ts";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
@@ -61,8 +65,6 @@ const setUsername = signedInProcedure
   });
 
 const DeleteAccountInputSchema = z.strictObject({ username: z.string() });
-
-export const WRONG_USERNAME_MESSAGE = "That isn't your username";
 
 // req: account.delete
 // req: account.delete-all

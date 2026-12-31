@@ -1,3 +1,4 @@
+import { WRONG_USERNAME_MESSAGE } from "@wargaming/core/model/username.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createFakeApi, type FakeApi } from "./fake-api.ts";
@@ -96,7 +97,7 @@ describe("the deletion dialog", () => {
     await userEvent.fill(usernameField(), "Ana");
     await userEvent.click(deleteButton());
 
-    await expect.element(dialog().getByRole("alert")).toHaveTextContent("That isn't your username");
+    await expect.element(dialog().getByRole("alert")).toHaveTextContent(WRONG_USERNAME_MESSAGE);
     expect(api.accounts).toHaveLength(1);
   });
 });
