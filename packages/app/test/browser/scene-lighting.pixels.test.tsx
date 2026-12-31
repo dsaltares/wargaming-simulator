@@ -1,5 +1,6 @@
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createRoot, type Root } from "react-dom/client";
 import {
   FloatType,
   type Material,
@@ -10,16 +11,15 @@ import {
   Scene,
   WebGLRenderTarget,
 } from "three";
-import { describe, expect, it } from "vitest";
-import { render } from "vitest-browser-react";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAT_ORDER } from "#/logic/mats.ts";
 import { getViewRenderer } from "#/renderer/scene-access.ts";
 import { PLACEHOLDER_NAME, TERRAIN_PREFIX } from "#/renderer/terrain/terrain-layer.tsx";
 import { App } from "#/shell/app.tsx";
-import { createAppStore } from "#/shell/app-store.ts";
+import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { ThemeProvider } from "#/theme/theme-provider.tsx";
 import { look, sunDirection, viewScene } from "./lighting-helpers.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { mountedCamera } from "./view-helpers.ts";
 
 const BARN_ID = "BaRNXq8_Pw3rTz-k7Ld5A";
 
@@ -80,16 +80,27 @@ function softLightOnShadedSide(material: Material) {
 }
 
 describe("the soft light", () => {
+  let store: AppStore;
+  let root: Root;
+
+  // One app for every mat: software GL takes seconds on CI to load it and bake its first sky.
+  beforeAll(async () => {
+    await resetTheme();
+    store = createAppStore({ ...createNewGame(), terrain: [barnPiece()] });
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    root.render(
+      <ThemeProvider>
+        <App store={store} enableAdvancedLighting />
+      </ThemeProvider>,
+    );
+    await vi.waitFor(() => expect(barnMaterial()).toBeDefined(), { timeout: 20_000 });
+  });
+
+  afterAll(() => root.unmount());
+
   it.each(MAT_ORDER)(
     "[light.sky#shade] the side of a loaded barn facing away from the sun gets soft light on %s",
-    async (mat) => {
-      await resetTheme();
-      const store = createAppStore({ ...createNewGame(), terrain: [barnPiece()] });
-      await render(<App store={store} enableAdvancedLighting />);
-      await mountedCamera();
-      await expect.poll(() => look().background).toBe("sky:grass");
-      await expect.poll(barnMaterial, { timeout: 10000 }).toBeDefined();
-
+    (mat) => {
       store.dispatch({ type: "table.set-mat", args: { mat } });
 
       expect(look().softLight).toBe(`sky-light:${mat}`);
