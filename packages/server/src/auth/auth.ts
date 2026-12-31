@@ -3,7 +3,7 @@ import type { Kysely } from "kysely";
 import type { AuthSettings } from "#/config.ts";
 import type { Database } from "#/db/schema.ts";
 import type { SendEmail } from "#/email/email.ts";
-import { confirmEmail } from "#/email/templates.ts";
+import { accountExistsEmail, confirmEmail } from "#/email/templates.ts";
 import type { BackgroundTasks } from "./background-tasks.ts";
 
 export const AUTH_BASE_PATH = "/api/auth";
@@ -25,6 +25,8 @@ export type AuthDependencies = {
 export type Auth = ReturnType<typeof createAuth>;
 
 // req: account.sign-up
+// req: account.taken
+// req: account.resend
 // req: account.confirm
 // req: account.sign-in
 // req: account.session
@@ -54,6 +56,9 @@ export function createAuth({ db, settings, sendEmail, background }: AuthDependen
       requireEmailVerification: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+      onExistingUserSignUp: async ({ user }) => {
+        await sendEmail({ to: user.email, ...accountExistsEmail(settings.publicUrl) });
+      },
     },
     emailVerification: {
       sendOnSignUp: true,

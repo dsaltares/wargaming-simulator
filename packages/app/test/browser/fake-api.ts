@@ -2,7 +2,16 @@ import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { z } from "zod";
 import { type AppAuthClient, createAppAuthClient } from "#/pages/auth-client.ts";
 
-export type FakeAccount = { email: string; password: string; username: string | null };
+export type FakeAccount = {
+  email: string;
+  password: string;
+  username: string | null;
+  /** Whether the address is confirmed; it is unless a test says otherwise. */
+  confirmed?: boolean;
+};
+
+/** An email the fake server sent, to whom and about what. */
+export type FakeEmail = { to: string; subject: string };
 
 export type FakeApiOptions = {
   accounts?: FakeAccount[];
@@ -13,6 +22,8 @@ export type FakeApiOptions = {
   /** Requests get no answer until `release()`, or until the client gives up. */
   held?: boolean;
   timeoutMs?: number;
+  /** Requests, such as `POST /api/auth/sign-up/email`, that the server refuses with the given status. */
+  refusals?: Record<string, number>;
 };
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
@@ -21,12 +32,19 @@ export type FakeApi = {
   /** Each request's method and path, such as `POST /api/auth/sign-in/email`. */
   requests: string[];
   signedInAs: () => string | null;
+  /** The emails the server sent, in order. */
+  emails: FakeEmail[];
+  /** The accounts, including those created by signing up. */
+  accounts: FakeAccount[];
   release: () => void;
   /** From now on every request fails as if the server couldn't be reached. */
   goDown: () => void;
 };
 
 const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
+const EmailBodySchema = z.object({ email: z.string() });
+
+const CONFIRM_SUBJECT = "Confirm your email address";
 const AnySchema = z.unknown();
 
 const FAR_FUTURE = "2099-01-01T00:00:00.000Z";
@@ -68,8 +86,9 @@ function waitFor(gate: Promise<void>, signal: AbortSignal | null | undefined): P
 }
 
 export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
-  const accounts = options.accounts ?? [];
+  const accounts = [...(options.accounts ?? [])];
   const requests: string[] = [];
+  const emails: FakeEmail[] = [];
   let signedInAs = options.signedInAs ?? null;
   let down = options.down ?? false;
   let release = () => {};
@@ -98,8 +117,32 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
           message: "Invalid email or password",
         });
       }
+      if (account.confirmed === false) {
+        return json(403, { code: "EMAIL_NOT_VERIFIED", message: "Email not verified" });
+      }
       signedInAs = account.email;
       return json(200, { redirect: false, token: "token", user: sessionBody(account).user });
+    },
+    "POST /api/auth/sign-up/email": (body) => {
+      const sent = decodeJson(SignInBodySchema, body);
+      if (!sent.ok) {
+        return json(400, { code: "VALIDATION_ERROR" });
+      }
+      const { email, password } = sent.value;
+      const taken = findAccount((account) => account.email === email) !== undefined;
+      if (!taken) {
+        accounts.push({ email, password, username: null, confirmed: false });
+      }
+      emails.push({ to: email, subject: taken ? "You already have an account" : CONFIRM_SUBJECT });
+      return json(200, { token: null, user: { email, emailVerified: false } });
+    },
+    "POST /api/auth/send-verification-email": (body) => {
+      const sent = decodeJson(EmailBodySchema, body);
+      const account = findAccount(({ email }) => sent.ok && email === sent.value.email);
+      if (account?.confirmed === false) {
+        emails.push({ to: account.email, subject: CONFIRM_SUBJECT });
+      }
+      return json(200, { status: true });
     },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
@@ -115,6 +158,10 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       throw new TypeError("Failed to fetch");
     }
     await waitFor(gate, init?.signal ?? request.signal);
+    const refusal = options.refusals?.[`${request.method} ${path}`];
+    if (refusal !== undefined) {
+      return json(refusal, { code: "REFUSED" });
+    }
     const route = routes[`${request.method} ${path}`];
     const body = await request.text();
     return route === undefined ? json(404, { error: "not-found" }) : route(body);
@@ -124,6 +171,8 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     client: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
     requests,
     signedInAs: () => signedInAs,
+    emails,
+    accounts,
     release: () => release(),
     goDown: () => {
       down = true;

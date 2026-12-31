@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { FAILED_MESSAGE, readForm, TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
-import { MISMATCH_MESSAGE, SignInFormSchema, signInFailureMessage } from "#/logic/sign-in-form.ts";
+import {
+  isUnconfirmed,
+  MISMATCH_MESSAGE,
+  SignInFormSchema,
+  signInFailureMessage,
+} from "#/logic/sign-in-form.ts";
 
 describe("the sign-in form", () => {
   it("trims and lowercases the email", () => {
@@ -30,5 +35,12 @@ describe("the sign-in form", () => {
     expect(signInFailureMessage({ kind: "unreachable" })).toBe(UNREACHABLE_MESSAGE);
     expect(signInFailureMessage({ kind: "status", status: 429 })).toBe(TOO_MANY_MESSAGE);
     expect(signInFailureMessage({ kind: "status", status: 500 })).toBe(FAILED_MESSAGE);
+  });
+
+  it("[account.sign-in#unconfirmed] tells the right password for an unconfirmed address by its 403", () => {
+    expect(isUnconfirmed({ kind: "status", status: 403 })).toBe(true);
+    expect(isUnconfirmed({ kind: "status", status: 401 })).toBe(false);
+    expect(isUnconfirmed({ kind: "unreachable" })).toBe(false);
+    expect(isUnconfirmed("busy")).toBe(false);
   });
 });
