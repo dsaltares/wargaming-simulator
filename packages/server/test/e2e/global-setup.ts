@@ -1,11 +1,15 @@
 import { spawnSync } from "node:child_process";
+import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { join } from "node:path";
 import type { TestProject } from "vitest/node";
-import { startServer, stopServer } from "#test/support/spawn-server.ts";
+import { startServer, stopServer, temporaryFolder } from "#test/support/spawn-server.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
     baseUrl: string;
+    /** A file holding everything the server has printed so far, its emails included. */
+    serverOutputFile: string;
   }
 }
 
@@ -31,11 +35,27 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Builds the app once and serves it with the production server (`main.ts`) on a free port. */
+/**
+ * Builds the app once and serves it with the production server (`main.ts`) on a free port, with its
+ * database in a temporary folder. Tests run in other processes, so they read its output from a file.
+ */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   buildApp();
   const port = await freePort();
-  const { child: server } = await startServer({ port: String(port) });
-  project.provide("baseUrl", `http://localhost:${port}`);
-  return () => stopServer(server);
+  const baseUrl = `http://localhost:${port}`;
+  const folder = temporaryFolder();
+  const outputFile = join(folder, "server-output.txt");
+  const { child: server, stdout } = await startServer({
+    port: String(port),
+    betterAuthUrl: baseUrl,
+    databaseUrl: join(folder, "db.sqlite"),
+  });
+  writeFileSync(outputFile, stdout);
+  server.stdout?.on("data", (chunk) => appendFileSync(outputFile, String(chunk)));
+  project.provide("baseUrl", baseUrl);
+  project.provide("serverOutputFile", outputFile);
+  return async () => {
+    await stopServer(server);
+    rmSync(folder, { recursive: true, force: true });
+  };
 }

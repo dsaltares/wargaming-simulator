@@ -55,6 +55,26 @@ describe("the pages", () => {
     await session.browser.close();
   });
 
+  it("[page.addresses#direct] each page opened directly, signed out, shows itself with the title and no console errors", async () => {
+    const { page, errors } = session;
+    const pages: [path: string, heading: string][] = [
+      ["/", "Wargaming Simulator"],
+      ["/sign-in", "Sign in"],
+      ["/sign-up", "Sign up"],
+      ["/forgot-password", "Forgot your password?"],
+      ["/privacy", "Privacy"],
+    ];
+    for (const [path, heading] of pages) {
+      await page.goto(`${inject("baseUrl")}${path}`);
+      await page.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
+      expect(await page.title()).toBe(TITLE);
+    }
+    await openApp(page);
+    expect(await page.getByRole("toolbar").isVisible()).toBe(true);
+    expect(await page.title()).toBe(TITLE);
+    expect(errors).toEqual([]);
+  });
+
   it('[page.addresses#unknown] /nope reads "Page not found", and its link opens the home page', async () => {
     const { page, errors } = session;
     await page.goto(`${inject("baseUrl")}/nope`);
