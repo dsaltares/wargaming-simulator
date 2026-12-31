@@ -9,6 +9,8 @@ import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { PlayersDialog } from "#/shell/players-dialog.tsx";
+import { renderDialog } from "./dialog-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
@@ -30,11 +32,21 @@ describe('the "Players" dialog', () => {
   let applied: Command[];
   let unsubscribe: () => void = () => undefined;
 
-  async function show(game: GameState = createNewGame()) {
+  async function setUp(game: GameState) {
     await resetTheme();
     store = createAppStore(game);
     applied = [];
     unsubscribe = store.onApplied((command) => applied.push(command));
+  }
+
+  async function showDialog(game: GameState = createNewGame()) {
+    await setUp(game);
+    await renderDialog((opened) => <PlayersDialog {...opened} store={store} />);
+    await expect.element(dialog()).toBeVisible();
+  }
+
+  async function showApp() {
+    await setUp(createNewGame());
     await render(<App store={store} />);
     await mountedCamera();
   }
@@ -56,9 +68,7 @@ describe('the "Players" dialog', () => {
   const names = () => playersOf(store.getState()).map(({ name }) => name);
 
   it("[player.dialog#generic] shows Player 1, Red, 1 unit and Player 2, Blue, No units, each with Remove, and Add player", async () => {
-    await show();
-
-    await openPlayers();
+    await showDialog();
 
     expect(rows().elements()).toHaveLength(2);
     await expect.element(nameField(0)).toHaveValue("Player 1");
@@ -74,9 +84,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog#generic] a pack whose fewest and most players are equal, Triumph!, has no Remove and no Add player", async () => {
-    await show(newGameFor(PACKS.triumph, () => "x".repeat(21)));
-
-    await openPlayers();
+    await showDialog(newGameFor(PACKS.triumph, () => "x".repeat(21)));
 
     expect(rows().elements()).toHaveLength(2);
     expect(dialog().getByRole("button", { name: "Remove" }).elements()).toEqual([]);
@@ -84,8 +92,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-add#third] Add player adds a third row reading Player 3, Green and No units", async () => {
-    await show();
-    await openPlayers();
+    await showDialog();
 
     await userEvent.click(dialogButton("Add player"));
 
@@ -95,8 +102,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-add#refill] removing the first row and adding one saves Player 2 in seat 2, then Player 1 in seat 1", async () => {
-    await show(NO_UNITS);
-    await openPlayers();
+    await showDialog(NO_UNITS);
 
     await userEvent.click(removeButton(0));
     await userEvent.click(dialogButton("Add player"));
@@ -117,8 +123,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-add#limits] Remove is disabled for a player with units and for the last row; Add player at eight rows", async () => {
-    await show();
-    await openPlayers();
+    await showDialog();
 
     await expect.element(removeButton(0)).toBeDisabled();
     await expect.element(removeButton(1)).toBeEnabled();
@@ -135,8 +140,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-add#limits] eight rows fit at 1280 × 800, and the last Name can be typed and saved with Enter", async () => {
-    await show(NO_UNITS);
-    await openPlayers();
+    await showDialog(NO_UNITS);
     for (let added = 0; added < 6; added++) {
       await userEvent.click(dialogButton("Add player"));
     }
@@ -152,8 +156,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-colour#swap] giving Player 1 Blue gives Player 2 Red", async () => {
-    await show();
-    await openPlayers();
+    await showDialog();
 
     await userEvent.click(colourField(0));
     const options = page.getByRole("option");
@@ -174,8 +177,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-names#invalid] a blank, then a repeated second name shows its message and disables Save; Ann clears it", async () => {
-    await show();
-    await openPlayers();
+    await showDialog();
 
     await setName(1, "  ");
     await expect.element(rowText(1, "Enter a name of 1 to 40 characters.")).toBeVisible();
@@ -193,7 +195,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-save#save] Save applies one players.set with Ann, Player 2 and Player 3, undone in one step", async () => {
-    await show();
+    await showApp();
     await openPlayers();
 
     await setName(0, " Ann ");
@@ -211,7 +213,7 @@ describe('the "Players" dialog', () => {
   });
 
   it("[player.dialog-save#nothing] Save with no change, Cancel and Escape close the dialog and apply nothing", async () => {
-    await show();
+    await showApp();
     await openPlayers();
     await userEvent.click(dialogButton("Save"));
     await expect.element(dialog()).not.toBeInTheDocument();

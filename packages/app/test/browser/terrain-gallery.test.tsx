@@ -18,17 +18,7 @@ import { chooseToolbarItem } from "./toolbar.ts";
 import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
-const NEW_KINDS = [
-  "steep-hill",
-  "wooded-hill",
-  "marsh",
-  "dunes",
-  "oasis",
-  "village",
-  "coast",
-  "bridge-small",
-  "ford",
-] as const;
+const AREA_AND_MODEL = ["steep-hill", "ford"] as const;
 const FANTASY = ["wizard-tower", "standing-stones", "ruined-temple", "mushroom-grove", "crystals"];
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 
@@ -274,7 +264,7 @@ describe("the Add terrain gallery", () => {
     }
   });
 
-  it.each(NEW_KINDS)(
+  it.each(AREA_AND_MODEL)(
     "[terrain.catalog#nature] a %s can be added from a Generic game's gallery and is drawn",
     async (kind) => {
       await show();

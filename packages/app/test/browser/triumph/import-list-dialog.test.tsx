@@ -4,14 +4,12 @@ import { playersOf } from "@wargaming/core/model/players.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
-import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { PlayersDialog } from "#/shell/players-dialog.tsx";
+import { renderDialog } from "#test/browser/dialog-helpers.tsx";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem } from "#test/browser/toolbar.ts";
-import { mountedCamera } from "#test/browser/view-helpers.ts";
 import { annAndBo, annWithLosses } from "#test/fixtures/triumph-armies.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
@@ -45,9 +43,7 @@ describe('"Import list…" in the "Players" dialog', () => {
     store = createAppStore(game);
     applied = [];
     unsubscribe = store.onApplied((command) => applied.push(command));
-    await render(<App store={store} />);
-    await mountedCamera();
-    await chooseToolbarItem(page, "Game", "Players…");
+    await renderDialog((opened) => <PlayersDialog {...opened} store={store} />);
     await expect.element(players()).toBeVisible();
   }
 
@@ -317,9 +313,7 @@ describe('"Import list…" in the "Players" dialog', () => {
   it("[army.players-dialog#save] a Generic game has no Import list…", async () => {
     await resetTheme();
     store = createAppStore(newGameFor(PACKS.generic, () => "x".repeat(21)));
-    await render(<App store={store} />);
-    await mountedCamera();
-    await chooseToolbarItem(page, "Game", "Players…");
+    await renderDialog((opened) => <PlayersDialog {...opened} store={store} />);
     await expect.element(players()).toBeVisible();
 
     expect(players().getByRole("button", { name: "Import list…" }).elements()).toEqual([]);

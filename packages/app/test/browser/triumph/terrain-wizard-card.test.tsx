@@ -10,8 +10,6 @@ import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { CardBox } from "#/logic/triumph/terrain-card-data.ts";
 import { boxRect } from "#/logic/triumph/terrain-cards.ts";
 import { type LaidOutPiece, layOut } from "#/logic/triumph/terrain-layout.ts";
-import { createTerrainStore } from "#/renderer/terrain-store.ts";
-import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import {
@@ -19,10 +17,10 @@ import {
   outlinePoints,
   REPLACES_TEXT,
 } from "#/shell/triumph/terrain-card-step.tsx";
-import { TerrainWizardDialog } from "#/shell/triumph/terrain-wizard-dialog.tsx";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
 import { chooseToolbarItem } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
+import { renderWizard } from "./wizard-helpers.tsx";
 
 const PLAYER_A = "Player 1 (far edge)";
 const PLAYER_B = "Player 2 (near edge)";
@@ -154,7 +152,8 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   }
 
   it("[tgen.card#turn] Draw a card with 1 and 1 lays 1, 2 and 3 out in NW, NE and S, then in SE, SW and N after turning and laying out again", async () => {
-    await show(newTriumphGame(), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
+    store = createAppStore(newTriumphGame());
+    await renderWizard(store, scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
     await forestToCard();
     await expect.element(button("Place terrain")).toBeDisabled();
     expect(text(REPLACES_TEXT).elements()).toEqual([]);
@@ -200,7 +199,8 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   });
 
   it("[tgen.card#turn] Back keeps the card, and Next lays the changed pieces out on it", async () => {
-    await show(newTriumphGame(), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
+    store = createAppStore(newTriumphGame());
+    await renderWizard(store, scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
     await forestToCard();
     await userEvent.click(button("Draw a card"));
     const rolls = store.getState().rolls.length;
@@ -282,27 +282,15 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   });
 
   it("[tgen.layout#half-discs] on card 1, pieces 1 and 5 are half ovals on the table edge and the others blobs, turned or not and laid out again", async () => {
-    await resetTheme();
     const layouts: LaidOutPiece[][] = [];
-    await render(
-      <TerrainWizardDialog
-        open
-        onOpenChange={() => {}}
-        store={createGameStore(newTriumphGame())}
-        random={scriptedThenCounting([1, 6], [2, 1], [4, 4], [1, 1])}
-        cards={createTerrainCardStore()}
-        modes={{
-          terrain: createTerrainStore(),
-          selection: { dispatch: () => {} },
-          measure: { dispatch: () => {} },
-        }}
-        layOut={(card, pieces, source) => {
-          const laid = layOut(card, pieces, source);
-          layouts.push(laid ?? []);
-          return laid;
-        }}
-      />,
-    );
+    const random = scriptedThenCounting([1, 6], [2, 1], [4, 4], [1, 1]);
+    await renderWizard(createGameStore(newTriumphGame()), random, {
+      layOut: (card, pieces, source) => {
+        const laid = layOut(card, pieces, source);
+        layouts.push(laid ?? []);
+        return laid;
+      },
+    });
     await fiveWoodsToCard();
     const shown = () => {
       const last = layouts.at(-1) ?? [];
@@ -324,25 +312,11 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   });
 
   it("[tgen.place#one-step] a failed layout reads its message and can't be placed; Lay out again and Turn the card still work", async () => {
-    await resetTheme();
-    const game = createGameStore(newTriumphGame());
     let fails = true;
     const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
-    await render(
-      <TerrainWizardDialog
-        open
-        onOpenChange={() => {}}
-        store={game}
-        random={random}
-        cards={createTerrainCardStore()}
-        modes={{
-          terrain: createTerrainStore(),
-          selection: { dispatch: () => {} },
-          measure: { dispatch: () => {} },
-        }}
-        layOut={(card, pieces, source) => (fails ? null : layOut(card, pieces, source))}
-      />,
-    );
+    await renderWizard(createGameStore(newTriumphGame()), random, {
+      layOut: (card, pieces, source) => (fails ? null : layOut(card, pieces, source)),
+    });
     await forestToCard();
 
     await userEvent.click(button("Draw a card"));

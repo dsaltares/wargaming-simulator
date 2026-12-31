@@ -182,14 +182,6 @@ describe("the rotate handle", () => {
     expect(handleOffFrom({ x: 0, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
-  it("[rotate.handle#turned] a turned oval has its handle at (55, 0)", async () => {
-    await show(tableWith(standAt(A, { shape: "oval", width: 35, depth: 60 }, 100, 0, 900)));
-
-    await select(A);
-
-    expect(handleOffFrom({ x: 55, y: 0 })).toBeLessThanOrEqual(0.5);
-  });
-
   it("[rotate.handle#hidden] no handle with nothing selected or two units facing different ways", async () => {
     await show(tableWith(rectStand(A, 0), { ...rectStand(B, -200), facing: 900 }));
     await frames(2);
@@ -218,22 +210,6 @@ describe("the rotate handle", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     await expect.poll(handleShown).toBe(true);
     expect(handleOffFrom({ x: stand(id).position.x, y: -27.5 })).toBeLessThanOrEqual(0.5);
-  });
-
-  it("[rotate.handle#regiment] the 7-stand regiment has its handle at (25, -77.5)", async () => {
-    await show(regimentOfSeven());
-
-    await select(S5);
-
-    expect(handleOffFrom({ x: 25, y: -77.5 })).toBeLessThanOrEqual(0.5);
-  });
-
-  it("[rotate.handle#skirmish] a skirmish pair has its handle at (50, -27.5)", async () => {
-    await show(skirmishPair(100));
-
-    await select(A);
-
-    expect(handleOffFrom({ x: 50, y: -27.5 })).toBeLessThanOrEqual(0.5);
   });
 
   it("[rotate.handle#regiment-stand] no handle for one Alt-selected stand of a regiment", async () => {

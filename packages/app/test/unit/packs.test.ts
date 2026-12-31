@@ -1,4 +1,5 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import type { Base } from "@wargaming/core/model/base.ts";
 import { TOKEN_KINDS } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
@@ -12,7 +13,31 @@ function counter() {
   return () => `id${String(next++).padStart(19, "0")}`;
 }
 
+const PRESETS: readonly [string, Base][] = [
+  ["Square 20 mm", { shape: "rect", width: 20, depth: 20 }],
+  ["Square 25 mm", { shape: "rect", width: 25, depth: 25 }],
+  ["Square 40 mm", { shape: "rect", width: 40, depth: 40 }],
+  ["Square 50 mm", { shape: "rect", width: 50, depth: 50 }],
+  ["Rect 25 × 50 mm", { shape: "rect", width: 25, depth: 50 }],
+  ["Rect 40 × 15 mm", { shape: "rect", width: 40, depth: 15 }],
+  ["Rect 40 × 20 mm", { shape: "rect", width: 40, depth: 20 }],
+  ["Rect 40 × 30 mm", { shape: "rect", width: 40, depth: 30 }],
+  ["Round 25 mm", { shape: "round", diameter: 25 }],
+  ["Round 32 mm", { shape: "round", diameter: 32 }],
+  ["Round 40 mm", { shape: "round", diameter: 40 }],
+  ["Round 50 mm", { shape: "round", diameter: 50 }],
+  ["Round 60 mm", { shape: "round", diameter: 60 }],
+  ["Oval 60 × 35 mm", { shape: "oval", width: 35, depth: 60 }],
+  ["Oval 75 × 42 mm", { shape: "oval", width: 42, depth: 75 }],
+  ["Oval 90 × 52 mm", { shape: "oval", width: 52, depth: 90 }],
+  ["Oval 105 × 70 mm", { shape: "oval", width: 70, depth: 105 }],
+];
+
 describe("packs", () => {
+  it("[unit.bases#presets] Generic's presets have their labels and bases in order", () => {
+    expect(PACKS.generic.bases.map(({ label, base }) => [label, base])).toEqual(PRESETS);
+  });
+
   it("[pack.list#order] lists Generic then Triumph!", () => {
     expect(PACK_ORDER.map((id) => [PACKS[id].id, PACKS[id].name])).toEqual([
       ["generic", "Generic"],

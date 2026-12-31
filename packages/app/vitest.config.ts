@@ -66,6 +66,8 @@ export default mergeConfig(
             exclude: ["test/browser/engines.test.tsx", PIXEL_TESTS],
             setupFiles: ["test/browser/setup.ts", "test/browser/no-drawing.ts"],
             browser: chromium(),
+            // The default 50 ms is longer than most of what these tests wait for.
+            expect: { poll: { interval: 10 } },
           },
         },
         {
