@@ -1,6 +1,9 @@
 # The production image (design §6): the server, core and their production dependencies, plus
 # the built app. Build: docker build -t wargaming-simulator .
-# Run: docker run --rm -p 8080:8080 -v wargaming-data:/data wargaming-simulator
+# Run: docker run --rm -p 8080:8080 -v wargaming-data:/data \
+#   -e BETTER_AUTH_URL=http://localhost:8080 -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" wargaming-simulator
+# Both are required: BETTER_AUTH_URL, the public address, and BETTER_AUTH_SECRET, 32 characters or more.
+# The data stays in the volume; a new secret only signs everyone out and voids emailed links.
 
 FROM node:24-slim AS build
 WORKDIR /repo
