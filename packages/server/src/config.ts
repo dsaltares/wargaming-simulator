@@ -41,12 +41,23 @@ export function parsePort(value: string | undefined): number | undefined {
   return port >= 1 && port <= MAX_PORT ? port : undefined;
 }
 
+// req: server.database
+/** The SQLite file `DATABASE_URL` names, or `.data/db.sqlite`; `yarn seed` uses the same. */
+export function readDatabasePath(): string {
+  return process.env.DATABASE_URL || DEFAULT_DATABASE_PATH;
+}
+
+// req: server.settings
+export function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
 // req: server.port
 // req: server.database
 // req: email.send
 // req: email.log
 // req: server.settings
-/** The only place the server reads `process.env`. */
+/** With the two above, the only place the server reads `process.env`. */
 export function readConfig(): ConfigResult {
   const value = process.env.PORT;
   const port = parsePort(value);
@@ -56,12 +67,12 @@ export function readConfig(): ConfigResult {
       message: `Invalid PORT "${value}": expected an integer from 1 to ${MAX_PORT}`,
     };
   }
-  const databasePath = process.env.DATABASE_URL || DEFAULT_DATABASE_PATH;
+  const databasePath = readDatabasePath();
   const email = {
     resendApiKey: process.env.RESEND_API_KEY || undefined,
     emailFrom: process.env.EMAIL_FROM || undefined,
   };
-  const production = process.env.NODE_ENV === "production";
+  const production = isProduction();
   const auth = {
     publicUrl: process.env.BETTER_AUTH_URL || `http://localhost:${port}`,
     secret: process.env.BETTER_AUTH_SECRET || DEVELOPMENT_SECRET,

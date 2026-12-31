@@ -1,7 +1,9 @@
 import type { ChildProcess } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { parsePort } from "#/config.ts";
-import { runToExit, startServer, stopServer } from "./support/spawn-server.ts";
+import { Browser } from "./support/browser.ts";
+import { lastLinkIn } from "./support/emails.ts";
+import { runToExit, startServer, stopServer, waitForOutput } from "./support/spawn-server.ts";
 
 let running: ChildProcess | undefined;
 
@@ -51,5 +53,19 @@ describe("PORT", () => {
     ["65535", 65535],
   ])("[server.port#env] parses PORT=%j as %i", (value, port) => {
     expect(parsePort(value)).toBe(port);
+  });
+});
+
+// In this file because it needs port 9090 too, and files run in parallel.
+describe("settings outside production", () => {
+  it("[server.settings#local] with no settings but PORT=9090, the email's link starts with http://localhost:9090/", async () => {
+    const started = await startServer({ port: "9090" });
+    running = started.child;
+    const browser = new Browser("http://localhost:9090");
+
+    expect((await browser.signUp("ana@example.com", "correct horse battery")).status).toBe(200);
+    const output = await waitForOutput(started.output, "Confirm your email address");
+
+    expect(lastLinkIn(output, "http://localhost:9090")).toMatch(/^http:\/\/localhost:9090\//);
   });
 });
