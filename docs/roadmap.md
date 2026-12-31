@@ -51,6 +51,10 @@ generic tabletop. You install nothing, and it's played on desktop.
 
 Sun, shadows, a sky per mat and bounced light. Being built.
 
+### Homelab release (`homelab-release`)
+
+The app at https://wargaming.saltares.dev, updated on every merge to `main`. Specced.
+
 ## Next: online play
 
 Two people play a whole game from their own computers. One change each, in this order; you can play a
@@ -107,6 +111,8 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
 
 ### To settle in `/intent`
 
+- `google-sign-in`: its migration is the first to run on real accounts, so the release has to copy the
+  database first, as the Triumph! Army Builder's does.
 - `shared-table`: how old logs keep replaying the same after `core` changes (snapshots or versioned
   commands). Also `players.set`, which replaces the whole list, so two people editing at once would
   overwrite each other.
