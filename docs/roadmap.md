@@ -85,6 +85,8 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
 - **Sign-in** is by email and password or Google, with Better Auth, set up as in Triumph! Army Builder
   (SQLite, Kysely, Resend). No one-time passwords. The username is only the public name, so that a
   password can always be reset by email.
+- **A deleted account** leaves its shared games and replays to the other players, and shows as "Deleted
+  player" in them. Its email address and username are free at once.
 - **Creating a game** asks for the game system, public or private, and a password if private. The pack
   sets the most players: 2 for Triumph!, up to 8 for Generic.
 - **Private games are listed,** with a lock. An invite link lets a friend in without the password.
@@ -105,7 +107,6 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
 
 ### To settle in `/intent`
 
-- `accounts`: what a deleted account leaves in games shared with others.
 - `shared-table`: how old logs keep replaying the same after `core` changes (snapshots or versioned
   commands). Also `players.set`, which replaces the whole list, so two people editing at once would
   overwrite each other.
