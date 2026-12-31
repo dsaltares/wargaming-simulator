@@ -17,7 +17,8 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
-[Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR).
+[Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR),
+[accounts] (ACC).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -56,6 +57,7 @@ itself is in [add-software-factory] and
 [Triumph! casualties]: ../openspec/changes/archive/2026-12-25-triumph-casualties/design.md
 [better lighting]: ../openspec/changes/archive/2026-12-31-better-lighting/design.md
 [homelab release]: ../openspec/changes/archive/2026-12-31-homelab-release/design.md
+[accounts]: ../openspec/changes/archive/2026-12-31-accounts/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -64,13 +66,16 @@ itself is in [add-software-factory] and
 packages/core     pure TS, zod, nanoid           game state, commands, geometry, JSON codec, store
 packages/app      vite, react, three, r3f,       src/logic/     pure view logic
                   tailwind, shadcn, zod,         src/renderer/  3D scene and input edges
-                  zustand                        src/shell/     page, toolbar, menus, wiring
-packages/server   hono, @hono/node-server, zod   serves app/dist and /api
+                  zustand, react-router,         src/shell/     the table's toolbar, menus, wiring
+                  better-auth, trpc              src/pages/     routes, account pages, header
+packages/server   hono, better-auth, trpc,       serves app/dist and /api: accounts, email,
+                  kysely, better-sqlite3, zod    and the SQLite database
 packages/factory  the `yarn factory` CLI          gates (protected path)
 ```
 
 - `app → core` and `server → core`. `server` serves `packages/app/dist` as files and never
-  imports `app`. `src/renderer/` never imports `src/shell/`. (WS §1)
+  imports `app`. `app` imports one type from `server`, the tRPC router's (`no-server-import.grit`). In
+  `app`, imports point down: `pages → shell → renderer → logic`. (WS §1; ACC §3, §5)
 - `core` has `"lib": ["es2024"]` and no DOM or Node types, and it may only import `zod` and
   `nanoid` (`noUndeclaredDependencies`). This keeps it reusable by an AI, a network host and
   headless tests. (WS §1)
@@ -92,7 +97,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `type`) with exhaustive switches. (WS §2, §2a)
 - **All JSON goes through `core/src/codec.ts`** (`encodeJson`, `decodeJson`, which never
   throws), including `localStorage` and HTTP bodies. Lint bans `JSON` and `.json()` everywhere
-  else. (WS §2, §8)
+  else. tRPC and Better Auth encode their own. (WS §2, §8; ACC §3)
 - **View state is not game state.** Camera, selection, drag and turn previews, measurements,
   the theme and the units live in app stores and never enter `GameState`. (WS §2a; MEA)
 - **View stores use Zustand; the game store doesn't.** A view store is a `create…Store()` over
@@ -426,6 +431,19 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   `radio-group`, `input`, `textarea`, `label`, `sonner`, `select`, `tabs`, `tooltip`, `popover`, and `command`,
   which is built on `cmdk`). Icons come from
   `lucide-react`. (WS §3, §4; SOT §7; TER §5; TBR §2, §3; PF §8)
+- **Pages.** (ACC §3, §5) `main.tsx` renders `pages/app-routes.tsx` (React Router 8 as a library) inside the
+  theme and API providers.
+  - `/play` is the table. `play-page.tsx` is a `lazy` route, so Three.js loads only there, and it makes no
+    request to `/api/`: nothing under it may call `useSessionStatus`.
+  - Every other page uses `page-layout.tsx`, with the header. The layout routes `UsernameRequired`, `SignedInOnly` and
+    `SignedOutOnly` redirect by the session; the decisions are in `logic/page-access.ts`, and
+    `logic/next-path.ts` keeps `?next=` inside the app.
+  - Who is signed in comes from Better Auth's `useSession` (`auth-client.ts`), which also renews the cookie. If the
+    server doesn't answer, the player counts as signed out. The username and deletion are tRPC mutations
+    (`trpc-client.ts`) through TanStack Query.
+  - Forms check with Zod on submit (`logic/form.ts`, and one `logic/…-form.ts` per form) and send one request at a
+    time (`use-request.ts`). Both clients take a `fetch`, so browser tests pass a fake API.
+  - TanStack Router, wouter and a form library were rejected.
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
   `selection.ts`, `box-select.ts`,
@@ -991,7 +1009,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     the card as an inline SVG in the theme's colours (`terrain-card-svg.tsx`), the Mat radio group and the
     "Show deployment" checkbox item), "Units" (`units-menu.tsx`,
     absent when the pack fixes its units) and "Theme" (`theme-menu.tsx`) submenus,
-    whose radio groups those files export. Choosing a different mat dispatches
+    whose radio groups those files export, then "Home", which calls `App`'s `onHome` (ACC §5). Choosing a different mat dispatches
     `table.set-mat`; the current one dispatches nothing. `game-actions.ts` holds `newGame`,
     `saveGame`, `replaceGame` and `requestReplace`, which opens `discard-dialog.tsx`
     ("Discard unsaved changes?") when the history `isUnsaved`. For "New game" its action opens
@@ -1074,7 +1092,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and the clipboard in `localStorage["wargaming.clipboard"]`, so it survives a reload, "New
     game" and "Load game…". `App` takes the `Storage` for the clipboard, as for autosave.
     (WS §4; SOT §7, §7a; MEA §5; SNP §4; TS §7; CP §2)
-  - **Autosave is opt-in.** `autosave.ts`: `main.tsx` restores
+  - **Autosave is opt-in.** `autosave.ts`: `play-page.tsx` restores, each time `/play` mounts,
     `localStorage["wargaming.game"]` (`storeFromAutosave`; missing → new game, unreadable →
     new game and a message) and passes `autosave: window.localStorage` to `App`, which then
     attaches `attachAutosave`: a synchronous write of the whole history on every store
@@ -1094,13 +1112,15 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 
 ## Server (`packages/server`)
 
-Hono on Node. `createApp({ staticDir })` serves the SPA with a fallback and `/api/health`.
+Hono on Node. `createApp` serves the SPA with a fallback, `/api/health`, Better Auth and tRPC. It takes its
+dependencies (`db`, `auth`, …) as arguments, so tests use an in-memory database and collect emails.
+
 Static assets live in `packages/app/public/`, which Vite copies into `dist/`: the seven mat
 textures in `mats/` (1024 × 1024 CC0 JPEGs from ambientCG, each under 1 MB, sources in
 `mats/LICENSE.md`; a unit test checks every mat has its file and licence line) (MAT §2), and
 in `terrain/` the CC0 GLB models by pack under `models/` (KayKit, Kenney, Quaternius; 8 MB
 budget) and one 128 × 128 thumbnail per kind under `thumbs/`, made by
-`yarn workspace @wargaming/app thumbnails` (Playwright over `?thumbnail=<kind>`, in the game's light), with
+`yarn workspace @wargaming/app thumbnails` (Playwright over `/play?thumbnail=<kind>`, in the game's light), with
 `terrain/LICENSE.md`; unit tests check the budget, a licence line per file and a thumbnail
 per kind. (TER §7) `triumph/` holds the troop art, one WebP per type and one for its general
 (52 files, 1.5 MB budget), cropped from the MIT-licensed Triumph! mod for Tabletop Simulator,
@@ -1108,23 +1128,37 @@ with its credits in `triumph/LICENSE.md`; a unit test checks the files, their pr
 budget and the licence. One atlas was rejected: about 80 MB of video memory, and over some
 devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP per kind of camp
 (200 kB budget) from the same mod, under the same licence file and with a like test. (CMP §4)
-`config.ts` is the only reader of `process.env`. JSON goes through `jsonResponse` and the
-codec. `db/` holds the database: `client.ts` opens the SQLite file at `DATABASE_URL` (WAL,
-`foreign_keys`) in Kysely, `schema.ts` types the tables, and `migrator.ts` lists the migrations
-(`migrations/001-accounts.ts`, …) by hand and runs each `up` in its own transaction, since Kysely
-doesn't undo a failed one on SQLite. `main.ts` migrates, then listens; `createApp` takes the database
-as an argument, so tests use an in-memory one. `email/` sends emails: a `SendEmail` returns a result and never
-throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to Resend over `fetch` (10-second timeout, no SDK);
-otherwise it prints each email. `templates.ts` builds the subject, HTML and text over one `layout`. `auth/limits.ts` holds the limits, on in production only: Better Auth's limiter does the per-IP rules
-through `customRules`, on a rate-limiter-flexible store of each server's own, and rate-limiter-flexible, in memory,
-counts requests per address and the daily total of confirmation emails. `auth/auth-request.ts` gives Better Auth
-the connection's address in a header of ours (unless `IP_ADDRESS_HEADERS` names the proxy's) and counts each request
-for emails against its address; over that limit a sign-up goes on but sends nothing. `yarn dev` (`scripts/dev.ts`) runs the server under
-`node --watch` beside Vite, which proxies `/api`. `yarn seed` (`scripts/seed.ts`, which the server never
-imports) migrates the same database and restores two confirmed accounts, hashing with Better Auth's
-`hashPassword`; it refuses `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages)
-runs `packages/server/src/main.ts`, deployed to the homelab, with the database in the `/data`
-volume. (WS §5, §6)
+
+- **Settings.** `config.ts` is the only reader of `process.env`; `.env.example` lists every variable. A production
+  server doesn't start without `BETTER_AUTH_URL` and a `BETTER_AUTH_SECRET` of 32 characters or more; elsewhere both
+  default. Our own routes answer through `jsonResponse` and the codec. (ACC §6)
+- **Database.** `db/client.ts` opens the SQLite file at `DATABASE_URL` (WAL, `foreign_keys`) with better-sqlite3 in
+  Kysely, and `schema.ts` types the tables. `migrator.ts` lists the migrations (`migrations/001-accounts.ts`, …) by hand and
+  runs each `up` in its own transaction, since Kysely doesn't undo a failed one on SQLite. Shipped migrations are never
+  edited, and there is no `down`. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
+  the index, not a check beforehand, decides who gets a name. `node:sqlite` and Postgres were rejected. (ACC §1)
+- **Sign-in.** `auth/auth.ts` mounts Better Auth at `/api/auth/*` on our own tables: confirmed addresses only,
+  400-day sessions renewed daily, and a password reset ends every session. `users.name` is always `""`; the
+  username is our own column, set only through our API. Requests don't wait for their emails
+  (`background-tasks.ts`), so their duration doesn't tell whether an address has an account. (ACC §2)
+- **Limits.** `auth/limits.ts`, on in production only and in memory, so they restart with the server. Better Auth's
+  limiter does the per-IP rules through `customRules`, on a rate-limiter-flexible store of each server's own;
+  rate-limiter-flexible counts requests per address and the daily total of confirmation emails.
+  `auth/auth-request.ts` gives Better Auth the connection's address in a header of ours, unless
+  `IP_ADDRESS_HEADERS` names the proxy's, and counts each request for emails against its address; over that limit a
+  sign-up goes on but sends nothing. (ACC §2)
+- **API.** `trpc/router.ts` has two mutations, `account.setUsername` and `account.delete`, and imports nothing from
+  Node, since `app` imports its type. `trpc/handler.ts` reads the session with `disableRefresh`: it couldn't send
+  the new cookie. The username's schema is `core/src/model/username.ts`, for the form and the server. A middleware on
+  `/api/*` answers 403 to a request other than GET and HEAD from another origin. gRPC was rejected. (ACC §3)
+- **Email.** A `SendEmail` returns a result and never throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to
+  Resend over `fetch` (10-second timeout, no SDK); otherwise it prints each email. `templates.ts` builds the subject,
+  HTML and text over one `layout`. React Email was rejected: Node can't run its JSX without a build. (ACC §4)
+- **Running it.** `yarn dev` (`scripts/dev.ts`) runs the server under `node --watch` beside Vite, which proxies
+  `/api`, so the browser sees one origin. `yarn seed` (`scripts/seed.ts`, which the server never imports) migrates the
+  same database and restores two confirmed accounts, hashing with Better Auth's `hashPassword`; it refuses
+  `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed to
+  the homelab, with the database in the `/data` volume. (WS §5, §6; ACC §6)
 
 ## Releases (`.github/`)
 
@@ -1161,6 +1195,8 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Browser tests don't rasterise (`no-drawing.ts`): scenes mount, compile shaders and run frames,
   but draw calls are skipped and `readPixels` throws. Software WebGL draws in one GPU process
   that every test page shares, which made it most of the suite's time.
+- Most `account.*` scenarios run against `createApp` with an in-memory database, collected emails and a fake
+  clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`. (ACC §7)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.

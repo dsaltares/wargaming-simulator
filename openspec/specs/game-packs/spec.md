@@ -172,7 +172,7 @@ holds for Generic games only.
 - **GIVEN** a new Triumph! game
 - **WHEN** the "Game" menu is opened
 - **THEN** its items read, from top to bottom, "New game", "Save game", "Load
-  game…", "Players…", "Armies…", "Table" and "Theme"
+  game…", "Players…", "Armies…", "Table", "Theme" and "Home"
 
 #### Scenario: [pack.hidden#edit-menu] The Edit menu
 - **GIVEN** a Triumph! game with one unit, selected
