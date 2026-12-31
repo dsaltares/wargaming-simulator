@@ -1,5 +1,6 @@
 # The production image (design §6): the server, core and their production dependencies, plus
-# the built app. Build: docker build -t wargaming-simulator . Run: docker run --rm -p 8080:8080 wargaming-simulator
+# the built app. Build: docker build -t wargaming-simulator .
+# Run: docker run --rm -p 8080:8080 -v wargaming-data:/data wargaming-simulator
 
 FROM node:24-slim AS build
 WORKDIR /repo
@@ -19,9 +20,12 @@ RUN mkdir -p /out/packages/app \
 
 FROM node:24-slim
 ENV NODE_ENV=production \
-    PORT=8080
+    PORT=8080 \
+    DATABASE_URL=/data/db.sqlite
 WORKDIR /app
 COPY --from=build /out .
+RUN mkdir /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -35,7 +35,7 @@ function freePort(): Promise<number> {
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   buildApp();
   const port = await freePort();
-  const server = await startServer(String(port));
+  const { child: server } = await startServer({ port: String(port) });
   project.provide("baseUrl", `http://localhost:${port}`);
   return () => stopServer(server);
 }

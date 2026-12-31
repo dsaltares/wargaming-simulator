@@ -35,10 +35,14 @@ Then open http://localhost:5173.
 
 | Command | |
 |---|---|
-| `yarn dev` | The Vite dev server at http://localhost:5173 |
+| `yarn dev` | The app at http://localhost:5173: Vite, and the server on 8080 restarting on changes, which Vite proxies `/api` to. Ctrl+C stops both |
 | `yarn start` | Builds the app, then serves it with the production server at http://localhost:8080 (`PORT` changes the port) |
 | `yarn build` | Writes the production app to `packages/app/dist` |
-| `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 wargaming-simulator` | The production image at http://localhost:8080 |
+| `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 -v wargaming-data:/data wargaming-simulator` | The production image at http://localhost:8080, keeping its database in the `wargaming-data` volume |
+
+The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and applies pending
+migrations when it starts. Delete `.data/` to start over. Settings are listed in `.env.example`:
+copy it to `.env`, which `yarn dev` reads.
 
 ### Controls
 
@@ -104,6 +108,8 @@ never auto-merged: you merge them.
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
 | `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` |
 | `Dockerfile` | The production image: the server and the built app |
+| `.env.example` | The server's settings, for a local `.env` |
+| `.data/` | The local database, ignored by git |
 | `biome/plugins/` | Grit lint plugins: scenario tests assert, no classes, core determinism |
 | `packages/factory/` | The `yarn factory` CLI |
 | `factory.config.json` | Models per role, concurrency, caps, protected paths |

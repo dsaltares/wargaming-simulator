@@ -20,17 +20,17 @@ async function healthStatus(port: number): Promise<number> {
 describe("PORT", () => {
   // Fails, naming the port, if something else already listens on 8080.
   it("[server.port#default] listens on 8080 when PORT is unset", async () => {
-    running = await startServer(undefined);
+    ({ child: running } = await startServer());
     expect(await healthStatus(8080)).toBe(200);
   });
 
   it("[server.port#env] listens on the port in PORT", async () => {
-    running = await startServer("9090");
+    ({ child: running } = await startServer({ port: "9090" }));
     expect(await healthStatus(9090)).toBe(200);
   });
 
   it("[server.port#invalid] exits non-zero naming PORT when it is not a number", async () => {
-    const { code, stderr } = await runToExit("abc");
+    const { code, stderr } = await runToExit({ port: "abc" });
     expect(code).not.toBe(0);
     expect(stderr).toContain('Invalid PORT "abc": expected an integer from 1 to 65535');
   });
