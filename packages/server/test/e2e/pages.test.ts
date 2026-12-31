@@ -68,6 +68,33 @@ describe("the pages", () => {
     expect(errors).toEqual([]);
   });
 
+  it("[page.addresses#back] Sign in on the home page, then Back, shows the home page", async () => {
+    const { page, errors } = session;
+    await page.goto(`${inject("baseUrl")}/`);
+    await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/sign-in");
+
+    await page.goBack();
+    await playSolo(page).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(errors).toEqual([]);
+  });
+
+  it("[page.table] /play sends no request to /api/", async () => {
+    const { page, errors } = session;
+    const apiRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/api/")) {
+        apiRequests.push(request.url());
+      }
+    });
+    await openApp(page);
+    await page.getByRole("toolbar").waitFor();
+    expect(apiRequests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   it("[page.table#no-account] /play with no saved game shows the toolbar and a new game, and asks for no account", async () => {
     const { page, errors } = session;
     await openApp(page);
