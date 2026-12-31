@@ -17,7 +17,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
-[Triumph! casualties] (TCA), [better lighting] (BL).
+[Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -55,6 +55,7 @@ itself is in [add-software-factory] and
 [Triumph! list import]: ../openspec/changes/archive/2026-12-24-triumph-list-import/design.md
 [Triumph! casualties]: ../openspec/changes/archive/2026-12-25-triumph-casualties/design.md
 [better lighting]: ../openspec/changes/archive/2026-12-31-better-lighting/design.md
+[homelab release]: ../openspec/changes/archive/2026-12-31-homelab-release/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -1120,6 +1121,25 @@ imports) migrates the same database and restores two confirmed accounts, hashing
 `hashPassword`; it refuses `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages)
 runs `packages/server/src/main.ts`, deployed to the homelab, with the database in the `/data`
 volume. (WS §5, §6)
+
+## Releases (`.github/`)
+
+Every push to `main` that passes CI goes live at https://wargaming.saltares.dev. (HR)
+
+- **`workflows/release.yml`** runs on `workflow_run` of CI and releases only after a successful
+  `push`, so a fork's pull request never reaches the secrets. It checks out and labels
+  `workflow_run.head_sha`, the commit CI tested; `github.sha` would be the newest one. Releases queue
+  in one group and are never cancelled; GitHub keeps only the newest waiting one. A push whose CI run
+  is cancelled by a newer push isn't released itself: the newer one carries it. (HR §1)
+- **`publish`** pushes `ghcr.io/dsaltares/wargaming-simulator` (`linux/amd64`), tagged `main` and
+  `sha-<commit>`, with the commit in the label `org.opencontainers.image.revision`. (HR §2)
+- **`deploy`**, in the `production` environment, pipes `deploy/deploy.sh` to the host over SSH through
+  Cloudflare Access. The script pulls the one service, restarts it, waits up to 120 seconds for the
+  image's `HEALTHCHECK`, then compares the running container's label with the commit. It arrives on
+  standard input, so all of it is in functions called on the last line and Docker reads `/dev/null`.
+  `server/test/release.test.ts` runs it with a fake `docker`, so it keeps to Bash 3.2. (HR §3, §5)
+- The container, its settings, the tunnel and the backups are in the private `dsaltares/homelab`
+  repository. (HR §4) No copy of the database is made before a release. (HR, "Risks")
 
 ## Testing
 
