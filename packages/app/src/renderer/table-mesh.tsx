@@ -67,7 +67,13 @@ export function TableMesh({ table }: TableMeshProps) {
     [top, edge],
   );
   return (
-    <mesh name="table" position={[0, -TABLE_THICKNESS / 2, 0]} material={materials}>
+    <mesh
+      name="table"
+      position={[0, -TABLE_THICKNESS / 2, 0]}
+      material={materials}
+      castShadow
+      receiveShadow
+    >
       <boxGeometry args={[table.width, TABLE_THICKNESS, table.depth]} />
     </mesh>
   );
