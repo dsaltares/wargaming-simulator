@@ -6,3 +6,5 @@ reports
 **/*.tsbuildinfo
 .env
 .env.*
+!.env.example
+.data

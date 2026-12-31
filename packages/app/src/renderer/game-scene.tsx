@@ -12,6 +12,7 @@ import { FrameLoop } from "./frame-loop.tsx";
 import { useStandIds, useTable } from "./game-store-hooks.ts";
 import { useInputEdges } from "./input-edges.ts";
 import { useLabelEdges } from "./label-edges.ts";
+import { useBounceEdge } from "./lighting/bounce-edge.ts";
 import { SceneLighting } from "./lighting/scene-lighting.tsx";
 import { useShadowUpdate } from "./lighting/shadow-update.ts";
 import { LooseLayer } from "./loose-layer.tsx";
@@ -33,7 +34,7 @@ import { TokenLayer } from "./token-layer.tsx";
 import { TerrainCardLayer } from "./triumph/terrain-card-layer.tsx";
 
 /** Publishes the scene, camera and renderer through `getScene()` while they are mounted. */
-function SceneAccess() {
+export function SceneAccess() {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const renderer = useThree((state) => state.gl);
@@ -55,7 +56,7 @@ function useFocusFollowsTable(store: AppliedStore, camera: CameraStore): void {
 
 // req: table.render, rotate.handle, measure.ruler, unit.label, drag.ghost, dice.tray, card.overlay
 // req: terrain.render, terrain-turn.handle, path-draw.points, token.discs, loose.cover-outline
-// req: light.shadow-follow
+// req: light.shadow-follow, light.bounce-update
 export function GameScene(props: SceneProps) {
   const { store, selection, measure, terrain, drag, hover, tokens } = props;
   const covered = useMemo(() => createCoveredStore(store, drag), [store, drag]);
@@ -67,9 +68,10 @@ export function GameScene(props: SceneProps) {
   const labelEdges = useLabelEdges(props);
   const diceEdges = useDiceEdges(props);
   const shadowEdges = useShadowUpdate(props.shadowMapSize !== undefined);
+  const bounceEdges = useBounceEdge({ store, drag, settings: props.bouncedLight });
   const edges = useMemo(
-    () => [...inputEdges, ...diceEdges, ...labelEdges, ...shadowEdges],
-    [inputEdges, diceEdges, labelEdges, shadowEdges],
+    () => [...inputEdges, ...diceEdges, ...labelEdges, ...shadowEdges, ...bounceEdges],
+    [inputEdges, diceEdges, labelEdges, shadowEdges, bounceEdges],
   );
   return (
     <>

@@ -31,7 +31,7 @@ function drawnDice(roll: Roll | undefined): DrawnDie[] {
 
 type DiceMeshesProps = { store: GameStore };
 
-// req: dice.tray, dice.tray-failed
+// req: dice.tray, dice.tray-failed, light.casters
 /**
  * One `die:<i>` per die of the latest roll, with shared geometry and materials. The dice pose
  * edge places them every frame; failed D6s get the see-through materials.
@@ -48,6 +48,8 @@ export function DiceMeshes({ store }: DiceMeshesProps) {
           geometry={DIE_GEOMETRY}
           material={dieMaterials(kind, { failed })}
           raycast={NO_RAYCAST}
+          castShadow
+          receiveShadow
         />
       ))}
     </group>

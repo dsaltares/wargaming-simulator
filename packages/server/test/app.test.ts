@@ -1,17 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "#/app.ts";
-import { listen, type Running } from "./support/listen.ts";
+import { startTestApp, type TestApp } from "./support/test-app.ts";
 
-const STATIC_DIR = fileURLToPath(new URL("./fixtures/app", import.meta.url));
 const HASHED_ASSET = "/assets/index-a1b2c3d4.js";
 
-let server: Running;
+let server: TestApp;
 let indexHtml: string;
 
 beforeAll(async () => {
-  server = await listen(createApp({ staticDir: STATIC_DIR }));
+  server = await startTestApp();
   indexHtml = await readFile(new URL("./fixtures/app/index.html", import.meta.url), "utf8");
 });
 

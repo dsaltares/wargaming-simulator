@@ -44,7 +44,7 @@ export const PLACEHOLDER_NAME = "placeholder";
 /** How tall a flat piece's pick proxy is, and the lift per place in `terrain`, as drawn. */
 const FLAT_PICK_HEIGHT = 5;
 
-// req: terrain.looks, terrain.clip
+// req: terrain.looks, terrain.clip, light.shadow-clip
 /** Bare rock for a steep hill's sides, cut at the table's edges. */
 function useRockMaterial(planes: Plane[]): Material {
   const material = useMemo(
@@ -53,6 +53,7 @@ function useRockMaterial(planes: Plane[]): Material {
         color: TERRAIN_BASE_COLOURS.bareRock,
         roughness: 0.95,
         clippingPlanes: planes,
+        clipShadows: true,
       }),
     [planes],
   );
@@ -62,7 +63,7 @@ function useRockMaterial(planes: Plane[]): Material {
 
 type HillMeshProps = { store: GameStore; piece: TerrainPiece; index: number; look: TerrainLook };
 
-// req: terrain.render, terrain.looks
+// req: terrain.render, terrain.looks, light.casters
 /**
  * A hill: its heightfield in the table's mat, a steep hill's sides in bare rock, and its
  * scattered items standing on it.
@@ -75,7 +76,7 @@ function HillMesh({ store, piece, index, look }: HillMeshProps) {
   const material = piece.kind === "steep-hill" ? [look.hillMaterial, rock] : look.hillMaterial;
   return (
     <>
-      <mesh name={HILL_NAME} geometry={geometry} material={material} />
+      <mesh name={HILL_NAME} geometry={geometry} material={material} castShadow receiveShadow />
       <ScatterItems piece={piece} index={index} hills={hills} planes={look.edgePlanes} />
     </>
   );
@@ -83,7 +84,7 @@ function HillMesh({ store, piece, index, look }: HillMeshProps) {
 
 type ModelKind = { category: Category; size: { width: number; depth: number } };
 
-// req: terrain.models, light.shadow-follow
+// req: terrain.models, light.shadow-follow, light.casters, light.shadow-clip
 /** A box over the model's footprint, standing on the ground. */
 function Placeholder({ kind, look }: { kind: ModelKind; look: TerrainLook }) {
   const { category, size } = kind;
@@ -98,12 +99,13 @@ function Placeholder({ kind, look }: { kind: ModelKind; look: TerrainLook }) {
       <meshStandardMaterial
         color={CATEGORIES_INFO[category].colour}
         clippingPlanes={look.edgePlanes}
+        clipShadows
       />
     </mesh>
   );
 }
 
-// req: terrain.clip, light.shadow-follow
+// req: terrain.clip, light.shadow-follow, light.casters, light.shadow-clip
 /**
  * The piece's own copy of a cached model, its materials copied too and cut at the planes, and
  * its meshes casting and receiving shadows.
@@ -117,6 +119,7 @@ function clippedClone(
   const clip = (material: Material) => {
     const copy = material.clone();
     copy.clippingPlanes = planes;
+    copy.clipShadows = true;
     materials.push(copy);
     return copy;
   };
@@ -258,7 +261,7 @@ const TerrainPieceMesh = memo(function TerrainPieceView({
   );
 });
 
-// req: terrain.render, terrain.clip, terrain.models, terrain-select.highlight, pack.crest
+// req: terrain.render, terrain.clip, terrain.models, terrain-select.highlight, pack.crest, light.shadow-clip
 /** The game's terrain, in `terrain` order, cut at the table's edges. */
 export function TerrainLayer({ store, terrain }: { store: GameStore; terrain: TerrainStore }) {
   const table = useTable(store);
@@ -269,6 +272,7 @@ export function TerrainLayer({ store, terrain }: { store: GameStore; terrain: Te
   useLocalClipping();
   useMemo(() => {
     hillMaterial.clippingPlanes = planes;
+    hillMaterial.clipShadows = true;
   }, [hillMaterial, planes]);
   const { width, depth } = table;
   const look = useMemo(

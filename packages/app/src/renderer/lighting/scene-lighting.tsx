@@ -49,6 +49,8 @@ type SkyTarget = {
   sun: DirectionalLight;
   store: GameStore;
   invalidate: () => void;
+  /** Leaves `scene.background` to its owner. */
+  keepBackground: boolean;
 };
 
 function showSun(sun: DirectionalLight, mat: Mat): void {
@@ -98,18 +100,23 @@ function followTableSize(store: GameStore, sun: DirectionalLight, invalidate: ()
  * Shows the mat's sky, its sun colour and its soft light, and switches them in the store's own
  * listener, so they change with `table.mat` before the next frame. Returns the detach function.
  */
-function followMatSky({ scene, renderer, sun, store, invalidate }: SkyTarget): () => void {
+function followMatSky(target: SkyTarget): () => void {
+  const { scene, renderer, sun, store, invalidate, keepBackground } = target;
   const maps = createSkyMaps(renderer);
   const unsubscribe = followMat(store, (mat) => {
     const { background, environment } = maps.of(mat);
-    scene.background = background;
+    if (!keepBackground) {
+      scene.background = background;
+    }
     scene.environment = environment;
     showSun(sun, mat);
     invalidate();
   });
   return () => {
     unsubscribe();
-    scene.background = null;
+    if (!keepBackground) {
+      scene.background = null;
+    }
     scene.environment = null;
     maps.dispose();
   };
@@ -118,7 +125,7 @@ function followMatSky({ scene, renderer, sun, store, invalidate }: SkyTarget): (
 /** The one view on the page owns it while advanced lighting is off. */
 const PLAIN_BACKGROUND = new Color();
 
-type PlainTarget = Omit<SkyTarget, "renderer"> & { ambient: AmbientLight };
+type PlainTarget = Omit<SkyTarget, "renderer" | "keepBackground"> & { ambient: AmbientLight };
 
 /**
  * Without advanced lighting: the sky's horizon as a flat backdrop and its average light as an
@@ -177,6 +184,8 @@ type SceneLightingProps = {
   enableAdvancedLighting: boolean;
   /** The width of the sun's square shadow map in texels; no shadows and no ground when omitted. */
   shadowMapSize?: number;
+  /** One piece with no table, as in a gallery thumbnail: no sky behind it and no ground below. */
+  lonePiece?: boolean;
 };
 
 // req: light.sun, light.sky, sky.mats, light.shadow-area, sky.ground
@@ -188,6 +197,7 @@ export function SceneLighting({
   store,
   enableAdvancedLighting,
   shadowMapSize,
+  lonePiece = false,
 }: SceneLightingProps) {
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.gl);
@@ -200,12 +210,13 @@ export function SceneLighting({
       return undefined;
     }
     if (enableAdvancedLighting) {
-      return followMatSky({ scene, renderer, sun: light, store, invalidate });
+      const keepBackground = lonePiece;
+      return followMatSky({ scene, renderer, sun: light, store, invalidate, keepBackground });
     }
     return ambient.current === null
       ? undefined
       : followMatColours({ scene, sun: light, ambient: ambient.current, store, invalidate });
-  }, [scene, renderer, store, invalidate, enableAdvancedLighting]);
+  }, [scene, renderer, store, invalidate, enableAdvancedLighting, lonePiece]);
   useLayoutEffect(
     () => (sun.current === null ? undefined : followTableSize(store, sun.current, invalidate)),
     [store, invalidate],
@@ -220,7 +231,7 @@ export function SceneLighting({
         {...sunShadow(shadowMapSize)}
       />
       {enableAdvancedLighting ? null : <ambientLight ref={ambient} />}
-      {shadowMapSize === undefined ? null : <Ground />}
+      {shadowMapSize === undefined || lonePiece ? null : <Ground />}
     </>
   );
 }

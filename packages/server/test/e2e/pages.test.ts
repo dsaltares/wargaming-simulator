@@ -2,8 +2,10 @@ import type { Page } from "playwright";
 import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
 import { openApp, openSession, readState, type Session, tableFramed } from "./browser.ts";
 import { readLeaks, watchLeaks } from "./leaks.ts";
+import { dragStand } from "./projection.ts";
 
 const TITLE = "Wargaming Simulator";
+const TOLERANCE_MM = 2;
 // The 3D renderer's own messages survive minification.
 const RENDERER_MARK = "WebGLRenderer";
 
@@ -66,6 +68,33 @@ describe("the pages", () => {
     expect(errors).toEqual([]);
   });
 
+  it("[page.addresses#back] Sign in on the home page, then Back, shows the home page", async () => {
+    const { page, errors } = session;
+    await page.goto(`${inject("baseUrl")}/`);
+    await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/sign-in");
+
+    await page.goBack();
+    await playSolo(page).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(errors).toEqual([]);
+  });
+
+  it("[page.table] /play sends no request to /api/", async () => {
+    const { page, errors } = session;
+    const apiRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/api/")) {
+        apiRequests.push(request.url());
+      }
+    });
+    await openApp(page);
+    await page.getByRole("toolbar").waitFor();
+    expect(apiRequests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   it("[page.table#no-account] /play with no saved game shows the toolbar and a new game, and asks for no account", async () => {
     const { page, errors } = session;
     await openApp(page);
@@ -115,6 +144,33 @@ describe("the pages", () => {
     await page.goto(inject("baseUrl"));
     await playSolo(page).waitFor();
     expect(await htmlIsDark(page)).toBe(true);
+  });
+
+  it("[page.leave#keeps] Home shows / with no dialog or page load, and Play solo brings back the moved stand with Undo enabled", async () => {
+    const { page, errors } = session;
+    await openApp(page);
+    await dragStand(page, { x: 0, y: 0 }, { x: 100, y: 0 });
+    await expect.poll(() => page.evaluate(() => globalThis.__wargaming?.commandCount())).toBe(1);
+    const moved = (await readState(page))?.stands[0]?.position;
+    expect(Math.abs((moved?.x ?? Number.NaN) - 100)).toBeLessThanOrEqual(TOLERANCE_MM);
+    let loads = 0;
+    page.on("load", () => {
+      loads += 1;
+    });
+
+    await page.getByRole("toolbar").getByRole("button", { name: "Game", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Home", exact: true }).click();
+    await playSolo(page).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(await page.getByRole("dialog").count()).toBe(0);
+
+    await playSolo(page).click();
+    await page.getByRole("main", { name: "3D view" }).locator("canvas").waitFor();
+    await expect.poll(async () => (await readState(page))?.stands[0]?.position).toEqual(moved);
+    const undo = page.getByRole("toolbar").getByRole("button", { name: "Undo", exact: true });
+    expect(await undo.isEnabled()).toBe(true);
+    expect(loads).toBe(0);
+    expect(errors).toEqual([]);
   });
 
   it("[page.table] leaving /play and coming back leaves no error, listener or WebGL context behind", async () => {

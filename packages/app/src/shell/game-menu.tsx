@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -30,6 +31,7 @@ export type GameMenuActions = {
   onNewGame: () => void;
   onSaveGame: () => void;
   onLoadGame: () => void;
+  onHome: () => void;
   /** Whether the platform is macOS, which reads Cmd for Ctrl. */
   mac: boolean;
 };
@@ -65,14 +67,14 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden, shell.toolbar-menus, player.dialog
-// req: army.panel
+// req: army.panel, page.leave
 /**
  * The "Game" toolbar menu: "New game", "Save game", "Load game…", "Players…" and, in Triumph!,
- * "Armies…", then the "Table", "Units" and "Theme" submenus; "Units" is left out where the pack
- * fixes the units.
+ * "Armies…", then the "Table", "Units" and "Theme" submenus, then "Home"; "Units" is left out
+ * where the pack fixes the units.
  */
 export function GameMenu(props: GameMenuProps) {
-  const { onNewGame, onSaveGame, onLoadGame, mac, store, units } = props;
+  const { onNewGame, onSaveGame, onLoadGame, onHome, mac, store, units } = props;
   const table = useTableMenu(props);
   const pack = usePack(store);
   const choosesUnits = pack.units === "choice";
@@ -106,6 +108,8 @@ export function GameMenu(props: GameMenuProps) {
           <Submenu label="Theme">
             <ThemeRadioGroup />
           </Submenu>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onHome}>Home</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {table.dialog}
