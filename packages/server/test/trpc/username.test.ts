@@ -1,10 +1,8 @@
 import { USERNAME_RULES_MESSAGE, USERNAME_TAKEN_MESSAGE } from "@wargaming/core/model/username.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { Browser } from "#test/support/browser.ts";
-import { linkIn } from "#test/support/emails.ts";
+import { confirmedBrowser, foreignPageOf } from "#test/support/players.ts";
 import { startTestApp, type TestApp } from "#test/support/test-app.ts";
-
-const PASSWORD = "correct horse battery";
 
 let app: TestApp | undefined;
 
@@ -16,15 +14,6 @@ afterEach(async () => {
 async function start(): Promise<TestApp> {
   app = await startTestApp();
   return app;
-}
-
-/** A browser that has just confirmed `email`, so it is signed in without a username. */
-async function confirmedBrowser(running: TestApp, email: string): Promise<Browser> {
-  const browser = new Browser(running.url, running.publicUrl);
-  await browser.signUp(email, PASSWORD);
-  await running.settled();
-  await browser.open(linkIn(running.emails.at(-1), running.publicUrl));
-  return browser;
 }
 
 async function storedUsernames(running: TestApp): Promise<(string | null)[]> {
@@ -57,12 +46,7 @@ describe("choosing a username", () => {
     const running = await start();
     const ana = await confirmedBrowser(running, "ana@example.com");
     await ana.setUsername("Ana");
-    const evil = new Browser(running.url, "https://evil.test");
-    for (const [name, cookie] of ana.cookies) {
-      evil.cookies.set(name, cookie);
-    }
-
-    const response = await evil.setUsername("Mallory");
+    const response = await foreignPageOf(running, ana).setUsername("Mallory");
 
     expect(response.status).toBe(403);
     expect(await ana.user()).toMatchObject({ username: "Ana" });

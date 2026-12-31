@@ -51,6 +51,7 @@ export function createApp({ staticDir, db, auth, publicUrl, emailLimits }: AppOp
   });
 
   // req: account.username-choose
+  // req: account.delete
   app.on(["GET", "POST"], `${TRPC_BASE_PATH}/*`, (c) => handleTrpc(c.req.raw, { db, auth }));
 
   // req: server.health

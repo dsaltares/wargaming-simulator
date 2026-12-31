@@ -210,6 +210,19 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       player.username = username.data;
       return json(200, { result: { data: { username: username.data } } });
     },
+    "POST /api/trpc/account.delete": (body) => {
+      const player = findAccount(({ email }) => email === signedInAs);
+      if (player === undefined) {
+        return trpcError(401, "UNAUTHORIZED", "UNAUTHORIZED");
+      }
+      const sent = decodeJson(UsernameBodySchema, body);
+      if (!sent.ok || sent.value.username !== player.username) {
+        return trpcError(400, "BAD_REQUEST", "That isn't your username");
+      }
+      accounts.splice(accounts.indexOf(player), 1);
+      signedInAs = null;
+      return json(200, { result: { data: { deleted: true } } });
+    },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
       return json(200, { success: true });

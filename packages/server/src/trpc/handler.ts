@@ -9,12 +9,23 @@ export const TRPC_BASE_PATH = "/api/trpc";
 export type TrpcDependencies = { db: Kysely<Database>; auth: Auth };
 
 /** Who is signed in, without renewing the session: tRPC couldn't send the new cookie (design §3). */
-async function contextOf(request: Request, { db, auth }: TrpcDependencies): Promise<TrpcContext> {
+async function contextOf(
+  request: Request,
+  resHeaders: Headers,
+  { db, auth }: TrpcDependencies,
+): Promise<TrpcContext> {
   const session = await auth.api.getSession({
     headers: request.headers,
     query: { disableRefresh: true },
   });
-  return { db, userId: session?.user.id ?? null };
+  // req: account.delete
+  const endSession = async () => {
+    const { headers } = await auth.api.signOut({ headers: request.headers, returnHeaders: true });
+    for (const cookie of headers.getSetCookie()) {
+      resHeaders.append("set-cookie", cookie);
+    }
+  };
+  return { db, userId: session?.user.id ?? null, endSession };
 }
 
 /** tRPC at `/api/trpc/*`, through its fetch adapter. */
@@ -23,6 +34,6 @@ export function handleTrpc(request: Request, dependencies: TrpcDependencies): Pr
     endpoint: TRPC_BASE_PATH,
     req: request,
     router: appRouter,
-    createContext: () => contextOf(request, dependencies),
+    createContext: ({ resHeaders }) => contextOf(request, resHeaders, dependencies),
   });
 }
