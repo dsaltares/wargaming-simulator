@@ -83,6 +83,14 @@ export class Browser {
     return this.post("/api/auth/send-verification-email", { email });
   }
 
+  requestPasswordReset(email: string): Promise<Response> {
+    return this.post("/api/auth/request-password-reset", { email });
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<Response> {
+    return this.post("/api/auth/reset-password", { token, newPassword });
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }

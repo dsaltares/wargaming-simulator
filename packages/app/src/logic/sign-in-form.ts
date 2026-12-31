@@ -38,3 +38,13 @@ export function signInFailureMessage(failure: RequestFailure): string {
 export function isUnconfirmed(failure: RequestFailure | "busy"): boolean {
   return failure !== "busy" && failure.kind === "status" && failure.status === 403;
 }
+
+export const PASSWORD_CHANGED_NOTICE = "password-changed";
+
+const NOTICES = new Map([[PASSWORD_CHANGED_NOTICE, "Your password was changed"]]);
+
+// req: account.reset
+/** What `/sign-in?notice=…` says above the form; an unknown notice says nothing. */
+export function signInNoticeOf(notice: string | null): string | null {
+  return notice === null ? null : (NOTICES.get(notice) ?? null);
+}

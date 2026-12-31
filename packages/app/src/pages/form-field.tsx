@@ -36,3 +36,32 @@ export function FormMessage({ message }: { message: string | null }) {
     </p>
   );
 }
+
+// req: account.sign-up
+/** The two fields of a form that sets a password, named as `NewPasswordShape` names them. */
+export function NewPasswordFields({
+  label,
+  errors,
+}: {
+  label: string;
+  errors: { password?: string | undefined; repeatPassword?: string | undefined };
+}) {
+  return (
+    <>
+      <FormField
+        label={label}
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        error={errors.password}
+      />
+      <FormField
+        label="Repeat password"
+        name="repeatPassword"
+        type="password"
+        autoComplete="new-password"
+        error={errors.repeatPassword}
+      />
+    </>
+  );
+}

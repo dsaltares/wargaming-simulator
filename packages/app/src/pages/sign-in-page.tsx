@@ -8,6 +8,7 @@ import {
   type SignInFields,
   SignInFormSchema,
   signInFailureMessage,
+  signInNoticeOf,
 } from "#/logic/sign-in-form.ts";
 import { useAuthClient } from "./auth-context.tsx";
 import { CheckEmail } from "./check-email.tsx";
@@ -22,6 +23,7 @@ function fieldsOf(form: HTMLFormElement): SignInFields {
 
 // req: account.sign-in
 // req: account.return
+// req: account.reset
 export function SignInPage() {
   const client = useAuthClient();
   const navigate = useNavigate();
@@ -30,6 +32,7 @@ export function SignInPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const { pending, run } = useSingleRequest();
+  const notice = signInNoticeOf(searchParams.get("notice"));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -60,6 +63,7 @@ export function SignInPage() {
   return (
     <PageLayout>
       <h1 className="text-2xl font-semibold">Sign in</h1>
+      {notice !== null && <p role="status">{notice}</p>}
       <form
         noValidate
         className="grid w-full max-w-sm gap-4"
