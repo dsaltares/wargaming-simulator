@@ -54,6 +54,14 @@ async function storedUser(running: TestApp, email: string) {
     .executeTakeFirst();
 }
 
+const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/** The token's last character with its top bit flipped: lower bits of a final base64url character can be padding. */
+function withLastCharacterChanged(link: string): string {
+  const last = BASE64URL.indexOf(link.at(-1) ?? "");
+  return `${link.slice(0, -1)}${BASE64URL[last ^ 32]}`;
+}
+
 const subjects = (running: TestApp) => running.emails.map(({ to, subject }) => ({ to, subject }));
 
 describe("signing up", () => {
@@ -233,7 +241,7 @@ describe("sending the confirmation again", () => {
 });
 
 describe("confirming", () => {
-  it("confirms the address, signs the browser in and opens /username", async () => {
+  it("[account.confirm#link] confirms the address, signs the browser in and opens /username", async () => {
     const running = await start();
     const browser = browserOn(running);
     const link = await signUp(running, browser, "ana@example.com");
@@ -250,18 +258,39 @@ describe("confirming", () => {
     });
   });
 
-  it("refuses a link opened after an hour, leaving the account unconfirmed", async () => {
+  it("[account.confirm#expired] sends a link opened after 61 minutes, and an altered one, to /username?error=, with no session", async () => {
     fakeDate();
     const running = await start();
     const browser = browserOn(running);
     const link = await signUp(running, browser, "ana@example.com");
+    const altered = withLastCharacterChanged(link);
 
+    const alteredResponse = await browser.open(altered);
     advanceMinutes(61);
-    const response = await browser.open(link);
+    const expiredResponse = await browser.open(link);
 
-    expect(response.headers.get("location")).toMatch(/^\/username\?error=/);
+    expect(alteredResponse.headers.get("location")).toMatch(/^\/username\?error=/);
+    expect(expiredResponse.headers.get("location")).toMatch(/^\/username\?error=/);
     expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
+    expect(browser.cookies.has(SESSION_COOKIE)).toBe(false);
     expect(await browser.user()).toBeNull();
+  });
+
+  it("[account.confirm#again] the link opened again 5 minutes later in another browser opens /username with no session there", async () => {
+    fakeDate();
+    const running = await start();
+    const first = browserOn(running);
+    const link = await signUp(running, first, "ana@example.com");
+    await first.open(link);
+
+    advanceMinutes(5);
+    const other = browserOn(running);
+    const response = await other.open(link);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/username");
+    expect(other.cookies.has(SESSION_COOKIE)).toBe(false);
+    expect(await other.user()).toBeNull();
   });
 });
 

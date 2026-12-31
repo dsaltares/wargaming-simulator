@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { FAILED_MESSAGE, readForm, TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
 import {
   isUnconfirmed,
+  LINK_FAILED_NOTICE,
   MISMATCH_MESSAGE,
   SignInFormSchema,
   signInFailureMessage,
+  signInNoticeOf,
 } from "#/logic/sign-in-form.ts";
 
 describe("the sign-in form", () => {
@@ -42,5 +44,13 @@ describe("the sign-in form", () => {
     expect(isUnconfirmed({ kind: "status", status: 401 })).toBe(false);
     expect(isUnconfirmed({ kind: "unreachable" })).toBe(false);
     expect(isUnconfirmed("busy")).toBe(false);
+  });
+});
+
+describe("the notice /sign-in opens with", () => {
+  it("[account.confirm#expired] says a failed confirmation link doesn't work any more", () => {
+    expect(signInNoticeOf(LINK_FAILED_NOTICE)).toBe(
+      "That link doesn't work any more. Sign in to get a new one.",
+    );
   });
 });

@@ -1,6 +1,13 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import {
+  USERNAME_RULES_MESSAGE,
+  USERNAME_TAKEN_MESSAGE,
+  UsernameSchema,
+} from "@wargaming/core/model/username.ts";
 import { z } from "zod";
-import { type AppAuthClient, createAppAuthClient } from "#/pages/auth-client.ts";
+import type { ApiClients } from "#/pages/api-provider.tsx";
+import { createAppAuthClient } from "#/pages/auth-client.ts";
+import { createAppTrpcClient } from "#/pages/trpc-client.ts";
 
 export type FakeAccount = {
   email: string;
@@ -30,7 +37,7 @@ export type FakeApiOptions = {
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
 export type FakeApi = {
-  client: AppAuthClient;
+  clients: ApiClients;
   /** Each request's method and path, such as `POST /api/auth/sign-in/email`. */
   requests: string[];
   /** Each request's whole URL, and its body. */
@@ -47,6 +54,7 @@ export type FakeApi = {
 
 const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
 const EmailBodySchema = z.object({ email: z.string() });
+const UsernameBodySchema = z.object({ username: z.string() });
 
 const ResetBodySchema = z.object({ token: z.string(), newPassword: z.string() });
 
@@ -60,6 +68,11 @@ function json(status: number, body: unknown): Response {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+/** A tRPC error as the server's fetch adapter answers it. */
+function trpcError(status: number, code: string, message: string): Response {
+  return json(status, { error: { message, code: -32000, data: { code, httpStatus: status } } });
 }
 
 function sessionBody(account: FakeAccount) {
@@ -92,7 +105,7 @@ function waitFor(gate: Promise<void>, signal: AbortSignal | null | undefined): P
 }
 
 export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
-  // Copies, since resetting a password changes the account.
+  // Copies, since resetting a password or choosing a username changes the account.
   const accounts = (options.accounts ?? []).map((account) => ({ ...account }));
   const resetTokens = new Map(Object.entries(options.resetTokens ?? {}));
   const requests: string[] = [];
@@ -178,6 +191,25 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       }
       return json(200, { status: true });
     },
+    "POST /api/trpc/account.setUsername": (body) => {
+      const player = findAccount(({ email }) => email === signedInAs);
+      if (player === undefined) {
+        return trpcError(401, "UNAUTHORIZED", "UNAUTHORIZED");
+      }
+      const sent = decodeJson(UsernameBodySchema, body);
+      const username = UsernameSchema.safeParse(sent.ok ? sent.value.username : undefined);
+      if (!username.success) {
+        return trpcError(400, "BAD_REQUEST", USERNAME_RULES_MESSAGE);
+      }
+      const lowercase = username.data.toLowerCase();
+      if (
+        accounts.some((other) => other !== player && other.username?.toLowerCase() === lowercase)
+      ) {
+        return trpcError(409, "CONFLICT", USERNAME_TAKEN_MESSAGE);
+      }
+      player.username = username.data;
+      return json(200, { result: { data: { username: username.data } } });
+    },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
       return json(200, { success: true });
@@ -203,7 +235,10 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
   };
 
   return {
-    client: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
+    clients: {
+      auth: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
+      trpc: createAppTrpcClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
+    },
     requests,
     outgoing,
     signedInAs: () => signedInAs,

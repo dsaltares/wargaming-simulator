@@ -46,9 +46,12 @@ const auth = createAuth({
   background: createBackgroundTasks(),
 });
 
-const server = serve({ fetch: createApp({ staticDir, db, auth }).fetch, port }, (info) => {
-  console.log(`Listening on http://localhost:${info.port}`);
-});
+const server = serve(
+  { fetch: createApp({ staticDir, db, auth, publicUrl: authSettings.publicUrl }).fetch, port },
+  (info) => {
+    console.log(`Listening on http://localhost:${info.port}`);
+  },
+);
 
 server.on("error", (error) => {
   console.error(`Cannot listen on port ${port}: ${error.message}`);

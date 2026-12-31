@@ -1,3 +1,4 @@
+import { TRPCClientError } from "@trpc/client";
 import { useRef, useState } from "react";
 import type { RequestFailure } from "#/logic/form.ts";
 
@@ -11,6 +12,24 @@ export async function authRequest(send: () => Promise<AuthAnswer>): Promise<Requ
   } catch {
     return { kind: "unreachable" };
   }
+}
+
+/** Sends a tRPC request, and says why it failed when the server refuses or doesn't answer. */
+export async function trpcRequest(send: () => Promise<unknown>): Promise<RequestFailure | null> {
+  try {
+    await send();
+    return null;
+  } catch (error) {
+    const status = error instanceof TRPCClientError ? statusOf(error.data) : undefined;
+    return status === undefined ? { kind: "unreachable" } : { kind: "status", status };
+  }
+}
+
+function statusOf(data: unknown): number | undefined {
+  if (typeof data === "object" && data !== null && "httpStatus" in data) {
+    return typeof data.httpStatus === "number" ? data.httpStatus : undefined;
+  }
+  return undefined;
 }
 
 export type SingleRequest = {
