@@ -7,6 +7,13 @@ import { createGameStore } from "@wargaming/core/game-store.ts";
 import { FIELD_OF_VIEW } from "#/logic/camera.ts";
 import { thumbnailEye, thumbnailGame, thumbnailPiece } from "#/logic/terrain-thumbnail.ts";
 import { THUMBNAIL_BACKGROUND } from "./colours.ts";
+import { SceneAccess } from "./game-scene.tsx";
+import {
+  SceneLighting,
+  SHADOW_MAP_SIZE,
+  VIEW_SHADOWS,
+  VIEW_TONE_MAPPING,
+} from "./lighting/scene-lighting.tsx";
 import { MatTexturesProvider } from "./mat-texture-context.tsx";
 import { createMatTextures } from "./mat-textures.ts";
 import { createModelCache } from "./terrain/model-cache.ts";
@@ -14,6 +21,8 @@ import { TerrainModelsProvider } from "./terrain/model-cache-context.tsx";
 import { createTerrainModelLoader } from "./terrain/model-loader.ts";
 import { TERRAIN_PREFIX, TerrainLayer } from "./terrain/terrain-layer.tsx";
 import { createTerrainStore } from "./terrain-store.ts";
+
+const THUMBNAIL_SHADOWS = { ...VIEW_SHADOWS, autoUpdate: true };
 
 /** How much of the view's half-width or half-height the piece's farthest corner reaches. */
 const FILL = 0.9;
@@ -62,7 +71,12 @@ function FramePiece({ name }: { name: string }) {
 }
 
 // req: gallery.open
-/** The `?thumbnail=<kind>` page: one piece at its default size on a neutral background. */
+// req: light.natural-models
+/**
+ * The `?thumbnail=<kind>` page: one piece at its default size on a neutral background, in the
+ * game's light on the Grass mat. Frames are drawn continuously, so the shadow map follows the model
+ * as it loads without the game's `ShadowUpdate`.
+ */
 export function ThumbnailView({ kind }: { kind: TerrainKind }) {
   const [store] = useState(() => createGameStore(thumbnailGame(kind)));
   const [terrain] = useState(() => createTerrainStore());
@@ -72,10 +86,19 @@ export function ThumbnailView({ kind }: { kind: TerrainKind }) {
     <MatTexturesProvider matTextures={matTextures}>
       <TerrainModelsProvider terrainModels={terrainModels}>
         <main aria-label="Thumbnail" className="h-dvh w-full">
-          <Canvas camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}>
+          <Canvas
+            camera={{ fov: FIELD_OF_VIEW, near: 1, far: 20000 }}
+            gl={VIEW_TONE_MAPPING}
+            shadows={THUMBNAIL_SHADOWS}
+          >
             <color attach="background" args={[THUMBNAIL_BACKGROUND]} />
-            <ambientLight intensity={1.5} />
-            <directionalLight position={[600, 1500, 900]} intensity={1.5} />
+            <SceneLighting
+              store={store}
+              enableAdvancedLighting
+              shadowMapSize={SHADOW_MAP_SIZE}
+              lonePiece
+            />
+            <SceneAccess />
             <TerrainLayer store={store} terrain={terrain} />
             <FramePiece name={`${TERRAIN_PREFIX}${thumbnailPiece(kind).id}`} />
           </Canvas>

@@ -33,7 +33,7 @@ import { TokenLayer } from "./token-layer.tsx";
 import { TerrainCardLayer } from "./triumph/terrain-card-layer.tsx";
 
 /** Publishes the scene, camera and renderer through `getScene()` while they are mounted. */
-function SceneAccess() {
+export function SceneAccess() {
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const renderer = useThree((state) => state.gl);
