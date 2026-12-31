@@ -39,6 +39,6 @@ export function readConfig(): ConfigResult {
       message: `Invalid PORT "${value}": expected an integer from 1 to ${MAX_PORT}`,
     };
   }
-  const databasePath = process.env.DATABASE_URL ?? DEFAULT_DATABASE_PATH;
+  const databasePath = process.env.DATABASE_URL || DEFAULT_DATABASE_PATH;
   return { ok: true, config: { port, staticDir: STATIC_DIR, databasePath } };
 }

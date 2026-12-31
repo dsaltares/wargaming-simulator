@@ -67,7 +67,7 @@ describe("migrations", () => {
     expect(again).toEqual({ ok: true, applied: [] });
   });
 
-  it("[server.migrate#pending] creates the accounts tables on a new database", async () => {
+  it("001-accounts creates the accounts tables on a new database", async () => {
     const result = await migrateToLatest(db, MIGRATIONS);
 
     expect(result).toEqual({ ok: true, applied: ["001-accounts"] });
