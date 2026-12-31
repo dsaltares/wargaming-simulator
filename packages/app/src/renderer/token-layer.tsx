@@ -45,7 +45,7 @@ export function tokenDiscName(unitId: EntityId, kind: string): string {
 
 type DiscProps = { unitId: EntityId; disc: TokenDisc; store: GameStore };
 
-// req: token.discs, token.discs-draw
+// req: token.discs, token.discs-draw, light.casters
 function Disc({ unitId, disc, store }: DiscProps) {
   const hills = useHills(store);
   const pose = groundPose(hills, disc, disc.facing);
@@ -58,6 +58,8 @@ function Disc({ unitId, disc, store }: DiscProps) {
       quaternion={pose.quaternion}
       raycast={NO_RAYCAST}
       userData={{ shown: shownCount(disc.count) }}
+      castShadow
+      receiveShadow
     />
   );
 }

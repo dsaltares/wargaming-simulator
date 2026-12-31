@@ -107,12 +107,14 @@ function surfaceLayers(piece: TerrainPiece, index: number, hills: readonly Terra
   return layers;
 }
 
+// req: terrain.clip, light.shadow-clip
 function useClipped(templates: readonly Material[], planes: Plane[]): Material[] {
   const materials = useMemo(
     () =>
       templates.map((template) => {
         const material = template.clone();
         material.clippingPlanes = planes;
+        material.clipShadows = true;
         return material;
       }),
     [templates, planes],
@@ -128,6 +130,7 @@ function useClipped(templates: readonly Material[], planes: Plane[]): Material[]
   return materials;
 }
 
+// req: light.casters
 function SurfaceMesh({ layer, planes }: { layer: Layer; planes: Plane[] }) {
   const material = useMemo(
     () =>
@@ -144,7 +147,7 @@ function SurfaceMesh({ layer, planes }: { layer: Layer; planes: Plane[] }) {
     [layer.colour, layer.order, planes],
   );
   useEffect(() => () => material.dispose(), [material]);
-  return <mesh name={layer.name} geometry={layer.geometry} material={material} />;
+  return <mesh name={layer.name} geometry={layer.geometry} material={material} receiveShadow />;
 }
 
 type FlatProps = { piece: TerrainPiece; index: number; hills: readonly TerrainPiece[] };
@@ -171,7 +174,7 @@ type InstancesProps = {
   planes: Plane[];
 };
 
-// req: terrain.drape, terrain.clip
+// req: terrain.drape, terrain.clip, light.casters
 /** One item model's copies over the piece, as one `InstancedMesh`. */
 function Instances({ item, geometry, templates, matrices, planes }: InstancesProps) {
   const materials = useClipped(templates, planes);
@@ -180,6 +183,8 @@ function Instances({ item, geometry, templates, matrices, planes }: InstancesPro
     const material = materials.length === 1 ? materials[0] : materials;
     const instanced = new InstancedMesh(geometry, material, matrices.length);
     instanced.name = `${SCATTER_PREFIX}${item}`;
+    instanced.castShadow = true;
+    instanced.receiveShadow = true;
     matrices.forEach((matrix, i) => {
       instanced.setMatrixAt(i, matrix);
     });
