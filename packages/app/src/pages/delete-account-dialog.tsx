@@ -17,13 +17,11 @@ import {
   canDeleteAccount,
   deleteFailureMessage,
 } from "#/logic/delete-account-form.ts";
-import { useAuthClient } from "./auth-context.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
 import { useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
 
 function DeleteAccountForm({ username }: { username: string }) {
-  const { refetch } = useAuthClient().useSession();
   const navigate = useNavigate();
   const deleteAccount = useMutation(useTrpc().account.delete.mutationOptions());
   const { pending, run } = useSingleRequest();
@@ -38,9 +36,8 @@ function DeleteAccountForm({ username }: { username: string }) {
     setMessage(null);
     const failure = await run(() => trpcRequest(() => deleteAccount.mutateAsync({ username })));
     if (failure === null) {
-      // Leave first: /account would send a signed-out player to /sign-in.
+      // `/` refreshes the session: done here, /account could see it first and open /sign-in.
       await navigate("/", { replace: true, state: ACCOUNT_DELETED_STATE });
-      await refetch();
     } else if (failure !== "busy") {
       setMessage(deleteFailureMessage(failure));
     }
