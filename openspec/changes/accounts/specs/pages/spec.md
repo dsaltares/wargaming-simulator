@@ -1,0 +1,109 @@
+## Purpose
+
+The pages of the app and their addresses: the home page, the table, the account pages and the privacy page,
+and the header they share.
+
+## ADDED Requirements
+
+### Requirement: [page.addresses] Each page has its own address
+The app SHALL show the home page at `/`, the table at `/play`, and the pages of `accounts` and `page.privacy` at the
+addresses those requirements give. Any other address shows "Page not found" with a link to `/`. Every page
+can be opened directly, works with the browser's Back and Forward, and has the title "Wargaming Simulator".
+
+#### Scenario: [page.addresses#direct] Opened directly
+- **GIVEN** the production app and a signed-out browser
+- **WHEN** `/`, `/play`, `/sign-in`, `/sign-up`, `/forgot-password` and `/privacy` are each opened
+- **THEN** each shows its own page, with the title "Wargaming Simulator" and no console errors
+
+#### Scenario: [page.addresses#unknown] An unknown address
+- **WHEN** `/nope` is opened and its link is clicked
+- **THEN** the page read "Page not found", and then the home page is shown
+
+#### Scenario: [page.addresses#back] Back
+- **WHEN** "Sign in" is clicked on the home page and the browser's Back button is pressed
+- **THEN** the home page is shown
+
+### Requirement: [page.table] The table's page
+`/play` SHALL show the toolbar and the 3D view (`shell.toolbar`, `table.render`). Where another requirement says that
+the app loads or the page is reloaded, and doesn't name another page, it means this one. It works without
+an account, asks for none, and is the same signed in or out.
+
+#### Scenario: [page.table#no-account] Playing without an account
+- **GIVEN** a signed-out browser with no saved game
+- **WHEN** `/play` is opened
+- **THEN** the toolbar and a new game are shown, and no page or dialog asks the player to sign in
+
+#### Scenario: [page.table#api-down] The accounts don't answer
+- **GIVEN** every request to `/api/` fails
+- **WHEN** `/play` is opened
+- **THEN** the toolbar and a new game are shown, with no message
+
+### Requirement: [page.home] The home page
+The home page SHALL show the app's name, one sentence on what it is, and a "Play solo" link to `/play`, signed in or
+out. It doesn't load the 3D view's code. If the server doesn't say whether the player is signed in, it is shown
+as signed out.
+
+#### Scenario: [page.home#play] Play solo
+- **GIVEN** the production app
+- **WHEN** `/` is opened and "Play solo" is clicked
+- **THEN** `/` had no canvas, and `/play` is shown with the 3D view
+
+#### Scenario: [page.home#light] Without the 3D code
+- **GIVEN** the production app
+- **WHEN** `/` is opened, and then "Play solo" is clicked
+- **THEN** the click loads script files that `/` had not loaded, and one of them holds the 3D renderer
+
+#### Scenario: [page.home#api-down] The accounts don't answer
+- **GIVEN** every request to `/api/` fails
+- **WHEN** `/` is opened
+- **THEN** it shows "Play solo" and "Sign in"
+
+### Requirement: [page.leave] Going home from the table
+"Home" in the "Game" menu SHALL open `/` without asking anything, and going back to the table restores the game from
+the autosave (`autosave.restore`), with its history.
+
+#### Scenario: [page.leave#keeps] The game is still there
+- **GIVEN** the production app, where the only stand of a new game was moved to (100, 0)
+- **WHEN** "Home" is chosen in the "Game" menu, and then "Play solo" is clicked
+- **THEN** the home page was shown with no dialog, the stand is at (100, 0), and "Undo" is enabled
+
+### Requirement: [page.header] The page header
+Every page except `/play` SHALL have a header with the app's name, which links to `/`. Signed out it also has "Sign
+in" and "Sign up". Signed in it has a button with the username instead, which opens a menu with "Account" and
+"Sign out". A signed-in player without a username sees only "Sign out". Every page except `/play` follows the
+theme (`theme.choice`).
+
+#### Scenario: [page.header#signed-out] Signed out
+- **WHEN** a signed-out browser opens `/`
+- **THEN** the header holds "Wargaming Simulator", "Sign in" and "Sign up"
+
+#### Scenario: [page.header#signed-in] Signed in
+- **GIVEN** a signed-in player `Ana`
+- **WHEN** they open `/` and click `Ana`
+- **THEN** the menu reads "Account" and "Sign out", and the header has neither "Sign in" nor "Sign up"
+
+#### Scenario: [page.header#no-username] No username yet
+- **GIVEN** a signed-in player without a username
+- **WHEN** they open `/privacy`
+- **THEN** the header holds "Wargaming Simulator" and "Sign out"
+
+#### Scenario: [page.header#theme] The chosen theme
+- **GIVEN** the player chose Dark at `/play`, and the operating system prefers light
+- **WHEN** they open `/`
+- **THEN** the dark theme is applied
+
+### Requirement: [page.privacy] The privacy page
+`/privacy` SHALL say what is stored about an account, that Resend delivers the emails, that the only cookie keeps the
+player signed in, that solo games stay in the browser, how to delete the account, that backups can keep
+deleted data for up to 7 months, and where to ask questions: the project's GitHub issues. What is stored is the
+email address, the username, a hash of the password, and each session's IP address and browser. `/sign-up` links to it.
+
+#### Scenario: [page.privacy#content] What it says
+- **WHEN** `/privacy` is opened from the link on `/sign-up`
+- **THEN** it names the email address, the username, the password's hash, the IP address and the browser as
+  what is stored, and holds "Resend", "cookie" and "7 months"
+- **AND** it links to `/account` and to `https://github.com/dsaltares/wargaming-simulator/issues`
+
+#### Scenario: [page.privacy#cookie] The only cookie
+- **WHEN** a player signs up, confirms, signs in, and opens every page
+- **THEN** the only cookie left in the browser is the session's, and page scripts can't read it
