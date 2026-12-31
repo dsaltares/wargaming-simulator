@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { advancedLightingOf } from "#/logic/lighting-query.ts";
 import { thumbnailKind } from "#/logic/terrain-thumbnail.ts";
 import { SHADOW_MAP_SIZE } from "#/renderer/lighting/scene-lighting.tsx";
@@ -7,9 +7,10 @@ import { ThumbnailView } from "#/renderer/thumbnail-view.tsx";
 import { App } from "#/shell/app.tsx";
 import { storeFromAutosave } from "#/shell/autosave.ts";
 
-// req: page.table
+// req: page.table, page.leave
 function Table({ advancedLighting }: { advancedLighting: boolean }) {
   const [{ store, message }] = useState(() => storeFromAutosave(window.localStorage));
+  const navigate = useNavigate();
   return (
     <App
       store={store}
@@ -18,6 +19,7 @@ function Table({ advancedLighting }: { advancedLighting: boolean }) {
       restoreMessage={message}
       enableAdvancedLighting={advancedLighting}
       shadowMapSize={advancedLighting ? SHADOW_MAP_SIZE : undefined}
+      onHome={() => void navigate("/")}
     />
   );
 }

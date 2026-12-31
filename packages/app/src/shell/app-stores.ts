@@ -80,6 +80,7 @@ export type AppStores = {
   prefersReducedMotion?: () => boolean;
   enableAdvancedLighting?: boolean;
   shadowMapSize?: number;
+  onHome: () => void;
 };
 
 export function createAppStores(props: AppProps): AppStores {
@@ -99,6 +100,7 @@ export function createAppStores(props: AppProps): AppStores {
     prefersReducedMotion,
     enableAdvancedLighting,
     shadowMapSize,
+    onHome = () => undefined,
   } = props;
   return {
     store,
@@ -124,6 +126,7 @@ export function createAppStores(props: AppProps): AppStores {
     prefersReducedMotion,
     enableAdvancedLighting,
     shadowMapSize,
+    onHome,
   };
 }
 
@@ -204,4 +207,6 @@ export type AppProps = {
    * tests, where every test's new WebGL context would compile the shadow shaders again.
    */
   shadowMapSize?: number;
+  /** What "Home" in the "Game" menu does; nothing when omitted, as in browser tests. */
+  onHome?: () => void;
 };
