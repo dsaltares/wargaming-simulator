@@ -61,6 +61,8 @@ export function useGameMenu(stores: AppStores): GameMenuWiring {
       onNewGame: () => requestReplace(stores.store, () => setNewGameOpen(true), askDiscard),
       onSaveGame: onSave,
       onLoadGame: onLoad,
+      // req: page.leave
+      onHome: stores.onHome,
       mac: isMac(platform),
     },
     newGameOpen,

@@ -1,4 +1,5 @@
-import type { CameraParams } from "./browser.ts";
+import type { Page } from "playwright";
+import { type CameraParams, readCamera } from "./browser.ts";
 
 /** The app's vertical field of view in degrees (`camera.model`). */
 const FIELD_OF_VIEW = 45;
@@ -48,4 +49,23 @@ export function screenPointOf(
     x: canvas.x + ((ndcX + 1) / 2) * canvas.width,
     y: canvas.y + ((1 - ndcY) / 2) * canvas.height,
   };
+}
+
+/** Drags the stand at table point `from` to `to` with the mouse. */
+export async function dragStand(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  const canvas = await page.getByRole("main", { name: "3D view" }).locator("canvas").boundingBox();
+  if (canvas === null) {
+    throw new Error("The 3D view has no canvas box");
+  }
+  const camera = await readCamera(page);
+  const start = screenPointOf(camera, canvas, from);
+  const end = screenPointOf(camera, canvas, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up();
 }

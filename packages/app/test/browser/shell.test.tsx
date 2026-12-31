@@ -127,7 +127,7 @@ describe("app shell", () => {
 });
 
 describe("the toolbar menus", () => {
-  it("[shell.toolbar-menus#game] Game holds New game, Save game, Load game…, Players…, then the Table, Units and Theme submenus", async () => {
+  it("[shell.toolbar-menus#game] Game holds New game, Save game, Load game…, Players…, the Table, Units and Theme submenus, then Home", async () => {
     await resetTheme();
     await renderApp();
 
@@ -141,6 +141,7 @@ describe("the toolbar menus", () => {
       "Table",
       "Units",
       "Theme",
+      "Home",
     ]);
     for (const submenu of ["Table", "Units", "Theme"]) {
       expect(menuItem(menu, submenu).getAttribute("aria-haspopup")).toBe("menu");
