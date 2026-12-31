@@ -1,11 +1,6 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import {
-  REGIMENT_STAND_IDS,
-  REGIMENT_UNIT_ID,
-  regimentOfSeven,
-  tableWith,
-} from "@wargaming/core/test/fixtures.ts";
+import { REGIMENT_STAND_IDS, regimentOfSeven, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -15,7 +10,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, drag, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -23,7 +18,7 @@ const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
 const EMPTY_TABLE: TablePoint = { x: -500, y: 300 };
-const [S1 = "", S2 = "", S5 = ""] = [0, 1, 4].map((i) => REGIMENT_STAND_IDS[i]);
+const S5 = REGIMENT_STAND_IDS[4] ?? "";
 
 type Modifier = "Shift" | "Control" | "Alt";
 
@@ -41,7 +36,6 @@ function selection(): Selection | undefined {
 }
 
 const units = (...ids: string[]): Selection => ({ kind: "units", ids });
-const stands = (...ids: string[]): Selection => ({ kind: "stands", ids });
 
 function commandCount(): number {
   return window.__wargaming?.commandCount() ?? -1;
@@ -108,42 +102,10 @@ describe("selecting stands", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[select.click#select] clicking A selects only A's unit and applies no command", async () => {
-    await show(gameWith({ [A]: 0, [B]: -200 }));
-    await click(B);
-    expect(selection()).toEqual(unitsOf(B));
-
-    await click(A);
-
-    expect(selection()).toEqual(unitsOf(A));
-    expect(commandCount()).toBe(0);
-  });
-
-  it("[select.click#empty] clicking empty table clears the selection", async () => {
-    const id = await showNewGame();
-    await click(id);
-    expect(selection()).toEqual(unitsOf(id));
-
-    await clickAt(EMPTY_TABLE);
-
-    expect(selection()?.ids).toEqual([]);
-  });
-
-  it("[select.click#empty-drag] a Shift+left-drag on empty table keeps the selection", async () => {
-    const id = await showNewGame();
-    await click(id);
-
-    await userEvent.keyboard("{Shift>}");
-    await drag("MouseLeft", pixelOf(view, EMPTY_TABLE), 200);
-    await userEvent.keyboard("{/Shift}");
-
-    expect(selection()).toEqual(unitsOf(id));
-    expect(commandCount()).toBe(0);
-  });
-
   it("[select.click#escape] Escape clears the selection", async () => {
     const id = await showNewGame();
     await click(id);
+    expect(selection()).toEqual(unitsOf(id));
 
     await userEvent.keyboard("{Escape}");
 
@@ -153,13 +115,16 @@ describe("selecting stands", () => {
   it("Escape during a drag cancels the drag and keeps the selection", async () => {
     const id = await showNewGame();
     await click(id);
+    const drawnX = () => Math.round(getScene()?.getObjectByName(`stand:${id}`)?.position.x ?? -1);
     const target = canvasElement();
     await userEvent.pointer([
       { target, coords: pixelOf(view, standAt(id)), keys: "[MouseLeft>]" },
       { target, coords: pixelOf(view, { x: 150, y: 0 }) },
     ]);
+    await expect.poll(drawnX).toBeGreaterThan(100);
 
     await userEvent.keyboard("{Escape}");
+    await expect.poll(drawnX).toBe(0);
     await userEvent.pointer({ keys: "[/MouseLeft]" });
 
     expect(selection()).toEqual(unitsOf(id));
@@ -172,24 +137,6 @@ describe("selecting stands", () => {
     await click(id, "Control");
 
     expect(selection()?.ids).toEqual([]);
-  });
-
-  it("[select.click#unit] clicking one stand of a regiment selects the regiment", async () => {
-    await show(regimentOfSeven());
-
-    await click(S5);
-
-    expect(selection()).toEqual(units(REGIMENT_UNIT_ID));
-  });
-
-  it("[select.click#alt] Alt+click on a regiment's stand selects that stand alone", async () => {
-    await show(regimentOfSeven());
-    await click(S5);
-
-    await click(S5, "Alt");
-
-    expect(selection()).toEqual(stands(S5));
-    expect(commandCount()).toBe(0);
   });
 
   it("Releasing Alt over the table is kept from the browser's menu bar", async () => {
@@ -217,30 +164,6 @@ describe("selecting stands", () => {
 
     expect(seen).toEqual([unitsOf(A), unitsOf(A, B), unitsOf(A, B, C), unitsOf(B, C)]);
     expect(commandCount()).toBe(0);
-  });
-
-  it("[select.toggle#empty] Shift+click on empty table keeps the selection", async () => {
-    const id = await showNewGame();
-    await click(id);
-
-    await clickAt(EMPTY_TABLE, "Shift");
-
-    expect(selection()).toEqual(unitsOf(id));
-  });
-
-  it("[select.toggle#stands] Alt+Shift+clicks build and trim a stand selection", async () => {
-    await show(regimentOfSeven());
-    await click(S5);
-    const seen: (Selection | undefined)[] = [];
-
-    await click(S1, "Alt", "Shift");
-    seen.push(selection());
-    await click(S2, "Alt", "Shift");
-    seen.push(selection());
-    await click(S1, "Alt", "Shift");
-    seen.push(selection());
-
-    expect(seen).toEqual([stands(S1), stands(S1, S2), stands(S2)]);
   });
 
   it("[select.highlight#drawn] the highlight follows the selection", async () => {
@@ -271,28 +194,5 @@ describe("selecting stands", () => {
     await expect.poll(() => highlighted(...REGIMENT_STAND_IDS)).toEqual(REGIMENT_STAND_IDS);
     await click(S5, "Alt");
     await expect.poll(() => highlighted(...REGIMENT_STAND_IDS)).toEqual([S5]);
-  });
-
-  it("[select.highlight#removed-unit] a removed unit leaves the selection", async () => {
-    await show(gameWith({ [A]: 0, [B]: -200 }));
-    await click(A);
-    await click(B, "Shift");
-    expect(selection()).toEqual(unitsOf(A, B));
-    const [unitA, unitB] = [unitOf(A), unitOf(B)];
-
-    store.dispatch({ type: "units.remove", args: { unitIds: [unitA] } });
-
-    expect(selection()).toEqual(units(unitB));
-  });
-
-  it("[select.highlight#removed] a removed stand leaves the selection", async () => {
-    await show(regimentOfSeven());
-    await click(S1, "Alt");
-    await click(S2, "Alt", "Shift");
-    expect(selection()).toEqual(stands(S1, S2));
-
-    store.dispatch({ type: "stands.remove", args: { standIds: [S2] } });
-
-    expect(selection()).toEqual(stands(S1));
   });
 });

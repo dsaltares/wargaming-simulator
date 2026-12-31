@@ -1,12 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import {
-  NEW_GAME_UNIT_ID,
-  newGame,
-  standAt,
-  tableWithUnits,
-  unitOf,
-} from "@wargaming/core/test/fixtures.ts";
+import { NEW_GAME_UNIT_ID, newGame } from "@wargaming/core/test/fixtures.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -14,24 +8,15 @@ import type { Selection } from "#/logic/selection.ts";
 import { CLIPBOARD_KEY } from "#/renderer/clipboard-store.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
-import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, isDisabled, menuItem, openToolbarMenu } from "./toolbar.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
-const SPEARS_UNIT = "SpearsUnit0000000000A";
-const SPEARS_STAND = "SpearsStand000000000A";
 const TRIUMPH = "Triumph!";
 
-/** A Triumph! game with one unit "Spears" on a 40 × 15 mm stand at (0, 0). */
-function triumphSpears(): GameState {
-  const stand = standAt(SPEARS_STAND, { shape: "rect", width: 40, depth: 15 }, 0);
-  const unit = unitOf(SPEARS_UNIT, [SPEARS_STAND], undefined, "Spears");
-  return { ...tableWithUnits({ unit, stands: [stand] }), game: "triumph" };
-}
-
-type Shown = { store: AppStore; applied: Command[] };
+type Shown = { applied: Command[] };
 
 async function show(game: GameState, selected: Selection): Promise<Shown> {
   await resetTheme();
@@ -47,7 +32,7 @@ async function show(game: GameState, selected: Selection): Promise<Shown> {
     />,
   );
   await mountedCamera();
-  return { store, applied };
+  return { applied };
 }
 
 const choose = (item: string) => chooseToolbarItem(page, "Edit", item);
@@ -93,18 +78,5 @@ describe("the clipboard belongs to a pack", () => {
 
     await startNewGame(page);
     expect(await pasteEnabled()).toBe(true);
-  });
-
-  it("[pack.clipboard#same-pack] Spears copied in Triumph!, then a new Triumph! game and Paste, has one unit Spears", async () => {
-    localStorage.removeItem(CLIPBOARD_KEY);
-    const { store } = await show(triumphSpears(), { kind: "units", ids: [SPEARS_UNIT] });
-    await choose("Copy");
-    expect(localStorage.getItem(CLIPBOARD_KEY)).toContain('"version":1,"game":"triumph","paste"');
-
-    await startNewGame(page, TRIUMPH);
-    expect(store.getState().units).toEqual([]);
-    await choose("Paste");
-
-    expect(store.getState().units.map(({ name }) => name)).toEqual(["Spears"]);
   });
 });

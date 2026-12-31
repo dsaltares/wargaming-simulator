@@ -1,4 +1,6 @@
+import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { idsFrom } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { type UnitFormFields, withFormation } from "#/logic/formation-form.ts";
@@ -11,6 +13,9 @@ import {
   unitFormDefaults,
 } from "#/logic/unit-form.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { addUnitAtFocus } from "#/shell/add-unit.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const ROUND_25: Base = { shape: "round", diameter: 25 };
@@ -65,6 +70,11 @@ describe("unit form defaults", () => {
     const result = errorsOf({ formation: "skirmish", spread: "2" }, "cm");
     expect(result.errors).toEqual({ spread: "Spread must be at least the chain distance." });
     expect(result.unit).toBeNull();
+  });
+
+  it("[unit.formation-fields#centimetres] Chain 3.3 and Spread 15.6 cm are 33 and 156 mm", () => {
+    const { unit } = errorsOf({ formation: "skirmish", chain: "3.3", spread: "15.6" }, "cm");
+    expect(unit?.formation).toEqual({ type: "skirmish", chain: 33, spread: 156 });
   });
 
   it("skirmish defaults to 1 and 9 in, which convert to 25 and 229 mm", () => {
@@ -321,5 +331,21 @@ describe("unit.add args", () => {
     expect(unitAddArgs(spec({ count: 1, player: 1 }), positions, ids()).unit).not.toHaveProperty(
       "player",
     );
+  });
+});
+
+describe("adding a unit at the focus", () => {
+  it("[unit.add-place#nearest] a stand at a taken focus goes to (0, -25), touching the first, selected", () => {
+    const store = createGameStore(createNewGame());
+    const camera = createCameraStore({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 20 });
+    const selection = createSelectionStore();
+    const known = store.getState().stands.length;
+    const unit = spec({ count: 1, formation: { type: "close-order", files: 1 } });
+
+    expect(addUnitAtFocus({ store, camera, selection }, unit)).toBe(true);
+
+    const { stands, units } = store.getState();
+    expect(stands.slice(known).map(({ position }) => position)).toEqual([{ x: 0, y: -25 }]);
+    expect(selection.getSelection()).toEqual({ kind: "units", ids: [units.at(-1)?.id] });
   });
 });

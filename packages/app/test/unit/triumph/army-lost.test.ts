@@ -47,9 +47,17 @@ describe('the "Lost" section of the "Armies" panel', () => {
       ["Horde", 2, "back-to-reserve"],
       ["Fortified Camp", 1, "remove"],
     ]);
-    expect(rows[2]?.details).toBe("8 points each");
+    expect(rows.map(({ details }) => details)).toEqual([
+      "Chariots with 2 crew · Battle line · 5 points each",
+      "Battle line · 2 points each",
+      "8 points each",
+    ]);
     expect(rows[2]?.standIds).toEqual([LOST_CAMP_ID]);
-    expect(partOf(game, 1)).toMatchObject({ kind: "army", name: "Player 2" });
+    expect(partOf(game, 1)).toMatchObject({
+      kind: "army",
+      name: "Player 2",
+      onTable: "On the table: 1 stand, 4 points",
+    });
     expect(lostOf(game, 1)).toBeUndefined();
   });
 

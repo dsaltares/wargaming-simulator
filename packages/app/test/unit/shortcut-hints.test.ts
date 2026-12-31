@@ -30,7 +30,7 @@ describe("shortcutHint", () => {
     ]);
   });
 
-  it("[shell.toolbar-icons] writes ⌘ and ⇧ shortcuts on macOS", () => {
+  it("[shell.toolbar-icons] [file.menu] writes ⌘ and ⇧ shortcuts on macOS", () => {
     expect(ACTIONS.map((action) => shortcutHint(action, { mac: true }))).toEqual([
       "⌘Z",
       "⇧⌘Z",
@@ -42,6 +42,17 @@ describe("shortcutHint", () => {
       "⌘O",
       "⌘A",
       "Esc",
+    ]);
+  });
+
+  it("[clip.menu#items] writes Ctrl+X, C and V off macOS and ⌘X, C and V on it", () => {
+    const hints = ([false, true] as const).map((mac) =>
+      (["cut", "copy", "paste"] as const).map((action) => shortcutHint(action, { mac })),
+    );
+
+    expect(hints).toEqual([
+      ["Ctrl+X", "Ctrl+C", "Ctrl+V"],
+      ["⌘X", "⌘C", "⌘V"],
     ]);
   });
 });

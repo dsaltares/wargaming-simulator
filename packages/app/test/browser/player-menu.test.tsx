@@ -66,7 +66,7 @@ describe('the "Player" submenu', () => {
     await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
   }
 
-  it("[player.menu#give] hands both units to Player 2 with one command, keeps them selected and marks Player 2", async () => {
+  it("[player.menu#give] hands both units to Player 2 with one command, keeps them selected and marks Player 2, until an undo; units of both players mark neither", async () => {
     await show(twoUnits(), { kind: "units", ids: [U, V] });
 
     expect(await marked()).toEqual(["Player 1"]);
@@ -78,31 +78,12 @@ describe('the "Player" submenu', () => {
 
     await choose("Player 2");
     expect(applied).toHaveLength(1);
-  });
 
-  it("[player.menu#give] after an undo, Player 1 is marked again", async () => {
-    await show(twoUnits(), { kind: "units", ids: [U, V] });
-
-    await choose("Player 2");
     store.undo();
-
     expect(await marked()).toEqual(["Player 1"]);
-  });
 
-  it("[player.menu#mixed] marks neither player for units of both", async () => {
-    await show(twoUnits(true), { kind: "units", ids: [U, V] });
-
-    const submenu = await openToolbarMenu(page, "Edit", "Player");
-    expect(
-      [...submenu.element().querySelectorAll('[role="menuitemradio"]')].map((item) => [
-        item.textContent?.trim(),
-        item.getAttribute("aria-checked"),
-      ]),
-    ).toEqual([
-      ["Player 1", "false"],
-      ["Player 2", "false"],
-    ]);
-    await userEvent.keyboard("{Escape}");
+    store.dispatch({ type: "units.set-player", args: { unitIds: [V], player: 2 } });
+    expect(await marked()).toEqual([]);
   });
 
   it("[player.menu#disabled] Player is disabled with nothing selected, with a stand selected with Alt, and with the Ruler on", async () => {

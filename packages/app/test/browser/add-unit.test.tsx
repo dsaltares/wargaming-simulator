@@ -1,4 +1,4 @@
-import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
@@ -22,11 +22,6 @@ function bridge() {
     throw new Error("No test bridge");
   }
   return found;
-}
-
-function addedStands(before: GameState, after: GameState): Stand[] {
-  const known = new Set(before.stands.map(({ id }) => id));
-  return after.stands.filter(({ id }) => !known.has(id));
 }
 
 const dialog = () => page.getByRole("dialog", { name: "Add unit" });
@@ -80,7 +75,7 @@ describe("the Add unit dialog", () => {
     bridge().setCamera({ ...bridge().getCamera(), focus: { x, y } });
   }
 
-  it("[unit.add-dialog#defaults] shows Unit 2, Player 1, Square 25 mm, 10 stands, close order in 5 files, Add enabled", async () => {
+  it("[unit.add-dialog#defaults] shows Unit 2, Player 1, Square 25 mm, 10 stands, close order in 5 files, and Add adds them, selected", async () => {
     await show();
     await openDialog();
 
@@ -91,17 +86,12 @@ describe("the Add unit dialog", () => {
     await expect.element(dialog().getByRole("radio", { name: "Close order" })).toBeChecked();
     await expect.element(field("Files")).toHaveValue("5");
     await expect.element(addButton()).toBeEnabled();
-  });
 
-  it("[unit.add-dialog#defaults] Add with the defaults puts a 10-stand, 5-file regiment at the focus, selected", async () => {
-    await show(tableWith());
-    focusOn(300, 200);
-    await openDialog();
     await userEvent.click(addButton());
 
     await expect.element(dialog()).not.toBeInTheDocument();
-    const [unit] = store.getState().units;
-    expect(unit).toMatchObject({ name: "Unit 1", formation: { type: "close-order", files: 5 } });
+    const unit = store.getState().units.at(-1);
+    expect(unit).toMatchObject({ name: "Unit 2", formation: { type: "close-order", files: 5 } });
     expect(unit?.standIds).toHaveLength(10);
     expect(bridge().getSelection()).toEqual({ kind: "units", ids: [unit?.id] });
   });
@@ -153,26 +143,19 @@ describe("the Add unit dialog", () => {
     await expect.element(field("Player")).toHaveTextContent("Player 1");
   });
 
-  it("[unit.formation-fields#centimetres] Chain and Spread read 2.5 and 22.9 cm; Spread 2 disables Add", async () => {
-    await show(createNewGame(), "cm");
-    await openDialog();
-    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
-
-    await expect.element(field("Chain")).toHaveValue("2.5");
-    await expect.element(field("Spread")).toHaveValue("22.9");
-
-    await userEvent.fill(field("Spread"), "2");
-
-    await expect
-      .element(dialog().getByText("Spread must be at least the chain distance."))
-      .toBeVisible();
-    await expect.element(addButton()).toBeDisabled();
-  });
-
   it("[unit.formation-fields#centimetres] a skirmish unit in centimetres gets its distances in whole mm", async () => {
     await show(tableWith(), "cm");
     await openDialog();
     await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
+    await expect.element(field("Files")).toHaveValue("3");
+    await expect.element(field("Chain")).toHaveValue("2.5");
+    await expect.element(field("Spread")).toHaveValue("22.9");
+    await userEvent.fill(field("Spread"), "2");
+    await expect
+      .element(dialog().getByText("Spread must be at least the chain distance."))
+      .toBeVisible();
+    await expect.element(addButton()).toBeDisabled();
+
     await userEvent.fill(field("Chain"), "3.3");
     await userEvent.fill(field("Spread"), "15.6");
     await userEvent.click(addButton());
@@ -184,37 +167,6 @@ describe("the Add unit dialog", () => {
     });
   });
 
-  it("[unit.formation-fields#skirmish-files] Files reads 3 in Skirmish and 5 back in Close order", async () => {
-    await show();
-    await openDialog();
-
-    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
-    await expect.element(field("Files")).toHaveValue("3");
-
-    await userEvent.click(dialog().getByRole("radio", { name: "Close order" }));
-    await expect.element(field("Files")).toHaveValue("5");
-  });
-
-  it("[unit.skirmish-layout#files] five Round 25 mm skirmishers in Files 2 go in rows of 2 and 3", async () => {
-    await show(tableWith());
-    focusOn(0, 0);
-
-    await addUnit("Round 25 mm", "5", "Skirmish", "2");
-
-    expect(store.getState().units[0]?.formation).toEqual({
-      type: "skirmish",
-      chain: 25,
-      spread: 229,
-    });
-    expect(store.getState().stands.map(({ position }) => position)).toEqual([
-      { x: -18.5, y: 19.2 },
-      { x: 18.5, y: 19.2 },
-      { x: -37, y: -12.8 },
-      { x: 0, y: -12.8 },
-      { x: 37, y: -12.8 },
-    ]);
-  });
-
   it("[unit.bases#presets] lists the presets in order, then Custom", async () => {
     await show(tableWith());
     await openDialog();
@@ -224,14 +176,6 @@ describe("the Add unit dialog", () => {
     expect(items.map((item) => item.textContent)).toEqual([
       ...PACKS.generic.bases.map(({ label }) => label),
       "Custom",
-    ]);
-  });
-
-  it("[unit.bases#presets] Oval 105 × 70 mm gives its base", async () => {
-    await show(tableWith());
-    await addUnit("Oval 105 × 70 mm", "1", "Skirmish", "1");
-    expect(store.getState().stands.map(({ base }) => base)).toEqual([
-      { shape: "oval", width: 70, depth: 105 },
     ]);
   });
 
@@ -283,29 +227,6 @@ describe("the Add unit dialog", () => {
       expect(stand.id).toMatch(NEW_ID);
     }
     expect(bridge().getSelection()).toEqual({ kind: "units", ids: [unit?.id] });
-  });
-
-  it("[unit.add-place#single] a single Round 32 mm skirmisher goes on the rounded focus", async () => {
-    await show(tableWith());
-    focusOn(300.4, 199.6);
-
-    await addUnit("Round 32 mm", "1", "Skirmish", "1");
-
-    expect(store.getState().stands).toMatchObject([
-      { base: { shape: "round", diameter: 32 }, position: { x: 300, y: 200 } },
-    ]);
-  });
-
-  it("[unit.add-place#nearest] a stand at a taken focus goes to (0, -25), touching the first", async () => {
-    await show();
-    const before = store.getState();
-    focusOn(0, 0);
-
-    await addUnit("Square 25 mm", "1", "Close order", "1");
-
-    expect(addedStands(before, store.getState()).map(({ position }) => position)).toEqual([
-      { x: 0, y: -25 },
-    ]);
   });
 
   it("[unit.no-room#add] a full table shows the message and applies no command", async () => {

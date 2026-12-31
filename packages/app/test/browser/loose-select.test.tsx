@@ -163,27 +163,6 @@ describe("selecting loose tokens", () => {
     expect(target.style.cursor).toBe("grab");
   });
 
-  it("[loose.select#box-and-all] a Shift box around a token clears the tokens; Ctrl+A selects A's unit", async () => {
-    await show(clickGame(), [O, X]);
-    const target = canvasElement();
-
-    await userEvent.keyboard("{Shift>}");
-    await userEvent.pointer([
-      { target, coords: over({ x: 150, y: 50 }), keys: "[MouseLeft>]" },
-      { target, coords: over({ x: 250, y: -50 }) },
-      { keys: "[/MouseLeft]" },
-    ]);
-    await userEvent.keyboard("{/Shift}");
-    expect(bridge().getSelection().ids).toEqual([]);
-
-    await click(O);
-    expect(bridge().getSelection()).toEqual(loose(O));
-    await userEvent.keyboard("{Control>}a{/Control}");
-
-    expect(bridge().getSelection()).toEqual({ kind: "units", ids: [unitA] });
-    expect(bridge().commandCount()).toBe(0);
-  });
-
   it("[loose.select#box-and-all] a press on a token starts no box", async () => {
     await show(clickGame(), "nothing");
     const target = canvasElement();
@@ -209,7 +188,7 @@ describe("selecting loose tokens", () => {
     expect(bridge().getSelection().ids).toEqual([]);
   });
 
-  it("[loose.highlight#outline] one selected token is outlined, shows no handle, and E applies nothing", async () => {
+  it("[loose.highlight#outline] one selected token is outlined, shows no handle, E applies nothing, and the outline follows the selection", async () => {
     await show(clickGame(), [O]);
 
     await frames(2);
@@ -221,19 +200,12 @@ describe("selecting loose tokens", () => {
     expect(shownNamed("rotate-handle")).toEqual([]);
     expect(WHEEL_HANDLE_NAMES.flatMap((name) => shownNamed(name))).toEqual([]);
     expect(bridge().commandCount()).toBe(0);
-  });
 
-  it("[loose.highlight#outline] the outline follows the selection", async () => {
-    await show(clickGame(), "nothing");
-    expect(shownNamed("loose-selected:")).toEqual([]);
-
-    await click(O);
     await click(X, "Shift");
     await expect
       .poll(() => shownNamed("loose-selected:").sort())
       .toEqual([`loose-selected:${O}`, `loose-selected:${X}`].sort());
     await clickAt({ x: -500, y: 300 });
-
     await expect.poll(() => shownNamed("loose-selected:")).toEqual([]);
   });
 });

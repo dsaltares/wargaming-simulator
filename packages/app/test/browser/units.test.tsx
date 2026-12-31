@@ -48,16 +48,4 @@ describe("saved units", () => {
     await expect.element(await openUnitsItem("cm")).toHaveAttribute("aria-checked", "true");
     await closeMenu();
   });
-
-  it('[measure.units-storage#garbage] a saved "mm", or cm without quotes, loads as Inches', async () => {
-    for (const text of ['"mm"', "cm"]) {
-      localStorage.setItem(UNITS_STORAGE_KEY, text);
-      const app = await render(<App />);
-
-      await expect.element(await openUnitsItem("in")).toHaveAttribute("aria-checked", "true");
-      await closeMenu();
-
-      await app.unmount();
-    }
-  });
 });

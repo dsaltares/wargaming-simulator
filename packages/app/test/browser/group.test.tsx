@@ -21,7 +21,6 @@ const M = "stand-M-0000000000000";
 const MIXED_BASES = "Close order needs bases that fill one slot or a whole block of slots.";
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
-const C = "stand-C-0000000000000";
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 
 function bridge() {
@@ -61,11 +60,11 @@ describe("the Group dialog", () => {
   }
 
   /** Clicks the stands in turn, as the selection's click path does, with Shift after the first. */
-  function select(standIds: string[], alt = false) {
+  function select(standIds: string[]) {
     standIds.forEach((standId, i) => {
       const unitId = store.getState().units.find(({ standIds: ids }) => ids.includes(standId))?.id;
       const hit = { standId, unitId: unitId ?? "" };
-      selection.dispatch({ type: "click", hit, shift: i > 0 || alt, alt });
+      selection.dispatch({ type: "click", hit, shift: i > 0, alt: false });
     });
   }
 
@@ -150,20 +149,6 @@ describe("the Group dialog", () => {
     expect(store.getState().units).toHaveLength(2);
   });
 
-  it("[unit.group-order#stands] stands Alt+Shift-selected C, A, B are grouped as [C, A, B]", async () => {
-    await show(
-      namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100), standAt(C, SQUARE_25, 200)),
-    );
-    select([C, A, B], true);
-
-    await openGroupDialog();
-    await userEvent.click(dialog().getByRole("radio", { name: "Skirmish" }));
-    await userEvent.click(confirm());
-
-    expect(bridge().lastCommandType()).toBe("unit.group");
-    expect(store.getState().units.at(-1)?.standIds).toEqual([C, A, B]);
-  });
-
   it("[unit.formation-fields] the Group dialog's Skirmish shows no Files", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 100)));
     select([A, B]);
@@ -207,21 +192,6 @@ describe("the Group dialog", () => {
     await userEvent.fill(files, "4");
     await expect.element(message).not.toBeInTheDocument();
     await expect.element(confirm()).toBeEnabled();
-    await userEvent.keyboard("{Escape}");
-  });
-
-  it("[unit.mixed-bases#fits] bases that fit choose Close order in 3 files with no message", async () => {
-    await show(monsterAndTwo());
-    select([A, B, M]);
-
-    await openGroupDialog();
-
-    const closeOrder = dialog().getByRole("radio", { name: "Close order" });
-    await expect.element(closeOrder).toBeEnabled();
-    await expect.element(closeOrder).toBeChecked();
-    await expect.element(dialog().getByLabelText("Files")).toHaveValue("3");
-    await expect.element(dialog().getByText(MIXED_BASES)).not.toBeInTheDocument();
-    await expect.element(dialog().getByText(/Enter a whole number/)).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
   });
 });

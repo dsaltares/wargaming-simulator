@@ -11,7 +11,7 @@ import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem, openToolbarMenu, toolbarItemEnabled } from "./toolbar.ts";
+import { chooseToolbarItem, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
@@ -120,16 +120,6 @@ describe("terrain mode", () => {
     await expect.poll(terrainPressed).toBe(false);
   });
 
-  it("[terrain-mode.switch#measure] M leaves terrain mode too", async () => {
-    await show();
-    await turnOn();
-
-    await userEvent.keyboard("{KeyM}");
-
-    expect(bridge().getTerrainMode()).toBe(false);
-    expect(bridge().getMeasurement()?.tool).toBe("ruler");
-  });
-
   it("New game and Add unit turn terrain mode off", async () => {
     await show();
     await turnOn();
@@ -148,16 +138,6 @@ describe("terrain mode", () => {
 
     await expect.poll(() => store.getState().units).toHaveLength(2);
     expect(bridge().getTerrainMode()).toBe(false);
-  });
-
-  it("[select.click#select] in terrain mode, clicking a stand selects nothing", async () => {
-    await show();
-    await turnOn();
-
-    await clickAt(standAt());
-    await frames(2);
-
-    expect(bridge().getSelection().ids).toEqual([]);
   });
 
   it("[drag.move#centre] in terrain mode, dragging the stand applies no command and starts no box", async () => {
@@ -179,19 +159,6 @@ describe("terrain mode", () => {
 
     expect(bridge().commandCount()).toBe(0);
     expect(standAt()).toEqual({ x: 0, y: 0 });
-  });
-
-  it("[rotate.keys#steps] in terrain mode, Ctrl+A selects no unit, Select all is disabled, and E applies no command", async () => {
-    await show();
-    await turnOn();
-
-    await userEvent.keyboard("{Control>}a{/Control}");
-    expect(await toolbarItemEnabled(page, "Edit", "Select all")).toBe(false);
-    await userEvent.keyboard("{KeyE}");
-    await frames(2);
-
-    expect(bridge().getSelection().ids).toEqual([]);
-    expect(bridge().commandCount()).toBe(0);
   });
 
   it("[rotate.handle#hidden] in terrain mode the selected unit's handle and its hover label are hidden", async () => {

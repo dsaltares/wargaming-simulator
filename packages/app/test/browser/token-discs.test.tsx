@@ -1,7 +1,6 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { regimentOfSeven } from "@wargaming/core/test/fixtures.ts";
 import { Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -93,26 +92,6 @@ describe("token discs", () => {
       ["garrisoned", ""],
       ["moved", "2"],
     ]);
-  });
-
-  it("[token.discs#turned] draws the discs of a unit facing east beside its rear", async () => {
-    const game = withTokens(createNewGame(), ACTIVATED_AND_PINNED);
-    const turned = { ...game, stands: game.stands.map((stand) => ({ ...stand, facing: 900 })) };
-    await show(turned);
-
-    await expect.poll(drawnDiscs).toEqual(expectedDiscs(turned));
-    expect(drawnDiscs().map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: -30, y: 15 },
-      { x: -30, y: -15 },
-    ]);
-  });
-
-  it("[token.discs#regiment] draws a regiment's disc behind its rear rank", async () => {
-    const game = withTokens(regimentOfSeven(), [{ kind: "shaken", count: 1 }]);
-    await show(game);
-
-    await expect.poll(drawnDiscs).toEqual(expectedDiscs(game));
-    expect(drawnDiscs().map(({ x, y }) => ({ x, y }))).toEqual([{ x: 25, y: -80 }]);
   });
 
   it("[token.discs] adds, counts and removes discs as the unit's tokens change", async () => {

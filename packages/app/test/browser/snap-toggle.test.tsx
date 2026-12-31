@@ -45,15 +45,4 @@ describe("the saved snap choice", () => {
 
     await expect.element(snapButton()).toHaveAttribute("aria-pressed", "false");
   });
-
-  it('[snap.storage#garbage] a saved "false" with quotes, or 0, loads pressed', async () => {
-    for (const text of ['"false"', "0"]) {
-      localStorage.setItem(SNAP_STORAGE_KEY, text);
-      const app = await render(<App />);
-
-      await expect.element(snapButton()).toHaveAttribute("aria-pressed", "true");
-
-      await app.unmount();
-    }
-  });
 });

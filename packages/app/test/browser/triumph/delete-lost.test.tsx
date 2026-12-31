@@ -85,7 +85,7 @@ describe("Delete after the deployment", () => {
     return army?.offTable.filter(({ place }) => place === "lost").map(({ id }) => id) ?? [];
   }
 
-  it("[army.delete-lost#both] the Delete button takes the three units off as lost; one undo brings all back", async () => {
+  it("[army.delete-lost#both] the Delete button takes the three units off as lost; one undo brings all back, and Delete and Backspace do the same", async () => {
     const game = battleDone();
     await show(game, { kind: "units", ids: ALL });
 
@@ -100,28 +100,13 @@ describe("Delete after the deployment", () => {
 
     store.undo();
     expect(store.getState()).toEqual(game);
-  });
-
-  it("[army.delete-lost#both] Delete and Backspace apply the same take-off as the button", async () => {
-    await show(battleDone(), { kind: "units", ids: ALL });
-    await userEvent.keyboard("{Delete}");
-    await expect.poll(() => applied).toEqual([LOST]);
-    store.undo();
 
     selection.dispatch({ type: "all", unitIds: ALL });
-    await userEvent.keyboard("{Backspace}");
+    await userEvent.keyboard("{Delete}");
     await expect.poll(() => applied).toEqual([LOST, LOST]);
-  });
-
-  it("[army.delete-lost#cut] Cut applies units.remove and the state has no armies", async () => {
-    const { armies: _, ...game } = battleDone();
-    await show(
-      { ...game, units: game.units.map(({ tokens: __, ...unit }) => unit) },
-      { kind: "units", ids: [SPEAR] },
-    );
-
-    await chooseToolbarItem(page, "Edit", "Cut");
-    await expect.poll(() => applied.map(({ type }) => type)).toEqual(["units.remove"]);
-    expect(store.getState().armies).toBeUndefined();
+    store.undo();
+    selection.dispatch({ type: "all", unitIds: ALL });
+    await userEvent.keyboard("{Backspace}");
+    await expect.poll(() => applied).toEqual([LOST, LOST, LOST]);
   });
 });

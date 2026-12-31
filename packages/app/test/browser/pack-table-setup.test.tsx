@@ -45,35 +45,15 @@ describe("the Table setup dialog in Triumph!", () => {
     await expect.element(dialog()).toBeVisible();
   }
 
-  it("[pack.table-setup#options] offers only the Triumph! size, Custom and the Triumph! maps", async () => {
+  it("[pack.table-setup#custom] offers only Triumph!'s sizes and maps, rejects 14.9 and 180.1 MU and applies 60 MU as 1200 mm", async () => {
     await openOnNewGame();
-
-    await expect.element(field("Size")).toHaveTextContent("Triumph! (960 × 640 mm)");
-    await expect.element(field("Width")).toHaveValue("48.0");
-    await expect.element(field("Depth")).toHaveValue("32.0");
     expect(await optionNames("Size")).toEqual(["Triumph! (960 × 640 mm)", "Custom"]);
-    await expect.element(field("Deployment")).toHaveTextContent("Keep current");
-    await userEvent.click(field("Deployment"));
-    const triumph = page.getByRole("group", { name: "Triumph!", exact: true });
-    await expect.element(triumph).toBeVisible();
-    expect(page.getByRole("group").elements()).toHaveLength(1);
-    expect(
-      triumph
-        .getByRole("option")
-        .elements()
-        .map((option) => option.textContent),
-    ).toEqual(["Terrain boxes", "Deployment zones"]);
-    await userEvent.keyboard("{Escape}");
     expect(await optionNames("Deployment")).toEqual([
       "Keep current",
       "None",
       "Terrain boxes",
       "Deployment zones",
     ]);
-  });
-
-  it("[pack.table-setup#custom] rejects 14.9 and 180.1 MU and applies 60 MU as 1200 mm", async () => {
-    await openOnNewGame();
     await choose("Size", "Custom");
     await choose("Deployment", "None");
 

@@ -14,10 +14,12 @@ const names = (lists: readonly ArmyList[]) => lists.map(({ name }) => name);
 
 describe("the faction labels", () => {
   it("[faction.label#dates] reads every form of dates", () => {
-    expect(["1a", "64a", "157d", "359f"].map((id) => listLabel(list(id)))).toEqual([
+    expect(["1a", "64a", "104a", "157d", "263a", "359f"].map((id) => listLabel(list(id)))).toEqual([
       "Early Sumerian (3000–2800 BC)",
       "Later Libyan (664 BC – 70 AD)",
+      "Classical Indian (500 BC – 320 AD)",
       "Norman Conquest (1066 AD)",
+      "Early Crusader (1096–1128 AD)",
       "California Coastal First Nations (1100–1770 AD)",
     ]);
   });

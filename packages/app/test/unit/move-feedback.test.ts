@@ -21,6 +21,8 @@ const ROUND_25: Base = { shape: "round", diameter: 25 };
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
+const C = "stand-C-0000000000000";
+const D = "stand-D-0000000000000";
 const SKIRMISH_ID = "skirmish-unit-000000";
 const [S1 = "", S2 = "", S5 = ""] = [0, 1, 4].map((i) => REGIMENT_STAND_IDS[i]);
 
@@ -103,13 +105,40 @@ describe("move feedback", () => {
 
     expect(feedback).toMatchObject({ to: { x: 902, y: 0 }, length: 902 });
     expect(formatDistance(feedback?.length ?? 0, "in")).toBe('35.5"');
+    expect(formatDistance(feedback?.length ?? 0, "cm")).toBe("90.2 cm");
+  });
+
+  it('[drag.straight#edge] a straight move stopped by the table edge reads 2.9"', () => {
+    const game = tableWith(standAt(A, ROUND_25, 850, 0, 450));
+    const drag = dragAfter(game, NOTHING_SELECTED, [
+      press(A, 850, 0),
+      { type: "move", point: { x: 950, y: 100 }, shift: true, snap: false },
+    ]);
+    const feedback = moveFeedback(drag, game);
+
+    expect(feedback?.to).toEqual({ x: 902, y: 52 });
+    expect(formatDistance(feedback?.length ?? 0, "in")).toBe('2.9"');
   });
 
   it("[drag.distance#short] the length is the offset the move would apply, short of a stand", () => {
     const game = tableWith(standAt(A, SQUARE_25, 0), standAt(B, ROUND_25, 100));
     const drag = dragAfter(game, NOTHING_SELECTED, [press(A, 0, 0), move(100, 0)]);
 
-    expect(moveFeedback(drag, game)).toMatchObject({ to: { x: 75, y: 0 }, length: 75 });
+    const feedback = moveFeedback(drag, game);
+
+    expect(feedback).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 75, y: 0 }, length: 75 });
+    expect(formatDistance(feedback?.length ?? 0, "cm")).toBe("7.5 cm");
+  });
+
+  it("[drag.ghost#ends] release and Escape each leave nothing shown", () => {
+    const game = newGame();
+    const dragged = [press(NEW_GAME_STAND_ID, 0, 0), move(150, 50)];
+
+    expect(moveFeedback(dragAfter(game, NOTHING_SELECTED, dragged), game)).not.toBeNull();
+    for (const type of ["release", "cancel"] as const) {
+      const ended = dragAfter(game, NOTHING_SELECTED, [...dragged, { type }]);
+      expect(moveFeedback(ended, game)).toBeNull();
+    }
   });
 
   it("[drag.ghost#none] idle shows nothing", () => {
@@ -144,6 +173,59 @@ describe("move feedback", () => {
 
 describe("move feedback while snapped", () => {
   const Rect40: Base = { shape: "rect", width: 40, depth: 20 };
+
+  /** `snap.contact#front`: `A` at (0, 0) facing 0, `B` at (0, 50) facing 1800 (front edge on y 40). */
+  const frontToFront = () => tableWith(standAt(A, Rect40, 0, 0), standAt(B, Rect40, 0, 50, 1800));
+
+  function snapMove(x: number, y: number): DragEvent {
+    return { type: "move", point: { x, y }, shift: false, snap: true };
+  }
+
+  /** The contact line's ends, west end first and to 0.001 mm; null when none is shown. */
+  function contactAfter(game: GameState, ...events: DragEvent[]) {
+    const contact = moveFeedback(dragAfter(game, NOTHING_SELECTED, events), game)?.contact ?? null;
+    return (
+      contact &&
+      [contact.from, contact.to]
+        .sort((p, q) => p.x - q.x)
+        .map(({ x, y }) => ({ x: Number(x.toFixed(3)), y: Number(y.toFixed(3)) }))
+    );
+  }
+
+  const FrontLine = [
+    { x: -20, y: 40 },
+    { x: 20, y: 40 },
+  ];
+
+  it("[snap.contact-line#front] the contact line runs from (-20, 40) to (20, 40)", () => {
+    expect(contactAfter(frontToFront(), press(A, 0, 0), snapMove(2, 27))).toEqual(FrontLine);
+  });
+
+  it("[snap.contact-line#corner] only the shared stretch, from (-60, 10) to (-20, 10)", () => {
+    const game = tableWithUnits(
+      {
+        unit: unitOf("line-unit-0000000000", [B, C, D], { type: "close-order", files: 3 }),
+        stands: [standAt(B, Rect40, -40), standAt(C, Rect40, 0), standAt(D, Rect40, 40)],
+      },
+      { unit: unitOf("lone-unit-0000000000", [A]), stands: [standAt(A, Rect40, 0, 200, 1800)] },
+    );
+
+    expect(contactAfter(game, press(A, 0, 200), snapMove(-37, 23))).toEqual([
+      { x: -60, y: 10 },
+      { x: -20, y: 10 },
+    ]);
+  });
+
+  it("[snap.contact-line#gone] no line at (2, 24), one again at (2, 27), none after release or Escape", () => {
+    const game = frontToFront();
+    const away = [press(A, 0, 0), snapMove(2, 27), snapMove(2, 24)];
+    const back = [...away, snapMove(2, 27)];
+
+    expect(contactAfter(game, ...away)).toBeNull();
+    expect(contactAfter(game, ...back)).toEqual(FrontLine);
+    expect(contactAfter(game, ...back, { type: "release" })).toBeNull();
+    expect(contactAfter(game, ...back, { type: "cancel" })).toBeNull();
+  });
 
   it('[snap.release#move] the move line and label run to the snapped centre: 1.2" (30 mm)', () => {
     const game = tableWith(standAt(A, Rect40, 0, 0), standAt(B, Rect40, 0, 50, 1800));

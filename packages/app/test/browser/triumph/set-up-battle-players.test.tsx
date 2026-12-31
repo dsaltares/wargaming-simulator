@@ -90,13 +90,6 @@ async function forestToCard(far: string, near: string, afterRoll?: () => void) {
 }
 
 describe('the "Set up battle" wizard and the game\'s players', () => {
-  it("[battle.edges#order] seat 2 Ann, then seat 1 Bo: Ann is far and Bo near", async () => {
-    await renderWizard(createAppStore(triumphGame(ANN, BO)), scriptedThenCounting());
-
-    await expect.element(player("Ann (far edge)")).toBeVisible();
-    await expect.element(player("Bo (near edge)")).toBeVisible();
-  });
-
   it("[tgen.advantage#clear] every step names Ann and Bo", async () => {
     await renderWizard(
       createAppStore(triumphGame(ANN, BO)),
@@ -109,6 +102,7 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
     await expect.element(text("Ann rolled 1, for a score of 1.")).toBeVisible();
     await expect.element(text("Bo rolled 6, for a score of 6.")).toBeVisible();
     await expect.element(text("The battle is in Ann's homeland.")).toBeVisible();
+    await expect.element(text("The battlefield is Forest.")).toBeVisible();
     await userEvent.click(button("Next"));
 
     await userEvent.click(button("Roll"));
@@ -119,17 +113,6 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
     await expect
       .element(text("The battlefield is Forest. Ann may change the score by up to 1."))
       .toBeVisible();
-  });
-
-  it("[tgen.advantage#clear] the step Card names the player with the advantage", async () => {
-    await renderWizard(
-      createAppStore(triumphGame(ANN, BO)),
-      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
-    );
-
-    await forestToCard("Ann (far edge)", "Bo (near edge)");
-
-    await expect.element(text("Ann may turn the card, to choose their base edge.")).toBeVisible();
   });
 
   it("[battle.edges#order] long names stay inside the wizard at every step", async () => {

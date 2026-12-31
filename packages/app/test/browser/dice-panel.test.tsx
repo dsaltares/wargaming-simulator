@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { RandomSource } from "#/logic/dice-draw.ts";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import { createDiceStore } from "#/renderer/dice-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { DicePanel } from "#/shell/dice-panel.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
 
 const KINDS = ["D6", "D3", "Artillery", "Scatter"];
@@ -76,11 +79,14 @@ describe("the dice panel", () => {
     expect(bridge().commandCount()).toBe(0);
   });
 
-  it("[dice.controls#roll] three D6s and a Scatter die at 5+ roll as one dice.roll", async () => {
+  it("[dice.controls#roll] three D6s and a Scatter die at 5+ roll as one dice.roll, and roll again in measure mode", async () => {
     const store = await show(() => 2);
     await openPanel();
+    await userEvent.click(panelButton("Fewer D6"));
+    await expect.element(panel().getByRole("status", { name: "D6" })).toHaveTextContent("0");
+    await expect.element(panelButton("Roll")).toBeDisabled();
 
-    await clickTimes("More D6", 2);
+    await clickTimes("More D6", 3);
     await clickTimes("More Scatter", 1);
     await userEvent.click(panel().getByRole("radio", { name: "5+" }));
     await userEvent.click(panelButton("Roll"));
@@ -102,43 +108,33 @@ describe("the dice panel", () => {
         },
       },
     ]);
-  });
 
-  it("[dice.controls#roll] rolling works in measure mode", async () => {
-    await show();
     await userEvent.click(toolbarButton("Ruler"));
     await expect.element(toolbarButton("Dice")).toBeEnabled();
-    await openPanel();
     await userEvent.click(panelButton("Roll"));
-
+    expect(bridge().commandCount()).toBe(2);
     expect(bridge().lastCommandType()).toBe("dice.roll");
     expect(bridge().getMeasurement()?.tool).toBe("ruler");
   });
 
   it("[dice.controls#cap] at 50 dice every More is disabled, and Fewer D6 enables them", async () => {
-    await show();
-    await openPanel();
-    await clickTimes("More D6", 48);
-    expect(bridge().getDiceControls().counts.d6).toBe(49);
+    const dice = createDiceStore();
+    for (let i = 0; i < 48; i += 1) {
+      dice.dispatch({ type: "more", kind: "d6" });
+    }
+    const store = createAppStore(createNewGame());
+    await render(
+      <DicePanel store={store} dice={dice} camera={createCameraStore()} random={() => 0} />,
+    );
+    await expect.element(panel().getByRole("status", { name: "D6" })).toHaveTextContent("49");
+    expect(moreDisabled()).toEqual([false, false, false, false]);
 
     await userEvent.click(panelButton("More Artillery"));
-    expect(bridge().getDiceControls().counts).toEqual({ d6: 49, d3: 0, artillery: 1, scatter: 0 });
+    expect(dice.getState().controls.counts).toEqual({ d6: 49, d3: 0, artillery: 1, scatter: 0 });
     await expect.poll(moreDisabled).toEqual([true, true, true, true]);
 
     await userEvent.click(panelButton("Fewer D6"));
     await expect.poll(moreDisabled).toEqual([false, false, false, false]);
-  });
-
-  it("[dice.controls#empty] Fewer D6 from the start leaves no dice and disables Roll", async () => {
-    await show();
-    await openPanel();
-    await userEvent.click(panelButton("Fewer D6"));
-
-    expect(bridge().getDiceControls().counts).toEqual({ d6: 0, d3: 0, artillery: 0, scatter: 0 });
-    for (const kind of KINDS) {
-      await expect.element(panel().getByRole("status", { name: kind })).toHaveTextContent("0");
-    }
-    await expect.element(panelButton("Roll")).toBeDisabled();
   });
 
   it("[dice.panel#toggle] closing the panel keeps the counts and target", async () => {

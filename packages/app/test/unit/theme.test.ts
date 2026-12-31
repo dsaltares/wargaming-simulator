@@ -16,6 +16,13 @@ describe("resolveTheme", () => {
 });
 
 describe("loadThemeChoice", () => {
+  it("[theme.choice#default-system] with no saved choice and a dark OS, is System, applied dark", () => {
+    const choice = loadThemeChoice(storageWith(null));
+
+    expect(choice).toBe("system");
+    expect(resolveTheme(choice, { osPrefersDark: true })).toBe("dark");
+  });
+
   it("reads each valid encoding", () => {
     expect(loadThemeChoice(storageWith('"light"'))).toBe("light");
     expect(loadThemeChoice(storageWith('"dark"'))).toBe("dark");

@@ -77,7 +77,7 @@ describe('"Take off the table" in the "Edit" menu', () => {
 
   const takeOffEnabled = () => toolbarItemEnabled(page, "Edit", "Take off the table");
 
-  it("[army.menu#take-off] Back to reserve takes both units off with one command and empties the selection", async () => {
+  it("[army.menu#take-off] Back to reserve takes both units off with one command and empties the selection; undo brings them back with their names and tokens", async () => {
     const game = triumphGame();
     await show(game, { kind: "units", ids: [SPEAR, KNIGHTS] });
 
@@ -94,10 +94,16 @@ describe('"Take off the table" in the "Edit" menu', () => {
       "Sspear000000000000000",
       "Sknights0000000000000",
     ]);
+
+    store.undo();
+    expect(store.getState().units).toEqual(game.units);
+    expect(store.getState().armies).toBeUndefined();
   });
 
-  it("[army.menu#take-off] with the camp selected only Lost is enabled; the keyboard skips the others", async () => {
-    await show(triumphGame(), { kind: "units", ids: [CAMP] });
+  it("[army.menu#take-off] disabled with nothing selected and in measure mode; with the camp selected only Lost is enabled, and the keyboard skips the others", async () => {
+    await show(triumphGame());
+    expect(await takeOffEnabled()).toBe(false);
+    selection.dispatch({ type: "all", unitIds: [CAMP] });
 
     const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
     expect(menuLabels(submenu)).toEqual(["Lost", "Back to reserve", "Set aside"]);
@@ -109,55 +115,10 @@ describe('"Take off the table" in the "Edit" menu', () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(menuItem(submenu, "Lost"));
     await userEvent.keyboard("{Escape}");
-  });
-
-  it("[army.menu#take-off] undo brings the units back with their names and tokens", async () => {
-    const game = triumphGame();
-    await show(game, { kind: "units", ids: [SPEAR, KNIGHTS] });
-
-    const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
-    await userEvent.click(menuItem(submenu, "Set aside"));
-    await expect.poll(() => store.getState().units).toHaveLength(1);
-    store.undo();
-
-    expect(store.getState().units).toEqual(game.units);
-    expect(store.getState().armies).toBeUndefined();
-  });
-
-  it("[army.menu#take-off] disabled with nothing selected and in measure mode, enabled with a camp among the units", async () => {
-    await show(triumphGame());
-
-    expect(await takeOffEnabled()).toBe(false);
-    selection.dispatch({ type: "all", unitIds: [SPEAR, CAMP] });
-    expect(await takeOffEnabled()).toBe(true);
-    selection.dispatch({ type: "all", unitIds: [SPEAR] });
-    expect(await takeOffEnabled()).toBe(true);
-    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
-    expect(await takeOffEnabled()).toBe(false);
-  });
-
-  it("[army.menu#lost] without a battle, Lost takes the Spear and the camp off as lost with one command", async () => {
-    const game = triumphGame();
-    await show(
-      {
-        ...game,
-        stands: game.stands.filter(({ id }) => id !== "Sknights0000000000000"),
-        units: game.units.filter(({ id }) => id !== KNIGHTS),
-      },
-      { kind: "units", ids: [SPEAR, CAMP] },
-    );
-
-    const submenu = await openToolbarMenu(page, "Edit", "Take off the table");
-    await userEvent.click(menuItem(submenu, "Lost"));
     await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
 
-    expect(applied).toEqual([
-      { type: "army.take-off", args: { unitIds: [SPEAR, CAMP], place: "lost" } },
-    ]);
-    expect(selected()?.ids).toEqual([]);
-    const army = store.getState().armies?.[0];
-    expect(army?.offTable.map(({ place }) => place)).toEqual(["lost"]);
-    expect(army?.lostCamps).toEqual([{ id: "Scamp0000000000000000", camp: "camp" }]);
+    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
+    expect(await takeOffEnabled()).toBe(false);
   });
 
   it("[army.menu#take-off] a Generic game has no Take off the table", async () => {

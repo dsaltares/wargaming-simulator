@@ -128,6 +128,8 @@ describe("the Tokens panel", () => {
 
     await expect.element(placeholder()).toBeVisible();
     await expect.element(panelButton("Add Pinned")).toBeDisabled();
+    expect(tokensPanel().getByRole("heading", { name: "Wounds" }).query()).toBeNull();
+    expect(tokensPanel().getByRole("group").query()).toBeNull();
 
     await userEvent.pointer({
       target: canvasElement(),
@@ -169,17 +171,7 @@ describe("the Tokens panel", () => {
     await expect.element(toolbarButton("Tokens")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("[token.panel-unit#two] reads the placeholder with two units selected", async () => {
-    const game = threeUnits();
-    const [a = "", b = ""] = game.units.map(({ id }) => id);
-    await show(game, { kind: "units", ids: [a, b] });
-    await openPanel();
-
-    await expect.element(placeholder()).toBeVisible();
-    await expect.element(panelButton("Add Pinned")).toBeDisabled();
-  });
-
-  it("[token.panel-rows#add-remove] Add Pinned twice and Remove Pinned once apply counts 1, 2 and 1", async () => {
+  it("[token.panel-rows#add-remove] Add Pinned twice and Remove Pinned once apply counts 1, 2 and 1, and Add works in measure mode", async () => {
     const unitId = await showSelected();
     await openPanel();
 
@@ -192,35 +184,12 @@ describe("the Tokens panel", () => {
       .element(tokensPanel().getByRole("status", { name: "Pinned" }))
       .toHaveTextContent("1");
     await expect.element(panelButton("Remove Activated")).toBeDisabled();
-  });
 
-  it("[token.panel-rows#add-remove] the panel works in measure mode", async () => {
-    await showSelected();
     await userEvent.click(toolbarButton("Ruler"));
-    await openPanel();
-
+    await expect.element(toolbarButton("Tokens")).toBeEnabled();
     await userEvent.click(panelButton("Add Pinned"));
-
-    expect(applied.map(({ type }) => type)).toEqual(["unit.set-token"]);
+    expect(applied.at(-1)).toEqual(setPinned(unitId, 2));
     expect(bridge().getMeasurement()?.tool).toBe("ruler");
-  });
-
-  it("[token.panel-rows#cap] at 99 Pinned, Add Pinned is disabled and Remove Pinned enabled", async () => {
-    const game = createNewGame();
-    await show(
-      {
-        ...game,
-        units: game.units.map((unit) => ({ ...unit, tokens: [{ kind: "pinned", count: 99 }] })),
-      },
-      { kind: "units", ids: [game.units[0]?.id ?? ""] },
-    );
-    await openPanel();
-
-    await expect
-      .element(tokensPanel().getByRole("status", { name: "Pinned" }))
-      .toHaveTextContent("99");
-    await expect.element(panelButton("Add Pinned")).toBeDisabled();
-    await expect.element(panelButton("Remove Pinned")).toBeEnabled();
   });
 
   it("[token.panel-clear#clear] Clear Activated applies one tokens.clear, with nothing selected", async () => {
@@ -293,16 +262,6 @@ describe("the Tokens panel's wound rows", () => {
     await expect.poll(() => labels.map(woundsOf)).toEqual(["0", "2", "0", "0", "0", "0", "0"]);
     await expect.element(panelButton("Remove wound from Stand 1")).toBeDisabled();
     await expect.element(panelButton("Remove wound from Stand 2")).toBeEnabled();
-  });
-
-  it("[token.panel-wounds#add] has no wound rows without a panel unit", async () => {
-    await resetTheme();
-    await render(<App store={createAppStore(createNewGame())} />);
-    await userEvent.click(toolbarButton("Tokens"));
-
-    await expect.element(placeholder()).toBeVisible();
-    expect(tokensPanel().getByRole("heading", { name: "Wounds" }).query()).toBeNull();
-    expect(tokensPanel().getByRole("group").query()).toBeNull();
   });
 
   it("[token.panel-focus#hover] hovering Stand 5's row outlines S5 only, until the pointer leaves", async () => {

@@ -10,20 +10,18 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { Selection } from "#/logic/selection.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";
-import { CLIPBOARD_KEY, type ClipboardStorage, memoryStorage } from "#/renderer/clipboard-store.ts";
+import type { ClipboardStorage } from "#/renderer/clipboard-store.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem, isDisabled, menuItem, openToolbarMenu } from "./toolbar.ts";
+import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const WINDOWS = "Windows";
-const MAC = "macOS";
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
-const SQUARE_20: Base = { shape: "rect", width: 20, depth: 20 };
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -42,19 +40,6 @@ function threeUnits(): GameState {
     unit(UNIT_B, B, "Bravo", -200),
     unit(UNIT_C, C, "Charlie", 200),
   );
-}
-
-/** A new game plus the regiment of `state.add-unit#regiment`. */
-function withRegiment(): GameState {
-  const game = createNewGame();
-  const ids = ["S1-000000000000000000", "S2-000000000000000000", "S3-000000000000000000"];
-  const stands = [
-    standAt(ids[0] ?? "", SQUARE_20, 100, 100),
-    standAt(ids[1] ?? "", SQUARE_20, 120, 100),
-    standAt(ids[2] ?? "", SQUARE_20, 100, 80),
-  ];
-  const unit = unitOf("Spearmen-000000000000", ids, { type: "close-order", files: 2 }, "Spearmen");
-  return { ...game, stands: [...game.stands, ...stands], units: [...game.units, unit] };
 }
 
 const unitsSelected = (...ids: string[]): Selection => ({ kind: "units", ids });
@@ -128,14 +113,6 @@ function pastedPositions(command: Command | undefined) {
   return pasted(command).units.flatMap(({ stands }) => stands.map(({ position }) => position));
 }
 
-async function pasteEnabled(): Promise<boolean> {
-  const menu = await openToolbarMenu(page, "Edit");
-  const enabled = !isDisabled(menuItem(menu, "Paste"));
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
-  return enabled;
-}
-
 afterEach(async () => {
   await userEvent.pointer({ keys: "[/MouseLeft]" });
   document.getSelection()?.removeAllRanges();
@@ -157,36 +134,6 @@ describe("Ctrl+X, Ctrl+C and Ctrl+V", () => {
     expect(pastedPositions(applied[1])).toEqual([{ x: 0, y: 300 }]);
     expect(cut.defaultPrevented).toBe(true);
     expect(paste.defaultPrevented).toBe(true);
-  });
-
-  it("[clip.keys#windows] upper case X and C work too, and Ctrl+C copies", async () => {
-    const { applied } = await show(threeUnits(), { selected: unitsSelected(UNIT_A) });
-
-    expect(press("C").defaultPrevented).toBe(true);
-    expect(
-      bridge()
-        .getClipboard()
-        ?.units.map(({ unit }) => unit.id),
-    ).toEqual([UNIT_A]);
-    expect(applied).toEqual([]);
-    expect(press("X").defaultPrevented).toBe(true);
-    expect(applied.map(({ type }) => type)).toEqual(["units.remove"]);
-  });
-
-  it("[clip.keys#mac] on macOS Ctrl+C copies nothing, Cmd+C copies the unit", async () => {
-    const game = createNewGame();
-    const unitId = game.units[0]?.id ?? "";
-    await show(game, { selected: unitsSelected(unitId), platform: MAC });
-
-    press("c");
-    expect(bridge().getClipboard()).toBeNull();
-    press("c", document.body, true);
-
-    expect(
-      bridge()
-        .getClipboard()
-        ?.units.map(({ unit }) => unit.id),
-    ).toEqual([unitId]);
   });
 
   it("[clip.keys#paused] Ctrl+V does nothing in the Name field, in measure mode or mid-drag", async () => {
@@ -267,40 +214,5 @@ describe("where a paste goes", () => {
     press("v");
 
     expect(pastedPositions(applied[0])).toEqual([{ x: 300, y: 200 }]);
-  });
-
-  it("[clip.place#layout] the pasted regiment keeps its layout about the focus (-300, 0)", async () => {
-    const game = withRegiment();
-    const { camera, applied } = await show(game, {
-      selected: unitsSelected("Spearmen-000000000000"),
-    });
-    await chooseToolbarItem(page, "Edit", "Copy");
-    focusAt(camera, -300, 0);
-
-    await chooseToolbarItem(page, "Edit", "Paste");
-
-    const [{ stands }] = pasted(applied[0]).units as [TablePasteArgs["units"][number]];
-    expect(stands.map(({ position, facing }) => ({ position, facing }))).toEqual([
-      { position: { x: -310, y: 10 }, facing: 0 },
-      { position: { x: -290, y: 10 }, facing: 0 },
-      { position: { x: -310, y: -10 }, facing: 0 },
-    ]);
-  });
-});
-
-describe("an unreadable clipboard", () => {
-  const format =
-    '{"format":"wargaming-clipboard","version":1,"paste":{"units":[{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}],"terrain":[],"looseTokens":[]}}';
-
-  it("[clip.storage#garbage] with version 2 stored, Paste is disabled and Ctrl+V applies nothing", async () => {
-    const storage = memoryStorage();
-    storage.setItem(CLIPBOARD_KEY, format.replace('"version":1', '"version":2'));
-    const { applied } = await show(createNewGame(), { clipboard: storage });
-
-    expect(await pasteEnabled()).toBe(false);
-    const event = press("v");
-
-    expect(event.defaultPrevented).toBe(false);
-    expect(applied).toEqual([]);
   });
 });

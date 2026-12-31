@@ -521,6 +521,29 @@ describe("zoom", () => {
     expect(far.distance).toBeCloseTo(2743.5, 6);
   });
 
+  it("[camera.zoom#toward-cursor] the table point under the pointer stays there", () => {
+    const start = initialCamera(TABLE, VIEW);
+    const pointer = pixelAt(start, { x: 400, y: 200 });
+    const zoomed = oneFrame(start, wheel(-100, 0, tableHitAt(start, pointer)));
+
+    expect(zoomed.distance).toBeLessThan(start.distance);
+    const after = tableHitAt(zoomed, pointer);
+    expect(after?.x).toBeCloseTo(400, 3);
+    expect(after?.y).toBeCloseTo(200, 3);
+    expect(zoomed.focus.x).toBeGreaterThan(0);
+    expect(zoomed.focus.x / zoomed.focus.y).toBeCloseTo(2, 3);
+  });
+
+  it("[camera.zoom#off-table] above the horizon the zoom is about the focus", () => {
+    const start = { ...camera({ x: 0, y: 0 }, 1000), pitch: 80 };
+    const hit = tableHitAt(start, { x: 640, y: 40 });
+    expect(hit).toBeNull();
+    const zoomed = oneFrame(start, wheel(-100, 0, hit));
+
+    expect(zoomed.distance).toBeCloseTo(1000 / 1.15, 3);
+    expect(focusError(zoomed, 0, 0)).toBeLessThan(1e-6);
+  });
+
   it("zooming about a table point scales the focus toward it, within the table", () => {
     const start = camera({ x: 0, y: 0 }, 1000);
     const toward = zoomAt(start, 0.5, { x: 400, y: 200 }, TABLE);
@@ -583,11 +606,23 @@ describe("wheel units", () => {
   });
 });
 
-/** The table point under a pixel of the 1280 × 720 view, or null above the horizon. */
-function tableHitAt(params: CameraParams, pixel: ScreenPoint): TablePoint | null {
+/** The camera of the 1280 × 720 view. */
+function viewOf(params: CameraParams): PerspectiveCamera {
   const view = new PerspectiveCamera(FIELD_OF_VIEW, VIEW.width / VIEW.height, 1, 20000);
   applyPose(view, poseFromParams(params));
   view.updateMatrixWorld();
+  return view;
+}
+
+/** The pixel of the 1280 × 720 view over a table point. */
+function pixelAt(params: CameraParams, point: TablePoint): ScreenPoint {
+  const ndc = new Vector3(point.x, 0, -point.y).project(viewOf(params));
+  return { x: ((ndc.x + 1) / 2) * VIEW.width, y: ((1 - ndc.y) / 2) * VIEW.height };
+}
+
+/** The table point under a pixel of the 1280 × 720 view, or null above the horizon. */
+function tableHitAt(params: CameraParams, pixel: ScreenPoint): TablePoint | null {
+  const view = viewOf(params);
   const raycaster = new Raycaster();
   const ndc = new Vector2((pixel.x / VIEW.width) * 2 - 1, 1 - (pixel.y / VIEW.height) * 2);
   raycaster.setFromCamera(ndc, view);

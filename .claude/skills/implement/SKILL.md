@@ -32,6 +32,9 @@ without one, escalate.
 - You are on branch `ticket/<issue>-<slug>`, based on `origin/main`.
 - Write the tests first, from the scenarios: each test name starts with its scenario ID,
   `it("[measure.distance#units] shows 10 cm", …)`, and asserts the scenario's THEN.
+- Prove each scenario with a unit test; if its logic sits in a component, move the logic to
+  `core` or `app/src/logic`. A browser test is for what only a browser shows (pointer, focus,
+  layout, drawing), plus one per requirement that the wiring works. `yarn lint` enforces it.
 - Implement; mark the code with `// req: <requirement-id>`.
 - Follow the design. A technical choice the design doesn't cover and that matters → escalate.
 - Keep functions small: lint enforces complexity and length limits; when it trips, simplify

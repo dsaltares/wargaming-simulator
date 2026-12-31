@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { browserTests } from "#/checks/browser-tests.ts";
 import { checkCode, MAX_COMMENT_LINES, MAX_IMPORTS, MAX_PROPS } from "#/checks/code.ts";
+import { DEFAULT_CONFIG } from "#/config.ts";
 
 const found = (files: Record<string, string>) =>
-  checkCode(Object.entries(files).map(([path, text]) => ({ path, text }))).findings.map(
-    ({ rule, file, line }) => ({ rule, file, line }),
-  );
+  checkCode(sources(files), [], DEFAULT_CONFIG.tests).findings.map(({ rule, file, line }) => ({
+    rule,
+    file,
+    line,
+  }));
+
+const sources = (files: Record<string, string>) =>
+  Object.entries(files).map(([path, text]) => ({ path, text }));
 
 describe("factory check code", () => {
   it("finds a helper copied under another name, with other parameter names", () => {
@@ -84,5 +91,55 @@ describe("factory check code", () => {
     expect(found({ "a.tsx": element(MAX_PROPS + 1) })).toEqual([
       { rule: "too-many-props", file: "a.tsx", line: 2 },
     ]);
+  });
+});
+
+describe("browser tests in factory check code", () => {
+  const Browser = "packages/app/test/browser/a.test.tsx";
+  const Unit = "packages/app/test/unit/a.test.ts";
+  const it_ = (...titles: string[]) =>
+    titles.map((title) => `it("${title}", () => {});\n`).join("");
+  const rules = (files: Record<string, string>, config = {}) =>
+    browserTests(sources(files), { ...DEFAULT_CONFIG.tests, ...config }).map(({ rule, line }) => [
+      rule,
+      line,
+    ]);
+
+  it("allows a requirement one browser test of what unit tests prove", () => {
+    const unit = it_("[a.b#c] adds", "[a.b#d] refuses");
+    expect(rules({ [Unit]: unit, [Browser]: it_("[a.b#c] adds") })).toEqual([]);
+    expect(rules({ [Unit]: unit, [Browser]: it_("[a.b#c] adds", "[a.b#d] refuses") })).toEqual([
+      ["browser-test-repeats", 2],
+    ]);
+  });
+
+  it("doesn't count scenarios that only a browser test proves", () => {
+    const browser = it_("[a.b#c] adds", "[a.b#focus] focuses", "[a.b#c] [a.b#drag] drags");
+    expect(rules({ [Unit]: it_("[a.b#c] adds"), [Browser]: browser })).toEqual([]);
+  });
+
+  it("counts tests across files, and each it.each once", () => {
+    const each = 'it.each([\n  [1, f(2)],\n])("[a.b#c] adds %i", () => {});\n';
+    expect(rules({ [Unit]: each, [Browser]: each })).toEqual([]);
+    expect(
+      rules({ [Unit]: each, [Browser]: each, [Browser.replace("a.test", "b.test")]: each }),
+    ).toHaveLength(1);
+  });
+
+  it("reads the unit tests' IDs from a table of titles", () => {
+    const table = 'it.each([\n  ["[a.b#c] adds", 1],\n])("%s", () => {});\n';
+    const browser = it_("[a.b#c] adds", "[a.b#c] adds again");
+    expect(rules({ [Unit]: table, [Browser]: browser })).toHaveLength(1);
+  });
+
+  it("allows a requirement more when the config says so", () => {
+    const files = { [Unit]: it_("[a.b#c] adds"), [Browser]: it_("[a.b#c] adds", "[a.b#c] drags") };
+    expect(rules(files, { browserRepeats: { "a.b": 2 } })).toEqual([]);
+  });
+
+  it("finds a browser test without a scenario ID, over the number allowed", () => {
+    const files = { [Browser]: it_("adds") };
+    expect(rules(files)).toEqual([["browser-test-unnamed", undefined]]);
+    expect(rules(files, { browserUnnamed: 1 })).toEqual([]);
   });
 });

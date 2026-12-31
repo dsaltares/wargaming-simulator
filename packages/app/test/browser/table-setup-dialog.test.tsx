@@ -4,7 +4,6 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { MAP_GROUPS, withIds } from "#/logic/table-setup.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -15,16 +14,6 @@ import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 const OFF_TABLE = "Some pieces would be off the table. Move them first.";
-
-function openBattle(game: GameState): GameState {
-  const map = MAP_GROUPS[0]?.maps.find((each) => each.id === "tow-open-battle");
-  if (map === undefined) {
-    throw new Error("No Open Battle map");
-  }
-  let id = 0;
-  const deployment = withIds(map.layout(game.table), () => `zone-${id++}`.padEnd(21, "0"));
-  return { ...game, deployment };
-}
 
 const dialog = () => page.getByRole("dialog", { name: "Table setup" });
 const field = (label: string) => dialog().getByLabelText(label, { exact: true });
@@ -81,20 +70,6 @@ describe("the Table setup dialog", () => {
     const deployments = await optionNames("Deployment");
     expect(deployments[0]).toBe("None");
     expect(deployments).not.toContain("Keep current");
-  });
-
-  it("[setup.dialog#custom-size] opens on a 1000 × 700 mm table with a deployment as Custom, 100.0 × 70.0 cm, Keep current", async () => {
-    const game = openBattle(createNewGame());
-    await show("cm", openBattle({ ...game, table: { ...game.table, width: 1000, depth: 700 } }));
-
-    await openSetup();
-
-    await expect.element(field("Size")).toHaveTextContent("Custom");
-    await expect.element(field("Width")).toHaveValue("100.0");
-    await expect.element(field("Depth")).toHaveValue("70.0");
-    await expect.element(field("Width")).toBeEnabled();
-    await expect.element(field("Depth")).toBeEnabled();
-    await expect.element(field("Deployment")).toHaveTextContent("Keep current");
   });
 
   it("[setup.dialog#cancel] Cancel closes the dialog without applying a command", async () => {
@@ -160,21 +135,6 @@ describe("the Table setup dialog", () => {
     store.undo();
 
     expect(store.getState().deployment).toBeUndefined();
-  });
-
-  it("[setup.dialog-apply#keep] 4 × 4 ft with Keep current resizes and keeps the same zones", async () => {
-    const game = openBattle(createNewGame());
-    await show("in", game);
-    await openSetup();
-    await choose("Size", "4 × 4 ft");
-
-    await userEvent.click(dialogButton("Apply"));
-
-    await expect.element(dialog()).not.toBeInTheDocument();
-    expect(applied).toHaveLength(1);
-    const { table, deployment } = store.getState();
-    expect({ width: table.width, depth: table.depth }).toEqual({ width: 1219, depth: 1219 });
-    expect(deployment).toEqual(game.deployment);
   });
 
   it("[setup.dialog-apply#nothing] Apply on a new game applies nothing and closes", async () => {

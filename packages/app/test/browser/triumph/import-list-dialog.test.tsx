@@ -10,7 +10,7 @@ import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { PlayersDialog } from "#/shell/players-dialog.tsx";
 import { renderDialog } from "#test/browser/dialog-helpers.tsx";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { annAndBo, annWithLosses } from "#test/fixtures/triumph-armies.ts";
+import { annAndBo } from "#test/fixtures/triumph-armies.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
 
 const players = () => page.getByRole("dialog", { name: "Players" });
@@ -25,8 +25,6 @@ const button = (dialog: typeof players, name: string) =>
 const status = () => importDialog().getByRole("status");
 const statusLines = () =>
   [...status().element().querySelectorAll("p")].map((line) => line.textContent);
-
-const UNMATCHED = SAMPLE.replace(/("code": "SS",[\s\S]*?"stands": )3/, "$12");
 
 function newTriumphGame(): GameState {
   let next = 0;
@@ -60,45 +58,6 @@ describe('"Import list…" in the "Players" dialog', () => {
     await userEvent.click(button(importDialog, "Import"));
     await expect.element(importDialog()).not.toBeInTheDocument();
   }
-
-  it("[army.import-dialog#valid] Import is disabled at first, then the sample list shows its summary and faction", async () => {
-    await show();
-    await openImport(0);
-
-    await expect.element(importDialog().getByText("For Player 1.")).toBeVisible();
-    await expect
-      .element(
-        importDialog().getByText(
-          'In Triumph! Army Builder choose "Copy as text…", then "JSON", and paste it here.',
-        ),
-      )
-      .toBeVisible();
-    await expect.element(field()).toHaveValue("");
-    await expect.element(button(importDialog, "Import")).toBeDisabled();
-
-    await userEvent.fill(field(), SAMPLE);
-
-    await expect.element(button(importDialog, "Import")).toBeEnabled();
-    await expect
-      .poll(statusLines)
-      .toEqual(["Kish at dawn: 12 stands, 42.5 points", "Gilgamesh Era Sumerian (2799–2334 BC)"]);
-  });
-
-  it("[army.import-dialog#unmatched] a card that isn't counted is named, and Import is enabled", async () => {
-    await show();
-    await openImport(0);
-
-    await userEvent.fill(field(), UNMATCHED);
-
-    await expect
-      .poll(statusLines)
-      .toEqual([
-        "Kish at dawn: 12 stands, 39.5 points",
-        "Gilgamesh Era Sumerian (2799–2334 BC)",
-        `"Shower Shooting" isn't counted in the points: its stands aren't clear.`,
-      ]);
-    await expect.element(button(importDialog, "Import")).toBeEnabled();
-  });
 
   it("[army.import-errors#messages] a text that isn't a list shows its message and disables Import; emptied, nothing", async () => {
     await show();
@@ -136,27 +95,6 @@ describe('"Import list…" in the "Players" dialog', () => {
       .toBeVisible();
   });
 
-  it("[army.lost-import#fresh] importing over losses warns of them and leaves a fresh army", async () => {
-    await show(annWithLosses());
-
-    await openImport(0);
-    await expect
-      .element(
-        importDialog().getByText("This replaces Ann's army: 13 stands, 1 of them on the table."),
-      )
-      .toBeVisible();
-    await userEvent.fill(field(), SAMPLE);
-    await userEvent.click(button(importDialog, "Import"));
-    await expect.element(importDialog()).not.toBeInTheDocument();
-    await userEvent.click(button(players, "Save"));
-    await expect.element(players()).not.toBeInTheDocument();
-
-    const army = armyOf(store.getState(), 1);
-    expect(army?.offTable).toHaveLength(12);
-    expect(army?.offTable.every(({ place }) => place === "reserve")).toBe(true);
-    expect(army?.lostCamps).toBeUndefined();
-  });
-
   it("[army.players-dialog#save] the row shows the list until Save, which applies players.set then army.import", async () => {
     await show();
     const before = new Set(store.getState().stands.map(({ id }) => id));
@@ -189,58 +127,28 @@ describe('"Import list…" in the "Players" dialog', () => {
     expect(armyOf(store.getState(), 1)).toBeUndefined();
   });
 
-  it("[army.players-dialog#save] importing the faction the row already has applies only the army.import", async () => {
-    const game = newTriumphGame();
-    await show({
-      ...game,
-      players: [
-        { seat: 1, name: "Player 1", colour: "red", faction: "1b" },
-        { seat: 2, name: "Player 2", colour: "blue" },
-      ],
-    });
-
-    await importList(0);
-    await userEvent.click(button(players, "Save"));
-
-    await expect.element(players()).not.toBeInTheDocument();
-    expect(applied.map(({ type }) => type)).toEqual(["army.import"]);
-  });
-
-  it("[army.players-dialog#forget] another faction forgets the import; Save applies only players.set with 1a", async () => {
-    await show();
-    await importList(0);
-
-    await userEvent.click(factionField(0));
-    await userEvent.type(
-      page.getByRole("combobox", { name: "Search army lists" }),
-      "early sumerian",
-    );
-    await userEvent.click(page.getByRole("option", { name: "Early Sumerian (3000–2800 BC)" }));
-    await expect.element(row(0).getByText("List: Kish at dawn")).not.toBeInTheDocument();
-    await userEvent.click(button(players, "Save"));
-
-    await expect.element(players()).not.toBeInTheDocument();
-    expect(applied.map(({ type }) => type)).toEqual(["players.set"]);
-    expect(playersOf(store.getState())[0]?.faction).toBe("1a");
-  });
-
-  it("[army.players-dialog#forget] Cancel after an import applies no command", async () => {
-    await show();
-    await importList(0);
-
-    await userEvent.click(button(players, "Cancel"));
-
-    await expect.element(players()).not.toBeInTheDocument();
-    expect(applied).toEqual([]);
-  });
-
-  it("[army.import-dialog#valid] by keyboard: Enter imports without saving the Players form, and focus goes back", async () => {
+  it("[army.import-dialog#valid] by keyboard: the sample list shows its summary and faction, Enter imports it without saving the Players form, and focus goes back", async () => {
     await show();
     importButton(0).element().focus();
     await userEvent.keyboard("{Enter}");
     await expect.element(importDialog()).toBeVisible();
     await expect.element(field()).toHaveFocus();
+    await expect.element(importDialog().getByText("For Player 1.")).toBeVisible();
+    await expect
+      .element(
+        importDialog().getByText(
+          'In Triumph! Army Builder choose "Copy as text…", then "JSON", and paste it here.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(field()).toHaveValue("");
+    await expect.element(button(importDialog, "Import")).toBeDisabled();
+
     await userEvent.fill(field(), SAMPLE);
+    await expect.element(button(importDialog, "Import")).toBeEnabled();
+    await expect
+      .poll(statusLines)
+      .toEqual(["Kish at dawn: 12 stands, 42.5 points", "Gilgamesh Era Sumerian (2799–2334 BC)"]);
 
     await userEvent.tab();
     await userEvent.tab();
@@ -252,6 +160,9 @@ describe('"Import list…" in the "Players" dialog', () => {
     await expect.element(importButton(0)).toHaveFocus();
     await expect.element(row(0).getByText("List: Kish at dawn", { exact: true })).toBeVisible();
     expect(applied).toEqual([]);
+
+    await openImport(0);
+    await expect.element(field()).toHaveValue("");
   });
 
   it("[army.import-dialog#valid] Escape and Cancel close only the Import list dialog", async () => {
@@ -267,22 +178,6 @@ describe('"Import list…" in the "Players" dialog', () => {
     await expect.element(importDialog()).not.toBeInTheDocument();
     await expect.element(players()).toBeVisible();
     await expect.element(factionField(0)).toHaveTextContent("No faction");
-  });
-
-  it("[army.import-dialog#valid] reopening starts empty, and a second import replaces the first before Save", async () => {
-    await show();
-    await importList(0);
-
-    await openImport(0);
-    await expect.element(field()).toHaveValue("");
-    await userEvent.fill(field(), SAMPLE.replace('"listName": "Kish at dawn"', '"listName": "Ur"'));
-    await userEvent.click(button(importDialog, "Import"));
-    await expect.element(row(0).getByText("List: Ur", { exact: true })).toBeVisible();
-    await userEvent.click(button(players, "Save"));
-
-    await expect.element(players()).not.toBeInTheDocument();
-    expect(applied.map(({ type }) => type)).toEqual(["players.set", "army.import"]);
-    expect(armyOf(store.getState(), 1)?.list?.name).toBe("Ur");
   });
 
   it("[army.import-dialog#valid] a long list scrolls inside the field, and both dialogs fit 1280 × 800", async () => {
@@ -302,20 +197,5 @@ describe('"Import list…" in the "Players" dialog', () => {
       expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
       expect(box.right).toBeLessThanOrEqual(window.innerWidth);
     }
-  });
-
-  it("[army.players-dialog#save] a row whose player has a list shows it", async () => {
-    await show(annAndBo());
-
-    await expect.element(row(0).getByText("List: Ur", { exact: true })).toBeVisible();
-  });
-
-  it("[army.players-dialog#save] a Generic game has no Import list…", async () => {
-    await resetTheme();
-    store = createAppStore(newGameFor(PACKS.generic, () => "x".repeat(21)));
-    await renderDialog((opened) => <PlayersDialog {...opened} store={store} />);
-    await expect.element(players()).toBeVisible();
-
-    expect(players().getByRole("button", { name: "Import list…" }).elements()).toEqual([]);
   });
 });

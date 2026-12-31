@@ -198,18 +198,6 @@ describe('the "Set up battle" wizard', () => {
     await expect.element(wizard()).not.toBeInTheDocument();
   });
 
-  it("[tgen.armies#ready] Roll is disabled until Dry is chosen for Player 2, and enabled after", async () => {
-    await showWizard();
-
-    await expect.element(button("Roll")).toBeDisabled();
-    await check(PLAYER_A, "Arable");
-    await check(PLAYER_A, "Hilly");
-    await expect.element(button("Roll")).toBeDisabled();
-    await check(PLAYER_B, "Dry");
-    await expect.element(button("Roll")).toBeEnabled();
-    await expect.element(button("Next")).toBeDisabled();
-  });
-
   it("[tgen.topography#lower] a tie at 5, then 6 and 5, and Next once Hilly is chosen; the fields are then fixed", async () => {
     await showWizard(scripted([2, 4], [3, 4]));
     await choose(player(PLAYER_A), "Invasion rating", "3");
@@ -235,45 +223,6 @@ describe('the "Set up battle" wizard', () => {
     await choose(wizard(), "Battlefield", "Hilly");
     await expect.element(button("Next")).toBeEnabled();
     expect(store.getState().rolls).toHaveLength(2);
-  });
-
-  it("[tgen.advantage#clear] with maneuver ratings 3 and 1 and the dice 2 and 1, Player 1 has 3 and both may flank march", async () => {
-    await showWizard(scripted([1, 6], [2, 1]));
-    await choose(player(PLAYER_A), "Maneuver rating", "3");
-    await choose(player(PLAYER_B), "Maneuver rating", "1");
-    await toAdvantage();
-
-    await userEvent.click(button("Roll"));
-
-    await expect
-      .element(text("Player 1 has the tactical advantage, with a score of 3."))
-      .toBeVisible();
-    await expect.element(text("Player 1 may make a flank march.")).toBeVisible();
-    await expect.element(text("Player 2 may make a flank march.")).toBeVisible();
-    await expect.element(button("Roll")).toBeDisabled();
-    await expect.element(button("Next")).toBeEnabled();
-  });
-
-  it("[tgen.advantage#tie] with maneuver ratings 3 and 1, the dice 3 and 5, then 1 and 6, Player 2 has 0 and no flank march", async () => {
-    await showWizard(scripted([1, 6], [3, 5], [1, 6]));
-    await choose(player(PLAYER_A), "Maneuver rating", "3");
-    await choose(player(PLAYER_B), "Maneuver rating", "1");
-    await toAdvantage();
-
-    await userEvent.click(button("Roll"));
-    await expect.element(text("A tie. Roll again.")).toBeVisible();
-    await expect.element(button("Next")).toBeDisabled();
-    await userEvent.click(button("Roll"));
-
-    await expect
-      .element(text("Player 2 has the tactical advantage, with a score of 0."))
-      .toBeVisible();
-    expect(
-      wizard()
-        .getByText(/flank march/)
-        .elements(),
-    ).toEqual([]);
-    expect(store.getState().rolls).toHaveLength(3);
   });
 
   it("[tgen.score#change] an arable battlefield, an advantage of 2 and the dice 1 and 2 offer 2 to 5, then 4 allows a coast", async () => {
@@ -317,18 +266,6 @@ describe('the "Set up battle" wizard', () => {
     await expect.element(waterBox("Coast")).toBeChecked();
     expect(pieceTypes().elements()).toHaveLength(5);
     await expect.element(waterBox("Stream")).toBeDisabled();
-  });
-
-  it("[tgen.water#delta] on Delta at 5, Coast is checked and disabled, Stream disabled, and there are 3 pieces", async () => {
-    await toPieces("Delta", [2, 3]);
-
-    await expect.element(waterBox("Coast")).toBeChecked();
-    await expect.element(waterBox("Coast")).toBeDisabled();
-    await expect.element(waterBox("Stream")).toBeDisabled();
-    expect(pieceTypes().elements()).toHaveLength(3);
-    await expect
-      .element(wizard().getByLabelText("Piece 1 type", { exact: true }))
-      .toHaveTextContent("Marsh");
   });
 
   it("[tgen.pieces#limits] on Arable with 5 pieces, only piece 1 can be Village, one Gentle hill, Large 0 to 2, and no Shape", async () => {
@@ -412,13 +349,5 @@ describe('the "Set up battle" wizard', () => {
       expect(at.top).toBeGreaterThanOrEqual(box.top);
       expect(at.bottom).toBeLessThanOrEqual(box.bottom);
     }
-  });
-
-  it("[tgen.open#cancel] fits a 1280 × 800 window", async () => {
-    await showWizard();
-
-    const box = wizard().element().getBoundingClientRect();
-    expect(box.top).toBeGreaterThanOrEqual(0);
-    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
   });
 });

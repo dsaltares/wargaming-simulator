@@ -13,14 +13,6 @@ import { frames } from "./view-helpers.ts";
 beforeEach(resetTheme);
 
 describe("theme choice", () => {
-  it("[theme.choice#default-system] with no saved choice and a dark OS, applies dark and marks System", async () => {
-    await emulateOs("dark");
-    await renderApp();
-
-    await expect.poll(htmlIsDark).toBe(true);
-    await expect.element(await openThemeItem("system")).toHaveAttribute("aria-checked", "true");
-  });
-
   it("[theme.choice#light] choosing Light on a dark OS applies light and marks Light", async () => {
     await emulateOs("dark");
     await renderApp();
@@ -57,14 +49,6 @@ describe("theme choice", () => {
 describe("saved theme", () => {
   it('[theme.persist#garbage] a saved "purple" on a light OS applies light and marks System', async () => {
     localStorage.setItem(THEME_STORAGE_KEY, '"purple"');
-    await renderApp();
-
-    expect(htmlIsDark()).toBe(false);
-    await expect.element(await openThemeItem("system")).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("[theme.persist#not-json] a saved dark without quotes on a light OS applies light and marks System", async () => {
-    localStorage.setItem(THEME_STORAGE_KEY, "dark");
     await renderApp();
 
     expect(htmlIsDark()).toBe(false);

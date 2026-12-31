@@ -1,9 +1,11 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
+import { type AreaFormFields, readTerrainForm, terrainFormDefaults } from "#/logic/terrain-form.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { addTerrainAtFocus, type NewTerrain } from "#/shell/add-terrain.ts";
@@ -92,5 +94,47 @@ describe("adding an edge piece at the focus", () => {
     add({ kind: "marsh", size: { type: "area", outline: "oval", width: 240, depth: 100 } });
 
     expect(store.getState().terrain[0]).toMatchObject({ position: { x: 100, y: -51 }, facing: 0 });
+  });
+
+  it("[gallery.place#off-table] a watchtower added with the focus off the table goes to (914, 609)", () => {
+    const { store, commands, add } = setUp(createNewGame(), { x: 1200, y: 700 });
+
+    add({ kind: "watchtower", size: { type: "model" } });
+
+    expect(commands).toHaveLength(1);
+    expect(store.getState().terrain[0]).toMatchObject({
+      kind: "watchtower",
+      position: { x: 914, y: 609 },
+    });
+  });
+
+  it("[gallery.area#hill] a Hill opens at Oval, 12.0 × 8.0 × 1.5 in and, 18 in wide, is added and selected", () => {
+    const { store, commands, terrain, add } = setUp(createNewGame(), { x: 0, y: 0 });
+    const fields = terrainFormDefaults("hill", "in") as AreaFormFields;
+    expect(fields).toEqual({
+      type: "area",
+      outline: "oval",
+      width: "12.0",
+      depth: "8.0",
+      height: "1.5",
+    });
+
+    const { size } = readTerrainForm({ ...fields, width: "18" }, "in");
+    if (size?.type !== "area") {
+      throw new Error("expected an area");
+    }
+    add({ kind: "hill", size });
+
+    expect(commands).toHaveLength(1);
+    expect(store.getState().terrain).toEqual([
+      {
+        id: NEW_ID,
+        kind: "hill",
+        position: { x: 0, y: 0 },
+        facing: 0,
+        size: { type: "area", outline: "oval", width: 457, depth: 203, height: 38 },
+      },
+    ]);
+    expect(terrain.getState().selection).toEqual([NEW_ID]);
   });
 });

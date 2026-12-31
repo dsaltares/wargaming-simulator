@@ -1,9 +1,12 @@
+import { createGameStore } from "@wargaming/core/game-store.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { PACK_TERRAIN } from "#/logic/packs/terrain.ts";
 import {
   type AreaFormFields,
   canConfirm,
   changed,
+  EDGE_NAMES,
   editedSize,
   genericLimits,
   readTerrainForm,
@@ -122,13 +125,21 @@ describe("terrain form validation", () => {
 });
 
 describe("terrain form changes", () => {
-  it("[terrain-edit.dialog] a Height of 3 in is a change to 76 mm", () => {
+  it("[terrain-edit.dialog#hill] a Height of 3 in is a change to 76 mm, which resizes the hill", () => {
+    expect(terrainFormFields(HILL, "in")).toMatchObject({ width: "12.0", depth: "8.0" });
     const after = readTerrainForm(
       { ...(terrainFormFields(HILL, "in") as AreaFormFields), height: "3" },
       "in",
     );
     expect(after.size).toEqual({ ...HILL, height: 76 });
     expect(changed(HILL, after.size ?? HILL)).toBe(true);
+
+    const id = "HiLLAAq8_Pw3rTz-k7Ld5";
+    const hill = { id, kind: "hill", position: { x: 0, y: 0 }, facing: 0, size: HILL } as const;
+    const store = createGameStore({ ...createNewGame(), terrain: [hill] });
+    const size = { ...HILL, height: 76 };
+    expect(store.dispatch({ type: "terrain.resize", args: { terrainId: id, size } }).ok).toBe(true);
+    expect(store.getState().terrain).toEqual([{ ...hill, size }]);
   });
 
   it("[terrain-edit.dialog] the unchanged fields are no change, an outline or width is", () => {
@@ -156,10 +167,21 @@ describe("terrain form changes", () => {
     const before = { type: "path", width: 100 } as const;
     const shown = terrainFormFields(before, "in");
     const typed = { type: "path", width: "4" } as const;
+    expect(terrainFormFields(before, "cm")).toEqual({ type: "path", width: "10.0" });
     expect(editedSize(before, shown, shown, { type: "path", width: 99 })).toEqual(before);
     expect(editedSize(before, shown, typed, { type: "path", width: 102 })).toEqual({
       type: "path",
       width: 102,
+    });
+  });
+
+  it("[terrain-edit.dialog] a path's Width of 31 cm shows its message and can't be saved; 15 is 150 mm", () => {
+    const bad = readTerrainForm({ type: "path", width: "31" }, "cm");
+    expect(bad.errors).toEqual({ width: "Enter a width from 1 to 30 cm." });
+    expect(canConfirm(bad)).toBe(false);
+    expect(readTerrainForm({ type: "path", width: "15" }, "cm").size).toEqual({
+      type: "path",
+      width: 150,
     });
   });
 });
@@ -173,6 +195,19 @@ describe("a coast's form", () => {
       errors: {},
       size: { type: "coast", depth: 102 },
     });
+    expect(readTerrainForm({ type: "coast", depth: "6" }, "cm").size).toEqual({
+      type: "coast",
+      depth: 60,
+    });
+  });
+
+  it("[gallery.coast] names the edges Left, Right, Far and Near, in the order offered", () => {
+    expect(PACK_TERRAIN.generic.coastEdges.map((edge) => EDGE_NAMES[edge])).toEqual([
+      "Left",
+      "Right",
+      "Far",
+      "Near",
+    ]);
   });
 
   it("[gallery.coast#far] a Depth out of range shows the message in inches, centimetres and MU", () => {
@@ -197,6 +232,7 @@ describe("a coast's form", () => {
 
   it("[terrain-edit.dialog#coast] shows a coast's depth alone, and only a new depth is a change", () => {
     expect(terrainFormFields(Coast, "mu")).toEqual({ type: "coast", depth: "2.0" });
+    expect(terrainFormFields(Coast, "cm")).toEqual({ type: "coast", depth: "4.0" });
     expect(changed(Coast, Coast)).toBe(false);
     expect(changed(Coast, { type: "coast", depth: 60 })).toBe(true);
     const before = { type: "coast", depth: 52 } as const;
@@ -212,9 +248,11 @@ describe("Triumph! streams, roads and coasts", () => {
     const limits = terrainLimits("triumph", "river", "mu");
 
     expect(terrainFormDefaults("river", "mu", "triumph")).toEqual({ type: "path", width: "1.5" });
-    expect(readTerrainForm({ type: "path", width: "0.9" }, "mu", limits).errors).toEqual({
-      width: "Enter a width from 1 to 2 MU.",
-    });
+    for (const width of ["0.9", "2.1"]) {
+      const result = readTerrainForm({ type: "path", width }, "mu", limits);
+      expect(result.errors).toEqual({ width: "Enter a width from 1 to 2 MU." });
+      expect(canConfirm(result)).toBe(false);
+    }
     expect(readTerrainForm({ type: "path", width: "2" }, "mu", limits).size).toEqual({
       type: "path",
       width: 40,
@@ -225,9 +263,12 @@ describe("Triumph! streams, roads and coasts", () => {
     const limits = terrainLimits("triumph", "road", "mu");
 
     expect(terrainFormDefaults("road", "mu", "triumph")).toEqual({ type: "path", width: "1.0" });
-    expect(readTerrainForm({ type: "path", width: "1.1" }, "mu", limits).errors).toEqual({
-      width: "Enter a width from 0.5 to 1 MU.",
-    });
+    for (const width of ["1.1", "0.4"]) {
+      const result = readTerrainForm({ type: "path", width }, "mu", limits);
+      expect(result.errors).toEqual({ width: "Enter a width from 0.5 to 1 MU." });
+      expect(canConfirm(result)).toBe(false);
+    }
+    expect(canConfirm(readTerrainForm({ type: "path", width: "0.5" }, "mu", limits))).toBe(true);
   });
 
   it("[pack.terrain-ranges#coast] a coast starts at 2.0 MU, takes 1.5 to 3 MU and lies on the left or right edge", () => {

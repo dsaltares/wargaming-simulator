@@ -27,6 +27,12 @@ export interface FactoryConfig {
     command: string;
     /** Folder of jest-compatible JSON reports (vitest `--reporter=json` writes this format). */
     reports: string;
+    /** Folder of the tests that need a real browser; a requirement gets one repeating unit tests. */
+    browserFolder: string;
+    /** Requirements that need more, and how many: only a human raises these. */
+    browserRepeats: Record<string, number>;
+    /** Browser tests that may carry no scenario ID. */
+    browserUnnamed: number;
   };
   traceability: {
     /** Path prefixes not scanned for `req:` citations. */
@@ -70,7 +76,13 @@ export const DEFAULT_CONFIG: FactoryConfig = {
     "openspec/config.yaml",
   ],
   specPaths: ["openspec/"],
-  tests: { command: "yarn test", reports: "reports/tests" },
+  tests: {
+    command: "yarn test",
+    reports: "reports/tests",
+    browserFolder: "packages/app/test/browser/",
+    browserRepeats: {},
+    browserUnnamed: 0,
+  },
   traceability: {
     ignore: ["openspec/", "docs/", "packages/factory/", ".claude/", ".github/", "AGENTS.md"],
   },

@@ -73,26 +73,6 @@ describe('"Set aside" and "Remove"', () => {
     });
   });
 
-  it("[army.aside-button#bowmen] a stand set aside, brought back and placed keeps its troop, and the points add up", async () => {
-    const troop = { type: "spear", halfPoints: 9, note: "Hoplites" } as const;
-    const { store } = await show(withReserve(["A", troop], ["B", { type: "horde" }]));
-    await userEvent.click(button("All Spear"));
-    await userEvent.click(button("Set aside"));
-    await expect.element(text("Set aside: 1 stand, 4.5 points")).toBeVisible();
-    await expect.element(text("Reserve: 1 stand, 2 points")).toBeVisible();
-
-    await userEvent.click(button("Back to reserve: Spear"));
-    await expect.element(text("Reserve: 2 stands, 6.5 points")).toBeVisible();
-    await userEvent.click(button("All Spear"));
-    await userEvent.click(button("Place"));
-
-    await expect.element(text("On the table: 1 stand, 4.5 points")).toBeVisible();
-    await expect.element(text("Reserve: 1 stand, 2 points")).toBeVisible();
-    expect(store.getState().stands.map((stand) => [stand.id, stand.troop])).toEqual([
-      [id("A"), troop],
-    ]);
-  });
-
   it("[army.aside-button#remove] Remove applies one army.discard with the stand chosen", async () => {
     const { applied } = await show(twoSkirmishers());
     await expect.element(button("Remove")).toBeDisabled();
@@ -128,6 +108,9 @@ describe('"Garrison camp"', () => {
 
     expect(store.dispatch(addCamp()).ok).toBe(true);
     await expect.element(button("Garrison camp")).toBeEnabled();
+    await userEvent.click(button("One more Spear"));
+    await expect.element(button("Garrison camp")).toBeDisabled();
+    await userEvent.click(button("One fewer Spear"));
     await userEvent.click(button("Garrison camp"));
     await userEvent.click(button("One more Spear"));
 
@@ -140,15 +123,5 @@ describe('"Garrison camp"', () => {
       args: { standIds: [id("H")], place: "garrison", camp: id("C") },
     });
     expect(store.getState().units[0]?.tokens).toEqual([{ kind: "garrisoned", count: 1 }]);
-  });
-
-  it("[army.garrison-button#camp] two stands chosen can't garrison a camp", async () => {
-    const game = withReserve(["S", { type: "spear" }], ["H", { type: "horde" }]);
-    const { store } = await show(game);
-    expect(store.dispatch(addCamp()).ok).toBe(true);
-    await userEvent.click(button("One more Horde"));
-    await userEvent.click(button("One more Spear"));
-
-    await expect.element(button("Garrison camp")).toBeDisabled();
   });
 });

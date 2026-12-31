@@ -85,15 +85,6 @@ describe("the Game menu", () => {
     expect(hint(menuItem(menu, "New game"))).toBeUndefined();
   });
 
-  it("[file.menu] Save game and Load game… read ⌘S and ⌘O on macOS", async () => {
-    await show(undefined, "MacIntel");
-
-    const menu = await openToolbarMenu(page, "Game");
-
-    expect(hint(menuItem(menu, "Save game"))).toBe("⌘S");
-    expect(hint(menuItem(menu, "Load game…"))).toBe("⌘O");
-  });
-
   it("[file.save#name] Save game downloads wargame-2026-12-16-0905.json and changes nothing", async () => {
     await show(new Date(2026, 11, 16, 9, 5));
     moveA(100);
@@ -137,15 +128,6 @@ describe("the Game menu", () => {
     await expect.element(toolbarButton("Undo")).toBeDisabled();
     await expect.element(toolbarButton("Redo")).toBeDisabled();
     expect(selection.getSelection().ids).toEqual([]);
-  });
-
-  it("[file.unsaved#clean] New game on an untouched game opens the New game dialog, not Discard", async () => {
-    await show();
-
-    await choose("New game");
-
-    await expect.element(newGameDialog()).toBeVisible();
-    expect(discardDialog().query()).toBeNull();
   });
 
   it("[file.unsaved#changed] New game after a move asks first: Cancel keeps it, Discard opens New game, Create replaces it", async () => {
