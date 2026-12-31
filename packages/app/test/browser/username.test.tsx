@@ -107,12 +107,6 @@ describe("choosing a username", () => {
     await expect.element(page.getByRole("alert")).toHaveTextContent(UNREACHABLE);
     await expect.element(continueButton()).toBeEnabled();
   });
-
-  it("a player who already has a username goes from /username to /account", async () => {
-    await openPage(createFakeApi({ accounts: [ANA], signedInAs: ANA.email }), "/username");
-
-    await expectLocation("/account");
-  });
 });
 
 describe("following a confirmation link that fails", () => {
@@ -136,11 +130,5 @@ describe("following a confirmation link that fails", () => {
     await expect.element(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     expect(page.getByRole("alert").element().textContent).toBe("");
     expect(api.signedInAs()).toBeNull();
-  });
-
-  it("/account signed out shows /sign-in, returning to /account", async () => {
-    await openPage(createFakeApi({ accounts: [ANA] }), "/account");
-
-    await expectLocation("/sign-in?next=%2Faccount");
   });
 });

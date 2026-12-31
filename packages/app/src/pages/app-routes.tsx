@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
+import { AccountPage } from "./account-page.tsx";
 import { ForgotPasswordPage } from "./forgot-password-page.tsx";
 import { HomePage } from "./home-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
@@ -18,6 +19,7 @@ const PlayPage = lazy(() => import("./play-page.tsx"));
 
 // req: page.addresses
 // req: account.username-choose
+// req: account.page
 export function AppRoutes() {
   return (
     <Routes>
@@ -44,8 +46,7 @@ export function AppRoutes() {
           <Route path="/sign-up" element={<SignUpPage />} />
         </Route>
         <Route element={<SignedInOnly />}>
-          {/* The account page comes later; its address already needs an account and a username. */}
-          <Route path="/account" element={<NotFoundPage />} />
+          <Route path="/account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

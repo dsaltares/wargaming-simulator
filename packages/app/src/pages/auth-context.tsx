@@ -24,7 +24,7 @@ export function useAuthClient(): AppAuthClient {
 }
 
 /** The signed-in player as the session gives them. */
-export type SignedInUser = PlayerWithUsername;
+export type SignedInUser = PlayerWithUsername & { email: string };
 
 // req: page.header
 // req: page.home

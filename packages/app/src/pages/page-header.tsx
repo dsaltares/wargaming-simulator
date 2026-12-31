@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -6,22 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { type SignedInUser, useAuthClient, useSessionStatus } from "./auth-context.tsx";
-
-// req: account.sign-out
-/** Ends this browser's session and opens `/`. Unreached, the server keeps the player signed in. */
-function useSignOut(): () => Promise<void> {
-  const client = useAuthClient();
-  const navigate = useNavigate();
-  return async () => {
-    try {
-      await client.signOut();
-    } catch {
-      // The session didn't end, so the header goes on showing the player.
-    }
-    await navigate("/");
-  };
-}
+import { type SignedInUser, useSessionStatus } from "./auth-context.tsx";
+import { useSignOut } from "./use-sign-out.ts";
 
 function SignedOutLinks() {
   return (
