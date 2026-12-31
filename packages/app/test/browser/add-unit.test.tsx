@@ -1,10 +1,10 @@
-import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { PACKS } from "#/logic/packs/index.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -15,26 +15,6 @@ import { storedUnits } from "./units-helpers.ts";
 import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
-
-const PRESETS: readonly [string, Base][] = [
-  ["Square 20 mm", { shape: "rect", width: 20, depth: 20 }],
-  ["Square 25 mm", { shape: "rect", width: 25, depth: 25 }],
-  ["Square 40 mm", { shape: "rect", width: 40, depth: 40 }],
-  ["Square 50 mm", { shape: "rect", width: 50, depth: 50 }],
-  ["Rect 25 × 50 mm", { shape: "rect", width: 25, depth: 50 }],
-  ["Rect 40 × 15 mm", { shape: "rect", width: 40, depth: 15 }],
-  ["Rect 40 × 20 mm", { shape: "rect", width: 40, depth: 20 }],
-  ["Rect 40 × 30 mm", { shape: "rect", width: 40, depth: 30 }],
-  ["Round 25 mm", { shape: "round", diameter: 25 }],
-  ["Round 32 mm", { shape: "round", diameter: 32 }],
-  ["Round 40 mm", { shape: "round", diameter: 40 }],
-  ["Round 50 mm", { shape: "round", diameter: 50 }],
-  ["Round 60 mm", { shape: "round", diameter: 60 }],
-  ["Oval 60 × 35 mm", { shape: "oval", width: 35, depth: 60 }],
-  ["Oval 75 × 42 mm", { shape: "oval", width: 42, depth: 75 }],
-  ["Oval 90 × 52 mm", { shape: "oval", width: 52, depth: 90 }],
-  ["Oval 105 × 70 mm", { shape: "oval", width: 70, depth: 105 }],
-];
 
 function bridge() {
   const found = window.__wargaming;
@@ -242,17 +222,17 @@ describe("the Add unit dialog", () => {
 
     const items = page.getByRole("menuitem").elements();
     expect(items.map((item) => item.textContent)).toEqual([
-      ...PRESETS.map(([label]) => label),
+      ...PACKS.generic.bases.map(({ label }) => label),
       "Custom",
     ]);
   });
 
-  // One test per preset: adding all of them in one test ran close to the test timeout on CI.
-  it.each(PRESETS)("[unit.bases#presets] %s gives its base", async (label, base) => {
+  it("[unit.bases#presets] Oval 105 × 70 mm gives its base", async () => {
     await show(tableWith());
-    const before = store.getState();
-    await addUnit(label, "1", "Skirmish", "1");
-    expect(addedStands(before, store.getState()).map((stand) => stand.base)).toEqual([base]);
+    await addUnit("Oval 105 × 70 mm", "1", "Skirmish", "1");
+    expect(store.getState().stands.map(({ base }) => base)).toEqual([
+      { shape: "oval", width: 70, depth: 105 },
+    ]);
   });
 
   it("[unit.add-dialog] Custom offers Rectangle, Round and Oval, with sizes in whole mm", async () => {

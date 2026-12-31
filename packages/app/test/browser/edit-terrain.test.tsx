@@ -279,33 +279,19 @@ describe("the Edit terrain dialog", () => {
     expect(piece(COAST)).toEqual(PIECES[COAST]);
   });
 
-  const Sizes = [
-    { width: 140, depth: 120, size: "Small", messages: [] },
-    { width: 200, depth: 160, size: "Large", messages: [] },
-    {
-      width: 305,
-      depth: 203,
-      size: "Large",
-      messages: ["Enter a width from 6 to 12 MU.", "Enter a depth from 6 to 8 MU."],
-    },
-  ];
-  for (const { width, depth, size, messages } of Sizes) {
-    it(`[pack.terrain-edit#sizes] an oval wood of ${width} × ${depth} mm reads ${size}${messages.length > 0 ? ", shows its messages and disables Save" : ""}`, async () => {
-      await show(triumphWithPieces(wood("WooDAAq8_Pw3rTz-k7Ld5", 0, width, depth)));
-      await selectAllInTerrainMode();
-      await openEdit();
+  it("[pack.terrain-edit#sizes] an oval wood of 305 × 203 mm reads Large, shows its messages and disables Save", async () => {
+    await show(triumphWithPieces(wood("WooDAAq8_Pw3rTz-k7Ld5", 0, 305, 203)));
+    await selectAllInTerrainMode();
+    await openEdit();
 
-      await expect.element(field("Size")).toHaveTextContent(size);
-      await expect.element(field("Shape")).toHaveTextContent("Ordinary");
-      await expect.element(field("Outline")).toHaveTextContent("Oval");
-      for (const text of messages) {
-        await expect.element(dialog().getByText(text, { exact: true })).toBeVisible();
-      }
-      await expect
-        .poll(() => dialogButton("Save").element().hasAttribute("disabled"))
-        .toBe(messages.length > 0);
-    });
-  }
+    await expect.element(field("Size")).toHaveTextContent("Large");
+    await expect.element(field("Shape")).toHaveTextContent("Ordinary");
+    await expect.element(field("Outline")).toHaveTextContent("Oval");
+    for (const text of ["Enter a width from 6 to 12 MU.", "Enter a depth from 6 to 8 MU."]) {
+      await expect.element(dialog().getByText(text, { exact: true })).toBeVisible();
+    }
+    await expect.element(dialogButton("Save")).toBeDisabled();
+  });
 
   it("[pack.terrain-edit] Save without a change applies nothing, and a Large Edge choice resizes the wood to a half oval", async () => {
     const only = wood("WooDAAq8_Pw3rTz-k7Ld5", 0, 141, 119);

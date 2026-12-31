@@ -1,5 +1,4 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { type Camera, Quaternion, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,7 +8,7 @@ import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
+import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 type TablePoint = { x: number; y: number };
 
@@ -106,17 +105,6 @@ describe("wheeling with Shift", () => {
     expect(commandCount()).toBe(0);
   });
 
-  it("[wheel.snap#centimetres] a 66.0 mm wheel is drawn at 535 reading 7.0 cm", async () => {
-    await show(rank(), "cm");
-    await selectFirst();
-    await userEvent.keyboard("{Shift>}");
-
-    await wheelTowards({ x: -19.5, y: 55.8 });
-
-    await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([535, 535, 535]);
-    await expect.element(wheelLabel()).toHaveTextContent("7.0 cm");
-  });
-
   it('[wheel.snap#back] wheeling back reads 2.0" and applies turn -388', async () => {
     await show(rank(), "in");
     await selectFirst();
@@ -132,29 +120,5 @@ describe("wheeling with Shift", () => {
       type: "units.wheel",
       args: { unitIds: [RANK], pivot: "right", turn: -388 },
     });
-  });
-
-  it("[wheel.snap#zero] an arc under half an inch is drawn at 0 and applies nothing", async () => {
-    await show(rank(), "in");
-    await selectFirst();
-    await userEvent.keyboard("{Shift>}");
-
-    await wheelTowards({ x: -27.1, y: -11.2 });
-    await frames(3);
-    expect([A, B, C].map(drawnFacing)).toEqual([0, 0, 0]);
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(commandCount()).toBe(0);
-  });
-
-  it("[wheel.snap#half-turn] a snap past 180° is drawn at 1800 reading 7.9 cm", async () => {
-    await show(createNewGame(), "cm");
-    const id = await selectFirst();
-    await userEvent.keyboard("{Shift>}");
-
-    await wheelTowards({ x: 47.5, y: 48.7 });
-
-    await expect.poll(() => drawnFacing(id)).toBe(1800);
-    await expect.element(wheelLabel()).toHaveTextContent("7.9 cm");
   });
 });

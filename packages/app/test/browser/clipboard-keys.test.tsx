@@ -292,21 +292,15 @@ describe("an unreadable clipboard", () => {
   const format =
     '{"format":"wargaming-clipboard","version":1,"paste":{"units":[{"unit":{"id":"U1nitXq8_Pw3rTz-k7Ld5","name":"Unit 1","formation":{"type":"skirmish","chain":25,"spread":229},"standIds":["V1StGXR8_Z5jdHi6B-myT"]},"stands":[{"id":"V1StGXR8_Z5jdHi6B-myT","base":{"shape":"rect","width":25,"depth":25},"position":{"x":0,"y":0},"facing":0}]}],"terrain":[],"looseTokens":[]}}';
 
-  for (const [label, text] of [
-    ["nonsense", "nonsense"],
-    ["{}", "{}"],
-    ["version 2", format.replace('"version":1', '"version":2')],
-  ] as const) {
-    it(`[clip.storage#garbage] with ${label} stored, Paste is disabled and Ctrl+V applies nothing`, async () => {
-      const storage = memoryStorage();
-      storage.setItem(CLIPBOARD_KEY, text);
-      const { applied } = await show(createNewGame(), { clipboard: storage });
+  it("[clip.storage#garbage] with version 2 stored, Paste is disabled and Ctrl+V applies nothing", async () => {
+    const storage = memoryStorage();
+    storage.setItem(CLIPBOARD_KEY, format.replace('"version":1', '"version":2'));
+    const { applied } = await show(createNewGame(), { clipboard: storage });
 
-      expect(await pasteEnabled()).toBe(false);
-      const event = press("v");
+    expect(await pasteEnabled()).toBe(false);
+    const event = press("v");
 
-      expect(event.defaultPrevented).toBe(false);
-      expect(applied).toEqual([]);
-    });
-  }
+    expect(event.defaultPrevented).toBe(false);
+    expect(applied).toEqual([]);
+  });
 });

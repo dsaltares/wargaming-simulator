@@ -8,8 +8,9 @@ import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem, isDisabled, menuItem, openToolbarMenu } from "#test/browser/toolbar.ts";
+import { isDisabled, menuItem, openToolbarMenu } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
+import { renderWizard } from "./wizard-helpers.tsx";
 
 const ANN: Player = { seat: 2, name: "Ann", colour: "blue" };
 const BO: Player = { seat: 1, name: "Bo", colour: "red" };
@@ -48,11 +49,6 @@ async function show(game: GameState, random: () => number = scriptedThenCounting
     <App store={createAppStore(game)} random={random} prefersReducedMotion={() => true} />,
   );
   await mountedCamera();
-}
-
-async function openWizard() {
-  await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
-  await expect.element(wizard()).toBeVisible();
 }
 
 async function rollAndNext(step: string, afterRoll: () => void = () => {}) {
@@ -95,16 +91,17 @@ async function forestToCard(far: string, near: string, afterRoll?: () => void) {
 
 describe('the "Set up battle" wizard and the game\'s players', () => {
   it("[battle.edges#order] seat 2 Ann, then seat 1 Bo: Ann is far and Bo near", async () => {
-    await show(triumphGame(ANN, BO));
-    await openWizard();
+    await renderWizard(createAppStore(triumphGame(ANN, BO)), scriptedThenCounting());
 
     await expect.element(player("Ann (far edge)")).toBeVisible();
     await expect.element(player("Bo (near edge)")).toBeVisible();
   });
 
   it("[tgen.advantage#clear] every step names Ann and Bo", async () => {
-    await show(triumphGame(ANN, BO), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
-    await openWizard();
+    await renderWizard(
+      createAppStore(triumphGame(ANN, BO)),
+      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
+    );
     await userEvent.click(player("Ann (far edge)").getByRole("checkbox", { name: "Forest" }));
     await userEvent.click(player("Bo (near edge)").getByRole("checkbox", { name: "Dry" }));
 
@@ -125,8 +122,10 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
   });
 
   it("[tgen.advantage#clear] the step Card names the player with the advantage", async () => {
-    await show(triumphGame(ANN, BO), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
-    await openWizard();
+    await renderWizard(
+      createAppStore(triumphGame(ANN, BO)),
+      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
+    );
 
     await forestToCard("Ann (far edge)", "Bo (near edge)");
 
@@ -138,8 +137,10 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
       { ...ANN, name: LONG_A },
       { ...BO, name: LONG_B },
     ];
-    await show(triumphGame(...long), scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
-    await openWizard();
+    await renderWizard(
+      createAppStore(triumphGame(...long)),
+      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
+    );
     await expect.element(player(`${LONG_A} (far edge)`)).toBeVisible();
     expect(fitsAcross()).toBe(true);
 

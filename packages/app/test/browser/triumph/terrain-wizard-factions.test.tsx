@@ -3,14 +3,10 @@ import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
-import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem } from "#test/browser/toolbar.ts";
-import { mountedCamera } from "#test/browser/view-helpers.ts";
+import { renderWizard } from "./wizard-helpers.tsx";
 
 const PLAYER_A = "Player 1 (far edge)";
 const PLAYER_B = "Player 2 (near edge)";
@@ -68,12 +64,8 @@ describe('the factions in the "Set up battle" wizard', () => {
   let store: AppStore;
 
   async function openWizard(game: GameState, random = scripted()) {
-    await resetTheme();
     store = createAppStore(game);
-    await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
-    await mountedCamera();
-    await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
-    await expect.element(wizard()).toBeVisible();
+    await renderWizard(store, random);
   }
 
   it("[tgen.faction#several] 73c shows Maneuver 2 and Home Arable, not editable, and Invasion reads Choose… with its two ratings", async () => {

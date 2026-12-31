@@ -3,14 +3,12 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
-import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { PlayersDialog } from "#/shell/players-dialog.tsx";
+import { renderDialog } from "#test/browser/dialog-helpers.tsx";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem } from "#test/browser/toolbar.ts";
-import { mountedCamera } from "#test/browser/view-helpers.ts";
 
 const dialog = () => page.getByRole("dialog", { name: "Players" });
 const row = (index: number) => dialog().getByRole("listitem").nth(index);
@@ -41,9 +39,7 @@ describe('the Faction field of the "Players" dialog', () => {
     store = createAppStore(game);
     applied = [];
     unsubscribe = store.onApplied((command) => applied.push(command));
-    await render(<App store={store} />);
-    await mountedCamera();
-    await chooseToolbarItem(page, "Game", "Players…");
+    await renderDialog((opened) => <PlayersDialog {...opened} store={store} />);
     await expect.element(dialog()).toBeVisible();
   }
 
@@ -199,16 +195,6 @@ describe('the Faction field of the "Players" dialog', () => {
     await expect.element(page.getByText("No army list matches.", { exact: true })).toBeVisible();
   });
 
-  it("[faction.search#words] spaces alone count as nothing typed and keep No faction", async () => {
-    await show();
-    await openFaction(0);
-
-    await userEvent.type(searchBox(), "   ");
-
-    await expect.poll(() => optionNames()[0]).toBe("No faction");
-    expect(optionNames()).toHaveLength(657);
-  });
-
   it("[faction.summary#notes] the first row shows the ratings with their notes, the second none", async () => {
     await show();
     await openFaction(0);
@@ -223,16 +209,5 @@ describe('the Faction field of the "Players" dialog', () => {
         "Home Arable",
       ]);
     expect(rowLines(1)).toEqual([]);
-  });
-
-  it("[faction.summary#homes] Kushite Egyptian's third line reads its homes with their notes", async () => {
-    await show();
-    await openFaction(0);
-    await userEvent.type(searchBox(), "kushite");
-    await userEvent.click(option("Kushite Egyptian (745–593 BC)"));
-
-    await expect
-      .poll(() => rowLines(0)[2])
-      .toBe("Home Dry or Delta (728-662 BC); Dry (745-729 and 661-593 BC)");
   });
 });

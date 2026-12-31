@@ -16,6 +16,7 @@ import {
   openToolbarMenu,
 } from "#test/browser/toolbar.ts";
 import { mountedCamera } from "#test/browser/view-helpers.ts";
+import { renderWizard } from "./wizard-helpers.tsx";
 
 const PLAYER_A = "Player 1 (far edge)";
 const PLAYER_B = "Player 2 (near edge)";
@@ -91,6 +92,11 @@ describe('the "Set up battle" wizard', () => {
     await mountedCamera();
   }
 
+  async function showWizard(random = scripted()) {
+    store = createAppStore(newTriumphGame());
+    await renderWizard(store, random);
+  }
+
   async function openWizard() {
     await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
     await expect.element(wizard()).toBeVisible();
@@ -107,8 +113,7 @@ describe('the "Set up battle" wizard', () => {
 
   /** Rolls through to "Pieces" on `topography`, the terrain score rolled as given. */
   async function toPieces(topography: string, score: [number, number]) {
-    await show(newTriumphGame(), scriptedThenCounting([1, 6], [2, 1], score));
-    await openWizard();
+    await showWizard(scriptedThenCounting([1, 6], [2, 1], score));
     await check(PLAYER_A, topography);
     await check(PLAYER_B, "Dry");
     for (const step of ["2. Tactical advantage", "3. Terrain score", "4. Pieces"]) {
@@ -184,8 +189,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.open#cancel] Escape closes the wizard, and a press outside doesn't", async () => {
-    await show(newTriumphGame());
-    await openWizard();
+    await showWizard();
 
     await userEvent.click(document.body, { position: { x: 5, y: 5 } });
     await expect.element(wizard()).toBeVisible();
@@ -195,8 +199,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.armies#ready] Roll is disabled until Dry is chosen for Player 2, and enabled after", async () => {
-    await show(newTriumphGame());
-    await openWizard();
+    await showWizard();
 
     await expect.element(button("Roll")).toBeDisabled();
     await check(PLAYER_A, "Arable");
@@ -208,8 +211,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.topography#lower] a tie at 5, then 6 and 5, and Next once Hilly is chosen; the fields are then fixed", async () => {
-    await show(newTriumphGame(), scripted([2, 4], [3, 4]));
-    await openWizard();
+    await showWizard(scripted([2, 4], [3, 4]));
     await choose(player(PLAYER_A), "Invasion rating", "3");
     await check(PLAYER_A, "Steppe");
     await choose(player(PLAYER_B), "Invasion rating", "1");
@@ -236,8 +238,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.advantage#clear] with maneuver ratings 3 and 1 and the dice 2 and 1, Player 1 has 3 and both may flank march", async () => {
-    await show(newTriumphGame(), scripted([1, 6], [2, 1]));
-    await openWizard();
+    await showWizard(scripted([1, 6], [2, 1]));
     await choose(player(PLAYER_A), "Maneuver rating", "3");
     await choose(player(PLAYER_B), "Maneuver rating", "1");
     await toAdvantage();
@@ -254,8 +255,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.advantage#tie] with maneuver ratings 3 and 1, the dice 3 and 5, then 1 and 6, Player 2 has 0 and no flank march", async () => {
-    await show(newTriumphGame(), scripted([1, 6], [3, 5], [1, 6]));
-    await openWizard();
+    await showWizard(scripted([1, 6], [3, 5], [1, 6]));
     await choose(player(PLAYER_A), "Maneuver rating", "3");
     await choose(player(PLAYER_B), "Maneuver rating", "1");
     await toAdvantage();
@@ -277,8 +277,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.score#change] an arable battlefield, an advantage of 2 and the dice 1 and 2 offer 2 to 5, then 4 allows a coast", async () => {
-    await show(newTriumphGame(), scripted([1, 6], [3, 1], [1, 2]));
-    await openWizard();
+    await showWizard(scripted([1, 6], [3, 1], [1, 2]));
     await toAdvantage();
     await userEvent.click(button("Roll"));
     await userEvent.click(button("Next"));
@@ -416,8 +415,7 @@ describe('the "Set up battle" wizard', () => {
   });
 
   it("[tgen.open#cancel] fits a 1280 × 800 window", async () => {
-    await show(newTriumphGame());
-    await openWizard();
+    await showWizard();
 
     const box = wizard().element().getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(0);
