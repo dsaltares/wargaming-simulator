@@ -33,7 +33,7 @@ function artSize(art: StandArt, base: Base): { width: number; depth: number } {
 
 type StandArtMeshProps = { id: EntityId; art: StandArt; base: Base; pose: GroundPose };
 
-// req: troop.art, troop.art-fallback, camp.art
+// req: troop.art, troop.art-fallback, camp.art, light.casters
 /**
  * The art flat on the base's top, centred, its top edge at the front (-z). Like the wound pip it
  * is the stand group's sibling; until the art is ready there is none.
@@ -57,6 +57,7 @@ export function StandArtMesh({ id, art, base, pose }: StandArtMeshProps) {
         scale={[width, depth, 1]}
         raycast={NO_RAYCAST}
         renderOrder={STAND_RENDER_ORDER}
+        receiveShadow
       >
         <meshStandardMaterial
           map={texture}

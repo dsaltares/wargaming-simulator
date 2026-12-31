@@ -84,7 +84,7 @@ function LooseHighlight({ id }: { id: EntityId }) {
   );
 }
 
-// req: loose.render, loose.highlight, loose.select
+// req: loose.render, loose.highlight, loose.select, light.casters
 /** One loose token's disc; it subscribes to that token and its own selected flag only. */
 const LooseDisc = memo(function LooseDiscView({ store, selection, id, index }: DiscProps) {
   const token = useLooseToken(store, id);
@@ -103,6 +103,8 @@ const LooseDisc = memo(function LooseDiscView({ store, selection, id, index }: D
       quaternion={pose.quaternion}
       renderOrder={STAND_RENDER_ORDER}
       userData={{ kind: token.kind, shown: shownNumber(token.number), index }}
+      castShadow
+      receiveShadow
     >
       {selected ? <LooseHighlight id={id} /> : null}
     </mesh>

@@ -165,7 +165,7 @@ function Outline({ id, base, pose, visible, style }: OutlineProps) {
 
 type WoundPipProps = { id: EntityId; wounds: number; pose: GroundPose };
 
-// req: token.pips
+// req: token.pips, light.casters
 /**
  * A red disc on the base's top at its centre, the number of wounds on its face. Like the
  * outlines it is the stand group's sibling, posed on the base's top; it never takes pointer hits.
@@ -178,7 +178,12 @@ function WoundPip({ id, wounds, pose }: WoundPipProps) {
       quaternion={pose.quaternion}
       userData={{ shown: String(wounds) }}
     >
-      <mesh geometry={PIP_SIDE} position={[0, PIP_THICKNESS / 2, 0]} raycast={NO_RAYCAST}>
+      <mesh
+        geometry={PIP_SIDE}
+        position={[0, PIP_THICKNESS / 2, 0]}
+        raycast={NO_RAYCAST}
+        receiveShadow
+      >
         <meshStandardMaterial color={WOUND_COLOUR} />
       </mesh>
       <mesh
@@ -187,6 +192,7 @@ function WoundPip({ id, wounds, pose }: WoundPipProps) {
         rotation={[-Math.PI / 2, 0, 0]}
         scale={[PIP_DIAMETER, PIP_DIAMETER, 1]}
         raycast={NO_RAYCAST}
+        receiveShadow
       >
         <meshStandardMaterial map={woundsTexture(wounds)} />
       </mesh>
