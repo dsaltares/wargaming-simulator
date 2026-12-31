@@ -1,28 +1,19 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
-import { type FieldErrors, type RequestFailure, readForm } from "#/logic/form.ts";
+import { type FieldErrors, readForm } from "#/logic/form.ts";
 import { nextPathOf } from "#/logic/next-path.ts";
 import {
-  type SignIn,
+  isUnconfirmed,
   type SignInFields,
   SignInFormSchema,
   signInFailureMessage,
 } from "#/logic/sign-in-form.ts";
-import type { AppAuthClient } from "./auth-client.ts";
 import { useAuthClient } from "./auth-context.tsx";
+import { CheckEmail } from "./check-email.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
 import { PageLayout } from "./page-layout.tsx";
-
-/** Signs in, and says why not when the server refuses or doesn't answer. */
-async function signIn(client: AppAuthClient, value: SignIn): Promise<RequestFailure | null> {
-  try {
-    const { error } = await client.signIn.email(value);
-    return error === null ? null : { kind: "status", status: error.status };
-  } catch {
-    return { kind: "unreachable" };
-  }
-}
+import { authRequest, useSingleRequest } from "./use-request.ts";
 
 function fieldsOf(form: HTMLFormElement): SignInFields {
   const data = new FormData(form);
@@ -37,32 +28,34 @@ export function SignInPage() {
   const [searchParams] = useSearchParams();
   const [errors, setErrors] = useState<FieldErrors<SignInFields>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  // A second Enter can arrive before React re-renders the disabled button.
-  const inFlight = useRef(false);
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
+  const { pending, run } = useSingleRequest();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (inFlight.current) {
-      return;
-    }
     const { errors: found, value } = readForm(SignInFormSchema, fieldsOf(event.currentTarget));
     setErrors(found);
     setMessage(null);
     if (value === null) {
       return;
     }
-    inFlight.current = true;
-    setSubmitting(true);
-    const failure = await signIn(client, value);
-    inFlight.current = false;
-    setSubmitting(false);
+    const failure = await run(() => authRequest(() => client.signIn.email(value)));
     if (failure === null) {
       await navigate(nextPathOf(searchParams.get("next")), { replace: true });
-      return;
+    } else if (isUnconfirmed(failure)) {
+      setUnconfirmed(value.email);
+    } else if (failure !== "busy") {
+      setMessage(signInFailureMessage(failure));
     }
-    setMessage(signInFailureMessage(failure));
   };
+
+  if (unconfirmed !== null) {
+    return (
+      <PageLayout>
+        <CheckEmail email={unconfirmed} />
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout>
@@ -87,7 +80,7 @@ export function SignInPage() {
           error={errors.password}
         />
         <FormMessage message={message} />
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={pending}>
           Sign in
         </Button>
       </form>

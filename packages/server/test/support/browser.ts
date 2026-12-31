@@ -78,6 +78,11 @@ export class Browser {
     return this.post("/api/auth/sign-in/email", { email, password });
   }
 
+  /** "Send it again" on "Check your email". */
+  sendConfirmationAgain(email: string): Promise<Response> {
+    return this.post("/api/auth/send-verification-email", { email });
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }

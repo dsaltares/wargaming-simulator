@@ -1,4 +1,6 @@
+import { decodeJson } from "@wargaming/core/codec.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { escapeHtml, IGNORE_LINE } from "#/email/layout.ts";
 import { Browser } from "#test/support/browser.ts";
 import { advanceMinutes, fakeDate, goToDay } from "#test/support/clock.ts";
@@ -6,6 +8,10 @@ import { linkIn } from "#test/support/emails.ts";
 import { startTestApp, type TestApp, type TestAppOptions } from "#test/support/test-app.ts";
 
 const PASSWORD = "correct horse battery";
+const SignUpAnswerSchema = z.object({
+  token: z.null(),
+  user: z.object({ email: z.string(), emailVerified: z.boolean() }),
+});
 const SESSION_COOKIE = "better-auth.session_token";
 
 let app: TestApp | undefined;
@@ -48,8 +54,10 @@ async function storedUser(running: TestApp, email: string) {
     .executeTakeFirst();
 }
 
+const subjects = (running: TestApp) => running.emails.map(({ to, subject }) => ({ to, subject }));
+
 describe("signing up", () => {
-  it("creates an unconfirmed account, emails its confirmation and starts no session", async () => {
+  it("[account.sign-up#new] creates an unconfirmed account, emails its confirmation and starts no session", async () => {
     const running = await start();
     const browser = browserOn(running);
 
@@ -63,6 +71,21 @@ describe("signing up", () => {
     expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
     expect(browser.cookies.size).toBe(0);
     expect(await browser.user()).toBeNull();
+  });
+
+  it("[account.sign-up#invalid] refuses a password outside 12 to 128 characters, creating nothing and sending nothing", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    const statuses: number[] = [];
+    for (const password of ["a".repeat(11), "a".repeat(129)]) {
+      statuses.push((await browser.signUp("ana@example.com", password)).status);
+    }
+    await running.settled();
+
+    expect(statuses).toEqual([400, 400]);
+    expect(await storedUser(running, "ana@example.com")).toBeUndefined();
+    expect(running.emails).toEqual([]);
   });
 
   it("refuses a sign-up that sets the username", async () => {
@@ -111,6 +134,104 @@ describe("signing up", () => {
   });
 });
 
+describe("signing up with an address that has an account", () => {
+  it("[account.taken#same-page] answers as for a new account, sends only the notice, and keeps the password", async () => {
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    running.emails.length = 0;
+    const someone = browserOn(running);
+
+    const response = await someone.signUp("ana@example.com", "another good password");
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(decodeJson(SignUpAnswerSchema, await response.text())).toEqual({
+      ok: true,
+      value: { token: null, user: { email: "ana@example.com", emailVerified: false } },
+    });
+    expect(subjects(running)).toEqual([
+      { to: "ana@example.com", subject: "You already have an account" },
+    ]);
+    expect(someone.cookies.size).toBe(0);
+    expect((await browserOn(running).signIn("ana@example.com", PASSWORD)).status).toBe(200);
+    expect(
+      (await browserOn(running).signIn("ana@example.com", "another good password")).status,
+    ).toBe(401);
+  });
+
+  it("sends the notice to an address that isn't confirmed yet, and leaves it unconfirmed", async () => {
+    const running = await start();
+    await signUp(running, browserOn(running), "ana@example.com");
+    running.emails.length = 0;
+
+    const response = await browserOn(running).signUp("ana@example.com", "another good password");
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(subjects(running)).toEqual([
+      { to: "ana@example.com", subject: "You already have an account" },
+    ]);
+    expect((await storedUser(running, "ana@example.com"))?.emailVerified).toBe(0);
+  });
+
+  it("links the notice to /sign-in and /forgot-password", async () => {
+    const running = await start({ publicUrl: "https://wargames.example" });
+    await confirmedBrowser(running, "ana@example.com");
+
+    await browserOn(running).signUp("ana@example.com", "another good password");
+    await running.settled();
+
+    const notice = running.emails.at(-1);
+    expect(notice?.text).toContain("https://wargames.example/sign-in");
+    expect(notice?.text).toContain("https://wargames.example/forgot-password");
+  });
+});
+
+describe("sending the confirmation again", () => {
+  it("[account.resend#again] sends a second confirmation whose link signs the browser in", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+    await signUp(running, browser, "ana@example.com");
+
+    const response = await browser.sendConfirmationAgain("ana@example.com");
+    await running.settled();
+    const second = linkIn(running.emails.at(-1), running.publicUrl);
+    await browser.open(second);
+
+    expect(response.status).toBe(200);
+    expect(subjects(running)).toEqual([
+      { to: "ana@example.com", subject: "Confirm your email address" },
+      { to: "ana@example.com", subject: "Confirm your email address" },
+    ]);
+    expect((await browser.user())?.email).toBe("ana@example.com");
+  });
+
+  it("[account.resend#confirmed] answers the same for a confirmed address, and sends nothing", async () => {
+    const running = await start();
+    await confirmedBrowser(running, "ana@example.com");
+    const someone = browserOn(running);
+    await someone.signUp("ana@example.com", "another good password");
+    await running.settled();
+    running.emails.length = 0;
+
+    const response = await someone.sendConfirmationAgain("ana@example.com");
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(running.emails).toEqual([]);
+  });
+
+  it("answers the same for an address without an account, and sends nothing", async () => {
+    const running = await start();
+
+    const response = await browserOn(running).sendConfirmationAgain("nobody@example.com");
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(running.emails).toEqual([]);
+  });
+});
+
 describe("confirming", () => {
   it("confirms the address, signs the browser in and opens /username", async () => {
     const running = await start();
@@ -145,15 +266,20 @@ describe("confirming", () => {
 });
 
 describe("signing in and out", () => {
-  it("refuses an unconfirmed address", async () => {
+  it("[account.sign-in#unconfirmed] refuses an unconfirmed address's right password apart from a wrong one, sending nothing", async () => {
     const running = await start();
     const browser = browserOn(running);
-    await signUp(running, browser, "ana@example.com");
+    await signUp(running, browser, "bo@example.com");
+    running.emails.length = 0;
 
-    const response = await browser.signIn("ana@example.com", PASSWORD);
+    const right = await browser.signIn("bo@example.com", PASSWORD);
+    const wrong = await browser.signIn("bo@example.com", "a wrong password");
+    await running.settled();
 
-    expect(response.status).toBe(403);
+    expect(right.status).toBe(403);
+    expect(wrong.status).toBe(401);
     expect(await browser.user()).toBeNull();
+    expect(running.emails).toEqual([]);
   });
 
   it("signs a confirmed account in, and out again", async () => {

@@ -32,3 +32,9 @@ export function signInFailureMessage(failure: RequestFailure): string {
   }
   return FAILED_MESSAGE;
 }
+
+// req: account.sign-in
+/** The right password for an address not yet confirmed: the server refuses it with 403. */
+export function isUnconfirmed(failure: RequestFailure | "busy"): boolean {
+  return failure !== "busy" && failure.kind === "status" && failure.status === 403;
+}
