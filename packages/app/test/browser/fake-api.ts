@@ -22,6 +22,8 @@ export type FakeApi = {
   requests: string[];
   signedInAs: () => string | null;
   release: () => void;
+  /** From now on every request fails as if the server couldn't be reached. */
+  goDown: () => void;
 };
 
 const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
@@ -69,6 +71,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
   const accounts = options.accounts ?? [];
   const requests: string[] = [];
   let signedInAs = options.signedInAs ?? null;
+  let down = options.down ?? false;
   let release = () => {};
   const gate = options.held
     ? new Promise<void>((resolve) => {
@@ -108,7 +111,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     requests.push(`${request.method} ${path}`);
-    if (options.down) {
+    if (down) {
       throw new TypeError("Failed to fetch");
     }
     await waitFor(gate, init?.signal ?? request.signal);
@@ -122,5 +125,8 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     requests,
     signedInAs: () => signedInAs,
     release: () => release(),
+    goDown: () => {
+      down = true;
+    },
   };
 }

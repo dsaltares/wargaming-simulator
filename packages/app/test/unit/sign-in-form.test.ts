@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  FAILED_MESSAGE,
-  MISMATCH_MESSAGE,
-  readForm,
-  SignInFormSchema,
-  signInFailureMessage,
-  TOO_MANY_MESSAGE,
-  UNREACHABLE_MESSAGE,
-} from "#/logic/sign-in-form.ts";
+import { FAILED_MESSAGE, readForm, TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
+import { MISMATCH_MESSAGE, SignInFormSchema, signInFailureMessage } from "#/logic/sign-in-form.ts";
 
 describe("the sign-in form", () => {
   it("trims and lowercases the email", () => {

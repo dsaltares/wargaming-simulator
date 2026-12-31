@@ -59,6 +59,21 @@ describe("the page header", () => {
     expect(api.requests).toContain("POST /api/auth/sign-out");
   });
 
+  it("Sign out with the server unreachable opens / and still shows the player", async () => {
+    const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
+    await openPage(api, "/nope");
+    const ana = header().getByRole("button", { name: "Ana", exact: true });
+    await userEvent.click(ana);
+    api.goDown();
+
+    await userEvent.click(page.getByRole("menuitem", { name: "Sign out" }));
+
+    await expectLocation("/");
+    await expect.element(ana).toBeVisible();
+    expect(api.requests).toContain("POST /api/auth/sign-out");
+    expect(api.signedInAs()).toBe(ANA.email);
+  });
+
   it("a player without a username has only Sign out", async () => {
     const api = createFakeApi({
       accounts: [{ ...ANA, username: null }],

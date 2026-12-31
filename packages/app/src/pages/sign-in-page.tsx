@@ -1,11 +1,9 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
+import { type FieldErrors, type RequestFailure, readForm } from "#/logic/form.ts";
 import { nextPathOf } from "#/logic/next-path.ts";
 import {
-  type FieldErrors,
-  type RequestFailure,
-  readForm,
   type SignIn,
   type SignInFields,
   SignInFormSchema,
