@@ -26,11 +26,11 @@ generic tabletop. You install nothing, and it's played on desktop.
   - multi-model elements moved in blocks of elements in contact (Triumph!).
 - **3D from the start,** with placeholder models (bases, simple shapes) until real models are
   sourced.
-- **Online play through a light server.** A player creates a game, optionally with a
-  password, and another joins it. The server validates every command with `core`, stores the
+- **Online play through a light server.** A signed-in player creates a game, optionally with a
+  password, and others join it. The server validates every command with `core`, stores the
   command log and sends it to the players. A dropped player rejoins and catches up from the
   log. Stored logs make every game rewatchable. Still one Docker container in the homelab,
-  now with a database volume.
+  now with a database volume. Solo play needs no account.
 - **AI opponents last,** one per game system.
 - **Lists** are built in other apps (New Recruit, Army Forge, the Triumph! army builder) and
   imported, which spawns the army's units on the table.
@@ -45,23 +45,77 @@ generic tabletop. You install nothing, and it's played on desktop.
   at runtime; the app shows their text inline when one is installed and falls back to links when
   not.
 
-## Now: Triumph! as the first game pack
+## Now
 
-The sandbox is taking its first real game. The pack, its troops, camps and terrain, players with
-factions, and the terrain wizard are built. One change is left.
+### Better lighting (`better-lighting`, #614)
 
-### Triumph! setup (`triumph-setup`)
+Sun, shadows, a sky per mat and bounced light. Being built.
 
-From two factions to two armies ready for the first turn: the factions fill in the terrain wizard, and
-a card then guides both players through the rulebook's deployment order. **The spec is written.** Once
-it is merged, run `/breakdown triumph-setup`.
+## Next: online play
 
-## Next: finish the solo sandbox
+Two people play a whole game from their own computers. One change each, in this order; you can play a
+friend once `shared-table` is done, with one player driving the Triumph! wizard.
 
-- **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
-  see their distance from the table edge.
+1. **Accounts** (`accounts`). A database on a volume, sign-up with email and password, email
+   confirmation, password reset, a public username, and deleting an account. Brings the pages'
+   router and tRPC.
+2. **Google sign-in** (`google-sign-in`). Sign in with Google, and link or unlink it from an account.
+3. **Game lobby** (`game-lobby`). Create a game, list the open ones, join, leave, and "My games". HTML
+   pages only: the 3D table isn't loaded. Games nobody joins are cleaned up.
+4. **Shared table** (`shared-table`). Everyone in a game sees every command as it is applied. The server
+   orders, validates and stores them, with who did what. Shows who is connected; a dropped connection or
+   a server restart loses nothing, so a game can go on another day. Before its `/intent`, a throwaway
+   spike: resuming and drag traffic over tRPC's WebSocket.
+5. **Server dice** (`server-dice`). The server draws the faces. Today the browser draws them and sends
+   them in the command.
+6. **Live moves** (`live-moves`). Drags and wheels show on the other screens while they happen. Each
+   player's camera starts behind their own edge, and a ping says "look here".
+7. **Shared setup** (`shared-setup`). A room, still HTML, where each player picks a faction, imports
+   their own list and says they are ready. Then the table opens and both follow the same Triumph! wizard:
+   its state is in one player's dialog today, and has to be shared, with a player for each step.
+8. **Finished games** (`finished-games`). Conceding, results, abandoned games and the list of past ones.
+9. **Replays** (`replays`). Rewatch a past game command by command.
+10. **Turns** (`turns`). Turn tracking per game, from the pack: rounds and player turns (The Old World,
+    Triumph!) or alternating activations (OPR). Replays can jump turn by turn.
+11. **Battle reports** (`battle-reports`). A screenshot of the table at the end of each turn and, at the
+    end, which units of each imported list were destroyed.
+
+### Decided
+
+- **Sign-in** is by email and password or Google, with Better Auth, set up as in Triumph! Army Builder
+  (SQLite, Kysely, Resend). No one-time passwords. The username is only the public name, so that a
+  password can always be reset by email.
+- **Creating a game** asks for the game system, public or private, and a password if private. The pack
+  sets the most players: 2 for Triumph!, up to 8 for Generic.
+- **Private games are listed,** with a lock. An invite link lets a friend in without the password.
+- **Anyone can move anything.** Players agree by voice in another app, so the server checks that a
+  command is valid, not whose units it moves.
+- **Anyone can undo or redo anything,** dice included, in the one history a game has today. The log says
+  who undid what, two presses at once undo one step, and undone commands are stored but not replayed.
+- **Army lists are open** once both players are ready. Nothing in a game is hidden from a player.
+- **Each player has their own camera.** Nobody else moves it.
+- **Previews aren't commands.** A drag is sent many times a second over the WebSocket and never stored;
+  only the move at its end is in the log, and a replay animates from it.
+- **Stack:** Hono and Vite stay. Next.js was rejected: it has no stable WebSocket support when
+  self-hosted, so it would need a custom server, and the pages gain little from server rendering.
+- **tRPC** carries client-server state: over HTTP with TanStack Query for the pages, and over a
+  WebSocket for the live game, whose subscription feeds the existing game store. Better Auth and
+  `/api/health` keep plain routes. `app` imports only the router's type from `server`. Stored logs and
+  game files still go through core's codec.
+
+### To settle in `/intent`
+
+- `accounts`: what a deleted account leaves in games shared with others.
+- `shared-table`: how old logs keep replaying the same after `core` changes (snapshots or versioned
+  commands). Also `players.set`, which replaces the whole list, so two people editing at once would
+  overwrite each other.
+- `shared-setup`: which player owns each step of the wizard.
 
 ## Later
+
+**Solo sandbox**
+- **Deployment drawing** (`deployment-drawing`). Draw your own zones and lines, edit them, and
+  see their distance from the table edge.
 
 **Game packs**
 - Loading and validating packs at runtime, and choosing an edition when creating a game. Each later engine strategy (dice, line of sight,
@@ -77,12 +131,9 @@ it is merged, run `/breakdown triumph-setup`.
 - How to contribute a pack.
 
 **List import** (one change per source)
-- Army Forge (OPR), New Recruit (The Old World, Warhammer Armies Project), the Triumph! army
-  builder. Importing a list spawns every unit on its side, with the right bases and
-  formation, ready to deploy.
-- A reserve: a panel of each player's units that aren't on the table yet, saved with the game. An
-  imported army starts there, and so do troops held back for a Triumph! flank march. It is a panel and
-  not a second surface, because every stand on the table has a position.
+- Army Forge (OPR), New Recruit (The Old World, Warhammer Armies Project). Importing a list puts every
+  unit in its player's reserve, with the right bases and formation, ready to deploy, as the Triumph!
+  army builder's lists do.
 
 **Unit info**
 - Clicking a unit shows its stats and special rules. A rule's text shows inline when a
@@ -91,23 +142,11 @@ it is merged, run `/breakdown triumph-setup`.
   content pack for Triumph!.
 
 **Online play**
-- Creating a game, optionally with a password, and joining it from a lobby or a link.
-- The server keeps each game's command log, validates every command with `core` and sends
-  it to the players. Dice are rolled on the server.
-- A dropped player rejoins and catches up from the log. Spectators.
+- Spectators.
+- Text chat, and blocking players, if strangers start to meet in the lobby.
+- Picking a list from a Triumph! Army Builder account instead of pasting it.
 - A load test of the homelab container (simulated games over WebSockets) that states how
   many concurrent games it holds, so the limit is measured, not guessed.
-
-**Turns and battle reports**
-- Turn tracking per game: rounds and player turns (The Old World, Triumph!) or alternating
-  activations (OPR), from the pack.
-- A screenshot of the table at the end of each turn.
-- A battle report: the turn-by-turn screenshots and, at the end, which units of each imported
-  list were destroyed.
-
-**Replays**
-- The list of a player's past games on the server.
-- Rewatching a game command by command, or jumping turn by turn.
 
 **Line of sight**
 - Arcs and templates: a generic arc from a base edge may sit with measuring; game-specific
@@ -164,3 +203,7 @@ it is merged, run `/breakdown triumph-setup`.
 - Triumph! terrain (`triumph-terrain`, #477)
 - Players and factions (`players-factions`, #499)
 - Triumph! terrain wizard (`triumph-terrain-wizard`, #524)
+- Triumph! setup (`triumph-setup`, #549)
+- Triumph! card edges (`triumph-card-edges`, #572)
+- Triumph! list import (`triumph-list-import`, #574)
+- Triumph! casualties (`triumph-casualties`, #607)
