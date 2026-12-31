@@ -105,16 +105,6 @@ The theme choice SHALL be stored in the browser's `localStorage` under the key
 - **THEN** `localStorage["wargaming.theme"]` is exactly `"light"`, then `"dark"`, then
   `"system"`, each including the double quotes
 
-### Requirement: [theme.scene] The 3D view follows the theme
-The 3D view's background SHALL use the active theme's background colour, and change when the
-theme changes without reloading the page or resetting the camera.
-
-#### Scenario: [theme.scene#switch] Switching theme recolours the scene
-- **GIVEN** the light theme is applied and the camera was panned away from the initial overview
-- **WHEN** the player chooses Dark
-- **THEN** the 3D view's background is the dark theme's background colour
-- **AND** the camera's focus, distance, yaw and pitch are unchanged
-
 ### Requirement: [delete.selected] Deleting the selected stands
 The "Delete" button, and the Delete and Backspace keys, SHALL, outside terrain mode, apply one
 `units.remove`, `stands.remove` or `loose.remove` naming every selected unit, stand or loose
@@ -252,3 +242,21 @@ fills the window below the toolbar.
 - **WHEN** the window is resized to 600 × 800 px
 - **THEN** each of the 11 toolbar buttons lies within x 0 to 600 px and y 0 to 48 px, and the
   right edge of "Reset view" is within 8 px of the window's right edge
+
+### Requirement: [theme.canvas] The 3D view ignores the theme
+Everything drawn in the 3D view, including its background, the dice, rulers, move lines and
+outlines, SHALL look the same in the light and dark themes. Changing the theme changes only the
+page around and over the view: the toolbar, menus, dialogs, panels and text labels. It never moves
+the camera.
+
+#### Scenario: [theme.canvas#switch] Switching theme leaves the scene alone
+- **GIVEN** the light theme, a new game with one rolled D6, a ruler shown, and the camera panned
+  away from the initial overview
+- **WHEN** the player chooses Dark
+- **THEN** the view's background, lights, die colours and ruler colour are the same as before
+- **AND** the camera's focus, distance, yaw and pitch are unchanged
+
+#### Scenario: [theme.canvas#load] Loading in the dark theme
+- **GIVEN** the same saved game
+- **WHEN** the app is loaded once in the light theme and once in the dark theme
+- **THEN** the view's background, lights and die colours are the same both times

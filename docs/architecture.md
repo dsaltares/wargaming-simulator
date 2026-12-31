@@ -17,7 +17,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [Triumph! troops] (TRP), [Triumph! camps] (CMP), [Triumph! terrain] (TTR),
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
-[Triumph! casualties] (TCA).
+[Triumph! casualties] (TCA), [better lighting] (BL).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -54,6 +54,7 @@ itself is in [add-software-factory] and
 [Triumph! card edges]: ../openspec/changes/archive/2026-12-24-triumph-card-edges/design.md
 [Triumph! list import]: ../openspec/changes/archive/2026-12-24-triumph-list-import/design.md
 [Triumph! casualties]: ../openspec/changes/archive/2026-12-25-triumph-casualties/design.md
+[better lighting]: ../openspec/changes/archive/2026-12-31-better-lighting/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -884,13 +885,36 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   (index 2) is a matte `MeshStandardMaterial` showing the mat's texture, repeated every
   300 mm from the south-west corner (`RepeatWrapping`, sRGB, maximum anisotropy, `name`
   `mat:<id>`), or the mat's base colour while it loads or if it fails; the other five share
-  `TABLE_EDGE_COLOUR` (`colours.ts`). The mat ignores the theme. `mat-textures.ts`
+  `TABLE_EDGE_COLOUR` (`colours.ts`). `mat-textures.ts`
   (`createMatTextures(load)`) is a `createTextureCache` (`texture-cache.ts`, shared with the troop
   art: `get(key)` → `loading`/`ready`/`failed`, each URL loaded at most once per page, never
   retried). It is provided through `MatTexturesProvider` and read with
   `useMatTexture`; `App` takes an optional `matTextures` prop, so browser tests pass a fake
   loader and never wait on the network. R3F's `useLoader` with Suspense was rejected: it hides
   the table and throws on a failed load. (MAT §4; TRP §5)
+- **Lighting.** `renderer/lighting/`, with its decisions as data and pure functions in `logic/`. (BL)
+  - `scene-lighting.tsx` holds the one sun (`sun`, its direction in `logic/sun.ts`), the mat's sky and
+    the ground 70 mm down (`sky-ground`, a shadow-only plane). It follows the mat and the table's size in
+    the store's own listener. Tone mapping is `NeutralToneMapping`: ACES turned player reds pink. (BL §2)
+  - Skies: `SKIES` in `logic/sky-colours.ts` has one per mat, and `logic/sky.ts` turns it into colours.
+    `sky-dome.ts` is the same formula as a shader, plus clouds. `sky-maps.ts` draws it once per mat into
+    `scene.background` and, tinted towards grey so that colours stay recognisable, into
+    `scene.environment`. Photographic skies and Three's `Sky` were rejected. (BL §1, §2)
+  - Shadows: one 4096² map, its box fitted to the table and the tray by `logic/shadow-area.ts`.
+    `shadowMap.autoUpdate` is off: `shadow-update.ts`, after the edges that move things, compares the casters with those of
+    the last shadow draw and asks for a new one only if they differ. Meshes set `castShadow` and
+    `receiveShadow` where they are declared; the default is neither, as overlays need. Cascaded maps and
+    marking shadows stale by hand were rejected. (BL §3)
+  - Bounced light: `bounced-light.ts` wraps Three's `LightProbeGridWebGL`, sized by
+    `logic/probe-grid.ts` (at most 3000 probes). `bounce-edge.ts` runs `logic/bounce-schedule.ts`: 300 ms
+    after the terrain, the mat, the table's size or a loaded model or texture changes, it works out a few
+    probes per frame, pausing while the player is busy. A finished grid replaces the one in use as a
+    whole, and `scene.environment` is null meanwhile, since the grid holds the sky. Stands, tokens, dice
+    and overlays are hidden while probes render. Ambient occlusion in screen space and baked light maps
+    were rejected. (BL §4)
+  - `App` takes `enableAdvancedLighting` (the skies), `shadowMapSize` and `bouncedLight`, all off when
+    omitted, so browser tests stay fast on software GL. `play-page.tsx` turns them on unless the URL has
+    `?lighting=basic`, as the end-to-end tests do.
 - **Terrain on screen.** (TER §6, §7; TTR §3, §4)
   - `renderer/terrain/terrain-layer.tsx` draws one `terrain:<id>` group per piece in `terrain`
     order, each subscribing to its own piece.
@@ -908,11 +932,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     model per piece.
   - Whatever hangs over an edge is cut off: `localClippingEnabled`, with four `Plane`s at the
     table's edges from `useEdgePlanes(table)` (`renderer/edge-planes.ts`), shared by every
-    terrain and deployment material and moved when the table is resized. (TS §5)
+    terrain and deployment material and moved when the table is resized. Terrain materials set
+    `clipShadows`, so what is cut off casts no shadow. (TS §5; BL §3)
   - Models: `model-cache.ts` (`createModelCache(load)`, like `texture-cache.ts`, keyed by kind;
     failed loads stay failed) loads each recipe's parts with `GLTFLoader` (`model-loader.ts`),
     and `model-fit.ts` scales the assembly evenly to fit the footprint. Until a model loads, or
-    if it fails, a 30 mm box in the category colour stands in. `App` takes an optional
+    if it fails, a 30 mm box in the category colour stands in. The loader makes every material
+    matte and gives the nature kit's their colours from `NATURE_COLOURS` by material name; the files
+    stay as published (BL §5). `App` takes an optional
     `terrainModels` loader, so browser tests pass a fake.
   - Stands sit on the ground: `ground-pose.ts` lifts a stand to `groundHeight` at its centre and
     tilts it to `groundNormal`, subscribing to the hills only. Overlays (selection and terrain
@@ -1039,7 +1066,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     on "Save" or the first "Roll", so "Cancel" still cancels. (TLI §5)
   - The theme is saved in `localStorage["wargaming.theme"]`, and an inline script in
     `index.html` applies it before first paint. Nothing in `renderer/` reads it: the 3D view looks
-    the same in both themes, and only the page around it and the HTML labels over it follow it. The units are saved in
+    the same in both themes, and only the page around it and the HTML labels over it follow it. (BL §6) The units are saved in
     `localStorage["wargaming.units"]` (default inches), read by the bundle. The "Snap"
     toggle is saved in `localStorage["wargaming.snap"]` (`logic/snap-choice.ts`: anything but
     JSON `false` means on), "Show deployment" in `localStorage["wargaming.show-deployment"]`,
@@ -1072,7 +1099,7 @@ textures in `mats/` (1024 × 1024 CC0 JPEGs from ambientCG, each under 1 MB, sou
 `mats/LICENSE.md`; a unit test checks every mat has its file and licence line) (MAT §2), and
 in `terrain/` the CC0 GLB models by pack under `models/` (KayKit, Kenney, Quaternius; 8 MB
 budget) and one 128 × 128 thumbnail per kind under `thumbs/`, made by
-`yarn workspace @wargaming/app thumbnails` (Playwright over `?thumbnail=<kind>`), with
+`yarn workspace @wargaming/app thumbnails` (Playwright over `?thumbnail=<kind>`, in the game's light), with
 `terrain/LICENSE.md`; unit tests check the budget, a licence line per file and a thumbnail
 per kind. (TER §7) `triumph/` holds the troop art, one WebP per type and one for its general
 (52 files, 1.5 MB budget), cropped from the MIT-licensed Triumph! mod for Tabletop Simulator,
@@ -1103,7 +1130,8 @@ volume. (WS §5, §6)
 
 - The lowest layer that can observe a scenario proves it. Time is injected (`update(dt)`), so
   timed scenarios step frames and never sleep. Assertions read state and named Three objects,
-  never pixels. (WS §3, §7)
+  never pixels. The exceptions are the sky dome and bounced light, whose tests read values back from
+  small render targets. (WS §3, §7; BL)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`.
