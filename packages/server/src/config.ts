@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LimitSettings } from "./auth/limits.ts";
 import type { EmailSettings } from "./email/email.ts";
 
 export type Config = {
@@ -9,6 +10,7 @@ export type Config = {
   production: boolean;
   email: EmailSettings;
   auth: AuthSettings;
+  limits: LimitSettings;
 };
 /** The server's public address, with no path, and the secret that signs sessions and links. */
 export type AuthSettings = { publicUrl: string; secret: string };
@@ -53,8 +55,18 @@ export function isProduction(): boolean {
   return process.env.NODE_ENV === "production";
 }
 
+// req: account.limits-total
+/** `IP_ADDRESS_HEADERS`: header names, separated by commas; unset trusts none. */
+export function parseIpAddressHeaders(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== "");
+}
+
 // req: server.port
 // req: server.database
+// req: account.limits
 // req: email.send
 // req: email.log
 // req: server.settings
@@ -81,9 +93,21 @@ export function readConfig(): ConfigResult {
   if (!auth.ok) {
     return auth;
   }
+  const limits = {
+    enabled: production,
+    ipAddressHeaders: parseIpAddressHeaders(process.env.IP_ADDRESS_HEADERS),
+  };
   return {
     ok: true,
-    config: { port, staticDir: STATIC_DIR, databasePath, production, email, auth: auth.settings },
+    config: {
+      port,
+      staticDir: STATIC_DIR,
+      databasePath,
+      production,
+      email,
+      auth: auth.settings,
+      limits,
+    },
   };
 }
 

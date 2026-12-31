@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import { createApp } from "#/app.ts";
 import { createAuth } from "#/auth/auth.ts";
 import { createBackgroundTasks } from "#/auth/background-tasks.ts";
+import { createEmailLimits, type LimitSettings } from "#/auth/limits.ts";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { migrateToLatest } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
@@ -20,6 +21,8 @@ export type TestApp = {
   publicUrl: string;
   db: Kysely<Database>;
   emails: Email[];
+  /** The warnings the server logged, in order. */
+  warnings: string[];
   /** Resolves once every email the requests so far started has been sent. */
   settled: () => Promise<void>;
   close: () => Promise<void>;
@@ -29,7 +32,11 @@ export type TestAppOptions = {
   publicUrl?: string;
   /** Sends the emails instead of collecting them, which leaves `emails` empty. */
   sendEmail?: SendEmail;
+  /** The limits a production server has; off by default, as outside production. */
+  limits?: LimitSettings;
 };
+
+const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
 
 /** `createApp` on a free port, with a migrated in-memory database and emails collected, not sent. */
 export async function startTestApp(options: TestAppOptions = {}): Promise<TestApp> {
@@ -38,20 +45,27 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   const collected = collectEmails();
   const background = createBackgroundTasks();
   let fetchApp: Fetch = () => new Response(null, { status: 503 });
-  const running = await listen({ fetch: (request) => fetchApp(request) });
+  const running = await listen({ fetch: (request, env) => fetchApp(request, env) });
   const publicUrl = options.publicUrl ?? running.url;
+  const limitSettings = options.limits ?? NO_LIMITS;
+  const emailLimits = createEmailLimits(limitSettings.enabled);
+  const warnings: string[] = [];
   const auth = createAuth({
     db,
     settings: { publicUrl, secret: TEST_SECRET },
     sendEmail: options.sendEmail ?? collected.sendEmail,
     background,
+    limitSettings,
+    limits: emailLimits,
+    warn: (message) => warnings.push(message),
   });
-  fetchApp = createApp({ staticDir: STATIC_DIR, db, auth, publicUrl }).fetch;
+  fetchApp = createApp({ staticDir: STATIC_DIR, db, auth, publicUrl, emailLimits }).fetch;
   return {
     url: running.url,
     publicUrl,
     db,
     emails: collected.emails,
+    warnings,
     settled: background.settled,
     close: async () => {
       await running.close();
