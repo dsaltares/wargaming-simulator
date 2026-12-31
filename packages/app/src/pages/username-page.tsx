@@ -23,7 +23,7 @@ export function FailedConfirmation() {
   );
 }
 
-function fieldsOf(form: HTMLFormElement): UsernameFields {
+export function usernameFieldsOf(form: HTMLFormElement): UsernameFields {
   return { username: String(new FormData(form).get("username") ?? "") };
 }
 
@@ -45,7 +45,7 @@ function UsernameForm({ onChosen }: { onChosen: () => void }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const { errors, value } = readForm(UsernameFormSchema, fieldsOf(event.currentTarget));
+    const { errors, value } = readForm(UsernameFormSchema, usernameFieldsOf(event.currentTarget));
     setError(errors.username);
     setMessage(null);
     if (value === null) {

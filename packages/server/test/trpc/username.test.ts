@@ -123,3 +123,59 @@ describe("the username's rules on the server", () => {
     expect((await storedUsernames(running)).sort()).toEqual(["Ana", null]);
   });
 });
+
+/** A confirmed player whose username is `username`, stored as is: the spec's `Bo` is shorter than the rules allow. */
+async function player(running: TestApp, email: string, username: string): Promise<Browser> {
+  const browser = await confirmedBrowser(running, email);
+  await running.db.updateTable("users").set({ username }).where("email", "=", email).execute();
+  return browser;
+}
+
+describe("changing the username", () => {
+  it("[account.rename#frees] Ana saves Anabel, and then a player with no username gets ana", async () => {
+    const running = await start();
+    const ana = await player(running, "ana@example.com", "Ana");
+    const other = await confirmedBrowser(running, "bo@example.com");
+
+    expect((await ana.setUsername("Anabel")).status).toBe(200);
+    const response = await other.setUsername("ana");
+
+    expect(response.status).toBe(200);
+    expect(await ana.user()).toMatchObject({ username: "Anabel" });
+    expect(await other.user()).toMatchObject({ username: "ana" });
+  });
+
+  it("[account.rename#case] ana saves ANA, and their username is ANA", async () => {
+    const running = await start();
+    const ana = await player(running, "ana@example.com", "ana");
+
+    const response = await ana.setUsername("ANA");
+
+    expect(response.status).toBe(200);
+    expect(await ana.user()).toMatchObject({ username: "ANA" });
+  });
+
+  it(`[account.rename#taken] Bo saving ana is told "${USERNAME_TAKEN_MESSAGE}", and is still Bo`, async () => {
+    const running = await start();
+    await player(running, "ana@example.com", "Ana");
+    const bo = await player(running, "bo@example.com", "Bo");
+
+    const response = await bo.setUsername("ana");
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain(USERNAME_TAKEN_MESSAGE);
+    expect(await bo.user()).toMatchObject({ username: "Bo" });
+  });
+
+  it("no answer to a change of username holds another player's email address", async () => {
+    const running = await start();
+    await player(running, "ana@example.com", "Ana");
+    const bo = await player(running, "bo@example.com", "Bo");
+
+    const answers = await Promise.all(
+      ["ana", "Bobby", "x"].map(async (username) => (await bo.setUsername(username)).text()),
+    );
+
+    expect(answers.join("\n")).not.toContain("ana@example.com");
+  });
+});
