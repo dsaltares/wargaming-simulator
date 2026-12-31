@@ -281,13 +281,13 @@ export function expectLayoutObeysRules(
 }
 
 export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
-const SEED_HALVES = [SEEDS.slice(0, 10), SEEDS.slice(10)];
+export const SEED_HALVES = [SEEDS.slice(0, 10), SEEDS.slice(10)];
 
 /** `tgen.layout#every-card` for one variant, a test per card, way round and half of the seeds. */
-export function everyCard(water: LayoutPieces["water"]) {
+export function everyCard(water: LayoutPieces["water"], seedSets = SEED_HALVES) {
   const cases = TERRAIN_CARDS.flatMap(({ number }) =>
     [false, true].flatMap((isTurned) =>
-      SEED_HALVES.map((seeds) => ({ number, isTurned, water, seeds })),
+      seedSets.map((seeds) => ({ number, isTurned, water, seeds })),
     ),
   );
   describe("Triumph! terrain layout, every card", () => {
