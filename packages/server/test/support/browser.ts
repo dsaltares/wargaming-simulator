@@ -31,15 +31,23 @@ export class Browser {
   readonly cookies = new Map<string, Cookie>();
   readonly #serverUrl: string;
   readonly #origin: string;
+  readonly #headers: Record<string, string>;
 
-  /** `origin` is the page's address, the server's public one; requests go to `serverUrl`. */
-  constructor(serverUrl: string, origin: string = serverUrl) {
+  /**
+   * `origin` is the page's address, the server's public one; requests go to `serverUrl`. `headers`
+   * go with every request, as a proxy in front of the server adds them.
+   */
+  constructor(serverUrl: string, origin: string = serverUrl, headers: Record<string, string> = {}) {
     this.#serverUrl = serverUrl;
     this.#origin = origin;
+    this.#headers = headers;
   }
 
   async fetch(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
+    for (const [name, value] of Object.entries(this.#headers)) {
+      headers.set(name, value);
+    }
     const cookie = this.#cookieHeader();
     if (cookie !== "") {
       headers.set("cookie", cookie);

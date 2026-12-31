@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
 import { createBackgroundTasks } from "./auth/background-tasks.ts";
+import { createEmailLimits } from "./auth/limits.ts";
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { migrateToLatest } from "./db/migrator.ts";
@@ -13,7 +14,15 @@ if (!result.ok) {
   console.error(result.message);
   process.exit(1);
 }
-const { port, staticDir, databasePath, production, email, auth: authSettings } = result.config;
+const {
+  port,
+  staticDir,
+  databasePath,
+  production,
+  email,
+  auth: authSettings,
+  limits: limitSettings,
+} = result.config;
 
 // req: email.log
 const missingEmail = missingEmailSettings(email);
@@ -38,20 +47,23 @@ if (!migrated.ok) {
 }
 
 // req: account.sign-up
+// req: account.limits
 const sendEmail = createSendEmail(email, { print: console.log, logError: console.error });
+const emailLimits = createEmailLimits(limitSettings.enabled);
 const auth = createAuth({
   db,
   settings: authSettings,
   sendEmail,
   background: createBackgroundTasks(),
+  limitSettings,
+  limits: emailLimits,
+  warn: console.warn,
 });
 
-const server = serve(
-  { fetch: createApp({ staticDir, db, auth, publicUrl: authSettings.publicUrl }).fetch, port },
-  (info) => {
-    console.log(`Listening on http://localhost:${info.port}`);
-  },
-);
+const app = createApp({ staticDir, db, auth, publicUrl: authSettings.publicUrl, emailLimits });
+const server = serve({ fetch: app.fetch, port }, (info) => {
+  console.log(`Listening on http://localhost:${info.port}`);
+});
 
 server.on("error", (error) => {
   console.error(`Cannot listen on port ${port}: ${error.message}`);

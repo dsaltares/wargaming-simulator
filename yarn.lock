@@ -3127,6 +3127,7 @@ __metadata:
     hono: "npm:^5.0.3"
     kysely: "npm:^0.29.10"
     playwright: "npm:^1.66.0"
+    rate-limiter-flexible: "npm:11.8.0"
     typescript: "npm:7.0.2"
     vitest: "npm:5.1.2"
     zod: "npm:^4.6.7"
@@ -4247,6 +4248,13 @@ __metadata:
     "@types/react-dom":
       optional: true
   checksum: 10c0/70a6ba9c2e52909ced0b32d33a7cfc7e29444f8e5b8c361ba3f9bc33f350358cedcfebf6184ccd4c8e63ae6a85da0273a3f1e03c13925e53621f235ff4d4c3ce
+  languageName: node
+  linkType: hard
+
+"rate-limiter-flexible@npm:11.8.0":
+  version: 11.8.0
+  resolution: "rate-limiter-flexible@npm:11.8.0"
+  checksum: 10c0/7bfecec5912de08925617e371cce45af5a72be43819581043ff983f93c542be9178db723fd2a69d42383855c980288f23ed5abf1f0af4a873759edf379382d23
   languageName: node
   linkType: hard
 
