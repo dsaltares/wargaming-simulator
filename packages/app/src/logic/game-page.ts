@@ -33,7 +33,6 @@ export function gameDetailsOf(game: ShownGame): GameDetails {
 
 // req: lobby.game-page
 // req: lobby.invite
-/** "Copy invite link" shows while a seat is free. */
 export function hasFreeSeat(game: ShownGame): boolean {
   return game.players.length < game.seats;
 }
@@ -47,13 +46,11 @@ export function inviteLinkOf(origin: string, id: string, inviteToken: string): s
 }
 
 // req: lobby.leave
-/** What the "Leave" dialog warns of when the player leaving is the last one. */
 export function leaveWarningOf(game: ShownGame): string | null {
   return game.players.length <= 1 ? LAST_PLAYER_WARNING : null;
 }
 
 // req: lobby.leave
-/** The dialog's message for a "Leave" the server refused, or a request it didn't answer. */
 export function leaveFailureMessage(failure: RequestFailure): string {
   return failure.kind === "unreachable" ? UNREACHABLE_MESSAGE : FAILED_MESSAGE;
 }

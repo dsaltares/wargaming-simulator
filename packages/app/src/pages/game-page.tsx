@@ -24,11 +24,13 @@ function CopyInviteLink({ game, inviteToken }: { game: ShownGame; inviteToken: s
   const link = inviteLinkOf(window.location.origin, game.id, inviteToken);
   const copy = async () => {
     setState("idle");
-    const copied = await navigator.clipboard.writeText(link).then(
-      () => true,
-      () => false,
-    );
-    setState(copied ? "copied" : "refused");
+    try {
+      // Outside a secure context `navigator.clipboard` is undefined, so this throws too.
+      await navigator.clipboard.writeText(link);
+      setState("copied");
+    } catch {
+      setState("refused");
+    }
   };
   return (
     <div className="grid justify-items-center gap-2">

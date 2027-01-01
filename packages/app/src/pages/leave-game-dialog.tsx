@@ -36,15 +36,15 @@ function useLeaveGame(id: string) {
       setMessage(leaveFailureMessage(failure));
     }
   };
-  return { pending, message, confirm };
+  return { pending, message, confirm, clearMessage: () => setMessage(null) };
 }
 
 // req: lobby.leave
 export function LeaveGameDialog({ game }: { game: ShownGame }) {
-  const { pending, message, confirm } = useLeaveGame(game.id);
+  const { pending, message, confirm, clearMessage } = useLeaveGame(game.id);
   const warning = leaveWarningOf(game);
   return (
-    <Dialog>
+    <Dialog onOpenChange={clearMessage}>
       <DialogTrigger asChild>
         <Button variant="outline">Leave</Button>
       </DialogTrigger>
