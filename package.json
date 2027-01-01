@@ -14,6 +14,7 @@
     "dev": "node packages/server/scripts/dev.ts",
     "start": "node packages/server/scripts/start.ts",
     "seed": "node --env-file-if-exists=.env packages/server/scripts/seed.ts",
+    "migrate:down": "node --env-file-if-exists=.env packages/server/scripts/migrate-down.ts",
     "build": "yarn workspace @wargaming/app build",
     "check": "yarn typecheck && yarn lint && yarn test && yarn spec",
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",

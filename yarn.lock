@@ -3126,6 +3126,7 @@ __metadata:
     better-sqlite3: "npm:^13.2.0"
     hono: "npm:^5.0.3"
     kysely: "npm:^0.29.10"
+    nanoid: "npm:^5.1.6"
     playwright: "npm:^1.66.0"
     rate-limiter-flexible: "npm:11.8.0"
     typescript: "npm:7.0.2"

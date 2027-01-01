@@ -60,3 +60,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .column("identifier")
     .execute();
 }
+
+export async function down(db: Kysely<unknown>): Promise<void> {
+  for (const table of ["verifications", "accounts", "sessions", "users"]) {
+    await db.schema.dropTable(table).execute();
+  }
+}

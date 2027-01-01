@@ -1134,8 +1134,10 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   default. Our own routes answer through `jsonResponse` and the codec. (ACC §6)
 - **Database.** `db/client.ts` opens the SQLite file at `DATABASE_URL` (WAL, `foreign_keys`) with better-sqlite3 in
   Kysely, and `schema.ts` types the tables. `migrator.ts` lists the migrations (`migrations/001-accounts.ts`, …) by hand and
-  runs each `up` in its own transaction, since Kysely doesn't undo a failed one on SQLite. Shipped migrations are never
-  edited, and there is no `down`. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
+  runs each `up` and each `down` in its own transaction, since Kysely doesn't undo a failed one on SQLite. Shipped
+  migrations are never edited. Every migration has a `down` (`NamedMigration` requires it), which restores exactly the
+  schema from before its `up`; only `yarn migrate:down` (`scripts/migrate-down.ts`) runs one, undoing the last applied
+  migration, and the server never does. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
   the index, not a check beforehand, decides who gets a name. `node:sqlite` and Postgres were rejected. (ACC §1)
 - **Sign-in.** `auth/auth.ts` mounts Better Auth at `/api/auth/*` on our own tables: confirmed addresses only,
   400-day sessions renewed daily, and a password reset ends every session. `users.name` is always `""`; the

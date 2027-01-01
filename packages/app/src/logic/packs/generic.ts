@@ -1,4 +1,5 @@
 import { DieKindSchema } from "@wargaming/core/model/dice.ts";
+import { GAME_CATALOGUE } from "@wargaming/core/model/game-id.ts";
 import { TERRAIN_KIND_IDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { TOKEN_KINDS } from "@wargaming/core/model/tokens.ts";
 import type { z } from "zod";
@@ -8,7 +9,7 @@ import type { PackSchema } from "./pack.ts";
 // req: pack.data
 export const GENERIC_PACK: z.input<typeof PackSchema> = {
   id: "generic",
-  name: "Generic",
+  name: GAME_CATALOGUE.generic.name,
   units: "choice",
   formations: true,
   factions: false,
@@ -45,5 +46,5 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   troops: [],
   camps: [],
   // req: player.limits
-  players: { min: 1, max: 8 },
+  players: GAME_CATALOGUE.generic.players,
 };

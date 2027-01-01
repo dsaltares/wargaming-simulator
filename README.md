@@ -64,6 +64,7 @@ Then open http://localhost:5173.
 | `yarn start` | Builds the app, then serves it with the production server at http://localhost:8080 (`PORT` changes the port) |
 | `yarn build` | Writes the production app to `packages/app/dist` |
 | `yarn seed` | Puts back the two accounts below in the local database |
+| `yarn migrate:down` | Undoes the last applied migration of the database `DATABASE_URL` names, and prints its name. **It deletes everything the undone tables hold** |
 | `docker build -t wargaming-simulator . && docker run --rm -p 8080:8080 -v wargaming-data:/data -e BETTER_AUTH_URL=http://localhost:8080 -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" wargaming-simulator` | The production image at http://localhost:8080, keeping its database in the `wargaming-data` volume. It needs both settings: its public address, and a secret of 32 characters or more. A new secret signs everyone out; the data stays |
 
 The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and applies pending
@@ -79,6 +80,11 @@ copy it to `.env`, which `yarn dev` reads.
 | `bo@example.com` | Bo | `password1234` |
 
 To be both players at once, sign in to the second account in another browser or a private window.
+
+The server never undoes a migration, and refuses a database that a newer version migrated. To go
+back a version, stop the server and run `yarn migrate:down` from the newer version, once for each
+migration the older one doesn't have, before starting the older one. Whatever the undone tables
+hold is deleted, so copy the database first if you want to keep it.
 
 ### Controls
 
