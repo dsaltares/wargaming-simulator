@@ -51,6 +51,14 @@ describe("Google's errors on /sign-in", () => {
 });
 
 describe("Google's errors on /account", () => {
+  it("[account.google-connect#failed] cancelling says nothing, a code Google refused says connecting didn't work, and the address keeps neither", () => {
+    expect(accountGoogleMessage("?error=access_denied")).toBeNull();
+    expect(accountGoogleMessage("?error=invalid_code&error_description=details")).toBe(
+      CONNECT_FAILED_MESSAGE,
+    );
+    expect(withoutGoogleError("?error=invalid_code&error_description=details")).toBe("");
+  });
+
   it("has its own messages for another address, a Google account taken, and any other failure", () => {
     expect(accountGoogleMessage("?error=email_does_not_match")).toBe(OTHER_ADDRESS_MESSAGE);
     expect(accountGoogleMessage("?error=account_already_linked_to_different_user")).toBe(

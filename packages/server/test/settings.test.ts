@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { missingGoogleSettings, readAuthSettings } from "#/config.ts";
 import { Browser } from "./support/browser.ts";
+import { lastLinkIn } from "./support/emails.ts";
 import { signInOptionsOf } from "./support/sign-in-options.ts";
 import {
   type Env,
@@ -14,6 +15,7 @@ const VALID_URL = "https://wargames.example";
 const VALID_SECRET = "a-production-secret-of-32-characters-or-more";
 const SHORT_SECRET = "s".repeat(31);
 const PRODUCTION = { port: 8080, production: true };
+const PASSWORD = "correct horse battery";
 
 describe("production settings", () => {
   it.each<[string, Env, string]>([
@@ -108,6 +110,28 @@ describe("Google's settings", () => {
     expect(running.stderr).toContain("GOOGLE_CLIENT_ID");
     expect(running.stdout + running.stderr).not.toContain("secret1");
     expect(options).toEqual({ google: false });
+  });
+
+  it("[server.google#unset] a server with neither starts without a warning about Google, offers no Google sign-in, and a password signs in", async () => {
+    const url = "http://localhost:9209";
+    running = await startServer({ port: "9209" });
+    const browser = new Browser(url);
+    expect((await browser.signUp("ana@example.com", PASSWORD)).status).toBe(200);
+    await expect.poll(() => running?.output.stdout).toContain("Email to ana@example.com");
+    await browser.open(lastLinkIn(running.output.stdout, url));
+
+    const options = await signInOptionsOf(browser);
+    const other = new Browser(url);
+    const signIn = await other.signIn("ana@example.com", PASSWORD);
+
+    expect(options).toEqual({ google: false });
+    expect(signIn.status).toBe(200);
+    expect((await other.user())?.email).toBe("ana@example.com");
+    const lines = `${running.output.stdout}\n${running.output.stderr}`.split("\n");
+    const aboutGoogle = lines.filter(
+      (line) => /google/i.test(line) && !line.startsWith("Applied migration"),
+    );
+    expect(aboutGoogle).toEqual([]);
   });
 
   it("names the missing one only when one of the two is set", () => {

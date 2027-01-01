@@ -12,3 +12,10 @@ export function googleStartOf(next: string | null): GoogleStart {
     errorCallbackURL: next === null ? "/sign-in" : signInPathFor(next),
   };
 }
+
+// req: account.google-connect
+/** "Connect Google" comes back to `/account`, also when it fails. */
+export const GOOGLE_CONNECT_START: GoogleStart = {
+  callbackURL: "/account",
+  errorCallbackURL: "/account",
+};
