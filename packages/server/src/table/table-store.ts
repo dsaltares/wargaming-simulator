@@ -28,12 +28,17 @@ export type TableStore = {
 
 export type AcceptedStep = { step: Step; userId: string; state: GameState };
 
-/** The table of a game couldn't be opened: its log doesn't lead to its state, or can't be read. */
+export type TableStoreOptions = {
+  /** Prints a line that isn't an error, such as a game going on from its kept state. */
+  log: (message: string) => void;
+};
+
+/** The table of a game couldn't be opened: not even its kept state can be read. */
 export class TableOpenError extends Error {}
 
-export function createTableStore(db: Kysely<Database>): TableStore {
+export function createTableStore(db: Kysely<Database>, { log }: TableStoreOptions): TableStore {
   return {
-    openTable: (gameId) => openTable(db, gameId),
+    openTable: (gameId) => openTable(db, log, gameId),
     usernameOf: (gameId, userId) => usernameOf(db, gameId, userId),
     acceptedSeq: (gameId, changeId) => acceptedSeq(db, gameId, changeId),
     storeStep: (gameId, accepted) => storeStep(db, gameId, accepted),
@@ -42,56 +47,102 @@ export function createTableStore(db: Kysely<Database>): TableStore {
 
 // req: online.start
 // req: online.persist
-async function openTable(db: Kysely<Database>, gameId: string): Promise<SharedHistory | null> {
+// req: online.rules-change
+async function openTable(
+  db: Kysely<Database>,
+  log: (message: string) => void,
+  gameId: string,
+): Promise<SharedHistory | null> {
   const row = await db
     .selectFrom("games")
     .leftJoin("gameTables", "gameTables.gameId", "games.id")
-    .select(["games.game", "baseState", "baseSeq", "stateHash", "seq"])
+    .select(["games.game", "baseState", "baseSeq", "state", "stateHash", "seq"])
     .where("games.id", "=", gameId)
     .executeTakeFirst();
   if (row === undefined) {
     return null;
   }
-  const { baseState, baseSeq, stateHash, seq } = row;
-  if (baseState === null || baseSeq === null || stateHash === null || seq === null) {
+  const { baseState, baseSeq, state, stateHash, seq } = row;
+  if (
+    baseState === null ||
+    baseSeq === null ||
+    state === null ||
+    stateHash === null ||
+    seq === null
+  ) {
     return startSharedHistory(await insertNewTable(db, gameId, row.game));
   }
-  return replayed(db, gameId, { baseState, baseSeq, stateHash, seq });
+  const kept = { baseState, baseSeq, state, stateHash, seq };
+  return (await replayed(db, gameId, kept)) ?? (await rebased(db, log, gameId, kept));
 }
 
-type Kept = Pick<GameTablesTable, "baseState" | "baseSeq" | "stateHash" | "seq">;
+type Kept = Omit<GameTablesTable, "gameId">;
 
 // req: online.persist
-/** Replays the log from `baseState`: the commands that count, at the step the undos and redos left. */
-async function replayed(db: Kysely<Database>, gameId: string, kept: Kept): Promise<SharedHistory> {
+/**
+ * Replays the log from `baseState`: the commands that count, at the step the undos and redos left. Null if something
+ * can't be decoded or applied, or the replay doesn't lead to `stateHash`.
+ */
+async function replayed(
+  db: Kysely<Database>,
+  gameId: string,
+  kept: Kept,
+): Promise<SharedHistory | null> {
   const base = decodeJson(GameStateSchema, kept.baseState);
   if (!base.ok) {
-    throw new TableOpenError(`The table of game ${gameId} has an unreadable base state`);
+    return null;
   }
   const rows = await db
     .selectFrom("gameSteps")
-    .select(["seq", "change"])
+    .select("change")
     .where("gameId", "=", gameId)
     .where("seq", ">", kept.baseSeq)
     .orderBy("seq")
     .execute();
-  const history = historyFrom({
-    base: base.value,
-    ...countingEntries(rows.map(({ seq, change }) => decodedChange(gameId, seq, change))),
-    seq: kept.seq,
-  });
+  const changes = decodedChanges(rows.map(({ change }) => change));
+  if (changes === null) {
+    return null;
+  }
+  const history = historyFrom({ base: base.value, ...countingEntries(changes), seq: kept.seq });
   if (!history.ok || hashState(sharedState(history.history)) !== kept.stateHash) {
-    throw new TableOpenError(`The log of game ${gameId} doesn't replay to its state`);
+    return null;
   }
   return history.history;
 }
 
-function decodedChange(gameId: string, seq: number, text: string): Change {
-  const change = decodeJson(ChangeSchema, text);
-  if (!change.ok) {
-    throw new TableOpenError(`Step ${seq} of game ${gameId} can't be read`);
+function decodedChanges(texts: readonly string[]): Change[] | null {
+  const changes: Change[] = [];
+  for (const text of texts) {
+    const change = decodeJson(ChangeSchema, text);
+    if (!change.ok) {
+      return null;
+    }
+    changes.push(change.value);
   }
-  return change.value;
+  return changes;
+}
+
+// req: online.rules-change
+/** Goes on from the kept state, which becomes the new base: the log keeps its steps, with nothing to undo before it. */
+async function rebased(
+  db: Kysely<Database>,
+  log: (message: string) => void,
+  gameId: string,
+  kept: Kept,
+): Promise<SharedHistory> {
+  const state = decodeJson(GameStateSchema, kept.state);
+  if (!state.ok) {
+    throw new TableOpenError(
+      `The kept state of game ${gameId} can't be read: ${state.error.message}`,
+    );
+  }
+  await db
+    .updateTable("gameTables")
+    .set({ baseState: kept.state, baseSeq: kept.seq })
+    .where("gameId", "=", gameId)
+    .execute();
+  log(`The log of game ${gameId} no longer replays to its state; it goes on from that state`);
+  return startSharedHistory(state.value, kept.seq);
 }
 
 // req: online.access
