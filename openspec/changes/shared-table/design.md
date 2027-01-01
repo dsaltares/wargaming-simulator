@@ -136,6 +136,9 @@ Keeping the state doesn't replace the replay, which undo needs, and a replay is 
   that others can move things meanwhile.
 - The store reports which entities another player's step changed, by comparing the two states' stands, terrain and loose
   tokens by reference. The drag and turn controllers cancel when theirs are among them.
+- The hash is compared with `confirmed`, never with what is shown. Two changes made at once are shown in a different order
+  on each screen for a moment, and even independent ones can then differ as text (two added units are listed in the
+  order they were added). Once both are confirmed, every browser has applied them in the server's order.
 - After a hash that differs, it follows again without `lastEventId`. After a second one in a row, it is out of date.
 
 ### 7. The page

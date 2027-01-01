@@ -296,14 +296,20 @@ Leaving a game keeps the player's steps theirs; deleting an account leaves them 
   username
 
 ### Requirement: [online.hash] Everyone has the same table
-The server SHALL send with each step a hash of the resulting state's canonical text (`state.canonical`). A table whose
-own state after that step has another hash, or that can't apply the step, loads the whole game from the server again.
-If that doesn't match either, it reads "This page is out of date. Reload it to go on." with a "Reload" button, and
+The server SHALL send with each step a hash of the resulting state's canonical text (`state.canonical`). A table
+compares it with its own state after that step, leaving out its unanswered changes. If they differ, or it can't apply
+the step, it loads the whole game from the server again. If that doesn't match either, it reads "This page is out of date. Reload it to go on." with a "Reload" button, and
 can't be changed.
 
 #### Scenario: [online.hash#equal] Equal states, equal hashes
 - **WHEN** the state of `state.model#example` is hashed in Node and in the browser, and then with its stand 1 mm further
 - **THEN** the first two hashes are equal, and the third differs
+
+#### Scenario: [online.hash#simultaneous] Two units added at the same time
+- **GIVEN** `Ana` and `Bo` at the same table
+- **WHEN** each adds a unit in a different place before hearing of the other's, and `Bo`'s becomes step 1
+- **THEN** both units stay on both tables, neither table loads the game again or shows a message, and both end with the
+  same text for the state
 
 #### Scenario: [online.hash#repaired] A table that went wrong
 - **GIVEN** `Bo`'s table, made to show a stand 1 mm from where the server has it
