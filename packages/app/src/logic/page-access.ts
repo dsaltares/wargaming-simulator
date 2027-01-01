@@ -16,6 +16,12 @@ export function needsUsername(status: SessionStatus<PlayerWithUsername>): boolea
   return status.kind === "signed-in" && !hasUsername(status.user);
 }
 
+// req: account.username-choose
+/** `/username`, going on to `path` once chosen; from `/` it needs no `next`. */
+export function usernamePathFor(path: string): string {
+  return path === "/" ? USERNAME_PATH : `${USERNAME_PATH}?${new URLSearchParams({ next: path })}`;
+}
+
 // req: account.return
 /** `/sign-in`, returning to `path` once signed in. */
 export function signInPathFor(path: string): string {

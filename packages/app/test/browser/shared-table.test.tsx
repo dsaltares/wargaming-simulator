@@ -6,7 +6,7 @@ import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { toast } from "sonner";
 import type { Camera } from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
 import { isMac } from "#/logic/platform.ts";
@@ -197,6 +197,11 @@ function dispatched(store: SharedStore, command: Command): void {
 }
 
 const others: SharedStore[] = [];
+
+// Loaded cold, the lazy page outlasts a 1 s poll; a test that doesn't wait for the table would fail.
+beforeAll(async () => {
+  await import("#/pages/shared-table-page.tsx");
+});
 
 async function sit(tables: FakeTables, username: string): Promise<SharedStore> {
   const store = await tables.sit(username);

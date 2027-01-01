@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Navigate, Outlet, useNavigate, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import { readForm } from "#/logic/form.ts";
+import { nextPathOf } from "#/logic/next-path.ts";
 import { hasUsername } from "#/logic/page-access.ts";
 import { LINK_FAILED_NOTICE } from "#/logic/sign-in-form.ts";
 import { type UsernameFields, UsernameFormSchema, usernameFailure } from "#/logic/username-form.ts";
@@ -32,6 +33,7 @@ function UsernameForm({ onChosen }: { onChosen: () => void }) {
   const { refetch } = useAuthClient().useSession();
   const setUsername = useMutation(useTrpc().account.setUsername.mutationOptions());
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { pending, run } = useSingleRequest();
   const [error, setError] = useState<string | undefined>(undefined);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,7 +42,7 @@ function UsernameForm({ onChosen }: { onChosen: () => void }) {
     onChosen();
     // The header reads the username from the session, so it shows it without a reload.
     await refetch();
-    await navigate("/", { replace: true });
+    await navigate(nextPathOf(searchParams.get("next")), { replace: true });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
