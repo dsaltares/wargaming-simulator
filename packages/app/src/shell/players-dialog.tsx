@@ -1,6 +1,5 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { PLAYER_COLOURS, type PlayerColour } from "@wargaming/core/model/players.ts";
+import { PLAYER_COLOURS, type PlayerColour, playersOf } from "@wargaming/core/model/players.ts";
 import { nanoid } from "nanoid";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -39,6 +38,7 @@ import {
   unitCountText,
 } from "#/logic/players-form.ts";
 import { replacesText } from "#/logic/triumph/import-list.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { packOf } from "#/renderer/pack-hooks.ts";
 import { FactionField, FactionSummary } from "#/shell/triumph/faction-field.tsx";
 import { ImportListButton } from "#/shell/triumph/import-list-dialog.tsx";
@@ -47,7 +47,7 @@ export type PlayersDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The game whose players the dialog sets. */
-  store: GameStore;
+  store: AppliedStore;
 };
 
 // req: player.dialog
@@ -62,8 +62,8 @@ export function PlayersDialog({ open, onOpenChange, store }: PlayersDialogProps)
   );
 }
 
-// req: player.dialog, player.dialog-save, army.players-dialog
-function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void }) {
+// req: player.dialog, player.dialog-save, army.players-dialog, online.players
+function PlayersForm({ store, onClose }: { store: AppliedStore; onClose: () => void }) {
   const [game] = useState(() => store.getState());
   const [pack] = useState(() => packOf(store));
   const [form, setForm] = useState(() => initialForm(game, pack));
@@ -73,13 +73,11 @@ function PlayersForm({ store, onClose }: { store: GameStore; onClose: () => void
     if (!canSave(form)) {
       return;
     }
-    const args = playersCommand(form, store.getState());
-    if (args !== null) {
-      store.dispatch({ type: "players.set", args });
-    }
-    for (const command of importCommands(form, nanoid)) {
-      store.dispatch(command);
-    }
+    store.savePlayers({
+      shown: playersOf(game),
+      players: playersCommand(form, game),
+      imports: importCommands(form, nanoid),
+    });
     onClose();
   };
   const counts = unitCounts(game);

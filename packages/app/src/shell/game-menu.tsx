@@ -1,4 +1,3 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { Menu } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import {
@@ -16,6 +15,7 @@ import type { RandomSource } from "#/logic/dice-draw.ts";
 import { type GameMenuItem, gameMenuItems, separatesBefore } from "#/logic/game-menu-items.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { ArmiesStore } from "#/renderer/triumph/armies-store.ts";
@@ -41,7 +41,7 @@ export type GameMenuActions = {
 
 export type GameMenuProps = GameMenuActions & {
   /** The game whose table the "Table" submenu sets up. */
-  store: GameStore;
+  store: AppliedStore;
   /** The units distances are shown in, which the "Units" submenu sets. */
   units: UnitsStore;
   /** Whether the deployment is shown, which the "Table" submenu shows and sets. */

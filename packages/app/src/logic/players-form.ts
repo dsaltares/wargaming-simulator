@@ -1,3 +1,4 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { PlayersSet } from "@wargaming/core/commands/players-set.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -15,6 +16,17 @@ import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import type { Pack } from "./packs/pack.ts";
 import type { BuilderList } from "./triumph/builder-list.ts";
 import { armyImportCommand } from "./triumph/import-list.ts";
+
+// req: player.dialog-save, online.players
+/**
+ * What a "Save" of the players applies: the `players.set`, or null when the players didn't change,
+ * then the imports that come with it. `shown` are the players it began from.
+ */
+export type PlayersSave = {
+  shown: readonly Player[];
+  players: PlayersSet["args"] | null;
+  imports: readonly Command[];
+};
 
 export const NAME_LENGTH_ERROR = "Enter a name of 1 to 40 characters.";
 export const NAME_TAKEN_ERROR = "Another player has this name.";

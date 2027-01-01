@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { playersOf } from "@wargaming/core/model/players.ts";
+import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import type { Side } from "@wargaming/core/triumph/battle.ts";
@@ -47,6 +47,7 @@ import {
   wizardFactions,
 } from "#/logic/triumph/terrain-wizard-state.ts";
 import { advantageLines } from "#/logic/triumph/terrain-wizard-text.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { useTerrainIds } from "#/renderer/game-store-hooks.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import { placeTerrain } from "./place-terrain.ts";
@@ -61,7 +62,7 @@ export type TerrainWizardDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The game whose dice log the rolls go to, and whose terrain "Place terrain" replaces. */
-  store: GameStore;
+  store: AppliedStore;
   /** Where the rolls' dice, and the layout's choices, are drawn from. */
   random: RandomSource;
   /** The current card of the "Terrain card" dialog, which the card drawn becomes. */
@@ -116,10 +117,12 @@ function saveBeforeFirstRoll(props: WizardProps, state: WizardState): void {
   if (state.step !== "topography" || armiesFixed(state)) {
     return;
   }
-  saveFactions(store, wizardFactions(state));
-  for (const command of wizardImportCommands(state, opening.seats, newId)) {
-    store.dispatch(command);
-  }
+  saveFactions(
+    store,
+    opening.players,
+    wizardFactions(state),
+    wizardImportCommands(state, opening.seats, newId),
+  );
 }
 
 // req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions
@@ -163,6 +166,7 @@ function useWizard(props: WizardProps): Wizard {
 }
 
 type WizardOpening = {
+  players: readonly Player[];
   names: SideNames;
   factions: SideFactions;
   seats: Record<Side, Seat>;
@@ -182,6 +186,7 @@ function openingOf(store: GameStore): WizardOpening | null {
     replaces: replacesText(game, sides[side].seat, names[side]),
   });
   return {
+    players,
     names,
     factions: { a: sides.a.faction, b: sides.b.faction },
     seats: { a: sides.a.seat, b: sides.b.seat },
