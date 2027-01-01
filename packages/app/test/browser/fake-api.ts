@@ -1,6 +1,13 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import type { GameId } from "@wargaming/core/model/game-id.ts";
-import { GameInputSchema, gameName, LeaveInputSchema } from "@wargaming/core/model/lobby.ts";
+import {
+  CreateGameInputSchema,
+  GAME_LIMIT_MESSAGE,
+  GameInputSchema,
+  gameName,
+  LeaveInputSchema,
+  MAX_GAMES_PER_PLAYER,
+} from "@wargaming/core/model/lobby.ts";
 import {
   USERNAME_RULES_MESSAGE,
   USERNAME_TAKEN_MESSAGE,
@@ -177,6 +184,28 @@ function leaveFakeGame(games: FakeGame[], id: string, username: string): void {
   }
 }
 
+/** Creates the game with its creator as its only player, unless they are in too many games. */
+function createFakeGame(games: FakeGame[], body: string, username: string): Response {
+  const sent = decodeJson(AnySchema, body);
+  const input = CreateGameInputSchema.safeParse(sent.ok ? sent.value : undefined);
+  if (!input.success) {
+    return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+  }
+  if (games.filter((game) => game.players.includes(username)).length >= MAX_GAMES_PER_PLAYER) {
+    return trpcError(409, "CONFLICT", GAME_LIMIT_MESSAGE);
+  }
+  const { name, password, ...created } = input.data;
+  const id = crypto.randomUUID();
+  games.push({
+    id,
+    ...created,
+    name: name || null,
+    players: [username],
+    ...(password !== undefined && { password }),
+  });
+  return json(200, { result: { data: { id } } });
+}
+
 /** A tRPC query's input, sent as JSON in the address. */
 function queryInput(url: URL): unknown {
   const decoded = decodeJson(AnySchema, url.searchParams.get("input") ?? "");
@@ -335,6 +364,14 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       return asPlayer((username) =>
         game === undefined ? null : gameViewOf(game, username, invite),
       );
+    },
+    // req: lobby.create
+    "POST /api/trpc/lobby.create": (body) => {
+      const player = findAccount(({ email }) => email === signedInAs);
+      if (!player?.username) {
+        return asPlayer(() => null);
+      }
+      return createFakeGame(games, body, player.username);
     },
     // req: lobby.leave
     "POST /api/trpc/lobby.leave": (body) => {

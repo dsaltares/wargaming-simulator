@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LockIcon } from "lucide-react";
 import { useId } from "react";
 import { Link } from "react-router";
+import { Button } from "#/components/ui/button.tsx";
 import { type GameList, type GameRow, gameListsOf } from "#/logic/game-lists.ts";
 import { PageLayout } from "./page-layout.tsx";
 import { useTrpc } from "./trpc-client.ts";
@@ -53,11 +54,15 @@ function GameListSection({ list }: { list: GameList }) {
 // req: lobby.access
 // req: lobby.my-games
 // req: lobby.open-games
+// req: lobby.create
 export function GamesPage() {
   const { data } = useQuery(useTrpc().lobby.list.queryOptions());
   return (
     <PageLayout>
       <h1 className="text-2xl font-semibold">Online games</h1>
+      <Button asChild>
+        <Link to="/games/new">New game</Link>
+      </Button>
       <div className="grid w-full max-w-xl gap-8 text-left">
         {gameListsOf(data).map((list) => (
           <GameListSection key={list.title} list={list} />

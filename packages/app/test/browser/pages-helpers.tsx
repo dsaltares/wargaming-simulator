@@ -1,4 +1,4 @@
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, type NavigateFunction, useLocation, useNavigate } from "react-router";
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, render } from "vitest-browser-react";
@@ -12,8 +12,11 @@ export const ANA: FakeAccount = {
   username: "Ana",
 };
 
+let probeNavigate: NavigateFunction | null = null;
+
 function LocationProbe() {
   const { pathname, search, state } = useLocation();
+  probeNavigate = useNavigate();
   return (
     <output data-testid="location" data-state={state === null ? "none" : "some"}>
       {`${pathname}${search}`}
@@ -38,6 +41,11 @@ export async function openPage(api: FakeApi, path: string): Promise<void> {
 /** Waits until the page shown is at `path`. */
 export async function expectLocation(path: string): Promise<void> {
   await expect.poll(() => page.getByTestId("location").element().textContent).toBe(path);
+}
+
+/** The browser's Back button, in the pages' own history. */
+export async function goBack(): Promise<void> {
+  await probeNavigate?.(-1);
 }
 
 /** Whether the history entry shown carries a state besides its address: `"none"` or `"some"`. */
