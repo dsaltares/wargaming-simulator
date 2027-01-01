@@ -14,6 +14,7 @@ import {
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { expect } from "vitest";
 import WebSocket from "ws";
+import type { PlayerPresence } from "#/table/live-games.ts";
 import { LIVE_PATH } from "#/table/live-socket.ts";
 import type { AppRouter, TableEvent, TableSendAnswer, WholeGame } from "#/trpc/router.ts";
 import type { Browser } from "./browser.ts";
@@ -108,6 +109,12 @@ export function stepsOf(following: Following): Step[] {
   return following.events.flatMap(({ data }) => (data.type === "step" ? [data.step] : []));
 }
 
+/** The players a follower was last sent, or null if none yet. */
+export function playersOf(following: Following): PlayerPresence[] | null {
+  const sent = following.events.flatMap(({ data }) => (data.type === "players" ? [data] : []));
+  return sent.at(-1)?.players ?? null;
+}
+
 /** The only stand of a new Generic game. */
 export function firstStandOf(game: WholeGame): string {
   const stand = game.base.stands[0];
@@ -141,10 +148,12 @@ export function tableOf(following: Following): SharedHistory {
   }
   let history = historyOrThrow(historyFrom(first));
   for (const event of rest) {
-    if (event.type !== "step") {
+    if (event.type === "game") {
       throw new Error("A second whole game");
     }
-    history = historyOrThrow(applyChange(history, event.step.change));
+    if (event.type === "step") {
+      history = historyOrThrow(applyChange(history, event.step.change));
+    }
   }
   return history;
 }

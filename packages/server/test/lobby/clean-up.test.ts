@@ -43,7 +43,11 @@ async function startApp(): Promise<TestApp> {
 function startCleanUpAt(running: TestApp, now: string, db = running.db): string[] {
   const errors: string[] = [];
   fakeDateAndTimers(now);
-  cleanUp = startCleanUp({ db, logError: (message) => errors.push(message) });
+  cleanUp = startCleanUp({
+    db,
+    liveGames: running.liveGames,
+    logError: (message) => errors.push(message),
+  });
   return errors;
 }
 
@@ -100,6 +104,24 @@ describe("clean-up", () => {
 
     const ids = await running.db.selectFrom("games").select("id").execute();
     expect(ids).toEqual([{ id: "together" }]);
+  });
+
+  it("tells the live tables of each game it deletes, so that they close", async () => {
+    const running = await startApp();
+    const ana = await insertUser(running.db, "Ana");
+    const since = DAY_0.toISOString();
+    await insertGame(running.db, { id: "alone", createdAt: since, aloneSince: since }, [ana]);
+    const told: string[] = [];
+    fakeDateAndTimers("2027-01-31T10:30:00Z");
+    cleanUp = startCleanUp({
+      db: running.db,
+      liveGames: { playersChanged: async (gameId) => void told.push(gameId) },
+      logError: () => {},
+    });
+
+    await passUntil("2027-01-31T11:00:00Z");
+
+    expect(told).toEqual(["alone"]);
   });
 
   it("[lobby.clean-up#failure] logs a refused clean-up, keeps answering, and deletes the game at the next one", async () => {

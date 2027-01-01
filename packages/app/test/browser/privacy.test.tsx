@@ -35,7 +35,7 @@ describe("the privacy page", () => {
       .toHaveAttribute("href", ISSUES);
   });
 
-  it("[page.privacy-games#content] names the games a player is in, their names and the password's hash, and what other players see", async () => {
+  it("[page.privacy-games#content] names the games a player is in, their names, the password's hash and what each player did, what other players see, and what deleting leaves", async () => {
     await openPage(createFakeApi(), "/privacy");
 
     const main = page.getByRole("main");
@@ -46,10 +46,15 @@ describe("the privacy page", () => {
       "online games you are in",
       "name it was given",
       "hash of a private game's password",
+      "What each player did on a game's table and when",
       "Other signed-in players see the names of games and the usernames of their players",
     ]) {
       expect(text).toContain(words);
     }
+    const deleting = main.getByRole("region", { name: "Deleting your account" });
+    expect(deleting.element().textContent).toContain(
+      "What you did on a game's table stays in that game, without your account",
+    );
   });
 
   it("[page.header] has the page header, signed out", async () => {

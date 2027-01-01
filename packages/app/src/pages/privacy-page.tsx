@@ -64,6 +64,10 @@ export function PrivacyPage() {
               was created, and its invite link.
             </li>
             <li>A hash of a private game's password, never the password itself.</li>
+            <li>
+              What each player did on a game's table and when: every move, undo and redo, as the
+              game's log.
+            </li>
           </ul>
           <p>
             Other signed-in players see the names of games and the usernames of their players, never
@@ -76,9 +80,10 @@ export function PrivacyPage() {
             <Link to="/account" className={linkClass}>
               account page
             </Link>
-            . You leave every online game you are in, and a game with nobody left is deleted.
-            Everything stored about the account is deleted at once. Backups can keep deleted data
-            for up to 7 months, until they are replaced.
+            . You leave every online game you are in, and a game with nobody left is deleted. What
+            you did on a game's table stays in that game, without your account: no one can tell it
+            was yours. Everything else stored about the account is deleted at once. Backups can keep
+            deleted data for up to 7 months, until they are replaced.
           </p>
         </Section>
         <Section title="Questions">

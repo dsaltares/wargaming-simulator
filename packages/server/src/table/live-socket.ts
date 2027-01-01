@@ -5,7 +5,6 @@ import { applyWSSHandler } from "@trpc/server/adapters/ws";
 import { WebSocketServer } from "ws";
 import { contextOf, sessionUserId, type TrpcDependencies } from "#/trpc/handler.ts";
 import { appRouter } from "#/trpc/router.ts";
-import type { LiveGames } from "./live-games.ts";
 
 export const LIVE_PATH = "/api/live";
 const MAX_PAYLOAD = 1024 * 1024;
@@ -16,7 +15,6 @@ export type KeepAlive = { pingMs: number; pongWaitMs: number };
 const KEEP_ALIVE: KeepAlive = { pingMs: 10_000, pongWaitMs: 5_000 };
 
 export type LiveSocketOptions = TrpcDependencies & {
-  liveGames: LiveGames;
   /** The address the app is served at; pages of any other origin can't connect. */
   publicUrl: string;
   keepAlive?: KeepAlive;
@@ -79,10 +77,7 @@ function refusalOf(request: IncomingMessage, ownOrigin: string): string | null {
 /** Who is signed in is read on connecting, and again by each call to the table. */
 function liveContext(request: IncomingMessage, options: LiveSocketOptions) {
   const headers = headersOf(request);
-  const live = {
-    games: options.liveGames,
-    currentUserId: () => sessionUserId(options.auth, headers),
-  };
+  const live = { currentUserId: () => sessionUserId(options.auth, headers) };
   return contextOf(headers, new Headers(), options, live);
 }
 

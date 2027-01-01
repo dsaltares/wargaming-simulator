@@ -246,7 +246,8 @@ describe("following and changing a table", () => {
     expect(stepsOf(whole).map((step) => step.seq)).toEqual(range(first.seq + 1, 30));
     expect(sharedState(tableOf(whole)).stands[0]?.facing).toBe(30);
     await expect.poll(() => stepsOf(resumed).at(-1)?.seq).toBe(30);
-    expect(resumed.events.map(({ id, data }) => [id, data.type])).toEqual(
+    const resumedSteps = resumed.events.filter(({ data }) => data.type === "step");
+    expect(resumedSteps.map(({ id, data }) => [id, data.type])).toEqual(
       range(6, 30).map((seq) => [String(seq), "step"]),
     );
   });

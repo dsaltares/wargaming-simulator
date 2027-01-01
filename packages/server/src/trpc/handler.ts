@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 import type { Auth } from "#/auth/auth.ts";
 import type { Database } from "#/db/schema.ts";
 import type { PasswordGuesses } from "#/lobby/admission.ts";
+import type { LiveGames } from "#/table/live-games.ts";
 import { appRouter, type LiveTables, type TrpcContext } from "./router.ts";
 
 export const TRPC_BASE_PATH = "/api/trpc";
@@ -12,6 +13,7 @@ export type TrpcDependencies = {
   db: Kysely<Database>;
   auth: Auth;
   passwordGuesses: PasswordGuesses;
+  liveGames: LiveGames;
 };
 
 /** Who is signed in, without renewing the session: tRPC couldn't send the new cookie (design §3). */
@@ -24,7 +26,7 @@ export async function sessionUserId(auth: Auth, headers: Headers): Promise<strin
 export async function contextOf(
   headers: Headers,
   resHeaders: Headers,
-  { db, auth, passwordGuesses }: TrpcDependencies,
+  { db, auth, passwordGuesses, liveGames }: TrpcDependencies,
   live: LiveTables | null,
 ): Promise<TrpcContext> {
   // req: account.delete
@@ -41,6 +43,7 @@ export async function contextOf(
     hashPassword,
     verifyPassword: (hash, password) => verifyPassword({ hash, password }),
     passwordGuesses,
+    liveGames,
     live,
   };
 }

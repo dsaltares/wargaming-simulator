@@ -154,8 +154,11 @@ export async function leaveGameIn(
 }
 
 // req: lobby.delete-account
-/** Leaves every game the player is in, inside `trx`, exactly as leaving each one does. */
-export async function leaveAllGamesIn(trx: Transaction<Database>, userId: string): Promise<void> {
+/** Leaves every game the player is in, inside `trx`, exactly as leaving each one does, and returns them. */
+export async function leaveAllGamesIn(
+  trx: Transaction<Database>,
+  userId: string,
+): Promise<string[]> {
   const rows = await trx
     .selectFrom("gamePlayers")
     .select("gameId")
@@ -164,6 +167,7 @@ export async function leaveAllGamesIn(trx: Transaction<Database>, userId: string
   for (const { gameId } of rows) {
     await leaveGameIn(trx, userId, gameId);
   }
+  return rows.map(({ gameId }) => gameId);
 }
 
 async function playerIdsOf(trx: Transaction<Database>, gameId: string): Promise<string[]> {

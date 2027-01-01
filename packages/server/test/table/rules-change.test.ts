@@ -11,7 +11,7 @@ import type { Database } from "#/db/schema.ts";
 import { createLiveGames, type LiveGames } from "#/table/live-games.ts";
 import { createTableStore } from "#/table/table-store.ts";
 import { insertGame, insertUser } from "#test/support/lobby.ts";
-import { firstStandId, follower, moveStand, undo } from "#test/support/tables.ts";
+import { collecting, firstStandId, follower, moveStand, undo } from "#test/support/tables.ts";
 
 const GAME = "game-1";
 const OTHER = "game-2";
@@ -199,7 +199,7 @@ describe("a kept state that can't be decoded", () => {
       .execute();
     const live = liveGames();
 
-    await expect(live.follow(GAME, ana, () => {})).rejects.toThrow("can't be read");
+    await expect(live.follow(GAME, collecting(ana))).rejects.toThrow("can't be read");
 
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(`The table of game ${GAME} can't be opened`);
