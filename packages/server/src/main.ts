@@ -100,6 +100,7 @@ server.on("error", (error) => {
 });
 
 // Docker sends SIGTERM to stop the container; Ctrl+C sends SIGINT.
+// req: online.persist
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     cleanUp.stop();

@@ -21,7 +21,7 @@ import {
 import { createdGame, inviteOf, joinResult } from "#test/support/lobby.ts";
 import { playerBrowser } from "#test/support/players.ts";
 import { commandChange, moveStand, undo } from "#test/support/tables.ts";
-import { startTestApp, type TestApp } from "#test/support/test-app.ts";
+import { startTestApp, type TestApp, type TestAppOptions } from "#test/support/test-app.ts";
 
 let app: TestApp | undefined;
 const clients: TableClient[] = [];
@@ -35,8 +35,8 @@ afterEach(async () => {
 type Table = { running: TestApp; ana: Browser; bo: Browser; gameId: string };
 
 /** A Generic game of `Ana` and `Bo`, whose table nobody has opened. */
-async function startWithTable(): Promise<Table> {
-  const running = await startTestApp();
+async function startWithTable(options?: TestAppOptions): Promise<Table> {
+  const running = await startTestApp(options);
   app = running;
   const ana = await playerBrowser(running, "ana@example.com", "Ana");
   const bo = await playerBrowser(running, "bo@example.com", "Bob");
@@ -307,6 +307,68 @@ describe("messages that are too large", () => {
       { type: "accepted", seq: 1 },
     ]);
     expect(await stepCount(running, gameId)).toBe(1);
+  });
+});
+
+describe("connections that go silent", () => {
+  const keepAlive = { pingMs: 50, pongWaitMs: 50 };
+
+  /** A raw connection that follows the game, answering the server's pings only if `answers`. */
+  async function rawFollower(table: Table, answers: boolean) {
+    const raw = await openRawSocket(table.running, pageHeaders(table.running, table.ana));
+    let pings = 0;
+    raw.socket.on("message", (data) => {
+      if (String(data) === "PING") {
+        pings += 1;
+        if (answers) {
+          raw.socket.send("PONG");
+        }
+      }
+    });
+    raw.socket.send(
+      encodeJson(z.unknown(), {
+        id: 1,
+        method: "subscription",
+        params: { path: "table.follow", input: { gameId: table.gameId } },
+      }),
+    );
+    return { ...raw, pings: () => pings };
+  }
+
+  it("keeps a connection that answers pings however long it sends nothing else", async () => {
+    const table = await startWithTable({ keepAlive });
+    const follower = await rawFollower(table, true);
+
+    await expect.poll(() => follower.pings(), { timeout: 5_000 }).toBeGreaterThanOrEqual(10);
+
+    expect(follower.socket.readyState).toBe(follower.socket.OPEN);
+    expect(table.running.liveGames.isLoaded(table.gameId)).toBe(true);
+    follower.socket.close();
+  });
+
+  it("closes a connection that leaves a ping unanswered, and drops its game from memory", async () => {
+    const table = await startWithTable({ keepAlive });
+    const silent = await rawFollower(table, false);
+    await expect.poll(() => table.running.liveGames.isLoaded(table.gameId)).toBe(true);
+
+    await silent.closed;
+
+    expect(silent.pings()).toBe(1);
+    await expect.poll(() => table.running.liveGames.isLoaded(table.gameId)).toBe(false);
+  });
+
+  it("keeps the game in memory while another connection follows it", async () => {
+    const table = await startWithTable({ keepAlive });
+    const boClient = clientOf(table.running, table.bo);
+    const standId = firstStandOf(await wholeGameOf(follow(boClient, table.gameId)));
+    const silent = await rawFollower(table, false);
+
+    await silent.closed;
+
+    expect(table.running.liveGames.isLoaded(table.gameId)).toBe(true);
+    expect(await boClient.send(table.gameId, [moveStand(standId, 100)])).toEqual([
+      { type: "accepted", seq: 1 },
+    ]);
   });
 });
 

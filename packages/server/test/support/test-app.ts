@@ -10,7 +10,7 @@ import type { Database } from "#/db/schema.ts";
 import type { Email, SendEmail } from "#/email/email.ts";
 import { createPasswordGuesses } from "#/lobby/guesses.ts";
 import { createLiveGames, type LiveGames } from "#/table/live-games.ts";
-import { attachLiveSocket } from "#/table/live-socket.ts";
+import { attachLiveSocket, type KeepAlive } from "#/table/live-socket.ts";
 import { createTableStore } from "#/table/table-store.ts";
 import { collectEmails } from "./emails.ts";
 import { type Fetch, listen } from "./listen.ts";
@@ -45,6 +45,8 @@ export type TestAppOptions = {
   limits?: LimitSettings;
   /** Limits guesses at games' passwords, as a production server does; off by default. */
   passwordGuesses?: boolean;
+  /** How the live tables' WebSocket pings; every 10 seconds by default, as in production. */
+  keepAlive?: KeepAlive;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -94,6 +96,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     passwordGuesses,
     liveGames,
     publicUrl,
+    keepAlive: options.keepAlive,
   });
   return {
     url: running.url,
