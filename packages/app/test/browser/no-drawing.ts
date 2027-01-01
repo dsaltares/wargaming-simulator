@@ -12,3 +12,13 @@ gl.drawElementsInstanced = skip;
 gl.readPixels = () => {
   throw new Error("Nothing is drawn here: name a test that reads pixels *.pixels.test.ts(x)");
 };
+
+// Smoothing the edges of a canvas nothing is drawn on took most of the GPU process's time.
+const getContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+  apply: (target, canvas, [type, options]) =>
+    Reflect.apply(target, canvas, [
+      type,
+      type === "webgl2" ? { ...options, antialias: false } : options,
+    ]),
+});
