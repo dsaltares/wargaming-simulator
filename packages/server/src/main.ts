@@ -7,6 +7,7 @@ import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
 import { migrateToLatest } from "./db/migrator.ts";
 import { createSendEmail, missingEmailSettings } from "./email/send-email.ts";
+import { startCleanUp } from "./lobby/clean-up.ts";
 
 // req: server.port
 const result = readConfig();
@@ -46,6 +47,9 @@ if (!migrated.ok) {
   process.exit(1);
 }
 
+// req: lobby.clean-up
+const cleanUp = startCleanUp({ db, logError: console.error });
+
 // req: account.sign-up
 // req: account.limits
 const sendEmail = createSendEmail(email, { print: console.log, logError: console.error });
@@ -73,6 +77,7 @@ server.on("error", (error) => {
 // Docker sends SIGTERM to stop the container; Ctrl+C sends SIGINT.
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
+    cleanUp.stop();
     server.close(async () => {
       await db.destroy();
       process.exit(0);

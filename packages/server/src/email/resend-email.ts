@@ -1,4 +1,5 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import { errorMessage } from "#/error-message.ts";
 import type { Email, Log, SendEmail, SendResult } from "./email.ts";
 import { ResendErrorSchema, ResendRequestSchema, ResendSentSchema } from "./resend-schemas.ts";
 
@@ -56,8 +57,4 @@ function readAnswer(status: number, body: string): SendResult {
       ? `Resend answered ${status}: ${error.value.message}`
       : `Resend answered ${status}`,
   };
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
