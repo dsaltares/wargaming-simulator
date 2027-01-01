@@ -109,6 +109,16 @@ export class Browser {
     return this.post("/api/trpc/account.delete", { username });
   }
 
+  /** `account.signInMethods` through tRPC, as `/account` asks for it. */
+  signInMethods(): Promise<Response> {
+    return this.fetch("/api/trpc/account.signInMethods");
+  }
+
+  /** `account.disconnectGoogle` through tRPC, as "Disconnect Google" sends it. */
+  disconnectGoogle(): Promise<Response> {
+    return this.post("/api/trpc/account.disconnectGoogle", {});
+  }
+
   /** `lobby.create` through tRPC, as "Create game" sends it. */
   createGame(input: z.input<typeof BodySchema>): Promise<Response> {
     return this.post("/api/trpc/lobby.create", input);

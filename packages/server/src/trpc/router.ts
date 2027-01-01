@@ -17,6 +17,7 @@ import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { disconnectGoogle, signInMethodsOf } from "#/account/sign-in-methods.ts";
 import type { Database } from "#/db/schema.ts";
 import { type PasswordGuesses, refusalOf, type VerifyPassword } from "#/lobby/admission.ts";
 import {
@@ -171,6 +172,17 @@ const deleteProcedure = signedInProcedure
     await ctx.endSession();
     return { deleted: true };
   });
+
+// req: account.google-disconnect
+const signInMethods = signedInProcedure.query(({ ctx }) => signInMethodsOf(ctx.db, ctx.userId));
+
+// req: account.google-disconnect
+const disconnectGoogleProcedure = signedInProcedure.mutation(async ({ ctx }) => {
+  if (!(await disconnectGoogle(ctx.db, ctx.userId))) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Set a password first" });
+  }
+  return { disconnected: true };
+});
 
 // req: lobby.create
 // req: lobby.create-players
@@ -366,7 +378,12 @@ const send = tableProcedure.input(SendInputSchema).mutation(async ({ ctx, input 
 });
 
 export const appRouter = t.router({
-  account: t.router({ setUsername, delete: deleteProcedure }),
+  account: t.router({
+    setUsername,
+    delete: deleteProcedure,
+    signInMethods,
+    disconnectGoogle: disconnectGoogleProcedure,
+  }),
   lobby: t.router({ create: createProcedure, list, game, join, leave }),
   table: t.router({ follow, send }),
 });
