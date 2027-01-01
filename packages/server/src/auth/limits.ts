@@ -32,6 +32,8 @@ const ADDRESS_LIMIT: IRateLimiterOptions = { points: 3, duration: HOUR_SECONDS }
 // req: account.limits-total
 const DAILY_LIMIT: IRateLimiterOptions = { points: 80, duration: DAY_SECONDS };
 const SIGN_IN_RULE = { window: MINUTE_SECONDS, max: 5 };
+// req: account.google-limits
+const GOOGLE_START_RULE = { window: MINUTE_SECONDS, max: 5 };
 const EMAIL_REQUEST_RULE = { window: 15 * MINUTE_SECONDS, max: 5 };
 const DAILY_KEY = "all";
 
@@ -63,6 +65,7 @@ export function isEmailRefused(request: Request | undefined): boolean {
 }
 
 // req: account.limits-total
+// req: account.google-limits
 /**
  * Better Auth's limiter, per IP address. Every rule it would apply by default is either replaced
  * here or looser than the spec's; reading the session is never limited.
@@ -73,6 +76,7 @@ export function rateLimitOptions(enabled: boolean): RateLimitOptions {
     customStorage: createRateLimitStorage(),
     customRules: {
       "/sign-in/email": SIGN_IN_RULE,
+      "/sign-in/social": GOOGLE_START_RULE,
       "/sign-up/email": EMAIL_REQUEST_RULE,
       "/send-verification-email": EMAIL_REQUEST_RULE,
       "/verify-email": EMAIL_REQUEST_RULE,

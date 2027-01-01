@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Browser } from "#test/support/browser.ts";
+import { advanceMinutes, fakeOnlyDate } from "#test/support/clock.ts";
 import { linkIn } from "#test/support/emails.ts";
 import {
   type FakeGoogle,
@@ -8,14 +9,17 @@ import {
   installFakeGoogle,
 } from "#test/support/fake-google.ts";
 import {
+  cancelAtGoogle,
   comeBackFromGoogle,
   postGoogleConnect,
   postGoogleSignIn,
+  SIGN_IN_FROM_ACCOUNT,
   startGoogleConnect,
   startGoogleSignIn,
 } from "#test/support/google-sign-in.ts";
 import { PASSWORD, playerBrowser } from "#test/support/players.ts";
 import { everyRow } from "#test/support/rows.ts";
+import { signInOptionsOf } from "#test/support/sign-in-options.ts";
 import { startTestApp, type TestApp, type TestAppOptions } from "#test/support/test-app.ts";
 
 const ANA: GoogleProfile = {
@@ -34,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   google.restore();
   await app?.close();
@@ -180,6 +185,95 @@ describe("continuing with Google", () => {
   });
 });
 
+async function userCount(running: TestApp): Promise<number> {
+  const users = await running.db.selectFrom("users").select("id").execute();
+  return users.length;
+}
+
+describe("coming back to the page that asked", () => {
+  it("[account.google#next] comes back to /account when the sign-in started from /sign-in?next=%2Faccount", async () => {
+    const running = await start();
+    await anaWithGoogle(running);
+    const browser = browserOn(running);
+
+    const atGoogle = await startGoogleSignIn(browser, SIGN_IN_FROM_ACCOUNT);
+    const location = await comeBackFromGoogle(browser, atGoogle, ANA);
+
+    expect(location).toBe("/account");
+    expect(await browser.user()).toMatchObject({ username: "Ana" });
+  });
+});
+
+// The pages' tests read these same addresses (app/test/unit/google-error.test.ts).
+describe("when Google doesn't sign the player in", () => {
+  it("[account.google-failed#cancel] cancelling goes back to /sign-in with its next and error=access_denied, signed out", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    const location = await cancelAtGoogle(
+      browser,
+      await startGoogleSignIn(browser, SIGN_IN_FROM_ACCOUNT),
+    );
+
+    expect(location).toBe("/sign-in?next=%2Faccount&error=access_denied");
+    expect(await browser.user()).toBeNull();
+    expect(await userCount(running)).toBe(0);
+  });
+
+  it("[account.google-failed#altered] an altered state, or an answer 6 minutes late, goes to /sign-in with an error and starts nothing", async () => {
+    const running = await start();
+    const altered = browserOn(running);
+    const atGoogle = await startGoogleSignIn(altered, SIGN_IN_FROM_ACCOUNT);
+    atGoogle.searchParams.set("state", "altered-state");
+    fakeOnlyDate();
+    const late = browserOn(running);
+    const lateAtGoogle = await startGoogleSignIn(late, SIGN_IN_FROM_ACCOUNT);
+    advanceMinutes(6);
+
+    expect(await comeBackFromGoogle(altered, atGoogle, ANA)).toBe(
+      "/sign-in?error=google_failed&error=state_mismatch",
+    );
+    expect(await comeBackFromGoogle(late, lateAtGoogle, ANA)).toBe(
+      "/sign-in?next=%2Faccount&error=state_mismatch",
+    );
+    expect(await altered.user()).toBeNull();
+    expect(await late.user()).toBeNull();
+    expect(await userCount(running)).toBe(0);
+  });
+
+  it("[account.google-failed#refused] Google answering 500 for the code goes to /sign-in with an error, signed out", async () => {
+    const running = await start();
+    const browser = browserOn(running);
+
+    const atGoogle = await startGoogleSignIn(browser, SIGN_IN_FROM_ACCOUNT);
+    const location = await comeBackFromGoogle(browser, atGoogle, { error: 500 });
+
+    expect(location).toBe("/sign-in?next=%2Faccount&error=invalid_code");
+    expect(await browser.user()).toBeNull();
+    expect(await userCount(running)).toBe(0);
+  });
+});
+
+describe("limits", () => {
+  const IpHeader = "cf-connecting-ip";
+
+  it("[account.google-limits#start] refuses the sixth Google sign-in from one IP address in a minute, and a password sign-in still works", async () => {
+    const running = await start({ limits: { enabled: true, ipAddressHeaders: [IpHeader] } });
+    await playerBrowser(running, "ana@example.com", "Ana");
+    const browser = new Browser(running.url, running.publicUrl, { [IpHeader]: "203.0.113.7" });
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      statuses.push((await postGoogleSignIn(browser)).status);
+    }
+    const signIn = await browser.signIn("ana@example.com", PASSWORD);
+
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    expect(signIn.status).toBe(200);
+    expect(await browser.user()).toMatchObject({ username: "Ana" });
+  });
+});
+
 describe("what is kept from Google", () => {
   it("[account.google-stored#rows] keeps Google's ID and no name, picture or token in any row or line of output, through signing up, signing in and connecting again", async () => {
     const output = captureConsole();
@@ -207,6 +301,19 @@ describe("what is kept from Google", () => {
         scope: null,
       }),
     ]);
+  });
+});
+
+describe("the ways to sign in the pages offer", () => {
+  it("[server.google] signInOptions answers whether Google sign-in is offered, to anyone", async () => {
+    const withGoogle = await start();
+    const without = await startTestApp();
+    const withGoogleAnswer = await signInOptionsOf(browserOn(withGoogle));
+    const withoutAnswer = await signInOptionsOf(browserOn(without));
+    await without.close();
+
+    expect(withGoogleAnswer).toEqual({ google: true });
+    expect(withoutAnswer).toEqual({ google: false });
   });
 });
 

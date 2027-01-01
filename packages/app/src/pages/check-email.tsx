@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
-import { requestFailureMessage } from "#/logic/sign-up-form.ts";
+import { requestFailureMessage } from "#/logic/form.ts";
 import { useAuthClient } from "./auth-context.tsx";
 import { FormMessage } from "./form-field.tsx";
 import { authRequest, useSingleRequest } from "./use-request.ts";

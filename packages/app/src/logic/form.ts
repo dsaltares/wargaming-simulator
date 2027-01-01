@@ -29,3 +29,12 @@ export function readForm<Fields extends object, Value>(
   }
   return { errors: errors as FieldErrors<Fields>, value: null };
 }
+
+// req: account.google-limits
+/** The message for a request the server refused or didn't answer: a sign-up, a resent email, a Google sign-in. */
+export function requestFailureMessage(failure: RequestFailure): string {
+  if (failure.kind === "unreachable") {
+    return UNREACHABLE_MESSAGE;
+  }
+  return failure.status === 429 ? TOO_MANY_MESSAGE : FAILED_MESSAGE;
+}

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FAILED_MESSAGE, readForm, TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
-import { requestFailureMessage, SignUpFormSchema } from "#/logic/sign-up-form.ts";
+import {
+  FAILED_MESSAGE,
+  readForm,
+  requestFailureMessage,
+  TOO_MANY_MESSAGE,
+  UNREACHABLE_MESSAGE,
+} from "#/logic/form.ts";
+import { SignUpFormSchema } from "#/logic/sign-up-form.ts";
 
 const twice = (password: string) => ({ password, repeatPassword: password });
 

@@ -1,15 +1,12 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
-import { type FieldErrors, readForm } from "#/logic/form.ts";
-import {
-  requestFailureMessage,
-  type SignUpFields,
-  SignUpFormSchema,
-} from "#/logic/sign-up-form.ts";
+import { type FieldErrors, readForm, requestFailureMessage } from "#/logic/form.ts";
+import { type SignUpFields, SignUpFormSchema } from "#/logic/sign-up-form.ts";
 import { useAuthClient } from "./auth-context.tsx";
 import { CheckEmail } from "./check-email.tsx";
 import { FormField, FormMessage, NewPasswordFields } from "./form-field.tsx";
+import { GoogleSignIn } from "./google-sign-in.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { authRequest, useSingleRequest } from "./use-request.ts";
 
@@ -74,7 +71,9 @@ function SignUpForm({ onSent }: { onSent: (email: string) => void }) {
 
 // req: account.sign-up
 // req: page.privacy
+// req: account.google
 export function SignUpPage() {
+  const [searchParams] = useSearchParams();
   const [sentTo, setSentTo] = useState<string | null>(null);
   if (sentTo !== null) {
     return (
@@ -86,6 +85,7 @@ export function SignUpPage() {
   return (
     <PageLayout>
       <h1 className="text-2xl font-semibold">Sign up</h1>
+      <GoogleSignIn next={searchParams.get("next")} />
       <SignUpForm onSent={setSentTo} />
       <p className="max-w-sm text-muted-foreground text-sm">
         Read what we store about you on the{" "}

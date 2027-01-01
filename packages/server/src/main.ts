@@ -28,6 +28,7 @@ const {
   auth: authSettings,
   limits: limitSettings,
   google,
+  missingGoogle,
 } = result.config;
 
 // req: email.log
@@ -35,6 +36,13 @@ const missingEmail = missingEmailSettings(email);
 if (production && missingEmail.length > 0) {
   console.warn(
     `Warning: emails are printed, not sent. Set ${missingEmail.join(" and ")} to send them through Resend.`,
+  );
+}
+
+// req: server.google
+if (missingGoogle.length > 0) {
+  console.warn(
+    `Warning: Google sign-in is off. Set ${missingGoogle.join(" and ")} as well to offer it.`,
   );
 }
 

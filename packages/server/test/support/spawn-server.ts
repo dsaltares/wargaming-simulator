@@ -19,6 +19,8 @@ export type Env = {
   betterAuthSecret?: string;
   resendApiKey?: string;
   emailFrom?: string;
+  googleClientId?: string;
+  googleClientSecret?: string;
 };
 
 const VARIABLES: Record<keyof Env, string> = {
@@ -29,6 +31,8 @@ const VARIABLES: Record<keyof Env, string> = {
   betterAuthSecret: "BETTER_AUTH_SECRET",
   resendApiKey: "RESEND_API_KEY",
   emailFrom: "EMAIL_FROM",
+  googleClientId: "GOOGLE_CLIENT_ID",
+  googleClientSecret: "GOOGLE_CLIENT_SECRET",
 };
 /** A server's output so far, which keeps growing while it runs. */
 export type Output = { stdout: string; stderr: string };

@@ -12,6 +12,8 @@ export type Config = {
   auth: AuthSettings;
   limits: LimitSettings;
   google: GoogleSettings | undefined;
+  /** The names of Google's settings that are missing when only one of them is set. */
+  missingGoogle: string[];
 };
 /** The server's public address, with no path, and the secret that signs sessions and links. */
 export type AuthSettings = { publicUrl: string; secret: string };
@@ -96,10 +98,10 @@ export function readConfig(): ConfigResult {
   if (!auth.ok) {
     return auth;
   }
-  const google = readGoogleSettings({
+  const googleValues = {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-  });
+  };
   const limits = {
     enabled: production,
     ipAddressHeaders: parseIpAddressHeaders(process.env.IP_ADDRESS_HEADERS),
@@ -114,19 +116,29 @@ export function readConfig(): ConfigResult {
       email,
       auth: auth.settings,
       limits,
-      google,
+      google: readGoogleSettings(googleValues),
+      missingGoogle: missingGoogleSettings(googleValues),
     },
   };
 }
 
+type GoogleValues = { clientId: string | undefined; clientSecret: string | undefined };
+
 // req: server.google
 /** Google sign-in needs both; with one missing, it is off. */
-export function readGoogleSettings(values: {
-  clientId: string | undefined;
-  clientSecret: string | undefined;
-}): GoogleSettings | undefined {
+export function readGoogleSettings(values: GoogleValues): GoogleSettings | undefined {
   const { clientId, clientSecret } = values;
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
+// req: server.google
+/** With only one of Google's settings set, the other one's name; with both or neither, none. */
+export function missingGoogleSettings(values: GoogleValues): string[] {
+  const { clientId, clientSecret } = values;
+  if (!clientId === !clientSecret) {
+    return [];
+  }
+  return [clientId ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID"];
 }
 
 type AuthResult = { ok: true; settings: AuthSettings } | { ok: false; message: string };
