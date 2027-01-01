@@ -12,6 +12,7 @@ import {
   NOT_AVAILABLE_YET,
   type ShownGame,
 } from "#/logic/game-page.ts";
+import { JoinGameForm } from "./join-game-form.tsx";
 import { LeaveGameDialog } from "./leave-game-dialog.tsx";
 import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
 import { PageLayout } from "./page-layout.tsx";
@@ -62,7 +63,10 @@ function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: st
 }
 
 // req: lobby.game-page
-function GameShown({ game, status }: { game: GameView; status: ReactNode }) {
+// req: lobby.join
+type GameShownProps = { game: GameView; status: ReactNode; invite: string | undefined };
+
+function GameShown({ game, status, invite }: GameShownProps) {
   const { name, details, players } = gameDetailsOf(game);
   return (
     <>
@@ -75,6 +79,9 @@ function GameShown({ game, status }: { game: GameView; status: ReactNode }) {
         ))}
       </ul>
       {game.role === "player" && <PlayerActions game={game} inviteToken={game.inviteToken} />}
+      {game.role === "visitor" && (
+        <JoinGameForm game={game} needsPassword={game.needsPassword} invite={invite} />
+      )}
     </>
   );
 }
@@ -106,7 +113,9 @@ export function GamePage() {
     <PageLayout>
       {data === undefined && status}
       {data === null && <GameNotFound status={status} />}
-      {data !== null && data !== undefined && <GameShown game={data} status={status} />}
+      {data !== null && data !== undefined && (
+        <GameShown game={data} status={status} invite={invite} />
+      )}
     </PageLayout>
   );
 }

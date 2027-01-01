@@ -5,6 +5,7 @@ import {
   GAME_LIMIT_MESSAGE,
   GameInputSchema,
   gameName,
+  JoinInputSchema,
   LeaveInputSchema,
   MAX_GAMES_PER_PLAYER,
 } from "@wargaming/core/model/lobby.ts";
@@ -15,6 +16,7 @@ import {
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { z } from "zod";
+import type { JoinResult } from "#/logic/game-page.ts";
 import type { ApiClients } from "#/pages/api-provider.tsx";
 import { createAppAuthClient } from "#/pages/auth-client.ts";
 import {
@@ -165,9 +167,13 @@ function lobbyOf(games: FakeGame[], username: string): Lobby {
   };
 }
 
+function inviteTokenOf(game: FakeGame): string {
+  return game.inviteToken ?? `invite-${game.id}`;
+}
+
 function gameViewOf(game: FakeGame, username: string, invite: string | undefined): GameView {
   const summary = summaryOf(game);
-  const inviteToken = game.inviteToken ?? `invite-${game.id}`;
+  const inviteToken = inviteTokenOf(game);
   if (game.players.includes(username)) {
     return { role: "player", ...summary, inviteToken };
   }
@@ -190,6 +196,11 @@ function leaveFakeGame(games: FakeGame[], id: string, username: string): void {
   }
 }
 
+// req: lobby.limit
+function isInTooManyGames(games: FakeGame[], username: string): boolean {
+  return games.filter((game) => game.players.includes(username)).length >= MAX_GAMES_PER_PLAYER;
+}
+
 /** Creates the game with its creator as its only player, unless they are in too many games. */
 function createFakeGame(games: FakeGame[], body: string, username: string): Response {
   const sent = decodeJson(AnySchema, body);
@@ -197,7 +208,7 @@ function createFakeGame(games: FakeGame[], body: string, username: string): Resp
   if (!input.success) {
     return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
   }
-  if (games.filter((game) => game.players.includes(username)).length >= MAX_GAMES_PER_PLAYER) {
+  if (isInTooManyGames(games, username)) {
     return trpcError(409, "CONFLICT", GAME_LIMIT_MESSAGE);
   }
   const { name, password, ...created } = input.data;
@@ -210,6 +221,74 @@ function createFakeGame(games: FakeGame[], body: string, username: string): Resp
     ...(password !== undefined && { password }),
   });
   return json(200, { result: { data: { id } } });
+}
+
+const GUESSES_PER_GAME = 5;
+
+type JoinAnswer = { result: JoinResult };
+type JoinAttempt = { id: string; password?: string | undefined; invite?: string | undefined };
+
+/** Counts each player's wrong guesses at each game's password, as the server's limit does in production. */
+function createGuesses() {
+  const wrong = new Map<string, number>();
+  return {
+    /** Whether `password` is the game's; false, without comparing, once the player has no guesses left. */
+    check: (username: string, game: FakeGame, password: string): JoinResult | null => {
+      const key = `${username} ${game.id}`;
+      const count = wrong.get(key) ?? 0;
+      if (count >= GUESSES_PER_GAME) {
+        return "too-many-attempts";
+      }
+      if (password !== game.password) {
+        wrong.set(key, count + 1);
+        return "wrong-password";
+      }
+      return null;
+    },
+  };
+}
+
+type Guesses = ReturnType<typeof createGuesses>;
+
+// req: lobby.join-private
+// req: lobby.invite
+function admissionOf(game: FakeGame, username: string, attempt: JoinAttempt, guesses: Guesses) {
+  if (game.password === undefined || attempt.invite === inviteTokenOf(game)) {
+    return null;
+  }
+  return attempt.password === undefined
+    ? "wrong-password"
+    : guesses.check(username, game, attempt.password);
+}
+
+// req: lobby.join
+// req: lobby.limit
+/** Adds the player as the game's last one, or says why not, as the server's `join` does. */
+function joinFakeGame(
+  games: FakeGame[],
+  username: string,
+  attempt: JoinAttempt,
+  guesses: Guesses,
+): JoinAnswer {
+  const game = games.find((candidate) => candidate.id === attempt.id);
+  if (game === undefined) {
+    return { result: "not-found" };
+  }
+  if (game.players.includes(username)) {
+    return { result: "joined" };
+  }
+  const refusal = admissionOf(game, username, attempt, guesses);
+  if (refusal !== null) {
+    return { result: refusal };
+  }
+  if (isInTooManyGames(games, username)) {
+    return { result: "too-many-games" };
+  }
+  if (game.players.length >= game.seats) {
+    return { result: "full" };
+  }
+  game.players.push(username);
+  return { result: "joined" };
 }
 
 /** A tRPC query's input, sent as JSON in the address. */
@@ -245,6 +324,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       })
     : Promise.resolve();
 
+  const guesses = createGuesses();
   const findAccount = (match: (account: FakeAccount) => boolean) => accounts.find(match);
   // req: lobby.access
   /** Answers for a player with a username, as the lobby's procedures do; otherwise 401 or 403. */
@@ -379,6 +459,14 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
         return asPlayer(() => null);
       }
       return createFakeGame(games, body, player.username);
+    },
+    "POST /api/trpc/lobby.join": (body) => {
+      const sent = decodeJson(AnySchema, body);
+      const input = JoinInputSchema.safeParse(sent.ok ? sent.value : undefined);
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      return asPlayer((username) => joinFakeGame(games, username, input.data, guesses));
     },
     // req: lobby.leave
     "POST /api/trpc/lobby.leave": (body) => {

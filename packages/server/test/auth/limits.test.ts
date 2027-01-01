@@ -242,7 +242,8 @@ describe("limits on guessing", () => {
   });
 });
 
-describe("the daily total", () => {
+// 82 sign-ups hash a password each, which takes more than 5 s on a loaded machine.
+describe("the daily total", { timeout: 30_000 }, () => {
   it("[account.limits-total#budget] sends no 81st confirmation in a day, logging a warning, but still sends a reset", async () => {
     const app = await startProduction();
     const addresses = Array.from({ length: 80 }, (_, index) => `player${index}@example.com`);

@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog.tsx";
-import { leaveFailureMessage, leaveWarningOf, type ShownGame } from "#/logic/game-page.ts";
+import { gameRequestFailureMessage, leaveWarningOf, type ShownGame } from "#/logic/game-page.ts";
 import { FormMessage } from "./form-field.tsx";
 import { useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
@@ -33,7 +33,7 @@ function useLeaveGame(id: string) {
       await navigate("/games");
       void queryClient.invalidateQueries({ queryKey: trpc.lobby.pathKey() });
     } else if (failure !== "busy") {
-      setMessage(leaveFailureMessage(failure));
+      setMessage(gameRequestFailureMessage(failure));
     }
   };
   return { pending, message, confirm };
