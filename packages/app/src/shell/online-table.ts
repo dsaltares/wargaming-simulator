@@ -2,8 +2,13 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import type { SharedStore } from "./shared-store.ts";
 
-/** What a shared table shows besides the game: the store's messages, and the way to the game's page. */
-export type OnlineTable = Pick<SharedStore, "onMessage"> & {
+/** What a shared table shows besides the game: the store's messages, the players, and the way to the game's page. */
+export type OnlineTable = Pick<
+  SharedStore,
+  "onMessage" | "subscribe" | "getPresence" | "getConnection"
+> & {
+  /** The username of whoever is at this table. */
+  me: string;
   /** What "Game page" in the "Game" menu does. */
   onGamePage: () => void;
 };

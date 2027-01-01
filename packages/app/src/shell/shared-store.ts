@@ -15,6 +15,7 @@ import {
   changedEntities,
   isNothingChanged,
 } from "#/logic/changed-entities.ts";
+import { NO_PRESENCE, type Presence, presenceLost } from "#/logic/players-list.ts";
 import {
   type Connection,
   connectionBack,
@@ -37,7 +38,6 @@ import {
   type SendAnswer,
   type TableConnection,
   type TableEvent,
-  type TablePlayer,
 } from "#/logic/table-connection.ts";
 import type { CommandListener } from "#/renderer/applied-store.ts";
 import type { AppStore } from "./app-store.ts";
@@ -58,7 +58,7 @@ export const CANNOT_CHANGE_MESSAGE = "The table can't be changed now.";
 export type SharedStore = AppStore & {
   getConnection(): Connection;
   /** The game's players, as the server last sent them. */
-  getPlayers(): readonly TablePlayer[];
+  getPresence(): Presence;
   /** Calls `listener` with each message to show. */
   onMessage(listener: (message: string) => void): () => void;
   /** Calls `listener` with what each of another player's steps changed, when it changed something. */
@@ -84,7 +84,7 @@ type Table = {
   newId: () => EntityId;
   game: SharedGame | undefined;
   shown: { game: SharedGame; history: SharedHistory; appHistory: History } | undefined;
-  players: readonly TablePlayer[];
+  presence: Presence;
   saved: number | null;
   sending: boolean;
   failedFollows: number;
@@ -181,8 +181,10 @@ function started(table: Table): void {
 
 // req: online.disconnected
 // req: online.reconnect
+// req: online.presence
 function ended(table: Table): void {
   table.stopFollow = undefined;
+  table.presence = presenceLost(table.presence);
   if (table.game !== undefined) {
     setGame(table, connectionLost(table.game));
   }
@@ -208,7 +210,7 @@ function received(table: Table, event: TableEvent): void {
       receivedStep(table, event);
       break;
     case "players":
-      table.players = event.players;
+      table.presence = { players: event.players, fresh: true };
       tell(table.changed);
       break;
   }
@@ -381,7 +383,7 @@ function storeOf(table: Table): SharedStore {
     subscribe: (listener) => listen(table.changed, listener),
     onApplied: (listener) => listen(table.applied, listener),
     getConnection: () => gameOf(table).connection,
-    getPlayers: () => table.players,
+    getPresence: () => table.presence,
     onMessage: (listener) => listen(table.messages, listener),
     onOthersChanged: (listener) => listen(table.othersChanged, listener),
     dispose: () => dispose(table),
@@ -396,7 +398,7 @@ function newTable(options: SharedStoreOptions, opened: Table["opened"]): Table {
     newId,
     game: undefined,
     shown: undefined,
-    players: [],
+    presence: NO_PRESENCE,
     saved: null,
     sending: false,
     failedFollows: 0,
