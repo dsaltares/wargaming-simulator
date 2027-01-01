@@ -81,6 +81,19 @@ copy it to `.env`, which `yarn dev` reads.
 
 To be both players at once, sign in to the second account in another browser or a private window.
 
+### Playing online
+
+"Play online" on the home page opens the online games at `/games`, for signed-in players with a
+username. To try it with `yarn seed`'s accounts:
+
+1. Sign in as Ana, choose "Play online" and then "New game", and create a private Triumph! game.
+2. Copy the invite link, open it in a private window, sign in as Bo and join.
+3. Ana's page shows Bo within a few seconds. Leave from both, and the game is gone.
+
+A game is public, listed under "Open games" for anyone to join, or private, joined with its password
+or its invite link. Each page refreshes every 5 seconds while it is shown. A game left with one
+player for 7 days is deleted. Playing the game together comes in a later change.
+
 The server never undoes a migration, and refuses a database that a newer version migrated. To go
 back a version, stop the server and run `yarn migrate:down` from the newer version, once for each
 migration the older one doesn't have, before starting the older one. Whatever the undone tables
@@ -146,11 +159,14 @@ never auto-merged: you merge them.
 | `docs/workflow.md` | How to drive a change from idea to `main` |
 | `docs/roadmap.md` | What to spec next: Now, Next, Later, Done |
 | `docs/factory/conventions.md` | Issue formats, labels, review protocol |
-| `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands) |
+| `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands), and the games' names and player limits the server reads |
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
-| `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` (accounts, email, database) |
+| `packages/app/src/pages/` | The pages outside the table: home, accounts, privacy and the online games (`games-page.tsx`, `new-game-page.tsx`, `game-page.tsx`) |
+| `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` (accounts, online games, email, database) |
+| `packages/server/src/lobby/` | The online games: create, join, leave, the limit on password guesses and the hourly clean-up |
+| `packages/server/src/db/migrations/` | The database's migrations, applied in order when the server starts |
 | `packages/server/scripts/` | `yarn dev`, `yarn start` and `yarn seed` |
-| `packages/server/test/e2e/` | End-to-end tests: the built app and the server in Chromium |
+| `packages/server/test/e2e/` | End-to-end tests: the built app and the server in Chromium, with `yarn seed`'s accounts |
 | `Dockerfile` | The production image: the server and the built app |
 | `.env.example` | The server's settings, for a local `.env` |
 | `.data/` | The local database, ignored by git |

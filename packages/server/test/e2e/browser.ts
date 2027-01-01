@@ -29,9 +29,10 @@ declare global {
 
 export type Session = { browser: Browser; context: BrowserContext; page: Page; errors: string[] };
 
-/** A Chromium page at 1280 × 800 with the OS preferring light, recording console errors. */
-export async function openSession(): Promise<Session> {
-  const browser = await chromium.launch();
+export type Player = { context: BrowserContext; page: Page; errors: string[] };
+
+/** A new context in `browser` at 1280 × 800 with the OS preferring light, recording console errors. */
+export async function openPlayer(browser: Browser): Promise<Player> {
   const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: "light" });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -41,7 +42,13 @@ export async function openSession(): Promise<Session> {
     }
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  return { browser, context, page, errors };
+  return { context, page, errors };
+}
+
+/** A Chromium page at 1280 × 800 with the OS preferring light, recording console errors. */
+export async function openSession(): Promise<Session> {
+  const browser = await chromium.launch();
+  return { browser, ...(await openPlayer(browser)) };
 }
 
 /** Opens the served table at /play and waits until the 3D view has framed the table. */
@@ -71,4 +78,29 @@ export async function readCamera(page: Page): Promise<CameraParams> {
     throw new Error("The page has no window.__wargaming test bridge");
   }
   return camera;
+}
+
+// The 3D renderer's own messages survive minification.
+const RENDERER_MARK = "WebGLRenderer";
+
+/** Records the URL of every script the page loads. */
+export function recordScripts(page: Page): string[] {
+  const scripts: string[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") {
+      scripts.push(response.url());
+    }
+  });
+  return scripts;
+}
+
+/** Whether any of these scripts holds the 3D renderer. */
+export async function holdsRenderer(page: Page, urls: string[]): Promise<boolean> {
+  for (const url of urls) {
+    const body = await (await page.request.get(url)).text();
+    if (body.includes(RENDERER_MARK)) {
+      return true;
+    }
+  }
+  return false;
 }
