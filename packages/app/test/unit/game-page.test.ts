@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { FAILED_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
 import {
   gameDetailsOf,
+  gameRequestFailureMessage,
   hasFreeSeat,
   inviteLinkOf,
   LAST_PLAYER_WARNING,
-  leaveFailureMessage,
   leaveWarningOf,
   type ShownGame,
 } from "#/logic/game-page.ts";
@@ -54,7 +54,7 @@ describe("a game's page", () => {
   });
 
   it("says why leaving failed", () => {
-    expect(leaveFailureMessage({ kind: "unreachable" })).toBe(UNREACHABLE_MESSAGE);
-    expect(leaveFailureMessage({ kind: "status", status: 500 })).toBe(FAILED_MESSAGE);
+    expect(gameRequestFailureMessage({ kind: "unreachable" })).toBe(UNREACHABLE_MESSAGE);
+    expect(gameRequestFailureMessage({ kind: "status", status: 500 })).toBe(FAILED_MESSAGE);
   });
 });

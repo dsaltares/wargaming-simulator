@@ -37,5 +37,7 @@ export type Lobby = ApiOutputs["lobby"]["list"];
 export type GameSummary = Lobby["myGames"][number];
 /** A game's page, for one of its players or for a visitor. */
 export type GameView = NonNullable<ApiOutputs["lobby"]["game"]>;
+/** What the server answers to "Join". */
+export type JoinResult = ApiOutputs["lobby"]["join"]["result"];
 
 export type AppTrpcClient = ReturnType<typeof createAppTrpcClient>;

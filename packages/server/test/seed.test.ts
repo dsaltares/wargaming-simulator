@@ -75,7 +75,8 @@ async function signsIn(email: string, username: string): Promise<void> {
   expect(await browser.user()).toMatchObject({ email, username, emailVerified: true });
 }
 
-describe("yarn seed", () => {
+// Each test starts the seed or a server as its own process, which takes more than 5 s on a loaded machine.
+describe("yarn seed", { timeout: 30_000 }, () => {
   it("makes two confirmed accounts that sign in, prints them, and changes nothing a second time", async () => {
     const databaseUrl = newDatabaseUrl();
     const first = await runSeed({ databaseUrl });

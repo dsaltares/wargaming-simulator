@@ -5,6 +5,8 @@ export const GAME_NOT_FOUND = "Game not found";
 export const NOT_AVAILABLE_YET = "Playing together isn't available yet.";
 export const COPIED = "Copied";
 export const COPY_REFUSED = "Your browser didn't allow copying. Copy this link instead:";
+export const GAME_FULL = "This game is full";
+export const WRONG_PASSWORD = "Wrong password";
 export const LAST_PLAYER_WARNING = "You are the only player, so the game will be deleted.";
 
 /** A game as its page receives it, for a player or a visitor. */
@@ -53,7 +55,8 @@ export function leaveWarningOf(game: ShownGame): string | null {
 }
 
 // req: lobby.leave
-/** The dialog's message for a "Leave" the server refused, or a request it didn't answer. */
-export function leaveFailureMessage(failure: RequestFailure): string {
+// req: lobby.join
+/** The message for a "Leave" or "Join" the server refused, or a request it didn't answer. */
+export function gameRequestFailureMessage(failure: RequestFailure): string {
   return failure.kind === "unreachable" ? UNREACHABLE_MESSAGE : FAILED_MESSAGE;
 }
