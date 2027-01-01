@@ -3,7 +3,7 @@ import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { TestProject } from "vitest/node";
-import { startServer, stopServer, temporaryFolder } from "#test/support/spawn-server.ts";
+import { runSeed, startServer, stopServer, temporaryFolder } from "#test/support/spawn-server.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
@@ -35,9 +35,17 @@ function freePort(): Promise<number> {
   });
 }
 
+/** Adds `yarn seed`'s two accounts, Ana and Bo, to the database at `databaseUrl`. */
+async function seed(databaseUrl: string): Promise<void> {
+  const seeded = await runSeed({ databaseUrl });
+  if (seeded.code !== 0) {
+    throw new Error(`Seeding the e2e database failed: ${seeded.stderr.trim()}`);
+  }
+}
+
 /**
  * Builds the app once and serves it with the production server (`main.ts`) on a free port, with its
- * database in a temporary folder. Tests run in other processes, so they read its output from a file.
+ * database, holding `yarn seed`'s accounts, in a temporary folder. Tests run in other processes, so they read its output from a file.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   buildApp();
@@ -45,10 +53,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const baseUrl = `http://localhost:${port}`;
   const folder = temporaryFolder();
   const outputFile = join(folder, "server-output.txt");
+  const databaseUrl = join(folder, "db.sqlite");
+  await seed(databaseUrl);
   const { child: server, stdout } = await startServer({
     port: String(port),
     betterAuthUrl: baseUrl,
-    databaseUrl: join(folder, "db.sqlite"),
+    databaseUrl,
   });
   writeFileSync(outputFile, stdout);
   server.stdout?.on("data", (chunk) => appendFileSync(outputFile, String(chunk)));

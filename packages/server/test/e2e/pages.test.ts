@@ -1,13 +1,19 @@
 import type { Page } from "playwright";
 import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
-import { openApp, openSession, readState, type Session, tableFramed } from "./browser.ts";
+import {
+  holdsRenderer,
+  openApp,
+  openSession,
+  readState,
+  recordScripts,
+  type Session,
+  tableFramed,
+} from "./browser.ts";
 import { readLeaks, watchLeaks } from "./leaks.ts";
 import { dragStand } from "./projection.ts";
 
 const TITLE = "Wargaming Simulator";
 const TOLERANCE_MM = 2;
-// The 3D renderer's own messages survive minification.
-const RENDERER_MARK = "WebGLRenderer";
 
 const playSolo = (page: Page) => page.getByRole("link", { name: "Play solo", exact: true });
 
@@ -21,27 +27,6 @@ async function chooseDark(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: "Theme", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
-}
-
-/** Records the URL of every script the page loads. */
-function recordScripts(page: Page): string[] {
-  const scripts: string[] = [];
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "script") {
-      scripts.push(response.url());
-    }
-  });
-  return scripts;
-}
-
-async function holdsRenderer(page: Page, urls: string[]): Promise<boolean> {
-  for (const url of urls) {
-    const body = await (await page.request.get(url)).text();
-    if (body.includes(RENDERER_MARK)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 describe("the pages", () => {

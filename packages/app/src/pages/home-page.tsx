@@ -25,6 +25,7 @@ function useOneTimeNotice(): string | null {
 }
 
 // req: page.home
+// req: page.play-online
 export function HomePage() {
   const notice = useOneTimeNotice();
   return (
@@ -36,6 +37,9 @@ export function HomePage() {
       </p>
       <Button asChild size="lg">
         <Link to="/play">Play solo</Link>
+      </Button>
+      <Button asChild size="lg" variant="outline">
+        <Link to="/games">Play online</Link>
       </Button>
     </PageLayout>
   );
