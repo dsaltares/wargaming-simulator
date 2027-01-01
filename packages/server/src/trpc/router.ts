@@ -14,7 +14,14 @@ import {
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
-import { createGame, joinGame, leaveGame, listGames, showGame } from "#/lobby/lobby.ts";
+import {
+  createGame,
+  joinGame,
+  leaveAllGamesIn,
+  leaveGame,
+  listGames,
+  showGame,
+} from "#/lobby/lobby.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
@@ -94,7 +101,11 @@ const DeleteAccountInputSchema = z.strictObject({ username: z.string() });
 
 // req: account.delete
 // req: account.delete-all
-/** Deletes the account in one transaction; sessions and accounts go by cascade, unused links by their value. */
+// req: lobby.delete-account
+/**
+ * Deletes the account in one transaction: it leaves its games first, since the cascade alone would leave empty
+ * games behind; sessions and accounts go by cascade, unused links by their value.
+ */
 function deleteAccount(db: Kysely<Database>, userId: string, username: string): Promise<boolean> {
   return db.transaction().execute(async (trx) => {
     const user = await trx
@@ -106,6 +117,7 @@ function deleteAccount(db: Kysely<Database>, userId: string, username: string): 
     if (user === undefined || user.username !== username) {
       return false;
     }
+    await leaveAllGamesIn(trx, userId);
     await trx
       .deleteFrom("verifications")
       .where(sql<number>`instr(${sql.ref("value")}, ${userId})`, ">", 0)

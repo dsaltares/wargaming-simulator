@@ -1,13 +1,16 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { Link } from "react-router";
 import { PageLayout } from "./page-layout.tsx";
 
 export const ISSUES_URL = "https://github.com/dsaltares/wargaming-simulator/issues";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
   return (
-    <section className="grid gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section aria-labelledby={headingId} className="grid gap-2">
+      <h2 id={headingId} className="text-lg font-semibold">
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -16,6 +19,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const linkClass = "underline underline-offset-4";
 
 // req: page.privacy
+// req: page.privacy-games
 export function PrivacyPage() {
   return (
     <PageLayout>
@@ -52,13 +56,28 @@ export function PrivacyPage() {
             sent to the server.
           </p>
         </Section>
+        <Section title="Online games">
+          <ul className="list-disc pl-6">
+            <li>The online games you are in, and when you joined each one.</li>
+            <li>
+              For each game: the pack it uses, its number of seats, the name it was given, when it
+              was created, and its invite link.
+            </li>
+            <li>A hash of a private game's password, never the password itself.</li>
+          </ul>
+          <p>
+            Other signed-in players see the names of games and the usernames of their players, never
+            your email address.
+          </p>
+        </Section>
         <Section title="Deleting your account">
           <p>
             Choose "Delete account…" on your{" "}
             <Link to="/account" className={linkClass}>
               account page
             </Link>
-            . Everything stored about the account is deleted at once. Backups can keep deleted data
+            . You leave every online game you are in, and a game with nobody left is deleted.
+            Everything stored about the account is deleted at once. Backups can keep deleted data
             for up to 7 months, until they are replaced.
           </p>
         </Section>
