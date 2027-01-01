@@ -9,7 +9,10 @@ export type AppStore = AppliedStore & {
   replace(state: GameState): void;
 };
 
-function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {
+export type Listeners<T> = Set<{ call: T }>;
+
+/** Adds `call` to `listeners`; returns the function that removes it. */
+export function listen<T>(listeners: Listeners<T>, call: T): () => void {
   const entry = { call };
   listeners.add(entry);
   return () => {
@@ -17,15 +20,21 @@ function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {
   };
 }
 
+/** Calls each of `listeners` with `args`, as they were when it began. */
+export function tell<A extends unknown[]>(
+  listeners: Listeners<(...args: A) => void>,
+  ...args: A
+): void {
+  for (const { call } of [...listeners]) {
+    call(...args);
+  }
+}
+
 export function createAppStore(initial: GameState): AppStore {
   const game = createGameStore(initial);
-  const changed = new Set<{ call: GameStoreListener }>();
-  const applied = new Set<{ call: CommandListener }>();
-  const notifyChanged = () => {
-    for (const { call } of [...changed]) {
-      call();
-    }
-  };
+  const changed: Listeners<GameStoreListener> = new Set();
+  const applied: Listeners<CommandListener> = new Set();
+  const notifyChanged = () => tell(changed);
   const notifyIf = (moved: boolean) => {
     if (moved) {
       notifyChanged();
@@ -38,9 +47,7 @@ export function createAppStore(initial: GameState): AppStore {
       const result = game.dispatch(command);
       if (result.ok) {
         notifyChanged();
-        for (const { call } of [...applied]) {
-          call(command);
-        }
+        tell(applied, command);
       }
       return result;
     },
@@ -55,12 +62,12 @@ export function createAppStore(initial: GameState): AppStore {
       game.load(replayed);
       notifyChanged();
     },
-    subscribe: (listener) => addListener(changed, listener),
+    subscribe: (listener) => listen(changed, listener),
     replace(state) {
       game.load({ history: startHistory(state), states: [state] });
       notifyChanged();
     },
-    onApplied: (listener) => addListener(applied, listener),
+    onApplied: (listener) => listen(applied, listener),
     // req: online.disconnected
     canChange: () => true,
   };

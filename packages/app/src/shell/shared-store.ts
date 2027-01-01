@@ -40,7 +40,7 @@ import {
   type TablePlayer,
 } from "#/logic/table-connection.ts";
 import type { CommandListener } from "#/renderer/applied-store.ts";
-import type { AppStore } from "./app-store.ts";
+import { type AppStore, type Listeners, listen, tell } from "./app-store.ts";
 
 /** Runs `run` after `ms` milliseconds; returns the cancel function. Tests pass a fake clock. */
 export type Timers = { after: (ms: number, run: () => void) => () => void };
@@ -75,8 +75,6 @@ export type SharedStoreOptions = {
   signal?: AbortSignal;
 };
 
-type Listeners<T> = Set<{ call: T }>;
-
 /** A shared table while it follows the server; `game` is undefined until the whole game arrives. */
 type Table = {
   connection: TableConnection;
@@ -98,20 +96,6 @@ type Table = {
   messages: Listeners<(message: string) => void>;
   othersChanged: Listeners<(changed: ChangedEntities) => void>;
 };
-
-function listen<T>(listeners: Listeners<T>, call: T): () => void {
-  const entry = { call };
-  listeners.add(entry);
-  return () => {
-    listeners.delete(entry);
-  };
-}
-
-function tell<A extends unknown[]>(listeners: Listeners<(...args: A) => void>, ...args: A): void {
-  for (const { call } of [...listeners]) {
-    call(...args);
-  }
-}
 
 function gameOf(table: Table): SharedGame {
   if (table.game === undefined) {
