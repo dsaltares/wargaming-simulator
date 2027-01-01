@@ -125,6 +125,9 @@ export function receiveAnswer(game: SharedGame, id: ChangeId, answer: Answer): S
   if (!isPending(game, id)) {
     return { game, messages: [] };
   }
+  if (answer.accepted && answer.seq <= game.confirmed.seq) {
+    return { game: withoutPending(game, id), messages: [] };
+  }
   if (answer.accepted) {
     const pending = game.pending.map((item) =>
       item.change.id === id ? { ...item, seq: answer.seq } : item,

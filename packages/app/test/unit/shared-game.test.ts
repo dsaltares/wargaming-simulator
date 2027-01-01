@@ -420,6 +420,21 @@ describe("a shared game's hash and whole game", () => {
     expect(positionOf(shownState(loaded), STAND_A)).toEqual({ x: 500, y: 0 });
     expect(positionOf(shownState(loaded), STAND_B)).toEqual({ x: 300, y: 0 });
   });
+
+  it("drops a change whose answer arrives after the whole game that holds its step", () => {
+    const server = serverWith();
+    const ana = openTable(server, "Ana");
+    const move = moveUnit(changeId("ana", 1), UNIT_A, 100);
+    tableMakes(ana, move);
+    const answer = serverReceives(server, move, "Ana");
+
+    const loaded = loadWholeGame({ ...ana.game, wantsWholeGame: true }, wholeGameOf(server));
+    const answered = receiveAnswer(loaded, move.id, answer);
+
+    expect(answered.game.pending).toEqual([]);
+    expect(answered.messages).toEqual([]);
+    expect(positionOf(shownState(answered.game), STAND_A)).toEqual({ x: 0, y: 100 });
+  });
 });
 
 describe("a shared game's connection", () => {
