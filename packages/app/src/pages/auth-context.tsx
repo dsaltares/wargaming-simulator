@@ -33,3 +33,9 @@ export function useSessionStatus(): SessionStatus<SignedInUser> {
   const { data, error, isPending } = useAuthClient().useSession();
   return sessionStatus<SignedInUser>({ data, error, isPending });
 }
+
+/** The signed-in user's username, or "" without one. */
+export function useUsername(): string {
+  const status = useSessionStatus();
+  return status.kind === "signed-in" ? (status.user.username ?? "") : "";
+}

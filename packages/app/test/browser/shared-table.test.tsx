@@ -10,6 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
 import { isMac } from "#/logic/platform.ts";
+import { PLAYERS_LIST_LABEL } from "#/logic/players-list.ts";
 import { TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
 import { type Denial, OPENING_TABLE, type OpenTable } from "#/logic/table-access.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
@@ -446,6 +447,33 @@ describe("the Game menu at a shared table", () => {
 
     await expectLocation("/games/duel");
     expect(tables.opened.map(({ closed }) => closed)).toEqual([true]);
+  });
+});
+
+describe("the players at a shared table", () => {
+  const rows = () =>
+    [
+      ...(page
+        .getByRole("list", { name: PLAYERS_LIST_LABEL, exact: true })
+        .query()
+        ?.querySelectorAll("li") ?? []),
+    ].map((row) => row.textContent);
+
+  it("[online.presence#arrive] Ana reads Bo connected while either of his two tabs has the table, then away", async () => {
+    const tables = fakeTables("Ana");
+    tables.table.players = ["Ana", "Bo"];
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    await tableShown();
+    await expect.poll(rows).toEqual(["Ana (you) connected", "Bo away"]);
+
+    const firstTab = await sit(tables, "Bo");
+    const secondTab = await sit(tables, "Bo");
+    await expect.poll(rows).toEqual(["Ana (you) connected", "Bo connected"]);
+    firstTab.dispose();
+    await expect.poll(rows).toEqual(["Ana (you) connected", "Bo connected"]);
+    secondTab.dispose();
+
+    await expect.poll(rows).toEqual(["Ana (you) connected", "Bo away"]);
   });
 });
 

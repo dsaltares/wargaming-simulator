@@ -14,7 +14,7 @@ import { BOUNCED_LIGHT } from "#/renderer/lighting/bounce-edge.ts";
 import { SHADOW_MAP_SIZE } from "#/renderer/lighting/scene-lighting.tsx";
 import { App } from "#/shell/app.tsx";
 import { openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
-import { useAuthClient } from "./auth-context.tsx";
+import { useAuthClient, useUsername } from "./auth-context.tsx";
 import { openLiveTable } from "./live-connection.ts";
 import { useOpenTable } from "./open-table-context.tsx";
 import { OpeningTable } from "./opening-table.tsx";
@@ -71,11 +71,13 @@ function useSharedStore(gameId: string, open: OpenTable, denied: (denial: Denial
 // req: online.share
 // req: online.menu
 // req: online.solo-apart
+// req: online.presence
 /** The same table as `/play`, over the shared store: no autosave, and the choices kept in the browser stay as they are. */
 function SharedTable({ gameId, open }: { gameId: string; open: OpenTable }) {
   const { search } = useLocation();
   const navigate = useNavigate();
   const store = useSharedStore(gameId, open, useDenied(gameId));
+  const me = useUsername();
   if (store === null) {
     return <OpeningTable />;
   }
@@ -83,7 +85,14 @@ function SharedTable({ gameId, open }: { gameId: string; open: OpenTable }) {
   return (
     <App
       store={store}
-      online={{ onMessage: store.onMessage, onGamePage: () => void navigate(gamePathOf(gameId)) }}
+      online={{
+        onMessage: store.onMessage,
+        subscribe: store.subscribe,
+        getPresence: store.getPresence,
+        getConnection: store.getConnection,
+        me,
+        onGamePage: () => void navigate(gamePathOf(gameId)),
+      }}
       clipboard={window.localStorage}
       enableAdvancedLighting={advancedLighting}
       shadowMapSize={advancedLighting ? SHADOW_MAP_SIZE : undefined}

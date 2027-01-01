@@ -350,3 +350,50 @@ describe("what a shared store reports", () => {
     expect(connection.closed).toBe(true);
   });
 });
+
+describe("the players of a shared store", () => {
+  const marks = ({ store }: Player) =>
+    store.getPresence().players.map(({ username, connected }) => `${username}: ${connected}`);
+
+  it("[online.presence#arrive] Ana hears Bo connected from his first tab until his second closes", async () => {
+    const table = tableServer(threeStands());
+    table.players = ["Ana", "Bo"];
+    const ana = await sit(table, "Ana");
+    expect(marks(ana)).toEqual(["Ana: true", "Bo: false"]);
+
+    const firstTab = await sit(table, "Bo");
+    const secondTab = await sit(table, "Bo");
+    expect(marks(ana)).toEqual(["Ana: true", "Bo: true"]);
+
+    firstTab.store.dispose();
+    expect(marks(ana)).toEqual(["Ana: true", "Bo: true"]);
+    secondTab.store.dispose();
+    expect(marks(ana)).toEqual(["Ana: true", "Bo: false"]);
+    expect(ana.store.getPresence().fresh).toBe(true);
+  });
+
+  it("[online.presence#arrive] what it heard before the connection dropped is old until the server sends the players again", async () => {
+    const table = tableServer(threeStands());
+    table.players = ["Ana", "Bo"];
+    const ana = await sit(table, "Ana");
+    await sit(table, "Bo");
+    let heard = 0;
+    ana.store.subscribe(() => {
+      heard += 1;
+    });
+
+    ana.connection.drop();
+    expect(ana.store.getPresence()).toEqual({
+      players: [
+        { username: "Ana", connected: true },
+        { username: "Bo", connected: true },
+      ],
+      fresh: false,
+    });
+    expect(heard).toBeGreaterThan(0);
+
+    await pass(table, 500);
+    expect(ana.store.getConnection()).toBe("connected");
+    expect(ana.store.getPresence().fresh).toBe(true);
+  });
+});

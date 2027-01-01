@@ -7,6 +7,7 @@ import type {
   SendAnswer,
   TableConnection,
   TableEvent,
+  TablePlayer,
 } from "#/logic/table-connection.ts";
 import type { Timers } from "#/shell/shared-store.ts";
 import {
@@ -58,7 +59,7 @@ export async function settle(): Promise<void> {
   }
 }
 
-type Follower = { listener: FollowListener; live: boolean };
+type Follower = { listener: FollowListener; live: boolean; username: string };
 
 /** One browser's connection to a `TableServer`, and what a test does to it. */
 export type FakeConnection = TableConnection & {
@@ -84,6 +85,8 @@ export type TableServer = {
   answerDelay: number;
   /** Every change received, resends included. */
   received: Change[];
+  /** The game's usernames, in the order they joined; the players are sent, as the server does, only when set. */
+  players?: readonly string[];
   connect: (username: string) => FakeConnection;
 };
 
@@ -115,12 +118,14 @@ function fakeConnection(
     dropAfterApplying: false,
     follow(lastSeq, listener) {
       connection.follows.push(lastSeq);
-      const follower: Follower = { listener, live: true };
+      const follower: Follower = { listener, live: true, username };
       current = follower;
       table.clock.after(0, () => startFollow(table, { connection, follower, followers }, lastSeq));
       return () => {
         follower.live = false;
-        followers.delete(follower);
+        if (followers.delete(follower)) {
+          announce(table, followers);
+        }
       };
     },
     send(changes) {
@@ -155,6 +160,7 @@ function fakeConnection(
         current.live = false;
         followers.delete(current);
         current.listener.ended();
+        announce(table, followers);
       }
     },
   };
@@ -182,6 +188,29 @@ function startFollow(
   follower.listener.started();
   for (const event of catchUp(table, connection, lastSeq)) {
     follower.listener.event(event);
+  }
+  announce(table, followers, follower);
+}
+
+const lastPresence = new WeakMap<TableServer, string>();
+
+/** Sends the players to every follower when they changed since last sent, or else only to `newcomer`. */
+function announce(table: TableServer, followers: Set<Follower>, newcomer?: Follower): void {
+  if (table.players === undefined) {
+    return;
+  }
+  const following = new Set([...followers].map(({ username }) => username));
+  const players: TablePlayer[] = table.players.map((username) => ({
+    username,
+    connected: following.has(username),
+  }));
+  const text = players.map(({ username, connected }) => `${connected} ${username}`).join("\n");
+  const changed = text !== lastPresence.get(table);
+  lastPresence.set(table, text);
+  for (const follower of changed ? [...followers] : [newcomer]) {
+    if (follower?.live) {
+      follower.listener.event({ type: "players", players });
+    }
   }
 }
 

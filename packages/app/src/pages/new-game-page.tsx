@@ -25,7 +25,7 @@ import {
   seatsFor,
 } from "#/logic/new-game-form.ts";
 import { PACK_ORDER } from "#/logic/packs/index.ts";
-import { useSessionStatus } from "./auth-context.tsx";
+import { useUsername } from "./auth-context.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { useTrpc } from "./trpc-client.ts";
@@ -37,11 +37,6 @@ const ACCESS_CHOICES: { value: GameAccess; label: string }[] = [
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ];
-
-function useUsername(): string {
-  const status = useSessionStatus();
-  return status.kind === "signed-in" ? (status.user.username ?? "") : "";
-}
 
 // req: lobby.create
 function GameField({ game, onChange }: { game: GameId; onChange: Change }) {

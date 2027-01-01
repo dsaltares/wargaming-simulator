@@ -11,6 +11,7 @@ import { attachDiceDismiss } from "./dice-dismiss.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { useEditMenu } from "./edit-menu-wiring.ts";
 import { GameDialogs, useGameMenu } from "./game-menu-wiring.tsx";
+import { PlayersList } from "./players-list.tsx";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { Toolbar } from "./toolbar.tsx";
 import { ArmiesPanel } from "./triumph/armies-panel.tsx";
@@ -32,14 +33,14 @@ function ViewLandmark({ dice, children }: { dice: DiceStore; children: ReactNode
 }
 
 // req: dice.panel, token.panel, army.panel
-/** Over the 3D view's right side: the Tokens or Armies panel, then the dice panel, each when open. */
+/** The Tokens or Armies panel, then the dice panel, each when open. */
 function SidePanels({ stores }: { stores: AppStores }) {
   const { store, selection, tokens, armies, dice, camera, random } = stores;
   const tokensOpen = useTokensOpen(tokens);
   const armiesOpen = useArmiesOpen(armies);
   const diceOpen = useDiceOpen(dice);
   return (
-    <div className="absolute inset-y-0 right-0 flex">
+    <div className="pointer-events-auto flex">
       {tokensOpen ? (
         <TokensPanel store={store} selection={selection} tokens={tokens} camera={camera} />
       ) : null}
@@ -51,8 +52,21 @@ function SidePanels({ stores }: { stores: AppStores }) {
   );
 }
 
+// req: online.presence
+/** Over the 3D view: the side panels at the right, and left of them the list of players of a shared table. */
+function OverView({ stores }: { stores: AppStores }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 flex">
+      <div className="relative min-w-0 flex-1">
+        {stores.online ? <PlayersList online={stores.online} /> : null}
+      </div>
+      <SidePanels stores={stores} />
+    </div>
+  );
+}
+
 // req: shell.toolbar, dice.panel, token.panel, battle.card, battle.add, online.menu
-/** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
+/** The toolbar; below it the 3D view, the "Deployment" card, the side panels, the players, and its messages. */
 export function Workspace({ stores }: { stores: AppStores }) {
   const { store } = stores;
   const gameMenu = useGameMenu(stores);
@@ -72,7 +86,7 @@ export function Workspace({ stores }: { stores: AppStores }) {
           />
         </ViewLandmark>
         <DeploymentCard store={store} addUnit={stores.addUnit} armies={stores.armies} />
-        <SidePanels stores={stores} />
+        <OverView stores={stores} />
       </div>
       {stores.online ? null : <GameDialogs gameMenu={gameMenu} store={store} />}
       <Toaster />
