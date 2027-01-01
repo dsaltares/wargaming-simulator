@@ -1,6 +1,6 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import type { GameId } from "@wargaming/core/model/game-id.ts";
-import { GameInputSchema, gameName } from "@wargaming/core/model/lobby.ts";
+import { GameInputSchema, gameName, LeaveInputSchema } from "@wargaming/core/model/lobby.ts";
 import {
   USERNAME_RULES_MESSAGE,
   USERNAME_TAKEN_MESSAGE,
@@ -165,6 +165,18 @@ function gameViewOf(game: FakeGame, username: string, invite: string | undefined
   };
 }
 
+/** Frees the player's seat; a game with nobody left is deleted, as on the server. */
+function leaveFakeGame(games: FakeGame[], id: string, username: string): void {
+  const game = games.find((candidate) => candidate.id === id);
+  if (game === undefined) {
+    return;
+  }
+  game.players = game.players.filter((player) => player !== username);
+  if (game.players.length === 0) {
+    games.splice(games.indexOf(game), 1);
+  }
+}
+
 /** A tRPC query's input, sent as JSON in the address. */
 function queryInput(url: URL): unknown {
   const decoded = decodeJson(AnySchema, url.searchParams.get("input") ?? "");
@@ -323,6 +335,18 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       return asPlayer((username) =>
         game === undefined ? null : gameViewOf(game, username, invite),
       );
+    },
+    // req: lobby.leave
+    "POST /api/trpc/lobby.leave": (body) => {
+      const sent = decodeJson(AnySchema, body);
+      const input = LeaveInputSchema.safeParse(sent.ok ? sent.value : undefined);
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      return asPlayer((username) => {
+        leaveFakeGame(games, input.data.id, username);
+        return { left: true };
+      });
     },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
