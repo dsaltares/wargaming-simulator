@@ -3,11 +3,13 @@ import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import type { VisitorView } from "#/lobby/lobby.ts";
 import { Browser } from "#test/support/browser.ts";
 import {
-  CreatedSchema,
+  createdGame,
   dataOf,
   GameViewSchema,
+  gameCount,
   insertGame,
   insertUser,
+  joinResult,
   LobbySchema,
 } from "#test/support/lobby.ts";
 import { confirmedBrowser, playerBrowser } from "#test/support/players.ts";
@@ -25,16 +27,6 @@ async function start(): Promise<TestApp> {
   return app;
 }
 
-async function create(browser: Browser, input: Record<string, unknown>): Promise<string> {
-  const response = await browser.createGame(input);
-  expect(response.status).toBe(200);
-  return (await dataOf(response, CreatedSchema)).id;
-}
-
-async function gameCount(running: TestApp): Promise<number> {
-  return (await running.db.selectFrom("games").select("id").execute()).length;
-}
-
 async function userIdOf(running: TestApp, username: string): Promise<string> {
   const user = await running.db
     .selectFrom("users")
@@ -44,20 +36,11 @@ async function userIdOf(running: TestApp, username: string): Promise<string> {
   return user.id;
 }
 
-/** Puts a player in a game, as joining will. */
-async function addPlayer(running: TestApp, gameId: string, username: string): Promise<void> {
-  const userId = await userIdOf(running, username);
-  await running.db
-    .insertInto("gamePlayers")
-    .values({ gameId, userId, joinedAt: new Date().toISOString() })
-    .execute();
-}
-
 describe("who may ask about games", () => {
-  it("refuses listing, showing and creating without a session, and without a username", async () => {
+  it("[lobby.access#server] refuses listing, showing, creating, joining and leaving without a session, and without a username", async () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
-    const id = await create(ana, { game: "generic", seats: 2 });
+    const id = await createdGame(ana, { game: "generic", seats: 2 });
     const signedOut = new Browser(running.url, running.publicUrl);
     const nameless = await confirmedBrowser(running, "bo@example.com");
 
@@ -67,20 +50,25 @@ describe("who may ask about games", () => {
         await browser.listGames(),
         await browser.showGame(id),
         await browser.createGame({ game: "generic", seats: 2 }),
+        await browser.joinGame({ id }),
+        await browser.leaveGame(id),
       ]) {
         statuses.push(response.status);
       }
     }
 
-    expect(statuses).toEqual([401, 401, 401, 403, 403, 403]);
-    expect(await gameCount(running)).toBe(1);
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 403, 403, 403, 403, 403]);
+    expect(await gameCount(running.db)).toBe(1);
+    expect(await dataOf(await ana.showGame(id), GameViewSchema)).toMatchObject({
+      players: ["Ana"],
+    });
   });
 
   it("[lobby.access#secrets] sends Bo no password, email address or invite of Ana's private game", async () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
     const bo = await playerBrowser(running, "bo@example.com", "Bob");
-    const id = await create(ana, { game: "triumph", seats: 2, password: "swordfish" });
+    const id = await createdGame(ana, { game: "triumph", seats: 2, password: "swordfish" });
     const { inviteToken, passwordHash } = await running.db
       .selectFrom("games")
       .select(["inviteToken", "passwordHash"])
@@ -107,7 +95,7 @@ describe("creating a game", () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
 
-    const id = await create(ana, { game: "triumph", name: "Friday battle", seats: 2 });
+    const id = await createdGame(ana, { game: "triumph", name: "Friday battle", seats: 2 });
 
     const game = await dataOf(await ana.showGame(id), GameViewSchema);
     expect(game).toEqual({
@@ -135,35 +123,38 @@ describe("creating a game", () => {
     ];
 
     expect(responses.map(({ status }) => status)).toEqual([400, 400, 400]);
-    expect(await gameCount(running)).toBe(0);
+    expect(await gameCount(running.db)).toBe(0);
   });
 
   it("trims the name, and refuses one of 41 characters", async () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
 
-    const id = await create(ana, { game: "generic", name: "  Friday battle  ", seats: 2 });
+    const id = await createdGame(ana, { game: "generic", name: "  Friday battle  ", seats: 2 });
     const tooLong = await ana.createGame({ game: "generic", name: "x".repeat(41), seats: 2 });
 
     expect((await dataOf(await ana.showGame(id), GameViewSchema))?.name).toBe("Friday battle");
     expect(tooLong.status).toBe(400);
     expect(await tooLong.text()).toContain(GAME_NAME_MESSAGE);
-    expect(await gameCount(running)).toBe(1);
+    expect(await gameCount(running.db)).toBe(1);
   });
 
-  it("calls an unnamed game after its longest-standing player, by their current username", async () => {
+  it("[lobby.name#default] calls an unnamed game after its longest-standing player, by their current username", async () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
-    const id = await create(ana, { game: "generic", name: "   ", seats: 3 });
-    await playerBrowser(running, "bo@example.com", "Bob");
-    await addPlayer(running, id, "Bob");
+    const bo = await playerBrowser(running, "bo@example.com", "Bob");
+    const id = await createdGame(ana, { game: "generic", name: "   ", seats: 3 });
+    const nameOf = async () => (await dataOf(await bo.showGame(id), GameViewSchema))?.name;
 
-    const before = await dataOf(await ana.showGame(id), GameViewSchema);
+    const names = [await nameOf()];
+    expect(await joinResult(bo, { id })).toBe("joined");
+    names.push(await nameOf());
     await ana.setUsername("Anabel");
-    const after = await dataOf(await ana.showGame(id), GameViewSchema);
+    names.push(await nameOf());
+    expect((await ana.leaveGame(id)).status).toBe(200);
+    names.push(await nameOf());
 
-    expect(before?.name).toBe("Ana's game");
-    expect(after?.name).toBe("Anabel's game");
+    expect(names).toEqual(["Ana's game", "Ana's game", "Anabel's game", "Bob's game"]);
     expect(await running.db.selectFrom("games").select("name").executeTakeFirst()).toEqual({
       name: null,
     });
@@ -182,7 +173,7 @@ describe("showing a game", () => {
     const running = await start();
     const ana = await playerBrowser(running, "ana@example.com", "Ana");
     const bo = await playerBrowser(running, "bo@example.com", "Bob");
-    const id = await create(ana, { game: "generic", seats: 2, password: "swordfish" });
+    const id = await createdGame(ana, { game: "generic", seats: 2, password: "swordfish" });
     const player = await dataOf(await ana.showGame(id), GameViewSchema);
     const invite = player?.role === "player" ? player.inviteToken : "";
 

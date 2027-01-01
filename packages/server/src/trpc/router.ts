@@ -1,5 +1,11 @@
 import { initTRPC, TRPCError } from "@trpc/server";
-import { CreateGameInputSchema, GameInputSchema } from "@wargaming/core/model/lobby.ts";
+import {
+  CreateGameInputSchema,
+  GAME_LIMIT_MESSAGE,
+  GameInputSchema,
+  JoinInputSchema,
+  LeaveInputSchema,
+} from "@wargaming/core/model/lobby.ts";
 import {
   USERNAME_TAKEN_MESSAGE,
   UsernameSchema,
@@ -8,7 +14,7 @@ import {
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
-import { createGame, listGames, showGame } from "#/lobby/lobby.ts";
+import { createGame, joinGame, leaveGame, listGames, showGame } from "#/lobby/lobby.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
@@ -124,6 +130,7 @@ const deleteProcedure = signedInProcedure
 // req: lobby.create-players
 // req: lobby.name
 // req: lobby.private
+// req: lobby.limit
 /** The password is hashed before the transaction: scrypt would hold up every other request (design §2). */
 const createProcedure = playerProcedure
   .input(CreateGameInputSchema)
@@ -136,8 +143,25 @@ const createProcedure = playerProcedure
       seats: input.seats,
       passwordHash,
     };
-    return { id: await createGame(ctx.db, ctx.userId, newGame) };
+    const id = await createGame(ctx.db, ctx.userId, newGame);
+    if (id === null) {
+      throw new TRPCError({ code: "CONFLICT", message: GAME_LIMIT_MESSAGE });
+    }
+    return { id };
   });
+
+// req: lobby.join
+// req: lobby.limit
+/** Answers with what happened, not an error: the page shows a message for each (design §2). */
+const join = playerProcedure.input(JoinInputSchema).mutation(async ({ ctx, input }) => ({
+  result: await joinGame(ctx.db, ctx.userId, { id: input.id, invite: input.invite }),
+}));
+
+// req: lobby.leave
+const leave = playerProcedure.input(LeaveInputSchema).mutation(async ({ ctx, input }) => {
+  await leaveGame(ctx.db, ctx.userId, input.id);
+  return { left: true };
+});
 
 // req: lobby.open-games
 // req: lobby.my-games
@@ -150,7 +174,7 @@ const game = playerProcedure
 
 export const appRouter = t.router({
   account: t.router({ setUsername, delete: deleteProcedure }),
-  lobby: t.router({ create: createProcedure, list, game }),
+  lobby: t.router({ create: createProcedure, list, game, join, leave }),
 });
 
 export type AppRouter = typeof appRouter;

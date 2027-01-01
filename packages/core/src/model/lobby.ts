@@ -4,9 +4,12 @@ import { GAME_CATALOGUE, GAME_IDS, type GameId } from "./game-id.ts";
 export const GAME_NAME_MESSAGE = "Use at most 40 characters";
 export const GAME_PASSWORD_MESSAGE = "Use 4 to 64 characters";
 export const GAME_SEATS_MESSAGE = "This game can't have that many players";
+export const GAME_LIMIT_MESSAGE = "You can be in 20 games at once. Leave one first.";
 
 export const MAX_GAME_NAME_LENGTH = 40;
 export const MIN_ONLINE_SEATS = 2;
+// req: lobby.limit
+export const MAX_GAMES_PER_PLAYER = 20;
 
 // req: lobby.name
 /** A game's name as typed: trimmed, and empty when the game is to be called after its first player. */
@@ -51,6 +54,18 @@ export const GameInputSchema = z.strictObject({
   id: z.string(),
   invite: z.string().optional(),
 });
+
+// req: lobby.join
+// req: lobby.invite
+/** "Join": a private game needs its password or the invite's secret. */
+export const JoinInputSchema = z.strictObject({
+  id: z.string(),
+  password: z.string().optional(),
+  invite: z.string().optional(),
+});
+
+// req: lobby.leave
+export const LeaveInputSchema = z.strictObject({ id: z.string() });
 
 /** A game's name: the one given, or one after the player who has been in it longest. */
 export function gameName(name: string | null, firstPlayer: string): string {

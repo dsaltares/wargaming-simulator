@@ -1,6 +1,6 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
-import { gameName } from "@wargaming/core/model/lobby.ts";
-import { type Kysely, sql } from "kysely";
+import { gameName, MAX_GAMES_PER_PLAYER } from "@wargaming/core/model/lobby.ts";
+import { type Kysely, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import type { Database } from "#/db/schema.ts";
 
@@ -48,24 +48,137 @@ const isPrivate = sql<number>`${sql.ref("games.passwordHash")} is not null`.as("
 const gamePlayersRowid = sql`${sql.ref("gamePlayers")}.rowid`;
 const gamesRowid = sql`${sql.ref("games")}.rowid`;
 
+// req: lobby.join
+// req: lobby.limit
+export type JoinResult =
+  "joined" | "full" | "wrong-password" | "too-many-games" | "too-many-attempts" | "not-found";
+
+export type JoinRequest = { id: string; invite: string | undefined };
+
 // req: lobby.create
 // req: lobby.private
-/** Creates a game with its creator as its only player, and returns its ID. */
-export async function createGame(
+// req: lobby.limit
+/** Creates a game with its creator as its only player and returns its ID, or null if they are in too many games. */
+export function createGame(
   db: Kysely<Database>,
   userId: string,
   newGame: NewGame,
-): Promise<string> {
-  const id = nanoid();
-  const now = new Date().toISOString();
-  await db.transaction().execute(async (trx) => {
+): Promise<string | null> {
+  return db.transaction().execute(async (trx) => {
+    if (await isInTooManyGames(trx, userId)) {
+      return null;
+    }
+    const id = nanoid();
+    const now = new Date().toISOString();
     await trx
       .insertInto("games")
       .values({ id, ...newGame, inviteToken: nanoid(), createdAt: now, aloneSince: now })
       .execute();
     await trx.insertInto("gamePlayers").values({ gameId: id, userId, joinedAt: now }).execute();
+    return id;
   });
-  return id;
+}
+
+// req: lobby.join
+// req: lobby.invite
+// req: lobby.limit
+/**
+ * Adds the player as the game's last one, counting and writing in one transaction: SQLite runs them one after
+ * another, so two joins can't both take the last seat. A private game needs the right invite for now.
+ */
+export function joinGame(
+  db: Kysely<Database>,
+  userId: string,
+  { id, invite }: JoinRequest,
+): Promise<JoinResult> {
+  return db.transaction().execute(async (trx) => {
+    const answer = await answerWithoutJoining(trx, userId, { id, invite });
+    if (answer !== null) {
+      return answer;
+    }
+    const now = new Date().toISOString();
+    await trx.insertInto("gamePlayers").values({ gameId: id, userId, joinedAt: now }).execute();
+    await trx.updateTable("games").set({ aloneSince: null }).where("id", "=", id).execute();
+    return "joined";
+  });
+}
+
+/** Why the player isn't to be added: already in the game, or refused. Null when they may join. */
+async function answerWithoutJoining(
+  trx: Transaction<Database>,
+  userId: string,
+  { id, invite }: JoinRequest,
+): Promise<JoinResult | null> {
+  const game = await trx
+    .selectFrom("games")
+    .select(["seats", "passwordHash", "inviteToken"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (game === undefined) {
+    return "not-found";
+  }
+  const players = await playerIdsOf(trx, id);
+  if (players.includes(userId)) {
+    return "joined";
+  }
+  if (game.passwordHash !== null && invite !== game.inviteToken) {
+    return "wrong-password";
+  }
+  if (await isInTooManyGames(trx, userId)) {
+    return "too-many-games";
+  }
+  return players.length >= game.seats ? "full" : null;
+}
+
+// req: lobby.leave
+/** Leaves the game in one transaction. */
+export function leaveGame(db: Kysely<Database>, userId: string, id: string): Promise<void> {
+  return db.transaction().execute((trx) => leaveGameIn(trx, userId, id));
+}
+
+// req: lobby.leave
+/**
+ * Frees the player's seat inside `trx`, then deletes the game if nobody is left, or starts counting how long
+ * its one player has been alone. Leaving a game one isn't in changes nothing.
+ */
+export async function leaveGameIn(
+  trx: Transaction<Database>,
+  userId: string,
+  id: string,
+): Promise<void> {
+  const { numDeletedRows } = await trx
+    .deleteFrom("gamePlayers")
+    .where("gameId", "=", id)
+    .where("userId", "=", userId)
+    .executeTakeFirst();
+  if (numDeletedRows === 0n) {
+    return;
+  }
+  const left = (await playerIdsOf(trx, id)).length;
+  if (left === 0) {
+    await trx.deleteFrom("games").where("id", "=", id).execute();
+  } else if (left === 1) {
+    const now = new Date().toISOString();
+    await trx.updateTable("games").set({ aloneSince: now }).where("id", "=", id).execute();
+  }
+}
+
+async function playerIdsOf(trx: Transaction<Database>, gameId: string): Promise<string[]> {
+  const rows = await trx
+    .selectFrom("gamePlayers")
+    .select("userId")
+    .where("gameId", "=", gameId)
+    .execute();
+  return rows.map(({ userId }) => userId);
+}
+
+async function isInTooManyGames(trx: Transaction<Database>, userId: string): Promise<boolean> {
+  const { count } = await trx
+    .selectFrom("gamePlayers")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("userId", "=", userId)
+    .executeTakeFirstOrThrow();
+  return count >= MAX_GAMES_PER_PLAYER;
 }
 
 // req: lobby.my-games
