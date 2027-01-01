@@ -25,6 +25,10 @@ export async function trpcRequest(send: () => Promise<unknown>): Promise<Request
   }
 }
 
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof TRPCClientError && statusOf(error.data) === 401;
+}
+
 function statusOf(data: unknown): number | undefined {
   if (typeof data === "object" && data !== null && "httpStatus" in data) {
     return typeof data.httpStatus === "number" ? data.httpStatus : undefined;

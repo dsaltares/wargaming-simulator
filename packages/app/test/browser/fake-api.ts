@@ -53,8 +53,8 @@ export type FakeApiOptions = {
   accounts?: FakeAccount[];
   /** The address of the account this browser starts signed in to. */
   signedInAs?: string;
-  /** Every request fails as if the server couldn't be reached. */
-  down?: boolean;
+  /** Requests fail as if the server couldn't be reached: all of them, or only those listed. */
+  down?: boolean | string[];
   /**
    * Requests get no answer until `release()`, or until the client gives up: all of them, or only
    * those listed, such as `GET /api/trpc/lobby.list`.
@@ -86,6 +86,12 @@ export type FakeApi = {
   release: () => void;
   /** From now on every request fails as if the server couldn't be reached. */
   goDown: () => void;
+  /** How many requests are still waiting for an answer. */
+  unanswered: () => number;
+  /** The server answers again. */
+  goUp: () => void;
+  /** The server forgets the session, as when it expires. */
+  endSession: () => void;
 };
 
 const SignInBodySchema = z.object({ email: z.string(), password: z.string() });
@@ -229,6 +235,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
   const games = (options.games ?? []).map((game) => ({ ...game, players: [...game.players] }));
   let signedInAs = options.signedInAs ?? null;
   let down = options.down ?? false;
+  const isDown = (request: string) => (Array.isArray(down) ? down.includes(request) : down);
   let release = () => {};
   const isHeld = (request: string) =>
     Array.isArray(options.held) ? options.held.includes(request) : options.held === true;
@@ -391,12 +398,13 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     },
   };
 
-  const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  let unanswered = 0;
+  const answerRequest = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const path = url.pathname;
     requests.push(`${request.method} ${path}`);
-    if (down) {
+    if (isDown(`${request.method} ${path}`)) {
       throw new TypeError("Failed to fetch");
     }
     if (isHeld(`${request.method} ${path}`)) {
@@ -410,6 +418,14 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     const body = await request.text();
     outgoing.push({ url: request.url, body });
     return route === undefined ? json(404, { error: "not-found" }) : route(body, url);
+  };
+  const fetchFake: typeof fetch = async (input, init) => {
+    unanswered += 1;
+    try {
+      return await answerRequest(input, init);
+    } finally {
+      unanswered -= 1;
+    }
   };
 
   return {
@@ -426,6 +442,13 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     release: () => release(),
     goDown: () => {
       down = true;
+    },
+    unanswered: () => unanswered,
+    goUp: () => {
+      down = false;
+    },
+    endSession: () => {
+      signedInAs = null;
     },
   };
 }
