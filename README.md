@@ -70,6 +70,8 @@ Then open http://localhost:5173.
 The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and applies pending
 migrations when it starts. Delete `.data/` to start over. Settings are listed in `.env.example`:
 copy it to `.env`, which `yarn dev` reads.
+Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, both or neither: without them
+everything else works, with no Google sign-in.
 
 `yarn seed` makes two confirmed accounts in that database, ready to sign in to, even while
 `yarn dev` runs. Running it again puts them back as they were, and touches no other account:

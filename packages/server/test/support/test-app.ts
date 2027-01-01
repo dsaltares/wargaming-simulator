@@ -4,6 +4,7 @@ import { createApp } from "#/app.ts";
 import { createAuth } from "#/auth/auth.ts";
 import { createBackgroundTasks } from "#/auth/background-tasks.ts";
 import { createEmailLimits, type LimitSettings } from "#/auth/limits.ts";
+import type { GoogleSettings } from "#/config.ts";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { migrateToLatest } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
@@ -49,6 +50,8 @@ export type TestAppOptions = {
   keepAlive?: KeepAlive;
   /** How often the followers of live tables are checked; once a minute by default, as in production. */
   recheckMs?: number;
+  /** Google's settings; without them, Google sign-in is off. */
+  google?: GoogleSettings;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -71,6 +74,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   const auth = createAuth({
     db,
     settings: { publicUrl, secret: TEST_SECRET },
+    google: options.google,
     sendEmail: options.sendEmail ?? collected.sendEmail,
     background,
     limitSettings,

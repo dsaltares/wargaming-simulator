@@ -1,11 +1,9 @@
-import { encodeJson } from "@wargaming/core/codec.ts";
 import { WRONG_USERNAME_MESSAGE } from "@wargaming/core/model/username.ts";
-import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 import { Browser } from "#test/support/browser.ts";
 import { linkIn } from "#test/support/emails.ts";
 import { confirmedBrowser, foreignPageOf, PASSWORD } from "#test/support/players.ts";
+import { everyRow } from "#test/support/rows.ts";
 import { startTestApp, type TestApp } from "#test/support/test-app.ts";
 
 const ANA_EMAIL = "ana@example.com";
@@ -41,22 +39,6 @@ async function userIdOf(browser: Browser): Promise<string> {
 async function userCount(running: TestApp): Promise<number> {
   const users = await running.db.selectFrom("users").select("id").execute();
   return users.length;
-}
-
-/** Every row of every table, whatever tables the migrations made, as text. */
-async function everyRow(running: TestApp): Promise<string> {
-  const tables = await sql<{ name: string }>`
-    SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-  `.execute(running.db);
-  const rows = await Promise.all(
-    tables.rows.map(
-      async ({ name }) => (await sql`SELECT * FROM ${sql.table(name)}`.execute(running.db)).rows,
-    ),
-  );
-  expect(tables.rows.map(({ name }) => name)).toEqual(
-    expect.arrayContaining(["users", "sessions", "accounts", "verifications"]),
-  );
-  return encodeJson(z.unknown(), rows);
 }
 
 /** Opens a reset link and says where it leads. */
