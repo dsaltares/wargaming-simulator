@@ -64,6 +64,7 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
    confirmation, password reset, a public username, and deleting an account. Brings the pages'
    router and tRPC.
 2. **Google sign-in** (`google-sign-in`). Sign in with Google, and link or unlink it from an account.
+   Specced.
 3. **Game lobby** (`game-lobby`). Create a game, list the open ones, join, leave, and "My games". HTML
    pages only: the 3D table isn't loaded. Games nobody joins are cleaned up.
 4. **Shared table** (`shared-table`). Everyone in a game sees every command as it is applied. The server
@@ -110,8 +111,6 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
 
 ### To settle in `/intent`
 
-- `google-sign-in`: its migration is the first to run on real accounts, so the release has to copy the
-  database first, as the Triumph! Army Builder's does.
 - `shared-setup`: which player owns each step of the wizard.
 
 ## Later
