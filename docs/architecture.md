@@ -18,7 +18,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
 [Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR),
-[accounts] (ACC).
+[accounts] (ACC), [game lobby] (LOB).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -58,6 +58,7 @@ itself is in [add-software-factory] and
 [better lighting]: ../openspec/changes/archive/2026-12-31-better-lighting/design.md
 [homelab release]: ../openspec/changes/archive/2026-12-31-homelab-release/design.md
 [accounts]: ../openspec/changes/archive/2026-12-31-accounts/design.md
+[game lobby]: ../openspec/changes/archive/2027-01-01-game-lobby/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -67,9 +68,10 @@ packages/core     pure TS, zod, nanoid           game state, commands, geometry,
 packages/app      vite, react, three, r3f,       src/logic/     pure view logic
                   tailwind, shadcn, zod,         src/renderer/  3D scene and input edges
                   zustand, react-router,         src/shell/     the table's toolbar, menus, wiring
-                  better-auth, trpc              src/pages/     routes, account pages, header
+                  better-auth, trpc              src/pages/     routes, account and games pages, header
 packages/server   hono, better-auth, trpc,       serves app/dist and /api: accounts, email,
-                  kysely, better-sqlite3, zod    and the SQLite database
+                  kysely, better-sqlite3, zod,   the lobby and the SQLite database
+                  node-cron
 packages/factory  the `yarn factory` CLI          gates (protected path)
 ```
 
@@ -439,10 +441,14 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `SignedOutOnly` redirect by the session; the decisions are in `logic/page-access.ts`, and
     `logic/next-path.ts` keeps `?next=` inside the app.
   - Who is signed in comes from Better Auth's `useSession` (`auth-client.ts`), which also renews the cookie. If the
-    server doesn't answer, the player counts as signed out. The username and deletion are tRPC mutations
-    (`trpc-client.ts`) through TanStack Query.
+    server doesn't answer, the player counts as signed out. The username, deletion and the lobby go
+    through tRPC (`trpc-client.ts`) and TanStack Query.
   - Forms check with Zod on submit (`logic/form.ts`, and one `logic/…-form.ts` per form) and send one request at a
     time (`use-request.ts`). Both clients take a `fetch`, so browser tests pass a fake API.
+  - The games pages, `games-page.tsx`, `new-game-page.tsx` and `game-page.tsx`, need an account and a username. The
+    two that read share `lobby-query.tsx`: they ask again every 5 seconds while the tab is visible, a failed request
+    keeps the old data and shows a message, and the interval is the only retry. An invite's secret is in the query
+    string, so it survives `/sign-in`, and joining replaces the address with one without it. (LOB §6)
   - TanStack Router, wouter and a form library were rejected.
 - **`src/logic/` is pure by lint.** It can't use DOM globals or import React or Three. It holds
   `camera.ts`, `camera-input.ts`, `drag.ts`, `rotate.ts`, `wheel.ts`, `wheel-feedback.ts`,
@@ -464,6 +470,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and camps by catalogue ID, through `z.enum`s built from the catalogues. `generic.ts` and
     `logic/triumph/pack.ts` hold one constant each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
     `newGameFor(pack, newId)`. Packs are bundled; JSON files and packs in core were rejected.
+  - Each pack's name and player limits come from `GAME_CATALOGUE` in `core/src/model/game-id.ts`, so that the server
+    can check them too. (LOB §4)
   - `renderer/pack-hooks.ts`: `usePack(store)` for components, `packOf(store)` for edges.
   - What a pack lacks is hidden, not disabled. `formations: false` is one flag for everything
     that follows from units being single stands: no Group, Reform, casualties or Ungroup, no X,
@@ -1138,7 +1146,9 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   migrations are never edited. Every migration has a `down` (`NamedMigration` requires it), which restores exactly the
   schema from before its `up`; only `yarn migrate:down` (`scripts/migrate-down.ts`) runs one, undoing the last applied
   migration, and the server never does. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
-  the index, not a check beforehand, decides who gets a name. `node:sqlite` and Postgres were rejected. (ACC §1)
+  the index, not a check beforehand, decides who gets a name. `games` and `gamePlayers` (`002-games.ts`) hold the
+  online games; a game without a name gets its first player's when it is read, so no username is copied. `node:sqlite`
+  and Postgres were rejected. (ACC §1; LOB §1)
 - **Sign-in.** `auth/auth.ts` mounts Better Auth at `/api/auth/*` on our own tables: confirmed addresses only,
   400-day sessions renewed daily, and a password reset ends every session. `users.name` is always `""`; the
   username is our own column, set only through our API. Requests don't wait for their emails
@@ -1149,10 +1159,22 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   `auth/auth-request.ts` gives Better Auth the connection's address in a header of ours, unless
   `IP_ADDRESS_HEADERS` names the proxy's, and counts each request for emails against its address; over that limit a
   sign-up goes on but sends nothing. (ACC §2)
-- **API.** `trpc/router.ts` has two mutations, `account.setUsername` and `account.delete`, and imports nothing from
-  Node, since `app` imports its type. `trpc/handler.ts` reads the session with `disableRefresh`: it couldn't send
-  the new cookie. The username's schema is `core/src/model/username.ts`, for the form and the server. A middleware on
-  `/api/*` answers 403 to a request other than GET and HEAD from another origin. gRPC was rejected. (ACC §3)
+- **Lobby.** (LOB §2, §5) `lobby/lobby.ts` creates, lists, shows, joins and leaves games. Each change counts and writes
+  in one transaction, and SQLite runs those one after another, so a seat can't be taken twice.
+  - `lobby/admission.ts` checks a game's password before that transaction, since scrypt would hold up other requests.
+    `lobby/guesses.ts` allows 5 wrong ones in 15 minutes per player and game, in production only and in memory; the
+    guess is counted before comparing and given back if right.
+  - Deleting an account leaves its games first, in the same transaction: the cascade alone would leave empty games.
+  - `lobby/clean-up.ts` deletes, at the start of every hour (UTC, `node-cron`), the games whose `aloneSince` is 7 days
+    old. `main.ts` starts it after migrating and stops it before closing. `setInterval` and a cron in the homelab
+    were rejected.
+- **API.** `trpc/router.ts` has the `account` mutations (`setUsername`, `delete`) and the `lobby` router (`list`, `game`,
+  `create`, `join`, `leave`), whose `playerProcedure` needs a session and a username. A join answers with a result, not
+  an error, and only a game's players are sent its invite. The router imports nothing from Node, since `app` imports
+  its type; hashing and the guess limiter come in through `TrpcContext`. `trpc/handler.ts` reads the
+  session with `disableRefresh`: it couldn't send the new cookie. The schemas that the forms and the server share are
+  in `core/src/model/username.ts` and `lobby.ts`. A middleware on `/api/*` answers 403
+  to a request other than GET and HEAD from another origin. gRPC was rejected. (ACC §3; LOB §3)
 - **Email.** A `SendEmail` returns a result and never throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to
   Resend over `fetch` (10-second timeout, no SDK); otherwise it prints each email. `templates.ts` builds the subject,
   HTML and text over one `layout`. React Email was rejected: Node can't run its JSX without a build. (ACC §4)
@@ -1197,8 +1219,9 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Browser tests don't rasterise (`no-drawing.ts`): scenes mount, compile shaders and run frames,
   but draw calls are skipped and `readPixels` throws. Software WebGL draws in one GPU process
   that every test page shares, which made it most of the suite's time.
-- Most `account.*` scenarios run against `createApp` with an in-memory database, collected emails and a fake
-  clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`. (ACC §7)
+- Most `account.*` and `lobby.*` scenarios run against `createApp` with an in-memory database, collected emails and a
+  fake clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`.
+  (ACC §7; LOB §7)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Browser tests are far slower than unit tests. `factory check code` allows a
