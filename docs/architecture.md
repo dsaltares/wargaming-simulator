@@ -18,7 +18,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
 [Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR),
-[accounts] (ACC), [game lobby] (LOB).
+[accounts] (ACC), [game lobby] (LOB), [shared table] (SHT).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -59,6 +59,7 @@ itself is in [add-software-factory] and
 [homelab release]: ../openspec/changes/archive/2026-12-31-homelab-release/design.md
 [accounts]: ../openspec/changes/archive/2026-12-31-accounts/design.md
 [game lobby]: ../openspec/changes/archive/2027-01-01-game-lobby/design.md
+[shared table]: ../openspec/changes/archive/2027-01-01-shared-table/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
 ## Packages
@@ -70,8 +71,8 @@ packages/app      vite, react, three, r3f,       src/logic/     pure view logic
                   zustand, react-router,         src/shell/     the table's toolbar, menus, wiring
                   better-auth, trpc              src/pages/     routes, account and games pages, header
 packages/server   hono, better-auth, trpc,       serves app/dist and /api: accounts, email,
-                  kysely, better-sqlite3, zod,   the lobby and the SQLite database
-                  node-cron
+                  kysely, better-sqlite3, zod,   the lobby, the shared tables and the SQLite
+                  node-cron, ws                  database
 packages/factory  the `yarn factory` CLI          gates (protected path)
 ```
 
@@ -145,8 +146,9 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
 - **The game's pack.** Core knows only its ID: `model/game-id.ts` has `GAME_IDS` and
   `gameOf(state)`. `game` is `"triumph"` or **absent, never `undefined`**, for Generic, so
   Generic JSON and older files are unchanged. No command changes it, and core applies every
-  command in any game. `new-game.ts` has `createNewGame` (the Generic sandbox) and
-  `createEmptyGame({ game, table, deployment })`. (GP §1)
+  command in any game. `new-game.ts` has `createNewGame` (the Generic sandbox),
+  `createEmptyGame({ game, table, deployment })` and `newGameFor(game, newId)`, which reads how a
+  game starts from `GAME_CATALOGUE`, so that the server can make one too. (GP §1; SHT §4)
 - **Players.** (PF §1, §2) A player is a seat, a number from 1 to 8 (`model/seat.ts`), with a name, a
   colour ID and, in Triumph!, a faction.
   - `model/players.ts`: `PLAYER_COLOURS`, `PlayersSchema` (1–8 players, no seat, name or colour
@@ -335,8 +337,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `unit.formation` stays for old histories. (RC §1)
   - `model/coherency.ts`: `inCoherency`, by `standDistance` with a 0.01 mm allowance.
     `model/leave-units.ts` prunes removed stands from their units.
-- **Store.** `game-store.ts` is the single funnel for every change; networking will attach
-  here too. Besides `getState`, `dispatch` and `subscribe` it has `undo`, `redo` (false and
+- **Store.** `game-store.ts` is the single funnel for every change; a shared table has its own
+  implementation of it ("Shared tables in the app"). Besides `getState`, `dispatch` and `subscribe` it has `undo`, `redo` (false and
   no notification when there is nothing to do), `getHistory`, `markSaved` and
   `load(replayed)`. Only successful commands are recorded. Subscribers hear every dispatch,
   undo, redo, load and `markSaved`. The app wraps it in `shell/app-store.ts`: `onApplied`
@@ -349,6 +351,19 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   state after `i` commands, so undo and redo just index into it and return the same object
   shown before. States share unchanged parts. Inverse commands and replay-on-undo were
   rejected; checkpoints plus replay are the fallback if memory ever matters. (UR §1)
+- **The shared history.** (SHT §1, §2) `shared/` holds the rules of an online game's one history as pure
+  functions, used by the server and the browsers.
+  - `change.ts`: what a browser sends, `ChangeSchema`: a `command`, or an `undo` or `redo` with the `target` it
+    means, each with a random `id`, which recognises a resend. A `players.set` also carries `replaces`, the hash of
+    the players its sender was shown. `step.ts`: what the server sends, `{ seq, change, by, hash }`; `seq` is the
+    place in the log.
+  - `shared-history.ts`: `applyChange(history, change)` returns the next history or a refusal (a command's error
+    code, `not-current`, `already-done` or `players-changed`). `countingEntries` works out which commands of a log
+    count, and `historyFrom` replays them.
+  - `state-hash.ts`: `hashState`, a synchronous 53-bit cyrb53 of the state's canonical JSON. It finds mistakes and
+    version differences, not attacks.
+  - CRDTs, operational transforms, IDs ordered by the browsers, an undo without a target and WebCrypto's
+    asynchronous SHA-256 were rejected.
 - **Game files.** `game-file.ts`: `GameFileSchema` (`format: "wargaming-game"`, `version: 1`,
   `initial`, `commands`, `step`) and `AutosaveSchema` (`{ file, saved }`), both encoded through
   the codec (`encodeGameFile`, `encodeAutosave`). `readGameFile` and `readAutosave` never trust
@@ -437,6 +452,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   theme and API providers.
   - `/play` is the table. `play-page.tsx` is a `lazy` route, so Three.js loads only there, and it makes no
     request to `/api/`: nothing under it may call `useSessionStatus`.
+  - `/games/:id/table` is a shared table ("Shared tables in the app"), `lazy` too and without the header.
   - Every other page uses `page-layout.tsx`, with the header. The layout routes `UsernameRequired`, `SignedInOnly` and
     `SignedOutOnly` redirect by the session; the decisions are in `logic/page-access.ts`, and
     `logic/next-path.ts` keeps `?next=` inside the app.
@@ -468,10 +484,10 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
   - `logic/packs/pack.ts`: `PackSchema` (units, `formations`, how a new game starts, sizes, map
     groups, dice, terrain, tokens, `wounds`, bases, troop types, camps, fewest and most `players`, `factions`). It names sizes, maps, dice, terrain, troops
     and camps by catalogue ID, through `z.enum`s built from the catalogues. `generic.ts` and
-    `logic/triumph/pack.ts` hold one constant each, `index.ts` has `PACKS` and `PACK_ORDER`, and `new-game.ts` has
-    `newGameFor(pack, newId)`. Packs are bundled; JSON files and packs in core were rejected.
-  - Each pack's name and player limits come from `GAME_CATALOGUE` in `core/src/model/game-id.ts`, so that the server
-    can check them too. (LOB §4)
+    `logic/triumph/pack.ts` hold one constant each, and `index.ts` has `PACKS` and
+    `PACK_ORDER`. Packs are bundled; JSON files and packs in core were rejected.
+  - Each pack's name, player limits and new game come from `GAME_CATALOGUE` in `core/src/model/game-id.ts`, so that the server
+    has them too. (LOB §4; SHT §4)
   - `renderer/pack-hooks.ts`: `usePack(store)` for components, `packOf(store)` for edges.
   - What a pack lacks is hidden, not disabled. `formations: false` is one flag for everything
     that follows from units being single stands: no Group, Reform, casualties or Ungroup, no X,
@@ -626,8 +642,8 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
     `drawInteger` and `drawItem` do the same for other random choices, such as a terrain layout.
     The real source is `shell/random.ts` (`cryptoRandom`, `crypto.getRandomValues`); `App`
-    takes an optional `random` prop, so browser tests pin results. Drawing will move to the
-    server with online play; the commands stay the same.
+    takes an optional `random` prop, so browser tests pin results. At a shared table the roller's
+    browser draws too.
   - `logic/dice-summary.ts` (`rollSummary`, `logLine`, `faceCounts`) and
     `logic/dice-controls.ts` (`reduceControls`: 0–50 per kind, 50 in all, the target) feed the
     panel.
@@ -642,12 +658,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     beside the open panels (`PANEL_WIDTH` each, from the dice and tokens stores), and
     `clampFocus`'s west limit reaches the tray's far edge.
 - **Table setup in the app.** (TS §3, §4, §6, §7)
-  - `logic/table-setup.ts`: `SIZE_PRESETS` (6 × 4, 4 × 4, 3 × 3, 3 × 2 and 2 × 2 ft, Battle
+  - Core's `table-setup.ts`: `SIZE_PRESETS` (6 × 4, 4 × 4, 3 × 3, 3 × 2 and 2 × 2 ft, Battle
     March 44 × 30", Triumph! 960 × 640 mm), `MAP_GROUPS` (The Old World, Battle March,
     Triumph!, Grids; a group may set a preset size) of `MapDef`s `{ id, name, mirrorable,
     layout(size) }` returning ID-less drafts built with `rect`, `poly`, `inMm` (inches × 25.4 to
-    0.1 mm) and `gridLines`, `mirror` (x → −x, −0 normalised), `withIds` and `SIDE_COLOURS`
-    (theme-independent). Close Encounter's arc is a literal table of 19 points, so peers never
+    0.1 mm) and `gridLines`, `mirror` (x → −x, −0 normalised) and `withIds`. The zones'
+    `SIDE_COLOURS` (theme-independent) are in `logic/side-colours.ts`. Close Encounter's arc is a literal table of 19 points, so peers never
     depend on an engine's trig. A map is data, and a pack offers map groups by ID.
   - `logic/table-setup-form.ts`: the dialog's pure form model (`initialForm`, `reduceForm` with
     the size-follows-map and mirror rules, `fieldErrors` parsing in the chosen units as
@@ -792,10 +808,11 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     and redo are off in measure mode and while `busy()`; save, load and select all are not
     affected by measure mode. `onSave`, `onLoad` and `onSelectAll` come from the shell
     through `TableView`. (UR §4; BOX §7; CP §5)
-  - `dice-animation-edge.ts` (`attachDiceAnimation`) starts a tumble clock per die on
-    `onApplied` of `dice.roll` (only the rerolled dice for `dice.reroll`), and drops every
-    clock on any other notification (undo, redo, load), so those show dice at rest. Reduced
-    motion is injected. `dice-poses.ts` (`attachDicePoses`) puts each `die:<i>` mesh at its
+  - `dice-animation-edge.ts` (`attachDiceAnimation`, over the pure `logic/dice-animation.ts`) starts a
+    tumble clock per die on `onApplied` of `dice.roll` (only the rerolled dice for `dice.reroll`), and
+    drops every clock when the game no longer shows the roll they land on (undo, redo, load), so those
+    show dice at rest. Any other change, such as another player's move, leaves them tumbling. (SHT §6)
+    Reduced motion is injected. `dice-poses.ts` (`attachDicePoses`) puts each `die:<i>` mesh at its
     pose every frame. (DICE §6)
   - `measure-input-edge.ts` turns left-drags into ruler and range measurements while measure
     mode is on, and owns the canvas cursor then (`crosshair`). `measure-keys-edge.ts` handles
@@ -1106,6 +1123,26 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     attaches `attachAutosave`: a synchronous write of the whole history on every store
     notification, warning once if storage is full. Browser tests omit the prop, so they never
     touch the player's autosave. IndexedDB and debounced writes were rejected for now. (UR §7)
+- **Shared tables in the app.** (SHT §5–§7) The renderer and the shell use the same `AppStore` at `/play` and at a
+  shared table; only the store behind it changes.
+  - `logic/shared-game.ts` is the pure model: `confirmed` (the server's history), `pending` (one's own changes) and
+    `connection`. What is shown is `confirmed` with the pending changes on top, skipping any that fail. The hash
+    is compared with `confirmed`, never with what is shown. A step that doesn't fit loads the whole game again,
+    and a second failure in a row makes the page out of date.
+  - `shell/shared-store.ts` implements `AppStore` over it. `dispatch` applies at once, and returns `cannot-change`
+    while disconnected. One `send` is in flight at a time, and after a reconnection the unanswered changes go again
+    with the same IDs. Messages are toasts (`shell/online-table.ts`).
+  - `AppStore` has three members for this, which do nothing special at `/play`. `canChange()` stops drags, turns and keys
+    and disables "Undo" and "Redo" (`renderer/cannot-change.ts`). `onOthersChanged` reports the entities another
+    player's step changed, by reference (`logic/changed-entities.ts`), and ends a drag or turn that holds one
+    (`renderer/others-changes.ts`). `savePlayers` refuses a save when the players are no longer the ones shown.
+    `onApplied` also fires for others' commands, but not for a confirmation or a step caught up on.
+  - `pages/shared-table-page.tsx` asks `lobby.game` first, to send visitors to the game's page, then opens the
+    WebSocket (`pages/live-connection.ts`), so other pages don't load it. The store follows again by itself from
+    its last step, after 0.5, 1, 2, 4 and then 8 seconds, instead of tRPC's resubscribing.
+  - `App`'s `online` prop hides "New game" and "Load game…", adds "Game page" (`logic/game-menu-items.ts`), and
+    shows the players (`players-list.tsx`, bottom left) and the connection's message (`connection-status.tsx`).
+    There is no `autosave`.
 - **Test bridge.** `window.__wargaming` (`shell/test-bridge.ts`) is in every build and exposes
   `getState`, `setGame` (a fresh history at step 0, never unsaved), `getCamera`, `setCamera`,
   `getSelection` (the tagged units, stands or loose selection), `getShownSelection` (with a box's
@@ -1147,8 +1184,9 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   schema from before its `up`; only `yarn migrate:down` (`scripts/migrate-down.ts`) runs one, undoing the last applied
   migration, and the server never does. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
   the index, not a check beforehand, decides who gets a name. `games` and `gamePlayers` (`002-games.ts`) hold the
-  online games; a game without a name gets its first player's when it is read, so no username is copied. `node:sqlite`
-  and Postgres were rejected. (ACC §1; LOB §1)
+  online games; a game without a name gets its first player's when it is read, so no username is copied. `gameTables`
+  and `gameSteps` (`003-game-tables.ts`) hold their tables and logs. `node:sqlite` and Postgres were rejected.
+  (ACC §1; LOB §1; SHT §3)
 - **Sign-in.** `auth/auth.ts` mounts Better Auth at `/api/auth/*` on our own tables: confirmed addresses only,
   400-day sessions renewed daily, and a password reset ends every session. `users.name` is always `""`; the
   username is our own column, set only through our API. Requests don't wait for their emails
@@ -1166,8 +1204,26 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
     guess is counted before comparing and given back if right.
   - Deleting an account leaves its games first, in the same transaction: the cascade alone would leave empty games.
   - `lobby/clean-up.ts` deletes, at the start of every hour (UTC, `node-cron`), the games whose `aloneSince` is 7 days
-    old. `main.ts` starts it after migrating and stops it before closing. `setInterval` and a cron in the homelab
+    old, or 90 if their table was ever changed (`gameTables.seq > 0`). `main.ts` starts it after migrating and stops it before closing. `setInterval` and a cron in the homelab
     were rejected.
+- **Shared tables.** `table/` (SHT §3–§5) One process holds the live games in memory.
+  - `live-games.ts` loads a game for its first follower and drops it after its last. Each game has a queue, so its
+    changes run one at a time: check the seat, look the change's ID up, `applyChange`, store, and only then send.
+    Joining, leaving, deleting an account and the clean-up call `playersChanged` after their transaction, which
+    updates who is shown and closes the connections of whoever left. Every follower is checked again once a minute.
+  - `table-store.ts` is its database. One transaction adds the step to `gameSteps` and updates the current `state` in
+    `gameTables`. Opening a game replays the log from `baseState` and compares the hash. If they differ, or a step
+    can't be read, the kept state becomes the new base, with nothing to undo before it, and one line is logged. So a
+    change of `GameStateSchema` has to keep reading old states. Versioned commands, a state with every step and
+    snapshots were rejected. `new-table.ts` makes the first state when a table is first opened.
+  - `live-socket.ts` serves tRPC over a WebSocket (`ws`) at `/api/live`, on Hono's port. It checks `Origin` on the
+    `upgrade` itself, closes a connection that sends over 1 MB, and pings every 10 seconds, giving up 5 seconds after
+    an unanswered one. `main.ts` closes the sockets before the server on SIGTERM.
+  - The `table` router is refused over HTTP. `follow` is a subscription: the whole game, or the steps after
+    `lastEventId`, then each step and the players as they change. `send` answers for each change, `accepted` with its
+    `seq` or `refused` with why. A dropped socket makes a mutation fail even if the server applied it, which is why
+    changes have IDs.
+  - Server-sent events with posts, `@hono/node-server`'s `upgradeWebSocket` and Socket.IO were rejected.
 - **API.** `trpc/router.ts` has the `account` mutations (`setUsername`, `delete`) and the `lobby` router (`list`, `game`,
   `create`, `join`, `leave`), whose `playerProcedure` needs a session and a username. A join answers with a result, not
   an error, and only a game's players are sent its invite. The router imports nothing from Node, since `app` imports
@@ -1179,7 +1235,7 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   Resend over `fetch` (10-second timeout, no SDK); otherwise it prints each email. `templates.ts` builds the subject,
   HTML and text over one `layout`. React Email was rejected: Node can't run its JSX without a build. (ACC §4)
 - **Running it.** `yarn dev` (`scripts/dev.ts`) runs the server under `node --watch` beside Vite, which proxies
-  `/api`, so the browser sees one origin. `yarn seed` (`scripts/seed.ts`, which the server never imports) migrates the
+  `/api`, WebSockets included, so the browser sees one origin. `yarn seed` (`scripts/seed.ts`, which the server never imports) migrates the
   same database and restores two confirmed accounts, hashing with Better Auth's `hashPassword`; it refuses
   `NODE_ENV=production`. One Docker image (`node:24-slim`, two stages) runs `packages/server/src/main.ts`, deployed to
   the homelab, with the database in the `/data` volume. (WS §5, §6; ACC §6)
@@ -1222,6 +1278,11 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Most `account.*` and `lobby.*` scenarios run against `createApp` with an in-memory database, collected emails and a
   fake clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`.
   (ACC §7; LOB §7)
+- The shared history has a seeded random test in core (`shared-table-simulation.test.ts`): three simulated browsers
+  send changes with delays, drops and resends, and all end with the same hash. The seed is in the test's name. Most
+  `online.*` scenarios run in `server/test/table` with real WebSockets on a free port, with the times of pings and
+  checks passed in. Browser tests give the page a fake connection (`open-table-context.tsx`), and one e2e flow
+  plays with two browser contexts and a server of its own. (SHT §8)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Browser tests are far slower than unit tests. `factory check code` allows a
