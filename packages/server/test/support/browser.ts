@@ -109,6 +109,22 @@ export class Browser {
     return this.post("/api/trpc/account.delete", { username });
   }
 
+  /** `lobby.create` through tRPC, as "Create game" sends it. */
+  createGame(input: z.input<typeof BodySchema>): Promise<Response> {
+    return this.post("/api/trpc/lobby.create", input);
+  }
+
+  /** `lobby.list` through tRPC, as `/games` asks for it. */
+  listGames(): Promise<Response> {
+    return this.fetch("/api/trpc/lobby.list");
+  }
+
+  /** `lobby.game` through tRPC, as a game's page asks for it. */
+  showGame(id: string, invite?: string): Promise<Response> {
+    const input = encodeJson(BodySchema, invite === undefined ? { id } : { id, invite });
+    return this.fetch(`/api/trpc/lobby.game?input=${encodeURIComponent(input)}`);
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }

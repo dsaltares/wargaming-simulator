@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 const SEED = fileURLToPath(new URL("../../scripts/seed.ts", import.meta.url));
+const MIGRATE_DOWN = fileURLToPath(new URL("../../scripts/migrate-down.ts", import.meta.url));
 const STARTUP_TIMEOUT_MS = 10_000;
 
 /** The server's environment, by the names of its variables. */
@@ -74,6 +75,11 @@ export function runToExit(env: Env = {}): Promise<Exited> {
 /** Runs `yarn seed`'s script to completion with only `env` as its environment. */
 export function runSeed(env: Env): Promise<Exited> {
   return outputOf(spawnScript(SEED, env));
+}
+
+/** Runs `yarn migrate:down`'s script to completion with only `env` as its environment. */
+export function runMigrateDown(env: Env): Promise<Exited> {
+  return outputOf(spawnScript(MIGRATE_DOWN, env));
 }
 
 /** Resolves with the server's output once its standard output holds `text`. */

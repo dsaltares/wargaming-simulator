@@ -1,4 +1,5 @@
 import { initTRPC, TRPCError } from "@trpc/server";
+import { CreateGameInputSchema, GameInputSchema } from "@wargaming/core/model/lobby.ts";
 import {
   USERNAME_TAKEN_MESSAGE,
   UsernameSchema,
@@ -7,14 +8,19 @@ import {
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
+import { createGame, listGames, showGame } from "#/lobby/lobby.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
-/** What each request knows: the database, who is signed in, and how to sign this browser out. */
+/** A slow, salted hash of a game's password. */
+export type HashPassword = (password: string) => Promise<string>;
+
+/** What each request knows: the database, who is signed in, how to sign this browser out, and how to hash. */
 export type TrpcContext = {
   db: Kysely<Database>;
   userId: string | null;
   endSession: () => Promise<void>;
+  hashPassword: HashPassword;
 };
 
 const t = initTRPC.context<TrpcContext>().create();
@@ -24,6 +30,20 @@ const signedInProcedure = t.procedure.use(({ ctx, next }) => {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
   return next({ ctx: { ...ctx, userId: ctx.userId } });
+});
+
+// req: lobby.access
+/** Signed in, and with a username. */
+const playerProcedure = signedInProcedure.use(async ({ ctx, next }) => {
+  const user = await ctx.db
+    .selectFrom("users")
+    .select("username")
+    .where("id", "=", ctx.userId)
+    .executeTakeFirst();
+  if (!user?.username) {
+    throw new TRPCError({ code: "FORBIDDEN" });
+  }
+  return next();
 });
 
 const SetUsernameInputSchema = z.strictObject({ username: UsernameSchema });
@@ -100,8 +120,37 @@ const deleteProcedure = signedInProcedure
     return { deleted: true };
   });
 
+// req: lobby.create
+// req: lobby.create-players
+// req: lobby.name
+// req: lobby.private
+/** The password is hashed before the transaction: scrypt would hold up every other request (design §2). */
+const createProcedure = playerProcedure
+  .input(CreateGameInputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const passwordHash =
+      input.password === undefined ? null : await ctx.hashPassword(input.password);
+    const newGame = {
+      game: input.game,
+      name: input.name || null,
+      seats: input.seats,
+      passwordHash,
+    };
+    return { id: await createGame(ctx.db, ctx.userId, newGame) };
+  });
+
+// req: lobby.open-games
+// req: lobby.my-games
+const list = playerProcedure.query(({ ctx }) => listGames(ctx.db, ctx.userId));
+
+// req: lobby.access
+const game = playerProcedure
+  .input(GameInputSchema)
+  .query(({ ctx, input }) => showGame(ctx.db, ctx.userId, input.id, input.invite));
+
 export const appRouter = t.router({
   account: t.router({ setUsername, delete: deleteProcedure }),
+  lobby: t.router({ create: createProcedure, list, game }),
 });
 
 export type AppRouter = typeof appRouter;

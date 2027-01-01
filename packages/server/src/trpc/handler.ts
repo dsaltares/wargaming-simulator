@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { hashPassword } from "better-auth/crypto";
 import type { Kysely } from "kysely";
 import type { Auth } from "#/auth/auth.ts";
 import type { Database } from "#/db/schema.ts";
@@ -25,7 +26,7 @@ async function contextOf(
       resHeaders.append("set-cookie", cookie);
     }
   };
-  return { db, userId: session?.user.id ?? null, endSession };
+  return { db, userId: session?.user.id ?? null, endSession, hashPassword };
 }
 
 /** tRPC at `/api/trpc/*`, through its fetch adapter. */

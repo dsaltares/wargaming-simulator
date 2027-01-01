@@ -1,0 +1,181 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
+import { gameName } from "@wargaming/core/model/lobby.ts";
+import { type Kysely, sql } from "kysely";
+import { nanoid } from "nanoid";
+import type { Database } from "#/db/schema.ts";
+
+// The router imports this file, so it must import nothing from Node either (design §3).
+
+export const OPEN_GAMES_LIMIT = 100;
+
+/** What anyone signed in may see of a game: never its password, its invite or an email address. */
+export type GameSummary = {
+  id: string;
+  game: GameId;
+  name: string;
+  seats: number;
+  /** Usernames, in the order they joined. */
+  players: string[];
+  isPrivate: boolean;
+};
+
+// req: lobby.access
+export type PlayerView = GameSummary & { role: "player"; inviteToken: string };
+export type VisitorView = GameSummary & { role: "visitor"; needsPassword: boolean };
+export type GameView = PlayerView | VisitorView;
+
+export type Lobby = { myGames: GameSummary[]; openGames: GameSummary[] };
+
+export type NewGame = {
+  game: GameId;
+  name: string | null;
+  seats: number;
+  passwordHash: string | null;
+};
+
+type SummaryRow = {
+  id: string;
+  game: GameId;
+  name: string | null;
+  seats: number;
+  isPrivate: number;
+};
+type Player = { userId: string; username: string };
+
+const SUMMARY_COLUMNS = ["games.id", "games.game", "games.name", "games.seats"] as const;
+const isPrivate = sql<number>`${sql.ref("games.passwordHash")} is not null`.as("isPrivate");
+// Players are ordered by when they joined, then by insertion for those who joined in the same millisecond.
+const gamePlayersRowid = sql`${sql.ref("gamePlayers")}.rowid`;
+const gamesRowid = sql`${sql.ref("games")}.rowid`;
+
+// req: lobby.create
+// req: lobby.private
+/** Creates a game with its creator as its only player, and returns its ID. */
+export async function createGame(
+  db: Kysely<Database>,
+  userId: string,
+  newGame: NewGame,
+): Promise<string> {
+  const id = nanoid();
+  const now = new Date().toISOString();
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("games")
+      .values({ id, ...newGame, inviteToken: nanoid(), createdAt: now, aloneSince: now })
+      .execute();
+    await trx.insertInto("gamePlayers").values({ gameId: id, userId, joinedAt: now }).execute();
+  });
+  return id;
+}
+
+// req: lobby.my-games
+// req: lobby.open-games
+/** "My games", the one joined last first, and "Open games", newest first and at most 100. */
+export async function listGames(db: Kysely<Database>, userId: string): Promise<Lobby> {
+  const mine = await myGameRows(db, userId);
+  const open = await openGameRows(db, userId);
+  const players = await playersOf(
+    db,
+    [...mine, ...open].map(({ id }) => id),
+  );
+  const summarise = (row: SummaryRow) => summaryOf(row, players.get(row.id) ?? []);
+  return { myGames: mine.map(summarise), openGames: open.map(summarise) };
+}
+
+// req: lobby.access
+/** A game as its player or as a visitor sees it; null if there is no such game. */
+export async function showGame(
+  db: Kysely<Database>,
+  userId: string,
+  id: string,
+  invite: string | undefined,
+): Promise<GameView | null> {
+  const row = await db
+    .selectFrom("games")
+    .select([...SUMMARY_COLUMNS, isPrivate, "games.inviteToken"])
+    .where("games.id", "=", id)
+    .executeTakeFirst();
+  if (row === undefined) {
+    return null;
+  }
+  const players = (await playersOf(db, [id])).get(id) ?? [];
+  const summary = summaryOf(row, players);
+  if (players.some((player) => player.userId === userId)) {
+    return { role: "player", ...summary, inviteToken: row.inviteToken };
+  }
+  return {
+    role: "visitor",
+    ...summary,
+    needsPassword: summary.isPrivate && invite !== row.inviteToken,
+  };
+}
+
+function myGameRows(db: Kysely<Database>, userId: string): Promise<SummaryRow[]> {
+  return db
+    .selectFrom("games")
+    .innerJoin("gamePlayers", "gamePlayers.gameId", "games.id")
+    .select([...SUMMARY_COLUMNS, isPrivate])
+    .where("gamePlayers.userId", "=", userId)
+    .orderBy("gamePlayers.joinedAt", "desc")
+    .orderBy(gamePlayersRowid, "desc")
+    .execute();
+}
+
+function openGameRows(db: Kysely<Database>, userId: string): Promise<SummaryRow[]> {
+  return db
+    .selectFrom("games")
+    .select([...SUMMARY_COLUMNS, isPrivate])
+    .where("games.id", "not in", (eb) =>
+      eb
+        .selectFrom("gamePlayers")
+        .select("gamePlayers.gameId")
+        .where("gamePlayers.userId", "=", userId),
+    )
+    .where(
+      (eb) =>
+        eb
+          .selectFrom("gamePlayers")
+          .select((count) => count.fn.countAll<number>().as("taken"))
+          .whereRef("gamePlayers.gameId", "=", "games.id"),
+      "<",
+      (eb) => eb.ref("games.seats"),
+    )
+    .orderBy("games.createdAt", "desc")
+    .orderBy(gamesRowid, "desc")
+    .limit(OPEN_GAMES_LIMIT)
+    .execute();
+}
+
+async function playersOf(db: Kysely<Database>, gameIds: string[]): Promise<Map<string, Player[]>> {
+  const byGame = new Map<string, Player[]>();
+  if (gameIds.length === 0) {
+    return byGame;
+  }
+  const rows = await db
+    .selectFrom("gamePlayers")
+    .innerJoin("users", "users.id", "gamePlayers.userId")
+    .select(["gamePlayers.gameId", "gamePlayers.userId", "users.username"])
+    .where("gamePlayers.gameId", "in", gameIds)
+    .orderBy("gamePlayers.joinedAt")
+    .orderBy(gamePlayersRowid)
+    .execute();
+  for (const { gameId, userId, username } of rows) {
+    const players = byGame.get(gameId) ?? [];
+    players.push({ userId, username: username ?? "" });
+    byGame.set(gameId, players);
+  }
+  return byGame;
+}
+
+// req: lobby.name
+function summaryOf(row: SummaryRow, players: Player[]): GameSummary {
+  const usernames = players.map(({ username }) => username);
+  return {
+    id: row.id,
+    game: row.game,
+    name: gameName(row.name, usernames[0] ?? ""),
+    seats: row.seats,
+    players: usernames,
+    isPrivate: row.isPrivate === 1,
+  };
+}

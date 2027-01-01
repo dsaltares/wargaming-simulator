@@ -13,6 +13,20 @@ export async function confirmedBrowser(running: TestApp, email: string): Promise
   return browser;
 }
 
+/** A browser signed in to a new account with `username`. */
+export async function playerBrowser(
+  running: TestApp,
+  email: string,
+  username: string,
+): Promise<Browser> {
+  const browser = await confirmedBrowser(running, email);
+  const response = await browser.setUsername(username);
+  if (response.status !== 200) {
+    throw new Error(`Cannot choose the username ${username}: ${response.status}`);
+  }
+  return browser;
+}
+
 /** A browser of another site's page, carrying `browser`'s cookies, as a forged request would. */
 export function foreignPageOf(running: TestApp, browser: Browser): Browser {
   const evil = new Browser(running.url, "https://evil.test");

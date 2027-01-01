@@ -1,3 +1,4 @@
+import { GAME_CATALOGUE } from "@wargaming/core/model/game-id.ts";
 import { CAMP_KIND_IDS } from "@wargaming/core/triumph/camp.ts";
 import { TROOP_TYPE_IDS } from "@wargaming/core/triumph/troop.ts";
 import type { z } from "zod";
@@ -7,7 +8,7 @@ import { TRIUMPH_TERRAIN_KINDS } from "./terrain.ts";
 // req: pack.data, pack.terrain
 export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   id: "triumph",
-  name: "Triumph!",
+  name: GAME_CATALOGUE.triumph.name,
   units: { name: "MU", mm: 20 },
   formations: false,
   factions: true,
@@ -25,5 +26,5 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   troops: [...TROOP_TYPE_IDS],
   camps: [...CAMP_KIND_IDS],
   // req: player.limits
-  players: { min: 2, max: 2 },
+  players: GAME_CATALOGUE.triumph.players,
 };
