@@ -28,11 +28,12 @@ describe("yarn migrate:down", () => {
     const databaseUrl = await migratedDatabase();
 
     const outputs: Exited[] = [];
-    for (let run = 0; run < 3; run++) {
+    for (let run = 0; run < 4; run++) {
       outputs.push(await runMigrateDown({ databaseUrl }));
     }
 
     expect(outputs).toEqual([
+      { code: 0, stdout: "Undid migration 003-game-tables\n", stderr: "" },
       { code: 0, stdout: "Undid migration 002-games\n", stderr: "" },
       { code: 0, stdout: "Undid migration 001-accounts\n", stderr: "" },
       { code: 0, stdout: "No migration to undo.\n", stderr: "" },

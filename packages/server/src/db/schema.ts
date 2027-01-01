@@ -69,6 +69,29 @@ export type GamePlayersTable = {
   joinedAt: string;
 };
 
+// req: online.persist
+/** A game's table: where its undoable history starts, and its current state. States are core's canonical JSON. */
+export type GameTablesTable = {
+  gameId: string;
+  baseState: string;
+  baseSeq: number;
+  state: string;
+  stateHash: string;
+  seq: number;
+};
+
+// req: online.log
+/** A step of a game's log; `userId` is null once its player's account is deleted. */
+export type GameStepsTable = {
+  gameId: string;
+  seq: number;
+  changeId: string;
+  change: string;
+  userId: string | null;
+  acceptedAt: string;
+  hash: string;
+};
+
 export type Database = {
   users: UsersTable;
   sessions: SessionsTable;
@@ -76,4 +99,6 @@ export type Database = {
   verifications: VerificationsTable;
   games: GamesTable;
   gamePlayers: GamePlayersTable;
+  gameTables: GameTablesTable;
+  gameSteps: GameStepsTable;
 };
