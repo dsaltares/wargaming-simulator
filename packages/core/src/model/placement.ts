@@ -134,8 +134,10 @@ function clampTo(value: number, { min, max }: Range): number {
   return roundPosition(Math.min(Math.max(value, min), max));
 }
 
+// req: state.integers
 function movedBy(stand: Stand, by: Point): Stand {
-  return { ...stand, position: { x: stand.position.x + by.x, y: stand.position.y + by.y } };
+  const { x, y } = stand.position;
+  return { ...stand, position: { x: roundPosition(x + by.x), y: roundPosition(y + by.y) } };
 }
 
 // req: state.move-group
