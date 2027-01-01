@@ -2,7 +2,6 @@ import { GAME_CATALOGUE, type GameId } from "@wargaming/core/model/game-id.ts";
 import { FAILED_MESSAGE, type RequestFailure, UNREACHABLE_MESSAGE } from "./form.ts";
 
 export const GAME_NOT_FOUND = "Game not found";
-export const NOT_AVAILABLE_YET = "Playing together isn't available yet.";
 export const COPIED = "Copied";
 export const COPY_REFUSED = "Your browser didn't allow copying. Copy this link instead:";
 export const GAME_FULL = "This game is full";
