@@ -1,4 +1,5 @@
 import { type ScreenPoint, samePixel } from "#/logic/camera-input.ts";
+import { cancelWhenCannotChange } from "./cannot-change.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
@@ -23,6 +24,8 @@ import { piecesLive, selectPieces } from "./terrain-store.ts";
 export type TerrainInputEdge = FrameEdge & {
   /** Whether pieces are dragged or turned, or a path drawn: keys then belong to that. */
   busy(): boolean;
+  /** Ends a drag or turn of pieces in progress with nothing applied; a path being drawn stays. */
+  cancelChanges(): void;
   dispose(): void;
 };
 
@@ -87,8 +90,8 @@ function listenToHover(options: TerrainInputOptions, picker: Picker, busy: () =>
   ];
 }
 
-// req: terrain-drag.move, terrain-drag.cursor
-/** Presses on pieces start a drag, moves follow it, and the release or Escape ends it. */
+// req: terrain-drag.move, terrain-drag.cursor, online.disconnected
+/** Presses on pieces start a drag, while the game can be changed; the release or Escape ends it. */
 function listenToDrag(
   options: TerrainInputOptions,
   drag: DragController,
@@ -99,7 +102,11 @@ function listenToDrag(
     ...listenToLeftDrag(
       canvas,
       drag,
-      (event) => isLeftPress(event, options.spaceHeld) && piecesLive(terrain) && !turning(),
+      (event) =>
+        isLeftPress(event, options.spaceHeld) &&
+        piecesLive(terrain) &&
+        !turning() &&
+        options.store.canChange(),
     ),
     listenOnWindow("keydown", (event) => {
       if (event.key === "Escape") {
@@ -115,14 +122,18 @@ function listenToDrag(
   ];
 }
 
-// req: terrain-turn.handle
-/** A press on the rotate handle starts a turn, moves follow it, and the release or Escape ends it. */
+// req: terrain-turn.handle, online.disconnected
+/**
+ * A press on the rotate handle starts a turn, while the game can be changed; moves follow it, and
+ * the release or Escape ends it.
+ */
 function listenToTurn(options: TerrainInputOptions, rotate: RotateController): Remove[] {
-  const { canvas, terrain, invalidate } = options;
+  const { canvas, terrain, invalidate, store } = options;
   const shift = (event: KeyboardEvent) => rotate.shift(event.shiftKey);
   return [
     listen(canvas, "pointerdown", (event) => {
-      const pressed = isLeftPress(event, options.spaceHeld) && piecesLive(terrain);
+      const pressed =
+        isLeftPress(event, options.spaceHeld) && piecesLive(terrain) && store.canChange();
       if (pressed && rotate.press(pointIn(canvas, event)) && event.isTrusted) {
         // The release still arrives when it happens outside the view or the window.
         canvas.setPointerCapture(event.pointerId);
@@ -185,6 +196,11 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
   const drawing = listenToDrawing(options, picker);
   const busy = () => drag.busy() || rotate.busy() || options.terrain.getState().drawing !== null;
   const edgeDrag = createEdgeDragSync(drag.busy, options.edgeDrag);
+  const cancelChanges = () => {
+    drag.cancel();
+    rotate.cancel();
+    edgeDrag.sync();
+  };
   const removers = [
     ...drawing.removers,
     // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
@@ -196,6 +212,8 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
     // Registered after the drag, so it sees the drag a press started or Escape cancelled.
     ...listenToEdgeDrag(options.canvas, edgeDrag),
     options.terrain.subscribe(edgeDrag.sync),
+    // req: online.disconnected
+    cancelWhenCannotChange(options.store, cancelChanges),
   ];
   return {
     update() {
@@ -204,6 +222,7 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
       drawing.frame();
     },
     busy,
+    cancelChanges,
     dispose() {
       for (const remove of removers) {
         remove();

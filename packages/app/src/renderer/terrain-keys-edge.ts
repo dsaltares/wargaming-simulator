@@ -1,8 +1,8 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { isDeleteKey } from "#/logic/delete-selected.ts";
 import { removeLastPathPoint } from "#/logic/path-draw.ts";
 import { switchTerrainMode, type TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { pieceTurnForKey, turnedPiece } from "#/logic/terrain-turn.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 import {
   changeDrawing,
@@ -12,17 +12,18 @@ import {
 } from "./terrain-store.ts";
 
 export type TerrainKeysOptions = TerrainModeStores & {
-  store: Pick<GameStore, "dispatch" | "getState">;
+  /** Delete, Backspace, Q and E do nothing while the game can't be changed. */
+  store: Pick<AppliedStore, "dispatch" | "getState" | "canChange">;
   /** Whether a drag, turn or path drawing is in progress: keys then belong to it. */
   busy: () => boolean;
 };
 
-// req: terrain-select.click, terrain-delete.selected
+// req: terrain-select.click, terrain-delete.selected, online.disconnected
 /** Escape clears the terrain selection, and Delete and Backspace delete the selected pieces. */
 function onTerrainModeKey(event: KeyboardEvent, { terrain, store }: TerrainKeysOptions): void {
   if (event.key === "Escape") {
     selectPieces(terrain, { type: "cleared" });
-  } else if (isDeleteKey(event.key)) {
+  } else if (isDeleteKey(event.key) && store.canChange()) {
     event.preventDefault();
     deleteSelectedPieces(terrain, store);
   }
@@ -53,12 +54,12 @@ function keyTaken(event: KeyboardEvent, options: TerrainKeysOptions): boolean {
   return drawing;
 }
 
-// req: terrain-turn.keys
+// req: terrain-turn.keys, online.disconnected
 /** Q or E, by physical position, turns the only selected piece; whether the key was one of them. */
 function turnPiece(event: KeyboardEvent, { terrain, store }: TerrainKeysOptions): boolean {
   const piece = turnedPiece(terrain.getState().selection, store.getState());
   const turn = pieceTurnForKey({ code: event.code, shift: event.shiftKey }, piece);
-  if (turn !== null) {
+  if (turn !== null && store.canChange()) {
     store.dispatch(turn);
   }
   return turn !== null;

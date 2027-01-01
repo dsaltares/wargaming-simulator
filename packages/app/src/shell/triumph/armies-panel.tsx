@@ -14,10 +14,10 @@ import {
 } from "#/logic/triumph/army-panel.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
 import { type ArmiesStore, useChosen, useScrollTo } from "#/renderer/triumph/armies-store.ts";
-import type { AddUnitStores } from "#/shell/add-unit.ts";
+import type { AddUnitStores, WarningAddStores } from "#/shell/add-unit.ts";
 import { ChoiceButtons } from "./armies-choice.tsx";
 
-type ArmiesPanelProps = AddUnitStores & { armies: ArmiesStore };
+type ArmiesPanelProps = WarningAddStores & { armies: ArmiesStore };
 
 type RowChooserProps = { row: ArmyRow; armies: ArmiesStore; detailsId: string };
 
@@ -162,7 +162,7 @@ function Row({ row, armies, store }: RowProps) {
 type SectionProps = {
   section: ArmySection;
   seat: Seat;
-  stores: AddUnitStores;
+  stores: WarningAddStores;
   armies: ArmiesStore;
 };
 
@@ -204,7 +204,7 @@ function Part({
   armies,
 }: {
   part: ArmyPart;
-  stores: AddUnitStores;
+  stores: WarningAddStores;
   armies: ArmiesStore;
 }) {
   const id = useId();
@@ -232,7 +232,7 @@ function Part({
 
 type ArmyLinesProps = {
   part: Extract<ArmyPart, { kind: "army" }>;
-  stores: AddUnitStores;
+  stores: WarningAddStores;
   armies: ArmiesStore;
 };
 

@@ -10,6 +10,7 @@ import {
   type TerrainDragEvent,
   type TerrainDragState,
 } from "#/logic/terrain-drag.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import type { HoverStore } from "./hover-store.ts";
 import { type NamedObjects, namedObjects } from "./named-objects.ts";
@@ -24,7 +25,8 @@ export type TerrainInputOptions = {
   canvas: HTMLCanvasElement;
   camera: Camera;
   scene: Scene;
-  store: GameStore;
+  /** Read at each press: no drag or turn starts while the game can't be changed. */
+  store: AppliedStore;
   terrain: TerrainStore;
   hover: HoverStore;
   /** Whether snapping is on: read at each move, as the "Snap" toggle sets it. */

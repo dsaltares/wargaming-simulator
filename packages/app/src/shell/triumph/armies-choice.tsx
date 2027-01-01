@@ -1,7 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { TroopTypeId } from "@wargaming/core/triumph/troop.ts";
-import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -16,13 +15,13 @@ import { TRIUMPH_PACK } from "#/logic/triumph/pack.ts";
 import { groupRuns, TROOPS } from "#/logic/triumph/troops.ts";
 import { useGame } from "#/renderer/game-store-hooks.ts";
 import { type ArmiesStore, useChosen } from "#/renderer/triumph/armies-store.ts";
-import { type AddUnitStores, NO_ROOM_MESSAGE } from "#/shell/add-unit.ts";
+import { type WarningAddStores, warnNoRoom } from "#/shell/add-unit.ts";
 import { placeStands } from "./place-stands.ts";
 
 type ChoiceButtonsProps = {
   rows: readonly ArmyRow[];
   seat: Seat;
-  stores: AddUnitStores;
+  stores: WarningAddStores;
   armies: ArmiesStore;
 };
 
@@ -59,6 +58,7 @@ function PlaceAsMenu({
 }
 
 // req: army.choose, army.place-button, army.place-where, army.place-as, army.aside-button, army.garrison-button
+// req: online.disconnected
 /** "<n> chosen, <points>" below a player's reserve, and what places, moves or removes the chosen stands. */
 export function ChoiceButtons({ rows, seat, stores, armies }: ChoiceButtonsProps) {
   const choice = choiceOf(rows, useChosen(armies));
@@ -71,7 +71,7 @@ export function ChoiceButtons({ rows, seat, stores, armies }: ChoiceButtonsProps
     if (placeStands(stores, placing)) {
       unchoose();
     } else {
-      toast(NO_ROOM_MESSAGE);
+      warnNoRoom(stores.store);
     }
   };
   const apply = (command: Command) => {

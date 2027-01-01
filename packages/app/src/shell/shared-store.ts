@@ -14,6 +14,7 @@ import {
   changedEntities,
   isNothingChanged,
 } from "#/logic/changed-entities.ts";
+import { CANNOT_CHANGE_MESSAGE } from "#/logic/connection-message.ts";
 import type { PlayersSave } from "#/logic/players-form.ts";
 import { NO_PRESENCE, type Presence, presenceLost } from "#/logic/players-list.ts";
 import {
@@ -55,7 +56,7 @@ export const BROWSER_TIMERS: Timers = {
   },
 };
 
-export const CANNOT_CHANGE_MESSAGE = "The table can't be changed now.";
+export { CANNOT_CHANGE_MESSAGE };
 
 /** The game store of a shared table: the app's store, plus what the page shows about the table. */
 export type SharedStore = AppStore & {
@@ -323,6 +324,7 @@ const CANNOT_CHANGE: CannotChange = {
 function dispatch(table: Table, command: Command): StoreResult {
   const game = table.game;
   if (game?.connection !== "connected") {
+    tell(table.messages, CANNOT_CHANGE_MESSAGE);
     return CANNOT_CHANGE;
   }
   const shown = sharedState(shownOf(table).history);
@@ -347,9 +349,11 @@ function commandChangeOf(table: Table, command: Command, shown: GameState): Chan
 }
 
 // req: online.players
+// req: online.disconnected
 function savePlayers(table: Table, save: PlayersSave): void {
   const game = table.game;
   if (game?.connection !== "connected") {
+    tell(table.messages, CANNOT_CHANGE_MESSAGE);
     return;
   }
   const saved = savedPlayers(game, save, table.newId);

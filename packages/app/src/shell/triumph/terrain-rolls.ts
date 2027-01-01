@@ -3,20 +3,21 @@ import type { Face } from "@wargaming/core/model/dice.ts";
 import { drawRoll, type RandomSource } from "#/logic/dice-draw.ts";
 import { type CurrentCard, cardNumber } from "#/logic/triumph/terrain-cards.ts";
 
-// req: card.draw
-/** Rolls two D6 without a target, into the dice log, and gives their faces. */
-export function rollTwoD6(store: GameStore, random: RandomSource): [Face, Face] {
+// req: card.draw, online.disconnected
+/** Rolls two D6 without a target, into the dice log, and gives their faces; null when the roll was refused. */
+export function rollTwoD6(store: GameStore, random: RandomSource): [Face, Face] | null {
   const args = drawRoll(["d6", "d6"], null, random);
   const result = store.dispatch({ type: "dice.roll", args });
   const [a, b] = args.dice;
-  if (!result.ok || a === undefined || b === undefined) {
-    throw new Error("The two D6 could not be rolled");
+  if (a === undefined || b === undefined) {
+    throw new Error("Two D6 were drawn as fewer dice");
   }
-  return [a.face, b.face];
+  return result.ok ? [a.face, b.face] : null;
 }
 
-// req: card.draw
-export function drawCard(store: GameStore, random: RandomSource): CurrentCard {
-  const [a, b] = rollTwoD6(store, random);
-  return { number: cardNumber(a, b), turned: false };
+// req: card.draw, online.disconnected
+/** Draws a card with a roll of two D6; null when the roll was refused. */
+export function drawCard(store: GameStore, random: RandomSource): CurrentCard | null {
+  const faces = rollTwoD6(store, random);
+  return faces === null ? null : { number: cardNumber(...faces), turned: false };
 }

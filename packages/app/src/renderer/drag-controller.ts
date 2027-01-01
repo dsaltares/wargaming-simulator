@@ -10,6 +10,7 @@ import {
   IDLE_DRAG,
   reduceDrag,
 } from "#/logic/drag.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { showCursor } from "./canvas-cursor.ts";
 import type { DragStore } from "./drag-store.ts";
 import { drawStands } from "./draw-stands.ts";
@@ -24,7 +25,8 @@ export type DragInputOptions = {
   canvas: HTMLCanvasElement;
   camera: Camera;
   scene: Scene;
-  store: GameStore;
+  /** Read at each press: no drag or turn starts while the game can't be changed. */
+  store: AppliedStore;
   selection: SelectionStore;
   hover: HoverStore;
   /** Where the drag state is published for the move feedback. */
