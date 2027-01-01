@@ -21,6 +21,7 @@ import {
   LobbySchema,
 } from "#test/support/lobby.ts";
 import { playerBrowser } from "#test/support/players.ts";
+import { firstStandId, follower, moveStand } from "#test/support/tables.ts";
 import { startTestApp, type TestApp } from "#test/support/test-app.ts";
 
 let app: TestApp | undefined;
@@ -49,6 +50,30 @@ function startCleanUpAt(running: TestApp, now: string, db = running.db): string[
     logError: (message) => errors.push(message),
   });
   return errors;
+}
+
+async function userIdOf(running: TestApp, username: string): Promise<string> {
+  const user = await running.db
+    .selectFrom("users")
+    .select("id")
+    .where("username", "=", username)
+    .executeTakeFirstOrThrow();
+  return user.id;
+}
+
+/** The rows of the game's table and log left in the database. */
+async function tableRows(running: TestApp, gameId: string) {
+  const tables = await running.db
+    .selectFrom("gameTables")
+    .select("gameId")
+    .where("gameId", "=", gameId)
+    .execute();
+  const steps = await running.db
+    .selectFrom("gameSteps")
+    .select("seq")
+    .where("gameId", "=", gameId)
+    .execute();
+  return { tables: tables.length, steps: steps.length };
 }
 
 async function gameOf(browser: Browser, id: string) {
@@ -104,6 +129,57 @@ describe("clean-up", () => {
 
     const ids = await running.db.selectFrom("games").select("id").execute();
     expect(ids).toEqual([{ id: "together" }]);
+  });
+
+  it("[lobby.clean-up#played] keeps a game with a step on its table for 90 days, then deletes it, its table and its log", async () => {
+    const running = await startApp();
+    fakeDate();
+    const ana = await playerBrowser(running, "ana@example.com", "Ana");
+    const bo = await playerBrowser(running, "bo@example.com", "Bob");
+    const id = await createdGame(ana, { game: "generic", seats: 2 });
+    await bo.joinGame({ id });
+    const table = await follower(running.liveGames, id, await userIdOf(running, "Ana"));
+    const sent = await running.liveGames.send(
+      id,
+      table.userId,
+      moveStand(firstStandId(table.history), 5),
+    );
+    expect(sent).toEqual({ type: "accepted", seq: 1 });
+    table.stop();
+    vi.setSystemTime(new Date("2027-01-10T10:30:00Z"));
+    await bo.leaveGame(id);
+    startCleanUpAt(running, "2027-01-10T10:30:00Z");
+
+    await passUntil("2027-04-10T10:15:00Z");
+    expect(await gameCount(running.db)).toBe(1);
+    expect(await tableRows(running, id)).toEqual({ tables: 1, steps: 1 });
+
+    await passUntil("2027-04-10T11:15:00Z");
+    expect(await gameCount(running.db)).toBe(0);
+    expect(await tableRows(running, id)).toEqual({ tables: 0, steps: 0 });
+  });
+
+  it("[lobby.clean-up#alone] deletes after 7 days a game whose table was opened but never changed, and closes it", async () => {
+    const running = await startApp();
+    const ana = await insertUser(running.db, "Ana");
+    const since = DAY_0.toISOString();
+    await insertGame(running.db, { id: "opened", createdAt: since, aloneSince: since }, [ana]);
+    const table = await follower(running.liveGames, "opened", ana);
+    startCleanUpAt(running, "2027-01-08T10:30:00Z");
+
+    await passUntil("2027-01-08T11:00:00Z");
+
+    expect(await gameCount(running.db)).toBe(0);
+    expect(await tableRows(running, "opened")).toEqual({ tables: 0, steps: 0 });
+    expect(table.closed).toEqual(["left"]);
+    expect(running.liveGames.isLoaded("opened")).toBe(false);
+    const sent = await running.liveGames.send(
+      "opened",
+      ana,
+      moveStand(firstStandId(table.history), 5),
+    );
+    expect(sent).toEqual({ type: "refused", refusal: "no-access" });
+    expect(await tableRows(running, "opened")).toEqual({ tables: 0, steps: 0 });
   });
 
   it("tells the live tables of each game it deletes, so that they close", async () => {
