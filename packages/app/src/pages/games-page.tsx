@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Link } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import { type GameList, type GameRow, gameListsOf } from "#/logic/game-lists.ts";
+import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { useTrpc } from "./trpc-client.ts";
 
@@ -55,11 +56,15 @@ function GameListSection({ list }: { list: GameList }) {
 // req: lobby.my-games
 // req: lobby.open-games
 // req: lobby.create
+// req: lobby.refresh
 export function GamesPage() {
-  const { data } = useQuery(useTrpc().lobby.list.queryOptions());
+  const { data, error } = useQuery(
+    useTrpc().lobby.list.queryOptions(undefined, LOBBY_QUERY_OPTIONS),
+  );
   return (
     <PageLayout>
       <h1 className="text-2xl font-semibold">Online games</h1>
+      <LobbyQueryStatus error={error} />
       <Button asChild>
         <Link to="/games/new">New game</Link>
       </Button>

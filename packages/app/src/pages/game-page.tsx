@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -13,6 +13,7 @@ import {
   type ShownGame,
 } from "#/logic/game-page.ts";
 import { LeaveGameDialog } from "./leave-game-dialog.tsx";
+import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { type GameView, useTrpc } from "./trpc-client.ts";
 
@@ -61,11 +62,12 @@ function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: st
 }
 
 // req: lobby.game-page
-function GameShown({ game }: { game: GameView }) {
+function GameShown({ game, status }: { game: GameView; status: ReactNode }) {
   const { name, details, players } = gameDetailsOf(game);
   return (
     <>
       <h1 className="text-2xl font-semibold wrap-anywhere">{name}</h1>
+      {status}
       <p className="text-muted-foreground">{details}</p>
       <ul aria-label="Players" className="grid gap-1 wrap-anywhere">
         {players.map((player) => (
@@ -78,10 +80,11 @@ function GameShown({ game }: { game: GameView }) {
 }
 
 // req: lobby.game-page
-function GameNotFound() {
+function GameNotFound({ status }: { status: ReactNode }) {
   return (
     <>
       <h1 className="text-2xl font-semibold">{GAME_NOT_FOUND}</h1>
+      {status}
       <Link to="/games" className="underline underline-offset-4">
         Go to the online games
       </Link>
@@ -91,14 +94,19 @@ function GameNotFound() {
 
 // req: lobby.game-page
 // req: lobby.access
+// req: lobby.refresh
 export function GamePage() {
   const id = useParams().id ?? "";
   const invite = useSearchParams()[0].get("invite") ?? undefined;
-  const { data } = useQuery(useTrpc().lobby.game.queryOptions({ id, invite }));
+  const { data, error } = useQuery(
+    useTrpc().lobby.game.queryOptions({ id, invite }, LOBBY_QUERY_OPTIONS),
+  );
+  const status = <LobbyQueryStatus error={error} />;
   return (
     <PageLayout>
-      {data === null && <GameNotFound />}
-      {data !== null && data !== undefined && <GameShown game={data} />}
+      {data === undefined && status}
+      {data === null && <GameNotFound status={status} />}
+      {data !== null && data !== undefined && <GameShown game={data} status={status} />}
     </PageLayout>
   );
 }
