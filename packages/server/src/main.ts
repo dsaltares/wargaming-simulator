@@ -27,6 +27,7 @@ const {
   email,
   auth: authSettings,
   limits: limitSettings,
+  google,
 } = result.config;
 
 // req: email.log
@@ -67,6 +68,7 @@ const emailLimits = createEmailLimits(limitSettings.enabled);
 const auth = createAuth({
   db,
   settings: authSettings,
+  google,
   sendEmail,
   background: createBackgroundTasks(),
   limitSettings,

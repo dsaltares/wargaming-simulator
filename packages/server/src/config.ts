@@ -11,9 +11,11 @@ export type Config = {
   email: EmailSettings;
   auth: AuthSettings;
   limits: LimitSettings;
+  google: GoogleSettings | undefined;
 };
 /** The server's public address, with no path, and the secret that signs sessions and links. */
 export type AuthSettings = { publicUrl: string; secret: string };
+export type GoogleSettings = { clientId: string; clientSecret: string };
 export type ConfigResult = { ok: true; config: Config } | { ok: false; message: string };
 
 const DEFAULT_PORT = 8080;
@@ -70,6 +72,7 @@ export function parseIpAddressHeaders(value: string | undefined): string[] {
 // req: email.send
 // req: email.log
 // req: server.settings
+// req: server.google
 /** With the two above, the only place the server reads `process.env`. */
 export function readConfig(): ConfigResult {
   const value = process.env.PORT;
@@ -93,6 +96,10 @@ export function readConfig(): ConfigResult {
   if (!auth.ok) {
     return auth;
   }
+  const google = readGoogleSettings({
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  });
   const limits = {
     enabled: production,
     ipAddressHeaders: parseIpAddressHeaders(process.env.IP_ADDRESS_HEADERS),
@@ -107,8 +114,19 @@ export function readConfig(): ConfigResult {
       email,
       auth: auth.settings,
       limits,
+      google,
     },
   };
+}
+
+// req: server.google
+/** Google sign-in needs both; with one missing, it is off. */
+export function readGoogleSettings(values: {
+  clientId: string | undefined;
+  clientSecret: string | undefined;
+}): GoogleSettings | undefined {
+  const { clientId, clientSecret } = values;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
 type AuthResult = { ok: true; settings: AuthSettings } | { ok: false; message: string };
