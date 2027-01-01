@@ -105,7 +105,7 @@ function createRateLimitStorage(): RateLimitStorage {
   };
 }
 
-async function consume(limiter: RateLimiterMemory, key: string): Promise<boolean> {
+export async function consume(limiter: RateLimiterMemory, key: string): Promise<boolean> {
   return (await refusalOf(limiter, key)) === null;
 }
 

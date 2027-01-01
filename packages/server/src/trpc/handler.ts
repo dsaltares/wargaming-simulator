@@ -1,19 +1,24 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import type { Kysely } from "kysely";
 import type { Auth } from "#/auth/auth.ts";
 import type { Database } from "#/db/schema.ts";
+import type { PasswordGuesses } from "#/lobby/admission.ts";
 import { appRouter, type TrpcContext } from "./router.ts";
 
 export const TRPC_BASE_PATH = "/api/trpc";
 
-export type TrpcDependencies = { db: Kysely<Database>; auth: Auth };
+export type TrpcDependencies = {
+  db: Kysely<Database>;
+  auth: Auth;
+  passwordGuesses: PasswordGuesses;
+};
 
 /** Who is signed in, without renewing the session: tRPC couldn't send the new cookie (design §3). */
 async function contextOf(
   request: Request,
   resHeaders: Headers,
-  { db, auth }: TrpcDependencies,
+  { db, auth, passwordGuesses }: TrpcDependencies,
 ): Promise<TrpcContext> {
   const session = await auth.api.getSession({
     headers: request.headers,
@@ -26,7 +31,14 @@ async function contextOf(
       resHeaders.append("set-cookie", cookie);
     }
   };
-  return { db, userId: session?.user.id ?? null, endSession, hashPassword };
+  return {
+    db,
+    userId: session?.user.id ?? null,
+    endSession,
+    hashPassword,
+    verifyPassword: (hash, password) => verifyPassword({ hash, password }),
+    passwordGuesses,
+  };
 }
 
 /** tRPC at `/api/trpc/*`, through its fetch adapter. */

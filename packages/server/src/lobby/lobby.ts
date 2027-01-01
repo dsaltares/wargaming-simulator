@@ -53,8 +53,6 @@ const gamesRowid = sql`${sql.ref("games")}.rowid`;
 export type JoinResult =
   "joined" | "full" | "wrong-password" | "too-many-games" | "too-many-attempts" | "not-found";
 
-export type JoinRequest = { id: string; invite: string | undefined };
-
 // req: lobby.create
 // req: lobby.private
 // req: lobby.limit
@@ -80,19 +78,14 @@ export function createGame(
 }
 
 // req: lobby.join
-// req: lobby.invite
 // req: lobby.limit
 /**
  * Adds the player as the game's last one, counting and writing in one transaction: SQLite runs them one after
- * another, so two joins can't both take the last seat. A private game needs the right invite for now.
+ * another, so two joins can't both take the last seat. Its password or invite was checked before (`refusalOf`).
  */
-export function joinGame(
-  db: Kysely<Database>,
-  userId: string,
-  { id, invite }: JoinRequest,
-): Promise<JoinResult> {
+export function joinGame(db: Kysely<Database>, userId: string, id: string): Promise<JoinResult> {
   return db.transaction().execute(async (trx) => {
-    const answer = await answerWithoutJoining(trx, userId, { id, invite });
+    const answer = await answerWithoutJoining(trx, userId, id);
     if (answer !== null) {
       return answer;
     }
@@ -107,11 +100,11 @@ export function joinGame(
 async function answerWithoutJoining(
   trx: Transaction<Database>,
   userId: string,
-  { id, invite }: JoinRequest,
+  id: string,
 ): Promise<JoinResult | null> {
   const game = await trx
     .selectFrom("games")
-    .select(["seats", "passwordHash", "inviteToken"])
+    .select("seats")
     .where("id", "=", id)
     .executeTakeFirst();
   if (game === undefined) {
@@ -120,9 +113,6 @@ async function answerWithoutJoining(
   const players = await playerIdsOf(trx, id);
   if (players.includes(userId)) {
     return "joined";
-  }
-  if (game.passwordHash !== null && invite !== game.inviteToken) {
-    return "wrong-password";
   }
   if (await isInTooManyGames(trx, userId)) {
     return "too-many-games";
