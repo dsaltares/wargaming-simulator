@@ -4,7 +4,7 @@ import type { Kysely } from "kysely";
 import type { Auth } from "#/auth/auth.ts";
 import type { Database } from "#/db/schema.ts";
 import type { PasswordGuesses } from "#/lobby/admission.ts";
-import { appRouter, type TrpcContext } from "./router.ts";
+import { appRouter, type LiveTables, type TrpcContext } from "./router.ts";
 
 export const TRPC_BASE_PATH = "/api/trpc";
 
@@ -15,30 +15,56 @@ export type TrpcDependencies = {
 };
 
 /** Who is signed in, without renewing the session: tRPC couldn't send the new cookie (design §3). */
-async function contextOf(
-  request: Request,
+export async function sessionUserId(auth: Auth, headers: Headers): Promise<string | null> {
+  const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
+  return session?.user.id ?? null;
+}
+
+/** `resHeaders` gets the cookies of a sign-out; `live` is null but on a WebSocket. */
+export async function contextOf(
+  headers: Headers,
   resHeaders: Headers,
   { db, auth, passwordGuesses }: TrpcDependencies,
+  live: LiveTables | null,
 ): Promise<TrpcContext> {
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableRefresh: true },
-  });
   // req: account.delete
   const endSession = async () => {
-    const { headers } = await auth.api.signOut({ headers: request.headers, returnHeaders: true });
-    for (const cookie of headers.getSetCookie()) {
+    const signedOut = await auth.api.signOut({ headers, returnHeaders: true });
+    for (const cookie of signedOut.headers.getSetCookie()) {
       resHeaders.append("set-cookie", cookie);
     }
   };
   return {
     db,
-    userId: session?.user.id ?? null,
+    userId: await sessionUserId(auth, headers),
     endSession,
     hashPassword,
     verifyPassword: (hash, password) => verifyPassword({ hash, password }),
     passwordGuesses,
+    live,
   };
+}
+
+const LIVE_ONLY_ROUTER = "table.";
+
+// req: online.access
+/**
+ * Whether the call names a procedure of the WebSocket only: over HTTP `follow` would start an event stream before
+ * its middleware could refuse it.
+ */
+export function isLiveOnly(request: Request): boolean {
+  const paths = new URL(request.url).pathname.slice(TRPC_BASE_PATH.length + 1);
+  return decoded(paths)
+    .split(",")
+    .some((path) => path.startsWith(LIVE_ONLY_ROUTER));
+}
+
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /** tRPC at `/api/trpc/*`, through its fetch adapter. */
@@ -47,6 +73,6 @@ export function handleTrpc(request: Request, dependencies: TrpcDependencies): Pr
     endpoint: TRPC_BASE_PATH,
     req: request,
     router: appRouter,
-    createContext: ({ resHeaders }) => contextOf(request, resHeaders, dependencies),
+    createContext: ({ resHeaders }) => contextOf(request.headers, resHeaders, dependencies, null),
   });
 }

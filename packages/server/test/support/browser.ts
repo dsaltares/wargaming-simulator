@@ -48,7 +48,7 @@ export class Browser {
     for (const [name, value] of Object.entries(this.#headers)) {
       headers.set(name, value);
     }
-    const cookie = this.#cookieHeader();
+    const cookie = this.cookieHeader();
     if (cookie !== "") {
       headers.set("cookie", cookie);
     }
@@ -149,7 +149,8 @@ export class Browser {
     return session.value?.user ?? null;
   }
 
-  #cookieHeader(): string {
+  /** The `Cookie` header this browser sends now. */
+  cookieHeader(): string {
     const now = Date.now();
     return [...this.cookies.values()]
       .filter((cookie) => cookie.expiresAt === undefined || cookie.expiresAt > now)

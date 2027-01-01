@@ -2743,6 +2743,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/ws@npm:^8.18.2":
+  version: 8.18.2
+  resolution: "@types/ws@npm:8.18.2"
+  dependencies:
+    "@types/node": "npm:*"
+  checksum: 10c0/8cf79499d26df06ffc27109fc86f1400371a5932082a4c1269be3f11e22b9e5a403a4ba2c1a3245d5fae420c270571aa833142a3d7fdce8f6cd24a45c52a98e4
+  languageName: node
+  linkType: hard
+
 "@typescript/typescript-aix-ppc64@npm:7.0.2":
   version: 7.0.2
   resolution: "@typescript/typescript-aix-ppc64@npm:7.0.2"
@@ -3119,9 +3128,11 @@ __metadata:
   resolution: "@wargaming/server@workspace:packages/server"
   dependencies:
     "@hono/node-server": "npm:^2.1.12"
+    "@trpc/client": "npm:^11.37.2"
     "@trpc/server": "npm:^11.37.2"
     "@types/better-sqlite3": "npm:^9.6.0"
     "@types/node": "npm:^24"
+    "@types/ws": "npm:^8.18.2"
     "@vitest/coverage-v8": "npm:5.1.2"
     "@wargaming/core": "workspace:*"
     better-auth: "npm:^1.7.32"
@@ -3134,6 +3145,7 @@ __metadata:
     rate-limiter-flexible: "npm:11.8.0"
     typescript: "npm:7.0.2"
     vitest: "npm:5.1.2"
+    ws: "npm:^8.23.2"
     zod: "npm:^4.6.7"
   languageName: unknown
   linkType: soft
@@ -5082,6 +5094,21 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10c0/ed6dbe8af82a68ee3cd4229ad39cd2f292543e179d0625cdb937bcc7aa9ac1978c03379c62656ed1e70c9034ad87daa839b2e2bc835bf3249ec16800addf084e
+  languageName: node
+  linkType: hard
+
+"ws@npm:^8.23.2":
+  version: 8.23.4
+  resolution: "ws@npm:8.23.4"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10c0/81233c045521475503b5d7a36d60103bdafbdbb9640ef2c6413e1f11002cc0c88271ddfe0a0df1370e4d8d2021cffeaf25bab16c01eb4b7946f1b1ab0f31b836
   languageName: node
   linkType: hard
 

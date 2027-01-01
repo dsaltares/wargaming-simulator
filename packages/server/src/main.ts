@@ -9,6 +9,9 @@ import { migrateToLatest } from "./db/migrator.ts";
 import { createSendEmail, missingEmailSettings } from "./email/send-email.ts";
 import { startCleanUp } from "./lobby/clean-up.ts";
 import { createPasswordGuesses } from "./lobby/guesses.ts";
+import { createLiveGames } from "./table/live-games.ts";
+import { attachLiveSocket } from "./table/live-socket.ts";
+import { createTableStore } from "./table/table-store.ts";
 
 // req: server.port
 const result = readConfig();
@@ -79,6 +82,18 @@ const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);
 });
 
+// req: online.access
+const liveSocket = attachLiveSocket(server, {
+  db,
+  auth,
+  passwordGuesses,
+  liveGames: createLiveGames({
+    store: createTableStore(db, { log: console.log }),
+    logError: console.error,
+  }),
+  publicUrl: authSettings.publicUrl,
+});
+
 server.on("error", (error) => {
   console.error(`Cannot listen on port ${port}: ${error.message}`);
   process.exit(1);
@@ -88,6 +103,7 @@ server.on("error", (error) => {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     cleanUp.stop();
+    liveSocket.close();
     server.close(async () => {
       await db.destroy();
       process.exit(0);

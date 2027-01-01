@@ -16,12 +16,19 @@ export type StepListener = (step: Step) => void;
 export type SendAnswer =
   { type: "accepted"; seq: number } | { type: "refused"; refusal: Refusal | "no-access" };
 
+/** `missed`: the steps after the `after` given to `follow`, or null if the table can't go on from it. */
 export type FollowAnswer =
-  { ok: true; history: SharedHistory; stop: () => void } | { ok: false; refusal: "no-access" };
+  | { ok: true; history: SharedHistory; missed: Step[] | null; stop: () => void }
+  | { ok: false; refusal: "no-access" };
 
 export type LiveGames = {
   /** Listens to the game's steps, from the history it returns on, until `stop`. */
-  follow: (gameId: string, userId: string, listener: StepListener) => Promise<FollowAnswer>;
+  follow: (
+    gameId: string,
+    userId: string,
+    listener: StepListener,
+    after?: number,
+  ) => Promise<FollowAnswer>;
   send: (gameId: string, userId: string, change: Change) => Promise<SendAnswer>;
   /** Whether the game is in memory. */
   isLoaded: (gameId: string) => boolean;
@@ -86,14 +93,15 @@ export function createLiveGames({ store, logError }: LiveGamesOptions): LiveGame
 
   // req: online.once
   // req: online.persist
+  // req: online.access
   const apply = async (game: LiveGame, gameId: string, userId: string, change: Change) => {
-    const seq = await store.acceptedSeq(gameId, change.id);
-    if (seq !== null) {
-      return accepted(seq);
-    }
     const by = await store.usernameOf(gameId, userId);
     if (by === null) {
       return refused(NO_ACCESS);
+    }
+    const seq = await store.acceptedSeq(gameId, change.id);
+    if (seq !== null) {
+      return accepted(seq);
     }
     const result = applyChange(await loaded(gameId, game), change);
     if (!result.ok) {
@@ -109,18 +117,21 @@ export function createLiveGames({ store, logError }: LiveGamesOptions): LiveGame
     return accepted(step.seq);
   };
 
-  const follow = (gameId: string, userId: string, listener: StepListener) =>
+  // req: online.reconnect
+  const follow = (gameId: string, userId: string, listener: StepListener, after?: number) =>
     inQueue(gameId, async (game): Promise<FollowAnswer> => {
       if ((await store.usernameOf(gameId, userId)) === null) {
         return { ok: false, refusal: NO_ACCESS };
       }
       const history = await loaded(gameId, game);
+      const missed =
+        after === undefined ? null : await store.stepsBetween(gameId, after, history.seq);
       game.listeners.add(listener);
       const stop = () => {
         game.listeners.delete(listener);
         dropIfIdle(gameId, game);
       };
-      return { ok: true, history, stop };
+      return { ok: true, history, missed, stop };
     });
 
   return {
