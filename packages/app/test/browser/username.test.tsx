@@ -44,14 +44,17 @@ describe("choosing a username", () => {
     expect(api.accounts[0]?.username).toBe("Ana");
   });
 
-  it("[account.username-choose#required] / and /account show /username", async () => {
+  it("[account.username-choose#required] / and /account show /username, and choosing one goes back to /account", async () => {
     await openPage(newPlayerApi(), "/");
     await expectLocation("/username");
     await expect.element(usernameField()).toBeVisible();
 
     await openPage(newPlayerApi(), "/account");
-    await expectLocation("/username");
-    await expect.element(usernameField()).toBeVisible();
+    await expectLocation("/username?next=%2Faccount");
+    await chooseUsername("Ana");
+
+    await expectLocation("/account");
+    await expect.element(usernameField()).toHaveValue("Ana");
   });
 
   it("[account.username-choose#required] /privacy shows the privacy page", async () => {

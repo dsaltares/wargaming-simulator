@@ -10,6 +10,11 @@ describe("where signing in leads", () => {
     expect(nextPathOf("javascript:alert(1)")).toBe("/");
   });
 
+  it("[account.username-choose#foreign] choosing a username at /username?next=https%3A%2F%2Fevil.test leads to /", () => {
+    const next = new URLSearchParams("next=https%3A%2F%2Fevil.test").get("next");
+    expect(nextPathOf(next)).toBe("/");
+  });
+
   it("follows a path of this app, with its query and fragment", () => {
     expect(nextPathOf("/account")).toBe("/account");
     expect(nextPathOf("/lobby?game=1#chat")).toBe("/lobby?game=1#chat");

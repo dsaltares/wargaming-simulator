@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasUsername, needsUsername, signInPathFor } from "#/logic/page-access.ts";
+import { hasUsername, needsUsername, signInPathFor, usernamePathFor } from "#/logic/page-access.ts";
 
 describe("who may open which page", () => {
   it("[account.username-choose#required] sends only a signed-in player without a username to choose one", () => {
@@ -8,6 +8,14 @@ describe("who may open which page", () => {
     expect(needsUsername({ kind: "signed-in", user: { username: "Ana" } })).toBe(false);
     expect(needsUsername({ kind: "signed-out" })).toBe(false);
     expect(needsUsername({ kind: "loading" })).toBe(false);
+  });
+
+  it("[account.username-choose#required] sends them to /username with the page's path, and its query, as next, except from /", () => {
+    expect(usernamePathFor("/account")).toBe("/username?next=%2Faccount");
+    expect(usernamePathFor("/games/g1?invite=s3cret")).toBe(
+      "/username?next=%2Fgames%2Fg1%3Finvite%3Ds3cret",
+    );
+    expect(usernamePathFor("/")).toBe("/username");
   });
 
   it("knows whether a player has a username", () => {
