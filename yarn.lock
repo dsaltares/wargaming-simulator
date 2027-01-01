@@ -3103,6 +3103,7 @@ __metadata:
   resolution: "@wargaming/factory@workspace:packages/factory"
   dependencies:
     "@types/node": "npm:^24"
+    "@vitest/istanbul-lib-coverage": "npm:^2.1.1"
     jscpd: "npm:5.4.3"
     typescript: "npm:7.0.2"
     vite: "npm:8.4.2"
@@ -3121,6 +3122,7 @@ __metadata:
     "@trpc/server": "npm:^11.37.2"
     "@types/better-sqlite3": "npm:^9.6.0"
     "@types/node": "npm:^24"
+    "@vitest/coverage-v8": "npm:5.1.2"
     "@wargaming/core": "workspace:*"
     better-auth: "npm:^1.7.32"
     better-sqlite3: "npm:^13.2.0"

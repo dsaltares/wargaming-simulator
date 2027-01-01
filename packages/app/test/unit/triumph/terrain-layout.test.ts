@@ -16,6 +16,7 @@ import {
   centreLine,
   expectWithin,
   piecesFor,
+  polygon,
   SEEDS,
   seeded,
   sixAreas,
@@ -118,4 +119,39 @@ describe("Triumph! terrain layout", () => {
     );
     expect(laid?.[0]).toMatchObject({ kind: "coast", position: { x: -460, y: 0 }, facing: 900 });
   });
+
+  it.each([
+    { turned: false, first: { facing: 900, x: -480 }, fifth: { facing: 0, y: -320 } },
+    { turned: true, first: { facing: 2700, x: 480 }, fifth: { facing: 1800, y: 320 } },
+  ])(
+    "[tgen.layout#half-discs] on card 1 (turned: $turned), pieces 1 and 5 are half ovals on the table edge and the others blobs",
+    ({ turned, first, fifth }) => {
+      const areas: LayoutArea[] = Array.from({ length: 5 }, () => ({
+        kind: "wood",
+        size: "small",
+      }));
+      for (const seed of SEEDS) {
+        const laid = layOut(cardOf({ number: 1, turned }), { areas, water: null }, seeded(seed));
+        expect(laid).toHaveLength(5);
+        const [one, two, three, four, five] = laid as LaidOutPiece[];
+        expectHalfDisc(one as LaidOutPiece, first);
+        expectHalfDisc(five as LaidOutPiece, fifth);
+        for (const piece of [two, three, four]) {
+          expect(piece?.size).toMatchObject({ outline: expect.stringMatching(/^blob-[123]$/) });
+        }
+      }
+    },
+  );
 });
+
+type FlatSide = { facing: number; x?: number; y?: number };
+
+/** A half oval that reaches the table edge at x (or y) and no further, along a straight side. */
+function expectHalfDisc(piece: LaidOutPiece, { facing, x, y }: FlatSide) {
+  expect(piece).toMatchObject({ facing, size: { outline: "half-oval" } });
+  const edge = (x ?? y) as number;
+  const values = polygon(piece).map((point) => (x === undefined ? point.y : point.x));
+  expect(edge < 0 ? Math.min(...values) : Math.max(...values)).toBeCloseTo(edge, 6);
+  const onEdge = values.filter((value) => Math.abs(value - edge) < 1e-6);
+  expect(onEdge.length).toBeGreaterThanOrEqual(2);
+}

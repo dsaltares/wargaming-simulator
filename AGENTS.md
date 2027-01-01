@@ -16,6 +16,8 @@ yarn openspec …       # OpenSpec CLI
 ```
 
 - Requirement/scenario IDs: code cites `// req: area.slug`; test names start with `[area.slug#case]`.
+- Test logic in unit tests: put it in `core` or `app/src/logic`. A browser test only proves what
+  needs a browser, plus one test per requirement that the wiring works.
 - Code explains itself: name things with the spec's terms. Comment only a non-obvious
   workaround, in one or two lines. No comments or doc comments that restate the code.
 - Never edit `openspec/` from an implementation PR, never weaken a gate. When unsure:

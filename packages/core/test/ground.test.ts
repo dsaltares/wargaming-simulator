@@ -110,6 +110,13 @@ describe("hill crest", () => {
     expect(crest?.flatSide).toBe(false);
   });
 
+  it.each(["steep-hill", "wooded-hill"] as const)(
+    "[pack.crest] a %s has its crest at its top's height",
+    (kind) => {
+      expect(hillCrest({ ...hill("OOOOOOOOOOOOOOOOOOOOO", 240, 20), kind })?.height).toBe(20);
+    },
+  );
+
   it("[pack.crest] runs along the depth when it is the longer", () => {
     const piece: TerrainPiece = {
       ...BIG,
@@ -124,6 +131,7 @@ describe("hill crest", () => {
     const crest = hillCrest(edgeHill(0));
     close(crest?.from ?? { x: Number.NaN, y: 0 }, -150, -100);
     close(crest?.to ?? { x: Number.NaN, y: 0 }, 150, -100);
+    expect(crest?.height).toBe(40);
     expect(crest?.flatSide).toBe(true);
   });
 

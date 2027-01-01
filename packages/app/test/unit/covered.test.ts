@@ -1,3 +1,4 @@
+import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import { withLooseTokens } from "@wargaming/core/model/loose-tokens.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
@@ -43,6 +44,12 @@ describe("covered stands in the previewed game", () => {
     const game = coverGame();
     expect(previewedGame(game, IDLE_DRAG, [])).toBe(game);
     expect([...previewedCovered(game, IDLE_DRAG, [])]).toEqual([A]);
+
+    const moved = applyCommand(game, {
+      type: "loose.move",
+      args: { tokenIds: [X], by: { x: 0, y: 50 } },
+    });
+    expect(moved.ok && [...previewedCovered(moved.state, IDLE_DRAG, [])]).toEqual([B]);
   });
 
   it("[loose.cover-outline#drag] a previewed token covers where it is drawn", () => {

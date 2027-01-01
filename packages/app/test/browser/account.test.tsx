@@ -37,14 +37,14 @@ describe("the account page", () => {
     await expect.element(main().getByRole("button", { name: "Delete account…" })).toBeVisible();
   });
 
-  it("shows no other player's email address", async () => {
+  it("[account.page] shows no other player's email address", async () => {
     await openPage(createFakeApi({ accounts: [ANA, BO], signedInAs: ANA.email }), "/account");
 
     await expect.element(usernameField()).toHaveValue("Ana");
     expect(document.body.textContent).not.toContain(BO.email);
   });
 
-  it("Sign out on the page ends the session and opens /", async () => {
+  it("[account.sign-out] Sign out on the page ends the session and opens /", async () => {
     const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
     await openPage(api, "/account");
 

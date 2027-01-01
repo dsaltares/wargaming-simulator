@@ -93,17 +93,6 @@ describe("deleting and selecting all terrain pieces", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[terrain-delete.selected#two] Delete applies one terrain.remove naming A and C, leaving B", async () => {
-    await show(withHouses(tableWith(), A, B, C));
-    await select(A, C);
-
-    await userEvent.keyboard("{Delete}");
-
-    expect(applied).toEqual([{ type: "terrain.remove", args: { terrainIds: [A, C] } }]);
-    expect(pieceIds(store)).toEqual([B]);
-    expect(bridge().getTerrainSelection()).toEqual([]);
-  });
-
   it("[terrain-delete.selected#two] the Delete button and Backspace delete the selected pieces too", async () => {
     await show(withHouses(tableWith(), A, B, C));
     await select(A, C);
@@ -148,15 +137,6 @@ describe("deleting and selecting all terrain pieces", () => {
     expect(bridge().getTerrainSelection()).toEqual([A, B]);
     expect(bridge().getSelection().ids).toEqual([]);
     expect(applied).toEqual([]);
-  });
-
-  it("[terrain-select.all#all] Cmd+A on macOS selects every piece", async () => {
-    await show(withHouses(createNewGame(), A, B), "macOS");
-
-    await userEvent.keyboard("{Meta>}a{/Meta}");
-
-    expect(bridge().getTerrainSelection()).toEqual([A, B]);
-    expect(bridge().getSelection().ids).toEqual([]);
   });
 
   it("[terrain-select.all#all] Select all selects every piece and Deselect all clears them", async () => {

@@ -31,8 +31,11 @@ describe("casualtyIds", () => {
     expect(casualtyIds(regiment(), 2)).toEqual([S6, S7]);
   });
 
-  it("[unit.casualties-dialog#all] seven are every stand", () => {
-    expect(casualtyIds(regiment(), 7)).toEqual([S1, S2, S3, S4, S5, S6, S7]);
+  it("[unit.casualties-dialog#all] seven are every stand, and the unit goes with them", () => {
+    const standIds = casualtyIds(regiment(), 7);
+    expect(standIds).toEqual([S1, S2, S3, S4, S5, S6, S7]);
+    const after = applyCommand(regimentOfSeven(), { type: "stands.remove", args: { standIds } });
+    expect(okState(after).units).toEqual([]);
   });
 });
 
@@ -57,13 +60,15 @@ describe("casualtyForKey", () => {
     ]);
   });
 
-  it("[unit.casualty#last] X on a one-stand unit names its stand", () => {
+  it("[unit.casualty#last] X on a one-stand unit names its stand, and the unit goes with it", () => {
     const game = createNewGame();
     const unit = game.units[0];
-    expect(casualtyForKey(plain("KeyX"), units(unit?.id ?? ""), game)).toEqual({
+    const command = casualtyForKey(plain("KeyX"), units(unit?.id ?? ""), game);
+    expect(command).toEqual({
       type: "stands.remove",
       args: { standIds: unit?.standIds },
     });
+    expect(command && okState(applyCommand(game, command)).units).toEqual([]);
   });
 
   it("[unit.casualty#ignored] no command with Ctrl or Cmd held", () => {

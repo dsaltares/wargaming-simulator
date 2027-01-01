@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { checkCode, loadSources } from "./checks/code.ts";
+import { checkCode, loadSources, loadTests } from "./checks/code.ts";
+import { checkCoverage, loadCoverage } from "./checks/coverage.ts";
 import { checkEpic } from "./checks/epic.ts";
 import { checkPr, scanCitations } from "./checks/pr.ts";
 import { checkSpec } from "./checks/spec.ts";
@@ -38,7 +39,9 @@ const USAGE = `factory: gates and state for the software factory
 
 Usage:
   factory check spec [--skip-openspec]          IDs, uniqueness, clarifications; openspec validate --strict
-  factory check code                            copied helpers, too many imports, long comments
+  factory check code                            copied helpers, too many imports, long comments,
+                                                repeated browser tests
+  factory check coverage                        what all the test runs cover together
   factory check tickets <epic>                  the ticket gate for an epic (number or change ID)
   factory check pr [<pr>] [--apply-labels]      traceability and protected paths (default: this branch)
   factory check epic <epic> [--run-tests]       all tickets closed, every scenario proved
@@ -337,12 +340,19 @@ function need(value: string | undefined, what: string): string {
   return value;
 }
 
+function cmdCheckCoverage(ctx: Context): number {
+  const { coverage } = ctx.config.tests;
+  return report(ctx, checkCoverage(loadCoverage(ctx.root, coverage.reports), coverage));
+}
+
 function runCheck(ctx: Context, flags: Flags, [sub, arg]: string[]): number {
   switch (sub) {
     case "spec":
       return cmdCheckSpec(ctx, { skipOpenspec: flags["skip-openspec"] });
     case "code":
-      return report(ctx, checkCode(loadSources(ctx.root)));
+      return report(ctx, checkCode(loadSources(ctx.root), loadTests(ctx.root), ctx.config.tests));
+    case "coverage":
+      return cmdCheckCoverage(ctx);
     case "tickets":
       return cmdCheckTickets(ctx, need(arg, "<epic>"));
     case "pr":

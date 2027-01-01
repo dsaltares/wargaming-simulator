@@ -71,25 +71,6 @@ describe("hill crests and flat sides", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[pack.crest#oval] a gentle hill's crest runs from (0, -90) to (0, 90) at height 20", async () => {
-    await show(triumph(hill(OVAL, 900)));
-
-    const drawn = bounds(await sceneObject(CREST));
-
-    expect(deviation(drawn.x, [-1, 1])).toBeLessThan(1);
-    expect(deviation(drawn.y, [-90, 90])).toBeLessThan(1);
-    expect(deviation(drawn.h, [20, 20])).toBeLessThan(1);
-  });
-
-  it.each(["steep-hill", "wooded-hill"] as const)(
-    "[pack.crest] a %s shows its crest at its top's height",
-    async (kind) => {
-      await show(triumph(hill(OVAL, 0, kind)));
-
-      expect(deviation(bounds(await sceneObject(CREST)).h, [20, 20])).toBeLessThan(1);
-    },
-  );
-
   it("[pack.crest] an edge hill's crest lies all on the hill's side of its flat side", async () => {
     const size: AreaSize = {
       type: "area",
@@ -115,7 +96,10 @@ describe("hill crests and flat sides", () => {
     store.dispatch({ type: "terrain.resize", args: { terrainId: HILL_ID, size } });
     await frames(2);
 
-    expect(deviation(bounds(await sceneObject(CREST)).y, [-120, 120])).toBeLessThan(1);
+    const drawn = bounds(await sceneObject(CREST));
+    expect(deviation(drawn.x, [-1, 1])).toBeLessThan(1);
+    expect(deviation(drawn.y, [-120, 120])).toBeLessThan(1);
+    expect(deviation(drawn.h, [20, 20])).toBeLessThan(1);
   });
 
   it("[pack.crest] the crest follows a drag", async () => {

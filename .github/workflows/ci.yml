@@ -62,7 +62,7 @@ jobs:
           printf 'code=%s\nspec=%s\ndocker=%s\n' "$code" "$spec" "$docker" | tee -a "$GITHUB_OUTPUT"
 
   # One check per task: typecheck, lint, spec (the spec gate: openspec validate --strict plus
-  # `yarn factory check spec`). `test` has its own job below. A task with nothing to check skips
+  # `yarn factory check spec`). `test` has its own jobs below. A task with nothing to check skips
   # its steps, not the job: a matrix job skipped whole reports under an unexpanded name.
   check:
     needs: changes
@@ -91,14 +91,19 @@ jobs:
       - if: env.NEEDED == 'true'
         run: yarn ${{ matrix.task }}
 
-  # Browser tests need Chromium, Firefox and WebKit (design §9). Playwright's image ships them
-  # with their system libraries, so nothing is installed per run. Its tag must match the
+  # The tests, a machine for each kind. Playwright's image ships Chromium, Firefox and WebKit with
+  # their system libraries, so nothing is installed per run (design §9). Its tag must match the
   # `playwright` version in yarn.lock.
-  test:
+  test-kind:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [unit, integration, e2e, browser]
+    name: ${{ matrix.kind }}
     container: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       # Firefox refuses to start as root when HOME belongs to another user.
@@ -117,14 +122,53 @@ jobs:
             echo "playwright is $installed but the test container is v1.66.0: bump the image tag in ci.yml"
             exit 1
           fi
+      - if: matrix.kind == 'unit' || matrix.kind == 'browser'
+        run: yarn workspace @wargaming/app test ${{ matrix.kind }}
+      # Every other package, so a new one is tested from its first day.
+      - if: ${{ !cancelled() && matrix.kind == 'unit' }}
+        run: >-
+          yarn workspaces foreach -A --exclude wargaming-simulator --exclude @wargaming/app
+          --exclude @wargaming/server run test
+      - if: matrix.kind == 'integration' || matrix.kind == 'e2e'
+        run: yarn workspace @wargaming/server test:${{ matrix.kind }}
       # Xvfb gives headed Firefox a display, and with it software WebGL 2.
-      - run: xvfb-run -a yarn test
+      - if: ${{ !cancelled() && matrix.kind == 'e2e' }}
+        run: xvfb-run -a yarn workspace @wargaming/app test engines
       - if: always()
         uses: actions/upload-artifact@v4
         with:
+          name: test-kind-${{ matrix.kind }}
+          path: reports/
+          if-no-files-found: ignore
+
+  # The required check for the tests: every kind passed, and together they cover enough. always():
+  # were it skipped after a failure, it would count as passed.
+  test:
+    needs: [changes, test-kind]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: needs.test-kind.result != 'success'
+        run: |
+          echo "Not every kind of test passed: ${{ needs.test-kind.result }}"
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-kind-*
+          path: reports/
+          merge-multiple: true
+      - uses: actions/upload-artifact@v4
+        with:
           name: test-reports
           path: reports/tests/
-          if-no-files-found: ignore
+      - run: yarn factory check coverage
 
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:

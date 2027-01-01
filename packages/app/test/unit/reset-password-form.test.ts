@@ -52,7 +52,7 @@ describe("the reset-password form", () => {
     });
   });
 
-  it("reads the token only from a link the server let through", () => {
+  it("[account.reset#used] reads the token only from a link the server let through", () => {
     expect(resetTokenOf(new URLSearchParams("token=abc"))).toBe("abc");
     expect(resetTokenOf(new URLSearchParams("error=INVALID_TOKEN"))).toBeNull();
     expect(resetTokenOf(new URLSearchParams("token="))).toBeNull();

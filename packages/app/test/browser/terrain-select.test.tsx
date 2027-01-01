@@ -18,7 +18,6 @@ type TablePoint = { x: number; y: number };
 const F = "FieLDxq8_Pw3rTz-k7Ld5";
 const R = "RoADxxq8_Pw3rTz-k7Ld5";
 const W = "WooDxxq8_Pw3rTz-k7Ld5";
-const H = "HouSExq8_Pw3rTz-k7Ld5";
 const T = "ToWERxq8_Pw3rTz-k7Ld5";
 
 function piece(
@@ -168,30 +167,20 @@ describe("picking terrain", () => {
     expect(bridge().getTerrainMode()).toBe(true);
   });
 
-  it("[terrain-select.highlight#outline] a selected house's outline spans x 49 to 151 and y -76 to 76", async () => {
-    await show(withTerrain(tableWith(), piece(H, "house", { x: 100, y: 0 }, { facing: 900 })));
-    await turnOn();
-    expect(highlight(H)).toBeUndefined();
-
-    await clickAt({ x: 100, y: 0 });
-    await expect.poll(() => highlight(H)).toBeDefined();
-
-    const drawn = drawnOutline(highlight(H) as Object3D);
-    expect(Math.abs((drawn.x[0] ?? 0) - 49)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs((drawn.x[1] ?? 0) - 151)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs((drawn.y[0] ?? 0) + 76)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs((drawn.y[1] ?? 0) - 76)).toBeLessThanOrEqual(0.5);
-  });
-
   it("[terrain-select.highlight#outline] the outline of a field over the east edge stops at the edge, over terrain", async () => {
     await show(withTerrain(tableWith(), { ...FIELD, position: { x: 914, y: 0 } }));
     await turnOn();
+    expect(highlight(F)).toBeUndefined();
 
     await clickAt({ x: 870, y: 0 });
     await expect.poll(() => highlight(F)).toBeDefined();
 
     const outline = highlight(F) as LineLoop;
-    expect(Math.abs((drawnOutline(outline).x[1] ?? 0) - 914.5)).toBeLessThanOrEqual(0.5);
+    const drawn = drawnOutline(outline);
+    expect(Math.abs((drawn.x[0] ?? 0) - 787)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((drawn.x[1] ?? 0) - 914.5)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((drawn.y[0] ?? 0) + 76)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((drawn.y[1] ?? 0) - 76)).toBeLessThanOrEqual(0.5);
     const material = outline.material as LineBasicMaterial;
     expect(material.depthTest).toBe(false);
     expect(outline.renderOrder).toBeGreaterThan(0);
@@ -235,21 +224,6 @@ describe("picking terrain", () => {
     expect(highlight(W)).toBeUndefined();
     expect(bridge().commandCount()).toBe(0);
     expect(store.getState().terrain[0]?.position).toEqual({ x: 300, y: 0 });
-  });
-
-  it("[terrain-mode.switch#off-clears] leaving terrain mode clears the selected wood", async () => {
-    await show(withTerrain(tableWith(), wood({ x: 0, y: 0 })));
-    await turnOn();
-    await clickAt({ x: 0, y: 0 });
-    expect(bridge().getTerrainSelection()).toEqual([W]);
-
-    await userEvent.click(toolbarButton("Terrain"));
-    await userEvent.click(toolbarButton("Terrain"));
-    await frames(1);
-
-    expect(bridge().getTerrainMode()).toBe(true);
-    expect(bridge().getTerrainSelection()).toEqual([]);
-    expect(highlight(W)).toBeUndefined();
   });
 
   it("[terrain-label.hover#watchtower] the label reads Watchtower · Building over it, then hides", async () => {

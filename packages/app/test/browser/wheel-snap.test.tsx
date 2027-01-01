@@ -49,9 +49,9 @@ describe("wheeling with Shift", () => {
   let store: AppStore;
   let view: Camera;
 
-  async function show(game: GameState, units: "in" | "cm") {
+  async function show(game: GameState) {
     await resetTheme();
-    localStorage.setItem("wargaming.units", `"${units}"`);
+    localStorage.setItem("wargaming.units", '"in"');
     store = createAppStore(game);
     await render(<App store={store} />);
     view = await mountedCamera();
@@ -61,7 +61,7 @@ describe("wheeling with Shift", () => {
   }
 
   /** Clicks the first stand and waits for the wheel handles. */
-  async function selectFirst(): Promise<string> {
+  async function selectFirst() {
     const [first] = store.getState().stands;
     await userEvent.pointer({
       target: canvasElement(),
@@ -69,7 +69,6 @@ describe("wheeling with Shift", () => {
       keys: "[MouseLeft]",
     });
     await expect.poll(() => getScene()?.getObjectByName("wheel-handle:left")?.visible).toBe(true);
-    return first?.id ?? "";
   }
 
   /** Presses the left button over the rear-left wheel handle and moves to over `point`. */
@@ -90,8 +89,8 @@ describe("wheeling with Shift", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it('[wheel.snap#inches] a 2.3" wheel is drawn at 446, then 388 reading 2.0" with Shift', async () => {
-    await show(rank(), "in");
+  it('[wheel.snap#inches] a 2.3" wheel is drawn at 446, then 388 reading 2.0" with Shift, and snaps as the pointer moves', async () => {
+    await show(rank());
     await selectFirst();
 
     await wheelTowards({ x: -23.4, y: 47.3 });
@@ -101,24 +100,14 @@ describe("wheeling with Shift", () => {
 
     await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([388, 388, 388]);
     await expect.element(wheelLabel()).toHaveTextContent('2.0"');
-    expect(facings()).toEqual([0, 0, 0]);
-    expect(commandCount()).toBe(0);
-  });
 
-  it('[wheel.snap#back] wheeling back reads 2.0" and applies turn -388', async () => {
-    await show(rank(), "in");
-    await selectFirst();
-    await userEvent.keyboard("{Shift>}");
-
-    await wheelTowards({ x: 7.5, y: -62.2 });
+    await userEvent.pointer({
+      target: canvasElement(),
+      coords: pixelOf(view, { x: 7.5, y: -62.2 }),
+    });
     await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([3212, 3212, 3212]);
     await expect.element(wheelLabel()).toHaveTextContent('2.0"');
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(commandCount()).toBe(1);
-    expect(store.getHistory().commands.at(-1)).toEqual({
-      type: "units.wheel",
-      args: { unitIds: [RANK], pivot: "right", turn: -388 },
-    });
+    expect(facings()).toEqual([0, 0, 0]);
+    expect(commandCount()).toBe(0);
   });
 });

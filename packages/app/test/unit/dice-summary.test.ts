@@ -1,6 +1,8 @@
 import type { Die, Roll } from "@wargaming/core/model/dice.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { faceCounts, logLine, rollSummary } from "#/logic/dice-summary.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 
 function d6s(...faces: number[]): Die[] {
   return faces.map((face) => ({ kind: "d6", face }) as Die);
@@ -67,6 +69,30 @@ describe("logLine", () => {
   it("labels a reroll of successes with its count", () => {
     const reroll = roll(d6s(4, 5, 1), 4, { which: "successes", indices: [0, 1] });
     expect(logLine(reroll, 3)).toBe("3. Reroll successes (2): 3 D6 · 4+: 2 successes · total 10");
+  });
+});
+
+describe("the roll log's lines", () => {
+  it("[dice.log#undo] undo and redo move the log's top line", () => {
+    const store = createAppStore(createNewGame());
+    const top = () => {
+      const { rolls } = store.getState();
+      const latest = rolls.at(-1);
+      return latest === undefined ? null : logLine(latest, rolls.length);
+    };
+    store.dispatch({ type: "dice.roll", args: { dice: d6s(2, 5), target: 4, seed: 7 } });
+    store.dispatch({ type: "dice.reroll", args: { which: "failed", faces: [6], seed: 3 } });
+    store.dispatch({
+      type: "dice.roll",
+      args: { dice: [{ kind: "artillery", face: 4 }], target: null, seed: 7 },
+    });
+    expect(top()).toBe("3. Roll: 1 Artillery · Artillery 8");
+
+    store.undo();
+    expect(top()).toBe("2. Reroll failed (1): 2 D6 · 4+: 2 successes · total 11");
+
+    store.redo();
+    expect(top()).toBe("3. Roll: 1 Artillery · Artillery 8");
   });
 });
 

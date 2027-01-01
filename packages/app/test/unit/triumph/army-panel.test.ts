@@ -3,8 +3,9 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import { encodeGameFile, readGameFile } from "@wargaming/core/game-file.ts";
 import { record, startHistory } from "@wargaming/core/history.ts";
 import { type GameState, GameStateSchema, type Stand } from "@wargaming/core/model/game-state.ts";
+import { playersOf } from "@wargaming/core/model/players.ts";
 import { okState, standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
-import type { Army } from "@wargaming/core/triumph/army.ts";
+import { type Army, withArmy } from "@wargaming/core/triumph/army.ts";
 import { describe, expect, it } from "vitest";
 import {
   type ArmyPart,
@@ -15,9 +16,18 @@ import {
   NO_ARMY_TEXT,
   victoryText,
 } from "#/logic/triumph/army-panel.ts";
+import { armyPlaceArgs } from "#/logic/triumph/army-place.ts";
+import { armyImportCommand } from "#/logic/triumph/import-list.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 import { annAndBo } from "#test/fixtures/triumph-armies.ts";
 import { BO_CAMP_UNIT, boAboutToLose } from "#test/fixtures/triumph-losses.ts";
-import { importSample, newTriumphGame, placeGeneral } from "#test/fixtures/triumph-sample.ts";
+import {
+  counter,
+  importSample,
+  newTriumphGame,
+  placeGeneral,
+  sampleList,
+} from "#test/fixtures/triumph-sample.ts";
 
 function imported(): GameState {
   return okState(applyCommand(newTriumphGame(), importSample()));
@@ -243,6 +253,77 @@ describe('"Set aside" and "Garrison camp" in the panel', () => {
       undefined,
     ]);
     expect(rowsOf(game, "reserve")[0]).not.toHaveProperty("support");
+  });
+});
+
+describe("a stand set aside and brought back", () => {
+  it("[army.aside-button#bowmen] once placed it keeps its troop, and the points add up", () => {
+    const troop = { type: "spear", halfPoints: 9, note: "Hoplites" } as const;
+    const setPlace = (place: "aside" | "reserve"): Command => ({
+      type: "army.set-place",
+      args: { standIds: [R(0)], place },
+    });
+    const start = withArmy(newTriumphGame(), {
+      seat: 1,
+      offTable: [
+        { id: R(0), place: "reserve", troop },
+        { id: R(1), place: "reserve", troop: { type: "horde" } },
+      ],
+    });
+
+    const aside = okState(applyCommand(start, setPlace("aside")));
+    expect(headings(partOf(aside, 0))).toEqual([
+      "Reserve: 1 stand, 2 points",
+      "Set aside: 1 stand, 4.5 points",
+    ]);
+
+    const back = okState(applyCommand(aside, setPlace("reserve")));
+    expect(headings(partOf(back, 0))).toEqual(["Reserve: 2 stands, 6.5 points"]);
+
+    const newId = () => `U${"0".repeat(20)}`;
+    const args = armyPlaceArgs(back, { seat: 1, standIds: [R(0)] }, { x: 0, y: 0 }, newId);
+    if (args === "no-room") {
+      throw new Error("no room");
+    }
+    const placed = okState(applyCommand(back, { type: "army.place", args }));
+    expect(partOf(placed, 0)).toMatchObject({ onTable: "On the table: 1 stand, 4.5 points" });
+    expect(headings(partOf(placed, 0))).toEqual(["Reserve: 1 stand, 2 points"]);
+    expect(placed.stands.map((stand) => [stand.id, stand.troop])).toEqual([[R(0), troop]]);
+  });
+});
+
+describe("the parts as the game changes", () => {
+  it("follow undo, redo, a loaded game and a renamed player", () => {
+    const store = createAppStore(newTriumphGame());
+    const lists = () =>
+      armyParts(store.getState()).map((part) =>
+        part.kind === "none" ? [part.name, null] : [part.name, part.listName],
+      );
+    expect(store.dispatch(importSample()).ok).toBe(true);
+    const first = [
+      ["Player 1", "Kish at dawn"],
+      ["Player 2", null],
+    ];
+    expect(lists()).toEqual(first);
+
+    store.undo();
+    expect(lists()).toEqual([
+      ["Player 1", null],
+      ["Player 2", null],
+    ]);
+    store.redo();
+    expect(lists()).toEqual(first);
+
+    const second = armyImportCommand(2, sampleList(), counter("T"));
+    store.replace(okState(applyCommand(store.getState(), second)));
+    const players = playersOf(store.getState()).map((player) =>
+      player.seat === 1 ? { ...player, name: "Ann" } : player,
+    );
+    expect(store.dispatch({ type: "players.set", args: { players } }).ok).toBe(true);
+    expect(lists()).toEqual([
+      ["Ann", "Kish at dawn"],
+      ["Player 2", "Kish at dawn"],
+    ]);
   });
 });
 

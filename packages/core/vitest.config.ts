@@ -8,8 +8,9 @@ export default defineConfig({
       enabled: true,
       provider: "v8",
       include: ["src/**"],
-      reporter: ["text-summary"],
-      thresholds: { lines: 95, functions: 95, branches: 90 },
+      // `yarn factory check coverage` adds up every package's and applies the thresholds.
+      reporter: ["json"],
+      reportsDirectory: "../../reports/coverage/core",
     },
   },
 });

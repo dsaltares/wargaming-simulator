@@ -20,7 +20,7 @@
     "typecheck": "yarn workspaces foreach -A --exclude wargaming-simulator --parallel run typecheck",
     "lint": "biome check . && yarn factory check code",
     "format": "biome check --write .",
-    "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test",
+    "test": "yarn workspaces foreach -A --exclude wargaming-simulator run test && yarn factory check coverage",
     "spec": "yarn factory check spec"
   },
   "devDependencies": {

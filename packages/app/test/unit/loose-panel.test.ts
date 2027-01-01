@@ -40,6 +40,7 @@ describe("the On the table section's logic", () => {
       number: 2,
     });
     expect(nextObjectiveNumber(objectiveNumbers(withTokens))).toBe(2);
+    expect(addLooseArgs("objective", { x: 0, y: 0 }, "N", withTokens).token.number).toBe(2);
   });
 
   it("every number from 1 to 99 taken leaves none, and the objective is added unnumbered", () => {

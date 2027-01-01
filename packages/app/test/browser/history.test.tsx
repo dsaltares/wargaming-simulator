@@ -111,21 +111,6 @@ describe("undo and redo in the app", () => {
     await expect.element(toolbarButton("Undo")).toBeEnabled();
   });
 
-  it("[history.keys#windows] Ctrl+Z, Ctrl+Y, Ctrl+Z, Ctrl+Shift+Z give steps 1, 2, 1, 2", async () => {
-    await show(WINDOWS);
-    moveA(100);
-    moveA(200);
-
-    const steps = await pressEach([
-      "{Control>}z{/Control}",
-      "{Control>}y{/Control}",
-      "{Control>}z{/Control}",
-      "{Control>}{Shift>}Z{/Shift}{/Control}",
-    ]);
-
-    expect(steps).toEqual([1, 2, 1, 2]);
-  });
-
   it("[history.keys#mac] Ctrl+Z, Cmd+Z, Cmd+Shift+Z give steps 2, 1, 2", async () => {
     await show(MAC);
     moveA(100);
@@ -138,16 +123,6 @@ describe("undo and redo in the app", () => {
     ]);
 
     expect(steps).toEqual([2, 1, 2]);
-  });
-
-  it("[history.keys#windows] Ctrl+Y is prevented from reaching the browser", async () => {
-    await show(WINDOWS);
-    moveA(100);
-    const event = new KeyboardEvent("keydown", { key: "y", ctrlKey: true, cancelable: true });
-
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
   });
 
   it("[history.keys#paused] Ctrl+Z does nothing in measure mode, the Rename dialog or a drag", async () => {

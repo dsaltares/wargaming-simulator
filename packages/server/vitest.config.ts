@@ -3,6 +3,14 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
+    // `yarn factory check coverage` adds up every package's and applies the thresholds.
+    coverage: {
+      provider: "v8",
+      include: ["../core/src/**"],
+      allowExternal: true,
+      reporter: ["json"],
+      reportsDirectory: "../../reports/coverage/server",
+    },
     projects: [
       {
         extends: true,

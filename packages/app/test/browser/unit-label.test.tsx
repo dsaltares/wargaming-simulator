@@ -1,8 +1,6 @@
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import { DEFAULT_PLAYERS } from "@wargaming/core/model/players.ts";
-import type { UnitToken } from "@wargaming/core/model/tokens.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { type Camera, type Color, type Material, Mesh } from "three";
@@ -89,18 +87,7 @@ describe("the unit label and coherency warning", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[unit.label#hover] the label reads the unit's name over its stand only", async () => {
-    await show(createNewGame());
-    const [stand] = store.getState().stands;
-
-    await pointAt(stand?.position ?? { x: 0, y: 0 });
-    await expect.poll(shownLabel).toBe("Unit 1 — Player 1");
-
-    await pointAt(EMPTY_TABLE);
-    await expect.poll(shownLabel).toBeNull();
-  });
-
-  it("[unit.label#hover] the label is centred over the unit's centre on screen", async () => {
+  it("[unit.label#hover] the label is centred over the unit's centre on screen, and hides off its stands", async () => {
     await show(skirmishers("Skinks", 0, 40, 80));
 
     await pointAt({ x: 0, y: 0 });
@@ -111,63 +98,9 @@ describe("the unit label and coherency warning", () => {
     const centre = pixelOf(view, { x: 40, y: 0 });
     expect(box.left + box.width / 2 - canvas.left).toBeCloseTo(centre.x, 0);
     expect(box.top + box.height / 2 - canvas.top).toBeCloseTo(centre.y, 0);
-  });
 
-  it("[unit.label#incoherent] an out-of-coherency unit's label says so", async () => {
-    await show(skirmishers("Skinks", 0, 40, 120));
-
-    await pointAt({ x: 0, y: 0 });
-
-    await expect.poll(shownLabel).toBe("Skinks — Player 1 — out of coherency");
-  });
-
-  it("[token.label#full] the label lists the unit's tokens and the stand's wounds", async () => {
-    const game = createNewGame();
-    const tokens: UnitToken[] = [
-      { kind: "activated", count: 1 },
-      { kind: "pinned", count: 2 },
-    ];
-    await show({
-      ...game,
-      stands: game.stands.map((stand) => ({ ...stand, wounds: 1 })),
-      units: game.units.map((unit) => ({ ...unit, tokens })),
-    });
-
-    await pointAt({ x: 0, y: 0 });
-
-    await expect.poll(shownLabel).toBe("Unit 1 — Player 1 · Activated · Pinned 2 · Wounds 1");
-  });
-
-  it("[token.label#incoherent] an out-of-coherency unit's tokens follow the warning", async () => {
-    const game = skirmishers("Skinks", 0, 40, 120);
-    await show({
-      ...game,
-      units: game.units.map((unit) => ({ ...unit, tokens: [{ kind: "fleeing", count: 1 }] })),
-    });
-
-    await pointAt({ x: 0, y: 0 });
-
-    await expect.poll(shownLabel).toBe("Skinks — Player 1 — out of coherency · Fleeing");
-  });
-
-  it("[token.label#covered] the label lists the area tokens covering the stand", async () => {
-    const game = createNewGame();
-    const looseTokens: LooseToken[] = [
-      { id: "B1astXXXXXXXXXXXXXXXX", kind: "blast", position: { x: 30, y: 0 }, number: 2 },
-      { id: "ObjectiveXXXXXXXXXXXX", kind: "objective", position: { x: 0, y: -30 } },
-      { id: "SmokeXXXXXXXXXXXXXXXX", kind: "smoke", position: { x: 0, y: 30 } },
-    ];
-    await show({
-      ...game,
-      units: game.units.map((unit) => ({ ...unit, tokens: [{ kind: "pinned", count: 2 }] })),
-      looseTokens,
-    });
-
-    await pointAt({ x: 0, y: 0 });
-
-    await expect
-      .poll(shownLabel)
-      .toBe("Unit 1 — Player 1 · Pinned 2 · Under Blast 2 · Under Smoke");
+    await pointAt(EMPTY_TABLE);
+    await expect.poll(shownLabel).toBeNull();
   });
 
   it("[unit.label#drag] no label is shown while a stand is dragged", async () => {
@@ -181,21 +114,6 @@ describe("the unit label and coherency warning", () => {
     ]);
 
     await expect.poll(shownLabel).toBeNull();
-  });
-
-  it("[unit.label#player] the label names the other player for their unit", async () => {
-    const game = createNewGame();
-    await show({
-      ...game,
-      players: DEFAULT_PLAYERS.map((player) =>
-        player.seat === 2 ? { ...player, name: "Ann" } : player,
-      ),
-      units: game.units.map((unit) => ({ ...unit, player: 2 as const })),
-    });
-
-    await pointAt({ x: 0, y: 0 });
-
-    await expect.poll(shownLabel).toBe("Unit 1 — Ann");
   });
 
   it("[unit.label#player] the label follows a handover and a rename under the pointer", async () => {

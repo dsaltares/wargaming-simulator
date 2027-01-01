@@ -266,6 +266,7 @@ describe("rotate drag", () => {
     const { commands } = run(game, turned, move(892, -10), RELEASE);
 
     expect(drawn).toBe(23);
+    expect(commands).toHaveLength(1);
     expect(standOf(applied(game, commands), A).facing).toBe(23);
   });
 

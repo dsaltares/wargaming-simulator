@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { getScene } from "#/renderer/scene-access.ts";
-import { createSelectionStore } from "#/renderer/selection-store.ts";
+import { createSelectionStore, type SelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
@@ -16,6 +16,13 @@ import { mountedCamera } from "#test/browser/view-helpers.ts";
 const SPEAR_STAND = "SpearStandXXXXXXXXXXX";
 const SPEAR_UNIT = "SpearUnitXXXXXXXXXXXX";
 const TRIUMPH_ROWS = ["Supported", "Screened", "Garrisoned", "Moved"];
+
+const toolbarButton = (name: string) =>
+  page.getByRole("toolbar").getByRole("button", { name, exact: true });
+const tokensPanel = () => page.getByRole("complementary", { name: "Tokens" });
+const panelButton = (name: string) => tokensPanel().getByRole("button", { name, exact: true });
+const woundsHeading = () => tokensPanel().getByRole("heading", { name: "Wounds", exact: true });
+
 const GENERIC_ROWS = [
   "Activated",
   "Pinned",
@@ -30,12 +37,6 @@ const GENERIC_ROWS = [
   "Fatigue",
   "Objective",
 ];
-
-const toolbarButton = (name: string) =>
-  page.getByRole("toolbar").getByRole("button", { name, exact: true });
-const tokensPanel = () => page.getByRole("complementary", { name: "Tokens" });
-const panelButton = (name: string) => tokensPanel().getByRole("button", { name, exact: true });
-const woundsHeading = () => tokensPanel().getByRole("heading", { name: "Wounds", exact: true });
 
 /** The names of the panel's rows, token rows then wound rows, top to bottom. */
 function rowNames(): string[] {
@@ -58,6 +59,7 @@ function spear(tokens?: UnitToken[], wounds?: number): GameState {
 
 describe("the Tokens panel in each game", () => {
   let store: AppStore;
+  let selection: SelectionStore;
   let applied: Command[];
   let unsubscribe: () => void = () => undefined;
 
@@ -66,7 +68,7 @@ describe("the Tokens panel in each game", () => {
     store = createAppStore(game);
     applied = [];
     unsubscribe = store.onApplied((command) => applied.push(command));
-    const selection = createSelectionStore({ kind: "units", ids: [unitId] });
+    selection = createSelectionStore({ kind: "units", ids: [unitId] });
     await render(<App store={store} selection={selection} />);
     await mountedCamera();
     await expect
@@ -78,23 +80,7 @@ describe("the Tokens panel in each game", () => {
 
   afterEach(() => unsubscribe());
 
-  it("[pack.tokens#panels] a new Generic game has the first twelve rows and Wounds", async () => {
-    const game = createNewGame();
-    await show(game, game.units[0]?.id ?? "");
-
-    await expect.poll(rowNames).toEqual([...GENERIC_ROWS, "Stand 1"]);
-    await expect.element(woundsHeading()).toBeVisible();
-    expect(panelButton("Add Moved").query()).toBeNull();
-  });
-
-  it("[pack.tokens#panels] a Triumph! Spear has exactly its four rows and no Wounds", async () => {
-    await show(spear(), SPEAR_UNIT);
-
-    await expect.poll(rowNames).toEqual(TRIUMPH_ROWS);
-    expect(woundsHeading().query()).toBeNull();
-  });
-
-  it("[pack.tokens#earlier] a Spear with a Pinned and 2 wounds shows them, and Pinned goes once cleared", async () => {
+  it("[pack.tokens#earlier] a Spear with a Pinned and 2 wounds shows them, each goes once cleared or removed, and a Generic game has its own rows", async () => {
     await show(spear([{ kind: "pinned", count: 1 }], 2), SPEAR_UNIT);
 
     await expect.poll(rowNames).toEqual(["Pinned", ...TRIUMPH_ROWS, "Stand 1"]);
@@ -107,40 +93,23 @@ describe("the Tokens panel in each game", () => {
 
     expect(applied).toEqual([{ type: "tokens.clear", args: { kind: "pinned" } }]);
     await expect.poll(rowNames).toEqual([...TRIUMPH_ROWS, "Stand 1"]);
-  });
-
-  it("[pack.tokens#earlier] the Pinned row goes with its last token and comes back with undo", async () => {
-    await show(spear([{ kind: "pinned", count: 1 }]), SPEAR_UNIT);
-
-    await userEvent.click(panelButton("Remove Pinned"));
-    await expect.poll(rowNames).toEqual(TRIUMPH_ROWS);
-
-    await userEvent.click(toolbarButton("Undo"));
-    await expect.poll(rowNames).toEqual(["Pinned", ...TRIUMPH_ROWS]);
-  });
-
-  it("[pack.tokens#earlier] removing a Spear's last wound removes the Wounds section", async () => {
-    await show(spear(undefined, 1), SPEAR_UNIT);
-    await expect.element(woundsHeading()).toBeVisible();
 
     await userEvent.click(panelButton("Remove wound from Stand 1"));
+    await userEvent.click(panelButton("Remove wound from Stand 1"));
 
-    expect(applied).toEqual([
-      { type: "stand.set-wounds", args: { standId: SPEAR_STAND, wounds: 0 } },
-    ]);
+    expect(applied.slice(1)).toEqual(
+      [1, 0].map((wounds) => ({
+        type: "stand.set-wounds",
+        args: { standId: SPEAR_STAND, wounds },
+      })),
+    );
+    await expect.poll(rowNames).toEqual(TRIUMPH_ROWS);
     await expect.element(woundsHeading()).not.toBeInTheDocument();
-  });
 
-  it("[pack.tokens#panels] adding a Moved token applies unit.set-token", async () => {
-    await show(spear(), SPEAR_UNIT);
-
-    await userEvent.click(panelButton("Add Moved"));
-
-    expect(applied).toEqual([
-      { type: "unit.set-token", args: { unitId: SPEAR_UNIT, kind: "moved", count: 1 } },
-    ]);
-    await expect
-      .element(tokensPanel().getByRole("status", { name: "Moved", exact: true }))
-      .toHaveTextContent("1");
+    const generic = createNewGame();
+    store.replace(generic);
+    selection.dispatch({ type: "all", unitIds: generic.units.map(({ id }) => id) });
+    await expect.poll(rowNames).toEqual([...GENERIC_ROWS, "Stand 1"]);
+    await expect.element(woundsHeading()).toBeVisible();
   });
 });

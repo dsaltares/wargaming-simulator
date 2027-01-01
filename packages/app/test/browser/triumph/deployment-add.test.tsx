@@ -9,7 +9,6 @@ import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem } from "#test/browser/toolbar.ts";
 import { canvasElement, mountedCamera } from "#test/browser/view-helpers.ts";
 
 const card = () => page.getByRole("region", { name: "Deployment", exact: true });
@@ -51,7 +50,7 @@ async function closeWith(button: "Add" | "Cancel") {
 }
 
 describe('adding units from the "Deployment" card', () => {
-  it("[battle.add#buttons] Add camp opens Player 2 and Camp, adds Player 2's camp and keeps step 1; Add troops opens Player 1 and Archers", async () => {
+  it("[battle.add#buttons] Add camp opens Player 2 and Camp, adds Player 2's camp or what is chosen instead, and keeps step 1; Add troops opens Player 1 and Archers; the focus goes back to the button", async () => {
     const store = await show(triumphGame({ battle: battle("first-camp") }));
 
     await userEvent.click(cardButton("Add camp…"));
@@ -66,49 +65,24 @@ describe('adding units from the "Deployment" card', () => {
     await expect.element(cardButton("Add camp…")).toHaveFocus();
     expect(store.getState().battle?.step).toBe("first-camp");
 
-    setBattle(store, battle("army"));
-    await userEvent.click(cardButton("Add troops…"));
-    await expect.element(field("Player")).toHaveTextContent("Player 1");
-    await expect.element(field("Troop type")).toHaveTextContent("Archers");
-  });
-
-  it("[battle.add#buttons] every field can be changed, and Cancel gives the focus back to the button", async () => {
-    const store = await show(triumphGame({ battle: battle("first-camp") }));
-
     await userEvent.click(cardButton("Add camp…"));
     await choose("Player", "option", "Player 1");
     await choose("Troop type", "menuitem", "Spear");
     await userEvent.fill(field("Stands"), "2");
     await closeWith("Add");
     expect(store.getState().units.map(({ name, player }) => [name, player ?? 1])).toEqual([
+      ["Camp", 2],
       ["Spear", 1],
       ["Spear 2", 1],
     ]);
     await expect.element(cardButton("Add camp…")).toHaveFocus();
 
-    setBattle(store, battle("rest"));
+    setBattle(store, battle("army"));
     await userEvent.click(cardButton("Add troops…"));
+    await expect.element(field("Player")).toHaveTextContent("Player 1");
+    await expect.element(field("Troop type")).toHaveTextContent("Archers");
     await closeWith("Cancel");
     await expect.element(cardButton("Add troops…")).toHaveFocus();
-  });
-
-  it("[battle.add#buttons] Add camp at the late camp steps, Add troops at centre, army and rest, neither at first-turn", async () => {
-    const store = await show(triumphGame({ battle: battle("second-camp") }));
-    const buttons = () =>
-      ["Add camp…", "Add troops…"].filter((name) => cardButton(name).query() !== null);
-    const at = async (value: Battle, expected: string[]) => {
-      setBattle(store, value);
-      await expect.poll(() => store.getState().battle?.step).toBe(value.step);
-      await expect.poll(buttons).toEqual(expected);
-    };
-
-    await expect.poll(buttons).toEqual(["Add camp…"]);
-    for (const step of ["centre", "army", "rest"] as const) {
-      await at(battle(step), ["Add troops…"]);
-    }
-    await at(battle("late-first-camp", { lateCamps: ["b"] }), ["Add camp…"]);
-    await at(battle("late-second-camp", { lateCamps: ["a"] }), ["Add camp…"]);
-    await at(battle("first-turn"), []);
   });
 });
 
@@ -129,22 +103,6 @@ describe("the camp of an imported list", () => {
     await expect.element(field("Troop type")).toHaveTextContent("Fortified Camp");
   });
 
-  it("[battle.add#listed] at the second player's camp step the kind and the lines come from their list", async () => {
-    const game = withList(triumphGame({ battle: battle("second-camp", { advantage: "b" }) }), 1, [
-      "FC",
-    ]);
-    await show(withList(game, 2, ["PT"]));
-
-    await expect
-      .element(
-        card().getByText("Your list has Pack Train and Herds: you may place your camp later."),
-      )
-      .toBeVisible();
-    await userEvent.click(cardButton("Add camp…"));
-    await expect.element(field("Player")).toHaveTextContent("Player 2");
-    await expect.element(field("Troop type")).toHaveTextContent("Pack Trains (donkeys)");
-  });
-
   it("[army.card-camp#lines] the card with the Standard Wagon's and the pack train's lines fits a 3D view 480 px wide", async () => {
     await page.viewport(480, 800);
     const game = triumphGame({ battle: battle("first-camp", { advantage: "b" }) });
@@ -158,29 +116,5 @@ describe("the camp of an imported list", () => {
     for (const name of ["Add camp…", "Done", "Pack train: place it later", "End setup"]) {
       await expect.element(cardButton(name)).toBeVisible();
     }
-  });
-});
-
-describe('"Add unit" in the "Add" menu during the deployment', () => {
-  async function openFromMenu() {
-    await chooseToolbarItem(page, "Add", "Add unit");
-    await expect.element(dialog()).toBeVisible();
-  }
-
-  it("[player.add-field#deployment] at Player 2's army step it reads Player 2 though Player 1 was chosen last, then Player 1 at first-turn", async () => {
-    const store = await show(triumphGame({ battle: battle("army", { advantage: "b" }) }));
-    await openFromMenu();
-    await choose("Player", "option", "Player 1");
-    await closeWith("Add");
-    expect(store.getState().units.at(-1)?.player ?? 1).toBe(1);
-
-    await openFromMenu();
-    await expect.element(field("Player")).toHaveTextContent("Player 2");
-    await expect.element(field("Troop type")).toHaveTextContent("Archers");
-    await closeWith("Cancel");
-
-    setBattle(store, battle("first-turn", { advantage: "b" }));
-    await openFromMenu();
-    await expect.element(field("Player")).toHaveTextContent("Player 1");
   });
 });

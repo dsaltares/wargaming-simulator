@@ -15,7 +15,6 @@ import { canvasElement, frames, mountedCamera, pixelOf, type ScreenPoint } from 
 type TablePoint = { x: number; y: number };
 
 const A = "AAAAAxxq8_Pw3rTz-k7Ld5";
-const B = "BBBBBxxq8_Pw3rTz-k7Ld5";
 
 function house(id: string, at: TablePoint): TerrainPiece {
   return { id, kind: "house", position: at, facing: 0, size: { type: "model" } };
@@ -69,22 +68,17 @@ describe("turning terrain", () => {
     await expect.poll(() => bridge().getTerrainMode()).toBe(true);
   }
 
-  async function clickAt(point: TablePoint, shift = false) {
-    if (shift) {
-      await userEvent.keyboard("{Shift>}");
-    }
+  async function clickAt(point: TablePoint) {
     await userEvent.pointer({
       target: canvasElement(),
       coords: pixelOf(view, point),
       keys: "[MouseLeft]",
     });
-    if (shift) {
-      await userEvent.keyboard("{/Shift}");
-    }
   }
 
   async function showSelected(game: GameState) {
     await show(game);
+    await expect.poll(handleShown).toBe(false);
     await clickAt({ x: 0, y: 0 });
     await expect.poll(() => bridge().getTerrainSelection()).toEqual([A]);
     await expect.poll(handleShown).toBe(true);
@@ -115,19 +109,9 @@ describe("turning terrain", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[terrain-turn.handle#house] clicking a house at (0, 0) draws its handle at (0, 66)", async () => {
-    await show(withTerrain(house(A, { x: 0, y: 0 })));
-    await frames(2);
-    await expect.poll(handleShown).toBe(false);
-
-    await clickAt({ x: 0, y: 0 });
-
-    await expect.poll(() => handleOffFrom({ x: 0, y: 66 })).toBeLessThanOrEqual(0.5);
-    expect(getScene()?.getObjectByName("rotate-handle")?.visible).toBe(false);
-  });
-
   it("[terrain-turn.handle] dragging the handle to (100, 0) turns the piece and applies one terrain.rotate on release", async () => {
     await showSelected(withTerrain(house(A, { x: 0, y: 0 })));
+    await expect.poll(() => handleOffFrom({ x: 0, y: 66 })).toBeLessThanOrEqual(0.5);
 
     await turnTowards({ x: 100, y: 0 });
     await expect.poll(() => drawnTurn(A)).toBe(900);
@@ -156,17 +140,6 @@ describe("turning terrain", () => {
     await expect.poll(() => drawnTurn(A)).toBe(0);
     expect(facingOf(store, A)).toBe(0);
     await expect.poll(() => bridge().getTerrainSelection()).toEqual([A]);
-  });
-
-  it("[terrain-turn.handle] no handle with two pieces selected", async () => {
-    await show(withTerrain(house(A, { x: 0, y: 0 }), house(B, { x: 250, y: 0 })));
-
-    await clickAt({ x: 0, y: 0 });
-    await clickAt({ x: 250, y: 0 }, true);
-    await frames(2);
-
-    await expect.poll(() => bridge().getTerrainSelection()).toEqual([A, B]);
-    await expect.poll(handleShown).toBe(false);
   });
 
   it("[terrain-turn.handle] no handle while the piece is dragged", async () => {
@@ -211,18 +184,6 @@ describe("turning terrain", () => {
 
     expect(bridge().commandCount()).toBe(3);
     expect(facingOf(store, A)).toBe(450);
-  });
-
-  it("[terrain-turn.keys] E does nothing with two pieces or none selected", async () => {
-    await show(withTerrain(house(A, { x: 0, y: 0 }), house(B, { x: 250, y: 0 })));
-
-    await userEvent.keyboard("{KeyE}");
-    await clickAt({ x: 0, y: 0 });
-    await clickAt({ x: 250, y: 0 }, true);
-    await userEvent.keyboard("{KeyE}");
-
-    await expect.poll(() => bridge().getTerrainSelection()).toEqual([A, B]);
-    expect(bridge().commandCount()).toBe(0);
   });
 
   it("[terrain-turn.keys] E does nothing during a drag or while a dialog is open", async () => {

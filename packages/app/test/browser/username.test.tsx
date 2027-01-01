@@ -69,24 +69,17 @@ describe("choosing a username", () => {
     await expectLocation("/play?lighting=basic");
   });
 
-  it(`[account.username-rules#format] Ana P is refused with "${RULES}" before anything is sent`, async () => {
-    const api = newPlayerApi();
-    await openPage(api, "/username");
-
-    await chooseUsername("Ana P");
-
-    await expect.element(usernameField()).toHaveAccessibleDescription(RULES);
-    await expect.element(usernameField()).toHaveAttribute("aria-invalid", "true");
-    expect(setUsernameRequests(api.requests)).toEqual([]);
-    await expectLocation("/username");
-  });
-
-  it(`[account.username-rules#same] ANA is refused with "${TAKEN}" when Ana exists`, async () => {
+  it(`[account.username-rules#format] [account.username-rules#same] Ana P is refused with "${RULES}" before anything is sent, then ANA with "${TAKEN}"`, async () => {
     const api = createFakeApi({
       accounts: [ANA, { ...NEW_PLAYER, email: "bo@example.com" }],
       signedInAs: "bo@example.com",
     });
     await openPage(api, "/username");
+
+    await chooseUsername("Ana P");
+    await expect.element(usernameField()).toHaveAccessibleDescription(RULES);
+    await expect.element(usernameField()).toHaveAttribute("aria-invalid", "true");
+    expect(setUsernameRequests(api.requests)).toEqual([]);
 
     await chooseUsername("ANA");
 

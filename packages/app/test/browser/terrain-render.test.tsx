@@ -161,28 +161,6 @@ describe("terrain on the table", () => {
     expect(deviation([onTop.up.x, onTop.up.y, onTop.up.z], [0, 1, 0])).toBeLessThan(1e-6);
   });
 
-  it.each(["steep-hill", "wooded-hill"] as const)(
-    "[ground.stands] a stand on top of a %s is lifted to its height, as on a hill",
-    async (kind) => {
-      const base = { shape: "rect", width: 25, depth: 25 } as const;
-      const top = "TopXXXq8_Pw3rTz-k7Ld5";
-      window.__wargaming?.setGame(
-        withTerrain(tableWith(standAt(top, base, 0, 0)), hill(0, 400, 400, 40, kind)),
-      );
-      await frames(1);
-
-      const stand = await sceneObject(`stand:${top}`);
-      await expect
-        .poll(() => {
-          stand.updateWorldMatrix(true, false);
-          return stand.getWorldPosition(new Vector3()).y;
-        })
-        .toBeCloseTo(40, 1);
-      const drawn = drawnExtent(hillMesh(await sceneObject(`terrain:${HILL_ID}`)));
-      expect(deviation([drawn.h[1] ?? Number.NaN], [40])).toBeLessThanOrEqual(0.5);
-    },
-  );
-
   it("draws the stand outlines and the rotate handle over hills, before the stands", async () => {
     const id = store.getState().stands[0]?.id ?? "";
     window.__wargaming?.setGame(withTerrain(store.getState(), hill(0, 400, 400, 40)));

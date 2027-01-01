@@ -5,9 +5,6 @@ import {
   NEW_GAME_STAND_ID,
   newGame,
   standAt as placedStand,
-  REGIMENT_STAND_IDS,
-  regimentOfSeven,
-  tableWith,
   tableWithUnits,
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
@@ -38,12 +35,11 @@ const SKIRMISH_ID = "skirmish-unit-000000";
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const ROUND_25 = { shape: "round", diameter: 25 } as const;
 const GHOST_PREFIX = "stand-ghost:";
-const [S1 = "", S2 = "", S5 = ""] = [0, 1, 4].map((i) => REGIMENT_STAND_IDS[i]);
 const CLOSE_VIEW: CameraParams = { focus: { x: 0, y: 0 }, distance: 500, yaw: 0, pitch: 0 };
 /** How far the move label is raised above the grabbed stand's drawn centre, in px. */
 const LABEL_RAISE = 24;
 
-type ShowOptions = { units?: "in" | "cm"; camera?: CameraParams };
+type ShowOptions = { units?: "in"; camera?: CameraParams };
 
 describe("move feedback", () => {
   let store: AppStore;
@@ -166,18 +162,6 @@ describe("move feedback", () => {
     );
   }
 
-  async function release() {
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-  }
-
-  async function click(id: string) {
-    await userEvent.pointer({
-      target: canvasElement(),
-      coords: pixelOf(view, standAt(id)),
-      keys: "[MouseLeft]",
-    });
-  }
-
   it("[drag.ghost#shown] a 25 mm ghost stays at the start while the stand is drawn moved", async () => {
     await show(newGame());
     expect(window.__wargaming?.getMoveFeedback()).toBeNull();
@@ -205,36 +189,13 @@ describe("move feedback", () => {
       2,
     );
 
+    await expect.element(moveLabel()).toBeVisible();
+    expect(feedbackShown()).toBe(true);
     await userEvent.pointer({ keys: "[/MouseLeft]" });
-    await expect.poll(() => window.__wargaming?.getMoveFeedback()).toBeNull();
-  });
-
-  it("[drag.ghost#group] two ghosts at the starts and one move line from A's start", async () => {
-    await show(tableWith(placedStand(A, SQUARE_25, 0), placedStand(B, SQUARE_25, -200)));
-    await userEvent.keyboard("{Shift>}");
-    for (const id of [A, B]) {
-      await userEvent.pointer({
-        target: canvasElement(),
-        coords: pixelOf(view, standAt(id)),
-        keys: "[MouseLeft]",
-      });
-    }
-    await userEvent.keyboard("{/Shift}");
-
-    await grab(A, { x: 100, y: 100 });
-    await expect.poll(() => named(GHOST_PREFIX)).toHaveLength(2);
-
-    expect(offBy(drawn(ghost(A)), { x: 0, y: 0 })).toBeLessThanOrEqual(0.5);
-    expect(offBy(drawn(ghost(B)), { x: -200, y: 0 })).toBeLessThanOrEqual(0.5);
-    expect(named("move-line")).toHaveLength(1);
-    const feedback = window.__wargaming?.getMoveFeedback();
-    expect(feedback?.from).toEqual({ x: 0, y: 0 });
-    expect(offBy(feedback?.to ?? { x: Number.NaN, y: 0 }, { x: 100, y: 100 })).toBeLessThanOrEqual(
-      2,
-    );
-    const [line] = named("move-line");
-    const middle = line && new Box3().setFromObject(line, true).getCenter(new Vector3());
-    expect(middle && offBy({ x: middle.x, y: -middle.z }, { x: 50, y: 50 })).toBeLessThanOrEqual(2);
+    await expect.poll(feedbackShown).toBe(false);
+    await frames(3);
+    expect(feedbackShown()).toBe(false);
+    expect(applied).toHaveLength(1);
   });
 
   it("[drag.ghost#alt] Alt-dragging one skirmish stand shows one round 25 mm ghost", async () => {
@@ -271,7 +232,10 @@ describe("move feedback", () => {
     const { from, to } = lineEnds();
     expect(offBy(from, { x: 0, y: 0 })).toBeLessThanOrEqual(1);
     expect(offBy(to, { x: 60, y: 80 })).toBeLessThanOrEqual(1);
-    expect(named("move-line")).toHaveLength(1);
+    const [line, ...more] = named("move-line");
+    expect(more).toEqual([]);
+    const middle = line && new Box3().setFromObject(line, true).getCenter(new Vector3());
+    expect(middle && offBy({ x: middle.x, y: -middle.z }, { x: 30, y: 40 })).toBeLessThanOrEqual(1);
     await frames(2);
     const box = moveLabel().element().getBoundingClientRect();
     const canvas = canvasElement().getBoundingClientRect();
@@ -280,99 +244,5 @@ describe("move feedback", () => {
     expect(
       Math.abs(box.top + box.height / 2 + LABEL_RAISE - canvas.top - anchor.y),
     ).toBeLessThanOrEqual(1);
-  });
-
-  it("[drag.distance#short] stopped short of B, the line runs to (75, 0) and the label reads 7.5 cm", async () => {
-    await show(tableWith(placedStand(A, SQUARE_25, 0), placedStand(B, ROUND_25, 100)), {
-      units: "cm",
-    });
-
-    await grab(A, { x: 100, y: 0 });
-    await expect.element(moveLabel()).toBeVisible();
-    await expect.element(moveLabel()).toHaveTextContent("7.5 cm");
-
-    const { from, to } = lineEnds();
-    expect(offBy(from, { x: 0, y: 0 })).toBeLessThanOrEqual(1);
-    expect(offBy(to, { x: 75, y: 0 })).toBeLessThanOrEqual(1);
-  });
-
-  it('[drag.distance#edge] dragged beyond the table edge, the label reads 35.5"', async () => {
-    await show(newGame(), { units: "in" });
-
-    await grab(NEW_GAME_STAND_ID, { x: 950, y: 0 });
-    await expect.element(moveLabel()).toBeVisible();
-    await expect.element(moveLabel()).toHaveTextContent('35.5"');
-    expect(window.__wargaming?.getMoveFeedback()?.length).toBeCloseTo(902, 0);
-  });
-
-  it("[drag.ghost#ends] release removes the ghost, the move line and the label", async () => {
-    await show(newGame());
-
-    await grab(NEW_GAME_STAND_ID, { x: 150, y: 50 });
-    await expect.element(moveLabel()).toBeVisible();
-    expect(feedbackShown()).toBe(true);
-    await release();
-
-    await expect.poll(feedbackShown).toBe(false);
-    await frames(3);
-    expect(feedbackShown()).toBe(false);
-    expect(applied).toHaveLength(1);
-  });
-
-  it("[drag.ghost#ends] Escape removes the ghost, the move line and the label", async () => {
-    await show(newGame());
-
-    await grab(NEW_GAME_STAND_ID, { x: 150, y: 50 });
-    await expect.element(moveLabel()).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-
-    await expect.poll(feedbackShown).toBe(false);
-    await release();
-    await frames(3);
-    expect(feedbackShown()).toBe(false);
-    expect(applied).toEqual([]);
-  });
-
-  it("[drag.ghost#none] a press and release without movement shows nothing", async () => {
-    await show(newGame());
-    const target = canvasElement();
-    const at = pixelOf(view, { x: 0, y: 0 });
-
-    await userEvent.pointer({ target, coords: at, keys: "[MouseLeft>]" });
-    await frames(3);
-    const pressed = feedbackShown();
-    await release();
-    await frames(3);
-
-    expect(pressed).toBe(false);
-    expect(feedbackShown()).toBe(false);
-  });
-
-  it("[drag.ghost#none] a swap drag shows nothing", async () => {
-    await show(regimentOfSeven());
-
-    await userEvent.keyboard("{Alt>}");
-    await grab(S1, { x: 25, y: -25 });
-    await expect
-      .poll(() => getScene()?.getObjectByName(`stand-swap-target:${S5}`)?.visible)
-      .toBe(true);
-    await frames(3);
-
-    expect(feedbackShown()).toBe(false);
-  });
-
-  it("[drag.ghost#none] several regiment stands that may not move show nothing", async () => {
-    await show(regimentOfSeven());
-    await userEvent.keyboard("{Alt>}");
-    await click(S1);
-    await userEvent.keyboard("{Shift>}");
-    await click(S2);
-    await userEvent.keyboard("{/Shift}");
-    expect(window.__wargaming?.getSelection()).toEqual({ kind: "stands", ids: [S1, S2] });
-
-    await grab(S1, { x: 25, y: -25 });
-    await frames(3);
-
-    expect(feedbackShown()).toBe(false);
   });
 });

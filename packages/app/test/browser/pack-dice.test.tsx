@@ -1,5 +1,3 @@
-import { encodeGameFile } from "@wargaming/core/game-file.ts";
-import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
@@ -10,10 +8,8 @@ import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import type { GameFiles } from "#/shell/file-io.ts";
 import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem } from "./toolbar.ts";
 
 const KINDS = ["D6", "D3", "Artillery", "Scatter"];
 
@@ -24,18 +20,10 @@ const panelButton = (name: string) => panel().getByRole("button", { name, exact:
 
 const triumphGame = () => newGameFor(PACKS.triumph, nanoid);
 
-function filesPicking(game: GameState): GameFiles {
-  return {
-    download: () => undefined,
-    pick: () => Promise.resolve({ name: "triumph.json", text: encodeGameFile(startHistory(game)) }),
-    now: () => new Date(2026, 11, 22, 9, 0),
-  };
-}
-
-async function show(game: GameState, files?: GameFiles): Promise<AppStore> {
+async function show(game: GameState): Promise<AppStore> {
   await resetTheme();
   const store = createAppStore(game);
-  await render(<App store={store} random={() => 2} platform="Windows" files={files} />);
+  await render(<App store={store} random={() => 2} platform="Windows" />);
   await userEvent.click(toolbarButton("Dice"));
   await expect.element(panel()).toBeVisible();
   return store;
@@ -90,31 +78,5 @@ describe("the dice a pack offers", () => {
     await expect.element(panel().getByRole("radio", { name: "None" })).toBeChecked();
 
     await rollAndExpectOneD6(store);
-  });
-
-  it("[pack.dice#reset] after loading a Triumph! game, Roll rolls one D6 without a target", async () => {
-    const store = await show(createNewGame(), filesPicking(triumphGame()));
-    await setTwoD6AndScatterAt5();
-
-    await chooseToolbarItem(page, "Game", "Load game…");
-    await expect.poll(() => store.getState().game).toBe("triumph");
-
-    await rollAndExpectOneD6(store);
-  });
-
-  it("[pack.dice#reset] a new game of the same pack keeps the counts and target", async () => {
-    const store = await show(createNewGame());
-    await setTwoD6AndScatterAt5();
-
-    await startNewGame(page, "Generic");
-    await userEvent.click(panelButton("Roll"));
-
-    const [roll] = store.getHistory().commands;
-    expect(roll).toMatchObject({ type: "dice.roll", args: { target: 5 } });
-    expect(roll?.type === "dice.roll" && roll.args.dice.map(({ kind }) => kind)).toEqual([
-      "d6",
-      "d6",
-      "scatter",
-    ]);
   });
 });

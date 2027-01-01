@@ -92,67 +92,15 @@ describe('the factions in the "Set up battle" wizard', () => {
     await expect.element(button("Roll")).toBeEnabled();
   });
 
-  it("[tgen.faction#rolls] Antipater's rating 2 against 0 with the dice 1 and 4 scores 3 and 4, and the battlefield is Arable", async () => {
-    await openWizard(triumphGame("73c"), scripted([1, 4]));
-    await choose(PLAYER_A, "Invasion rating", "2 (In Macedonia under Antipater 334-319 BC)");
-    await check(PLAYER_B, "Dry");
-
-    await userEvent.click(button("Roll"));
-
-    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
-    await expect.element(text("Player 2 rolled 4, for a score of 4.")).toBeVisible();
-    await expect.element(text("The battlefield is Arable.")).toBeVisible();
-    await expect.element(button("Next")).toBeEnabled();
-    await expect.element(factionField(PLAYER_A)).toBeDisabled();
-    await expect.element(field(PLAYER_A, "Invasion rating")).toBeDisabled();
-  });
-
-  it("[tgen.faction#homes] 44b's home Dry or Delta, invaded, asks for the battlefield from Dry and Delta", async () => {
-    await openWizard(triumphGame("44b"), scripted([1, 6]));
-    await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Choose…");
-    await choose(PLAYER_A, "Home topography", "Dry or Delta (728-662 BC)");
-    await check(PLAYER_B, "Arable");
-
-    await userEvent.click(button("Roll"));
-
-    await expect.element(text("The battle is in Player 1's homeland.")).toBeVisible();
-    await userEvent.click(wizard().getByLabelText("Battlefield", { exact: true }));
-    expect(optionNames()).toEqual(["Dry", "Delta"]);
-  });
-
-  it("[tgen.faction#change] Early Sumerian shows 2, 2 and Delta", async () => {
-    await openWizard(triumphGame());
-    await choose(PLAYER_A, "Invasion rating", "3");
-
-    await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
-
-    await expect.element(field(PLAYER_A, "Invasion rating")).toHaveTextContent("2");
-    await expect.element(field(PLAYER_A, "Maneuver rating")).toHaveTextContent("2");
-    await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Delta");
-  });
-
-  it("[tgen.faction#change] after Early Sumerian, No faction gives back 0, 0 and no topography", async () => {
-    await openWizard(triumphGame());
-    await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
-    await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Delta");
-
-    await userEvent.click(factionField(PLAYER_A));
-    await userEvent.click(option("No faction"));
-
-    await expect.element(field(PLAYER_A, "Invasion rating")).toHaveTextContent("0");
-    await expect.element(field(PLAYER_A, "Maneuver rating")).toHaveTextContent("0");
-    for (const box of player(PLAYER_A).getByRole("checkbox").elements()) {
-      expect(box.getAttribute("aria-checked")).toBe("false");
-    }
-  });
-
   it("[tgen.save-factions#roll] Roll applies one players.set and then one dice.roll, and Player 1 has 1a", async () => {
     await openWizard(triumphGame(), scripted([1, 3], [1, 4]));
     await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
     await check(PLAYER_B, "Dry");
+    expect(store.getHistory().commands).toEqual([]);
 
     await userEvent.click(button("Roll"));
     await expect.element(text("A tie. Roll again.")).toBeVisible();
+    await expect.element(factionField(PLAYER_A)).toBeDisabled();
     await userEvent.click(button("Roll"));
     await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
 
@@ -165,41 +113,6 @@ describe('the factions in the "Set up battle" wizard', () => {
       store.undo();
     }
     expect(store.getState().players).toBeUndefined();
-  });
-
-  it("[tgen.save-factions#roll] Cancel instead of Roll applies no command", async () => {
-    await openWizard(triumphGame("73c"));
-    await chooseFaction(PLAYER_A, "sumerian", "Early Sumerian (3000–2800 BC)");
-    await check(PLAYER_B, "Dry");
-
-    await userEvent.click(button("Cancel"));
-
-    await expect.element(wizard()).not.toBeInTheDocument();
-    expect(store.getHistory().commands).toEqual([]);
-    expect(playersOf(store.getState())[0]?.faction).toBe("73c");
-  });
-
-  it("[tgen.save-factions#roll] Roll with the factions as they were applies only the dice.roll", async () => {
-    await openWizard(triumphGame("1a"), scripted([1, 4]));
-    await check(PLAYER_B, "Dry");
-
-    await userEvent.click(button("Roll"));
-
-    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
-    expect(store.getHistory().commands.map((command) => command.type)).toEqual(["dice.roll"]);
-  });
-
-  it("[tgen.armies#ready] each player's Faction and fields are in a group named for them", async () => {
-    await openWizard(triumphGame("263a", "104a"));
-
-    for (const side of [PLAYER_A, PLAYER_B]) {
-      await expect.element(factionField(side)).toBeVisible();
-      await expect.element(field(side, "Maneuver rating")).toBeVisible();
-    }
-    await expect.element(factionField(PLAYER_A)).toHaveTextContent("Early Crusader (1096–1128 AD)");
-    await expect
-      .element(factionField(PLAYER_B))
-      .toHaveTextContent("Classical Indian (500 BC – 320 AD)");
   });
 
   it("[tgen.armies#ready] two lists of several entries with long notes fit 1280 × 800, and Roll waits for every Choose…", async () => {

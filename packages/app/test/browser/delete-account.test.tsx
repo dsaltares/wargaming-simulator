@@ -19,7 +19,7 @@ async function openDialog(api: FakeApi): Promise<void> {
 }
 
 describe("the deletion dialog", () => {
-  it("says deleting is immediate and can't be undone, and asks for the username", async () => {
+  it("[account.delete] says deleting is immediate and can't be undone, and asks for the username", async () => {
     await openDialog(createFakeApi({ accounts: [ANA], signedInAs: ANA.email }));
 
     expect(dialog().element().textContent).toContain("immediate and can't be undone");
@@ -76,7 +76,7 @@ describe("the deletion dialog", () => {
     expect(api.accounts).toEqual([]);
   });
 
-  it("a failed deletion leaves the account whole and shows a message in the dialog", async () => {
+  it("[account.delete] a failed deletion leaves the account whole and shows a message in the dialog", async () => {
     const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
     await openDialog(api);
     api.goDown();
@@ -89,7 +89,7 @@ describe("the deletion dialog", () => {
     expect(api.accounts).toHaveLength(1);
   });
 
-  it("a deletion the server refuses, after a rename in another browser, shows its message in the dialog", async () => {
+  it("[account.delete] a deletion the server refuses, after a rename in another browser, shows its message in the dialog", async () => {
     const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
     await openDialog(api);
     api.accounts.splice(0, 1, { ...ANA, username: "Anabel" });
@@ -103,7 +103,7 @@ describe("the deletion dialog", () => {
 });
 
 describe("Your account was deleted", () => {
-  it("shows once: the history entry forgets it, so a reload of / shows nothing", async () => {
+  it("[account.delete] shows once: the history entry forgets it, so a reload of / shows nothing", async () => {
     const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
     await openDialog(api);
     await userEvent.fill(usernameField(), "Ana");

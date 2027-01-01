@@ -14,9 +14,8 @@ import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles, PickedFile } from "#/shell/file-io.ts";
 import { bridge, CLOSE_VIEW, type TablePoint } from "./measure-helpers.tsx";
-import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
-import { chooseToolbarItem, menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
+import { chooseToolbarItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, frames, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const A = "stand-A-0000000000000";
@@ -150,16 +149,5 @@ describe("Triumph! measures in MU", () => {
     await closeView();
     await measure({ x: -50, y: 0 }, { x: 50, y: 0 });
     await expect.element(testId("measure-label")).toHaveTextContent("5.0 MU");
-  });
-
-  it("[pack.follow#load] a new Generic game after a Triumph! game marks Centimetres again", async () => {
-    await show(newGameFor(PACKS.triumph, nanoid));
-    expect(menuLabels(await openToolbarMenu(page, "Game"))).not.toContain("Units");
-    await userEvent.keyboard("{Escape}");
-
-    await startNewGame(page);
-    const units = await openToolbarMenu(page, "Game", "Units");
-    expect(menuItem(units, "Centimetres").getAttribute("aria-checked")).toBe("true");
-    await userEvent.keyboard("{Escape}");
   });
 });

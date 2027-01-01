@@ -78,20 +78,6 @@ describe("setting a new password", () => {
     expect(passwordOf(api, ANA.email)).toBe(NEW_PASSWORD);
   });
 
-  it("[account.reset#used] a link the server found expired or altered reads That link doesn't work any more", async () => {
-    await openPage(withResetLink(), "/reset-password?error=INVALID_TOKEN");
-
-    await expectLinkExpired();
-    expect(page.getByLabelText("New password", { exact: true }).query()).toBeNull();
-  });
-
-  it("[account.reset#used] a missing token reads That link doesn't work any more", async () => {
-    await openPage(withResetLink(), "/reset-password");
-
-    await expectLinkExpired();
-    expect(page.getByLabelText("New password", { exact: true }).query()).toBeNull();
-  });
-
   it("[account.reset#confirms] sends the token with the new password, so the server can confirm the address", async () => {
     const api = withResetLink();
     await openPage(api, `/reset-password?token=${TOKEN}`);

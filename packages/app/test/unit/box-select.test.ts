@@ -135,7 +135,7 @@ describe("box selection", () => {
     expect(boxSelect(NOTHING_SELECTED, event)).toEqual(units(unitId(0)));
   });
 
-  it("[select.box-catch#shift] Shift with an empty box keeps the selection", () => {
+  it("[select.box-catch#shift] [select.click#empty-drag] Shift with an empty box keeps the selection", () => {
     const selection = units(UNIT_C);
     const event = dragBox(threeStands, { x: -500, y: 300 }, { x: -300, y: 100 }, { shift: true });
     expect(boxSelect(selection, event)).toBe(selection);

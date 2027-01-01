@@ -11,9 +11,7 @@ import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import { createInNewGameDialog } from "#test/browser/new-game.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
-import { chooseToolbarItem } from "#test/browser/toolbar.ts";
 import { canvasElement, mountedCamera } from "#test/browser/view-helpers.ts";
 
 const card = () => page.getByRole("region", { name: "Deployment", exact: true });
@@ -118,86 +116,6 @@ describe('the "Deployment" card', () => {
     await expect.element(cardText("Step 6 of 6")).toBeVisible();
   });
 
-  it("[battle.advance#through] the buttons change neither the selection, the camera nor the stands", async () => {
-    const game = triumphGameWithUnits("first-camp");
-    const { store, camera, selection } = await show(game);
-    const before = { camera: camera.getParams(), selection: selection.getSelection() };
-
-    await userEvent.click(cardButton("Done"));
-    await userEvent.click(cardButton("Pack train: place it later"));
-    await userEvent.click(cardButton("End setup"));
-
-    await expect.poll(hasCard).toBe(false);
-    expect(camera.getParams()).toEqual(before.camera);
-    expect(selection.getSelection()).toEqual(before.selection);
-    expect(store.getState().stands).toEqual(game.stands);
-    expect(store.getState().units).toEqual(game.units);
-  });
-
-  it("[battle.advance#end] End setup applies one battle.set with the step done", async () => {
-    const { store } = await show(triumphGame({ battle: battle("second-camp") }));
-
-    await userEvent.click(cardButton("End setup"));
-
-    await expect.poll(hasCard).toBe(false);
-    expect(store.getHistory().commands).toEqual([
-      { type: "battle.set", args: { battle: battle("done") } },
-    ]);
-  });
-
-  it("[battle.late-camp#first] the far player's pack train comes after the rest", async () => {
-    const { store } = await show(triumphGame({ battle: battle("first-camp") }));
-
-    await userEvent.click(cardButton("Pack train: place it later"));
-
-    expect(store.getState().battle?.lateCamps).toEqual(["a"]);
-    await expect.element(cardText("Step 1 of 6")).toBeVisible();
-    await expect.element(card().getByRole("heading", { name: "Player 2: camp" })).toBeVisible();
-    for (const step of [2, 3, 4, 5]) {
-      await userEvent.click(cardButton("Done"));
-      await expect.element(cardText(`Step ${step} of 6`)).toBeVisible();
-    }
-    await expect.element(card().getByRole("heading", { name: "Player 1: camp" })).toBeVisible();
-    await expect
-      .element(
-        cardText("Place your camp in open terrain, touching the far edge anywhere along it."),
-      )
-      .toBeVisible();
-    expect(cardButton("Pack train: place it later").query()).toBeNull();
-  });
-
-  it("[battle.card#follows] the card follows redo, a renamed player, a resized table and New game", async () => {
-    const { store } = await show(triumphGame({ battle: battle("centre") }));
-    await expect
-      .element(card().getByRole("heading", { name: "Player 1: centre troops" }))
-      .toBeVisible();
-
-    store.dispatch({
-      type: "players.set",
-      args: {
-        players: [
-          { seat: 1, name: "Ann", colour: "red" },
-          { seat: 2, name: "Player 2", colour: "blue" },
-        ],
-      },
-    });
-    await expect.element(card().getByRole("heading", { name: "Ann: centre troops" })).toBeVisible();
-
-    store.dispatch({ type: "table.setup", args: { width: 1200, depth: 640 } });
-    await expect.poll(hasCard).toBe(false);
-    await userEvent.click(toolbarButton("Undo"));
-    await expect.element(card()).toBeVisible();
-    await userEvent.click(toolbarButton("Redo"));
-    await expect.poll(hasCard).toBe(false);
-    await userEvent.click(toolbarButton("Undo"));
-    await expect.element(card()).toBeVisible();
-
-    await chooseToolbarItem(page, "Game", "New game");
-    await page.getByRole("button", { name: "Discard", exact: true }).click();
-    await createInNewGameDialog("Triumph!");
-    await expect.poll(hasCard).toBe(false);
-  });
-
   it("[battle.card#follows] the canvas keeps its size, and an open panel covers the card at 480 px", async () => {
     await page.viewport(480, 800);
     const { store } = await show(triumphGame());
@@ -219,9 +137,10 @@ describe('the "Deployment" card', () => {
     expect(left).toBeLessThan(panel.element().getBoundingClientRect().left);
   });
 
-  it("[battle.advance#through] every button can be reached and used with the keyboard", async () => {
-    const { store, camera } = await show(triumphGame({ battle: battle("first-camp") }));
-    const before = camera.getParams();
+  it("[battle.advance#through] every button can be reached with the keyboard, and none changes the selection, the camera or the stands", async () => {
+    const game = triumphGameWithUnits("first-camp");
+    const { store, camera, selection } = await show(game);
+    const before = { camera: camera.getParams(), selection: selection.getSelection() };
     cardButton("Done").element().focus();
 
     await userEvent.keyboard("{Enter}");
@@ -231,10 +150,22 @@ describe('the "Deployment" card', () => {
     await expect.element(cardButton("Pack train: place it later")).toHaveFocus();
     await userEvent.keyboard("{Tab}");
     await expect.element(cardButton("End setup")).toHaveFocus();
+
+    await userEvent.click(cardButton("Pack train: place it later"));
+    await expect.element(cardText("Step 2 of 6")).toBeVisible();
+    await expect
+      .element(card().getByRole("heading", { name: "Player 1: centre troops" }))
+      .toBeVisible();
+    expect(store.getState().battle?.lateCamps).toEqual(["b"]);
+    expect(cardButton("Pack train: place it later").query()).toBeNull();
+    cardButton("End setup").element().focus();
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(hasCard).toBe(false);
     expect(store.getState().battle?.step).toBe("done");
-    expect(camera.getParams()).toEqual(before);
+    expect(camera.getParams()).toEqual(before.camera);
+    expect(selection.getSelection()).toEqual(before.selection);
+    expect(store.getState().stands).toEqual(game.stands);
+    expect(store.getState().units).toEqual(game.units);
   });
 });

@@ -101,14 +101,6 @@ describe("drag pan", () => {
     expect(bridge().commandCount()).toBe(0);
   });
 
-  it("[camera.drag-pan#bounds] panning stops at the table's east edge", async () => {
-    await showCamera({ ...TOP_DOWN, focus: { x: 900, y: 0 } });
-
-    await dragBy("MouseMiddle", centre(), -200);
-
-    expect(bridge().getCamera().focus.x).toBeCloseTo(914.5, 3);
-  });
-
   it("[camera.drag-pan#measure] Space and a left drag with the Ruler on pan and draw no ruler", async () => {
     await userEvent.keyboard("{KeyM}");
     expect(bridge().getMeasurement()?.tool).toBe("ruler");
@@ -121,21 +113,6 @@ describe("drag pan", () => {
     expect(bridge().getCamera().focus.x).toBeLessThan(-50);
     expect(bridge().getMeasurement()).toMatchObject({ tool: "ruler", shown: null, ruler: null });
     expect(getScene()?.getObjectByName("measure-ruler")).toBeUndefined();
-  });
-
-  it("[camera.drag-pan#horizon] the pointer above the horizon holds the view still", async () => {
-    const start = { ...TOP_DOWN, pitch: 80 };
-    await showCamera(start);
-    const target = canvasElement();
-
-    await userEvent.pointer([
-      { target, coords: centre(), keys: "[MouseMiddle>]" },
-      { target, coords: { x: centre().x, y: 100 } },
-    ]);
-    await frames(3);
-
-    expect(bridge().getCamera()).toEqual(start);
-    await userEvent.pointer({ keys: "[/MouseMiddle]" });
   });
 });
 

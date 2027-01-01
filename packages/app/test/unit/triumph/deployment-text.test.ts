@@ -17,6 +17,7 @@ import {
   placeTroopsSeat,
   type ShownDeployment,
 } from "#/logic/triumph/deployment-text.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 import { importSample, newTriumphGame } from "#test/fixtures/triumph-sample.ts";
 
 const NAMES = { a: "Ann", b: "Bo" };
@@ -147,6 +148,40 @@ describe("when the card shows", () => {
   });
 });
 
+describe("what the card shows as the game changes", () => {
+  it("[battle.card#follows] follows a renamed player, a resized table, undo, redo and a new game", () => {
+    const { players: _, ...game } = triumphGame();
+    const battle: Battle = { advantage: "b", flankMarches: [], lateCamps: [], step: "centre" };
+    const store = createAppStore({ ...game, battle });
+    const heading = () => {
+      const deployment = deploymentShown(store.getState());
+      return deployment === null ? null : deploymentText(deployment).heading;
+    };
+    expect(heading()).toBe("Player 1: centre troops");
+
+    const players = [
+      { seat: 1, name: "Ann", colour: "red" as const },
+      { seat: 2, name: "Player 2", colour: "blue" as const },
+    ];
+    expect(store.dispatch({ type: "players.set", args: { players } }).ok).toBe(true);
+    expect(heading()).toBe("Ann: centre troops");
+
+    expect(store.dispatch({ type: "table.setup", args: { width: 1200, depth: 640 } }).ok).toBe(
+      true,
+    );
+    expect(heading()).toBeNull();
+    store.undo();
+    expect(heading()).toBe("Ann: centre troops");
+    store.redo();
+    expect(heading()).toBeNull();
+    store.undo();
+    expect(heading()).toBe("Ann: centre troops");
+
+    store.replace(newTriumphGame());
+    expect(heading()).toBeNull();
+  });
+});
+
 describe("the card's buttons", () => {
   it("[battle.advance#through] Done goes to the next step, Finish alone at the first turn", () => {
     const first = shown({ step: "first-camp" }).battle;
@@ -172,6 +207,7 @@ describe("the card's buttons", () => {
       lateCamps: ["a"],
       step: "second-camp",
     });
+    expect(deploymentActions("late-first-camp")).toEqual(["done", "end"]);
   });
 });
 

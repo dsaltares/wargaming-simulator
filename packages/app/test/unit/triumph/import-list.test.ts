@@ -1,5 +1,8 @@
+import { applyCommand } from "@wargaming/core/apply-command.ts";
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { type GameState, GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import { okState } from "@wargaming/core/test/fixtures.ts";
+import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
 import { newGameFor } from "#/logic/packs/new-game.ts";
@@ -104,6 +107,21 @@ describe("what an import replaces", () => {
     expect(replacesText(game, 1, "Ann")).toBe(
       "This replaces Ann's army: 13 stands, 1 of them on the table.",
     );
+  });
+
+  it("[army.lost-import#fresh] importing over losses leaves 12 stands in reserve and no lost camp", () => {
+    const view = importListView(SAMPLE);
+    if (view.kind !== "list") {
+      throw new Error("Expected a list");
+    }
+    let next = 0;
+    const newId = () => `n${String(next++).padStart(20, "0")}`;
+    const command = armyImportCommand(1, view.list, newId);
+
+    const army = armyOf(okState(applyCommand(annWithLosses(), command)), 1);
+
+    expect(army?.offTable.map(({ place }) => place)).toEqual(Array(12).fill("reserve"));
+    expect(army?.lostCamps).toBeUndefined();
   });
 
   it("[army.lost-import#fresh] warns a player who has only a lost camp", () => {

@@ -144,21 +144,6 @@ describe("drawing a path", () => {
     await expect.element(hint()).not.toBeInTheDocument();
   });
 
-  it("[path-draw.finish] Enter with one point does nothing; with two it adds the path", async () => {
-    await show();
-    await drawRiver();
-    await clickAt({ x: -300, y: 0 });
-
-    await userEvent.keyboard("{Enter}");
-    expect(applied).toEqual([]);
-    expect(bridge().getPathDraw()).toEqual([{ x: -300, y: 0 }]);
-
-    await clickAt({ x: 300, y: 0 });
-    await userEvent.keyboard("{Enter}");
-    expect(applied).toHaveLength(1);
-    expect(bridge().getPathDraw()).toBeNull();
-  });
-
   it("[path-draw.finish#escape] Escape cancels a river of 3 points: nothing applied, terrain mode still on", async () => {
     await show();
     await drawRiver();

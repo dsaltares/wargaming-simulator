@@ -121,49 +121,20 @@ describe("dragging loose tokens", () => {
     expect(bridge().getSelection()).toEqual(loose(X));
   });
 
-  it("[loose.drag#two] dragging X over A to (0, 0) moves O and X together, A stays", async () => {
+  it("[loose.drag#escape] Escape cancels: no command and both selected tokens are drawn in place again", async () => {
     await show(clickGame(), loose(O, X));
-    const standA = store.getState().stands[0]?.position;
-
-    await pressAndMove(tokenAt(X), { x: -100, y: 0 }, { x: 0, y: 0 });
-    expectNear(drawnAt(O), { x: 400, y: 0 });
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(bridge().commandCount()).toBe(1);
-    const [command] = bridge().getHistory().commands;
-    expect(command).toMatchObject({ type: "loose.move", args: { tokenIds: [O, X] } });
-    expectNear(tokenAt(X), { x: 0, y: 0 });
-    expect(tokenAt(O)).toEqual({ x: tokenAt(X).x + 400, y: tokenAt(X).y });
-    expect(store.getState().stands[0]?.position).toEqual(standA);
-    expect(bridge().getSelection()).toEqual(loose(O, X));
-  });
-
-  it("[loose.drag#escape] Escape cancels: no command and X is drawn at (-200, 0) again", async () => {
-    await show(clickGame(), loose());
 
     await pressAndMove(tokenAt(X), { x: -100, y: 0 });
     expectNear(drawnAt(X), { x: -100, y: 0 });
+    expectNear(drawnAt(O), { x: 300, y: 0 });
     await userEvent.keyboard("{Escape}");
     await userEvent.pointer({ keys: "[/MouseLeft]" });
     await frames(2);
 
     expect(bridge().commandCount()).toBe(0);
     expect(drawnAt(X)).toEqual({ x: -200, y: 0 });
+    expect(drawnAt(O)).toEqual({ x: 200, y: 0 });
     expect(tokenAt(X)).toEqual({ x: -200, y: 0 });
-  });
-
-  it("[loose.drag#escape] a release without movement applies nothing", async () => {
-    await show(clickGame(), loose());
-
-    await userEvent.pointer({
-      target: canvasElement(),
-      coords: over(tokenAt(X)),
-      keys: "[MouseLeft]",
-    });
-    await frames(2);
-
-    expect(bridge().commandCount()).toBe(0);
-    expect(bridge().getSelection()).toEqual(loose(X));
   });
 
   it("[drag.cursor#loose] the cursor goes grab, grabbing, then default", async () => {

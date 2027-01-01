@@ -80,5 +80,10 @@ describe("where a coast goes", () => {
       [{ x: 0, y: 420 }, 1800, 1500],
       [{ x: 0, y: -420 }, 0, 1500],
     ]);
+    expect(coastPlacement(GENERIC_TABLE, "left", 60)).toEqual({
+      position: { x: -885, y: 0 },
+      facing: 900,
+      size: { type: "area", outline: "shore", width: 1219, depth: 60 },
+    });
   });
 });

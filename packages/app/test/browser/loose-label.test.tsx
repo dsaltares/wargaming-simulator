@@ -63,24 +63,7 @@ describe("the loose token label", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[loose.label#hover] names the hovered token, then hides over empty table", async () => {
-    await show(hoverGame());
-    const seen: (string | null)[] = [];
-
-    await pointAt({ x: 200, y: 0 });
-    await expect.poll(shownLabel).toBe("Objective 2");
-    seen.push(shownLabel());
-    await pointAt({ x: -200, y: 0 });
-    await expect.poll(shownLabel).toBe("Blast");
-    seen.push(shownLabel());
-    await pointAt(EMPTY_TABLE);
-    await expect.poll(shownLabel).toBeNull();
-    seen.push(shownLabel());
-
-    expect(seen).toEqual(["Objective 2", "Blast", null]);
-  });
-
-  it("[loose.label#hover] the label is centred over the token on screen", async () => {
+  it("[loose.label#hover] the label is centred over the token on screen, and hides over empty table", async () => {
     await show(hoverGame());
 
     await pointAt({ x: 210, y: 5 });
@@ -91,6 +74,9 @@ describe("the loose token label", () => {
     const centre = pixelOf(view, { x: 200, y: 0 });
     expect(box.left + box.width / 2 - canvas.left).toBeCloseTo(centre.x, 0);
     expect(box.top + box.height / 2 - canvas.top).toBeCloseTo(centre.y, 0);
+
+    await pointAt(EMPTY_TABLE);
+    await expect.poll(shownLabel).toBeNull();
   });
 
   it("[loose.label#hover] a stand over a token shows the unit label instead", async () => {

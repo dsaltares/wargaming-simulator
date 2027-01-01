@@ -78,29 +78,6 @@ const placedUnits = (game: GameState, ids: readonly string[]) =>
     });
 
 describe('choosing stands in the "Armies" panel', () => {
-  it("[army.choose#count] All, + and − choose five stands; an undone and redone import has none chosen", async () => {
-    const { store } = await show(newTriumphGame());
-    expect(store.dispatch(importSample()).ok).toBe(true);
-    await expect.element(text("0 chosen, 0 points")).toBeVisible();
-    await expect.element(button("Place")).toBeDisabled();
-    await expect.element(button("Place as…")).toBeDisabled();
-    await expect.element(button("One fewer Horde")).toBeDisabled();
-
-    await chooseFive();
-    await expect.element(button("Place")).toBeEnabled();
-    await expect.element(button("Place as…")).toBeEnabled();
-    await expect.element(button("All Raiders")).toBeDisabled();
-    await expect.element(button("One more Raiders")).toBeDisabled();
-    await expect.element(button("One fewer Raiders")).toBeEnabled();
-    await expect.element(button("One more Horde")).toBeEnabled();
-
-    store.undo();
-    await expect.element(part("Player 1").getByText(/^No army/)).toBeVisible();
-    store.redo();
-    await expect.element(text("0 chosen, 0 points")).toBeVisible();
-    await expect.element(button("Place")).toBeDisabled();
-  });
-
   it("[army.choose#count] each row's buttons and number are told apart by the row, and the focus stays on the row", async () => {
     await show(imported(1));
     const all = button("All Chariots, general");
@@ -137,7 +114,16 @@ describe('"Place" and "Place as…"', () => {
     const { store, camera, selection, applied } = await show(atStep(imported(1, 2), "centre"));
     expect(camera.getParams().focus).toEqual({ x: 0, y: 0 });
     const reserveBefore = reserveOf(store.getState(), 1);
+    for (const name of ["Place", "Place as…", "One fewer Horde"]) {
+      await expect.element(button(name)).toBeDisabled();
+    }
     await chooseFive();
+    for (const name of ["All Raiders", "One more Raiders"]) {
+      await expect.element(button(name)).toBeDisabled();
+    }
+    for (const name of ["Place", "Place as…", "One fewer Raiders", "One more Horde"]) {
+      await expect.element(button(name)).toBeEnabled();
+    }
     await chooseFive("Player 2");
     await userEvent.click(button("One fewer Raiders", "Player 2"));
 

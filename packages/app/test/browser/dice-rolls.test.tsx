@@ -4,17 +4,10 @@ import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { RandomSource } from "#/logic/dice-draw.ts";
-import { App } from "#/shell/app.tsx";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import { createDiceStore } from "#/renderer/dice-store.ts";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
-import { resetTheme } from "./theme-helpers.tsx";
-
-function bridge() {
-  const found = window.__wargaming;
-  if (found === undefined) {
-    throw new Error("No test bridge");
-  }
-  return found;
-}
+import { DicePanel } from "#/shell/dice-panel.tsx";
 
 const panel = () => page.getByRole("complementary", { name: "Dice" });
 const panelButton = (name: string) => panel().getByRole("button", { name, exact: true });
@@ -29,12 +22,13 @@ const logLines = () =>
 
 const d6s = (...faces: number[]): Die[] => faces.map((face) => ({ kind: "d6", face }));
 
-async function showPanel(random: RandomSource = () => 0): Promise<AppStore> {
-  await resetTheme();
+async function showPanel(
+  random: RandomSource = () => 0,
+  dice = createDiceStore(),
+): Promise<AppStore> {
   const store = createAppStore(createNewGame());
-  await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
-  await userEvent.click(
-    page.getByRole("toolbar").getByRole("button", { name: "Dice", exact: true }),
+  await render(
+    <DicePanel store={store} dice={dice} camera={createCameraStore()} random={random} />,
   );
   await expect.element(panel()).toBeVisible();
   return store;
@@ -110,12 +104,13 @@ describe("the reroll buttons", () => {
   });
 
   it("[dice.rerolls#again] Roll again rolls the latest roll's kinds and target, leaving the controls", async () => {
-    const store = await showPanel(() => 0);
+    const dice = createDiceStore();
+    const store = await showPanel(() => 0, dice);
     roll(store, [...d6s(2, 6), { kind: "scatter", face: 1, heading: 0 }], 3);
 
     await userEvent.click(panelButton("Roll again"));
 
-    expect(bridge().commandCount()).toBe(2);
+    expect(store.getHistory().commands).toHaveLength(2);
     const last = store.getHistory().commands.at(-1);
     expect(last).toEqual({
       type: "dice.roll",
@@ -129,7 +124,7 @@ describe("the reroll buttons", () => {
         seed: 0,
       },
     });
-    expect(bridge().getDiceControls()).toEqual({
+    expect(dice.getState().controls).toEqual({
       counts: { d6: 1, d3: 0, artillery: 0, scatter: 0 },
       target: null,
     });
@@ -148,19 +143,5 @@ describe("the roll log", () => {
         "2. Reroll failed (1): 2 D6 · 4+: 2 successes · total 11",
         "1. Roll: 2 D6 · 4+: 1 success · total 7",
       ]);
-  });
-
-  it("[dice.log#undo] undo and redo move the log's top line", async () => {
-    const store = await showPanel();
-    rollThree(store);
-    await expect.poll(() => logLines()[0]).toBe("3. Roll: 1 Artillery · Artillery 8");
-
-    store.undo();
-    await expect
-      .poll(() => logLines()[0])
-      .toBe("2. Reroll failed (1): 2 D6 · 4+: 2 successes · total 11");
-
-    store.redo();
-    await expect.poll(() => logLines()[0]).toBe("3. Roll: 1 Artillery · Artillery 8");
   });
 });
