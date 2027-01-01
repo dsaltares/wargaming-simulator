@@ -234,6 +234,13 @@ describe("dice at a shared table", () => {
     dispatched(bo, roll(d6s([6, 6, 6]), 4));
     frames([ana, bo], 160);
     await pass(table);
+
+    expect(table.server.log.map(({ change }) => change.id)).toEqual([
+      changeId("ana", 1),
+      changeId("bo", 1),
+    ]);
+    expectPoses(poses(ana), tumbling(ana, 0, 4));
+    expectPoses(poses(bo), tumbling(bo, 160, 4));
     frames([ana, bo], TUMBLE_MS);
 
     const shown = ana.store.getState().rolls;
@@ -243,6 +250,26 @@ describe("dice at a shared table", () => {
       expectPoses(poses(player), restingPoses(player));
     }
     expect(poses(ana)).toEqual(poses(bo));
+  });
+
+  it("keeps Ana's own roll tumbling when Bo's, rolled just before, is confirmed beneath it", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+
+    dispatched(bo, roll(d6s([6, 6, 6]), 4));
+    dispatched(ana, roll(d6s([1, 2]), 3));
+    frames([ana], 160);
+    await pass(table);
+
+    expect(table.server.log.map(({ change }) => change.id)).toEqual([
+      changeId("bo", 1),
+      changeId("ana", 1),
+    ]);
+    expect(ana.store.getState().rolls.map(({ dice }) => dice.length)).toEqual([3, 2]);
+    expectPoses(poses(ana), tumbling(ana, 160, 3));
+    frames([ana], 480);
+    expectPoses(poses(ana), tumbling(ana, 640, 3));
   });
 
   it("lets the dice of a reroll the server takes back go without an error", async () => {

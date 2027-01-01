@@ -1,4 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { DiceReroll } from "@wargaming/core/commands/dice-reroll.ts";
 import type { Die, Roll } from "@wargaming/core/model/dice.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 
@@ -38,14 +39,26 @@ function sameRoll(a: Roll, b: Roll): boolean {
 // req: dice.tumble
 // req: online.dice
 /**
- * Whether the dice still show what a tumble lands on: any other change to the game keeps it, and
- * an undo, a load, a catch-up or a roll taken back ends it.
+ * Whether the roll a tumble lands on is still the one shown on top. Any other change keeps it,
+ * rolls that arrive beneath it included; an undo, a load, a catch-up or a roll taken back ends it.
  */
-export function isSameLatestRoll(a: LatestRoll, b: LatestRoll): boolean {
-  if (a.count !== b.count || a.roll === undefined || b.roll === undefined) {
-    return a.count === b.count && a.roll === b.roll;
+export function stillLandsOn(landsOn: LatestRoll, shown: LatestRoll): boolean {
+  const { roll } = landsOn;
+  if (roll === undefined || shown.roll === undefined) {
+    return roll === shown.roll && landsOn.count === shown.count;
   }
-  return a.roll === b.roll || sameRoll(a.roll, b.roll);
+  return shown.count >= landsOn.count && (roll === shown.roll || sameRoll(roll, shown.roll));
+}
+
+/** Whether `roll` is the result of rerolling `which` dice onto `faces`. */
+function isRerollShown({ which, faces }: DiceReroll["args"], roll: Roll): boolean {
+  const indices = roll.reroll?.which === which ? roll.reroll.indices : [];
+  const shownFaces = indices.map((i) => roll.dice[i]?.face);
+  return (
+    indices.length > 0 &&
+    shownFaces.length === faces.length &&
+    shownFaces.every((face, i) => face === faces[i])
+  );
 }
 
 /** The seed of a roll or reroll whose result is `roll`; null for any other command. */
@@ -56,15 +69,7 @@ function seedShownBy(command: Command, roll: Roll): number | null {
     return shown ? seed : null;
   }
   if (command.type === "dice.reroll") {
-    const { which, faces, seed } = command.args;
-    const indices = roll.reroll?.which === which ? roll.reroll.indices : [];
-    const shown =
-      indices.length > 0 &&
-      sameIndices(
-        indices.map((i) => roll.dice[i]?.face ?? 0),
-        faces,
-      );
-    return shown ? seed : null;
+    return isRerollShown(command.args, roll) ? command.args.seed : null;
   }
   return null;
 }

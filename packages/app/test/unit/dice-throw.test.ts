@@ -5,7 +5,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { moveCommand, STAND_A, threeStands } from "@wargaming/core/test/shared-fixtures.ts";
 import { describe, expect, it } from "vitest";
-import { isSameLatestRoll, type LatestRoll, latestRoll, throwOf } from "#/logic/dice-throw.ts";
+import { type LatestRoll, latestRoll, stillLandsOn, throwOf } from "#/logic/dice-throw.ts";
 
 function d6s(faces: number[]): Die[] {
   return faces.map((face) => ({ kind: "d6", face }));
@@ -37,18 +37,20 @@ describe("the roll a tumble lands on", () => {
     const again = applied(threeStands(), moveCommand(STAND_A, 100), ROLL);
 
     expect(
-      isSameLatestRoll(latestRoll(rolled), latestRoll(applied(rolled, moveCommand(STAND_A, 100)))),
+      stillLandsOn(latestRoll(rolled), latestRoll(applied(rolled, moveCommand(STAND_A, 100)))),
     ).toBe(true);
-    expect(isSameLatestRoll(latestRoll(rolled), latestRoll(again))).toBe(true);
+    expect(stillLandsOn(latestRoll(rolled), latestRoll(again))).toBe(true);
   });
 
-  it("changes with a roll, a reroll, an undone roll or a new game", () => {
+  it("changes with another roll, a reroll, an undone roll or a new game", () => {
     const rolled = applied(createNewGame(), ROLL);
 
-    expect(isSameLatestRoll(latestRoll(rolled), latestRoll(applied(rolled, ROLL)))).toBe(false);
-    expect(isSameLatestRoll(latestRoll(rolled), latestRoll(applied(rolled, REROLL)))).toBe(false);
-    expect(isSameLatestRoll(latestRoll(rolled), latestRoll(createNewGame()))).toBe(false);
-    expect(isSameLatestRoll(latestRoll(createNewGame()), latestRoll(createNewGame()))).toBe(true);
+    const other: Command = { type: "dice.roll", args: { dice: d6s([6]), target: null, seed: 3 } };
+
+    expect(stillLandsOn(latestRoll(rolled), latestRoll(applied(rolled, other)))).toBe(false);
+    expect(stillLandsOn(latestRoll(rolled), latestRoll(applied(rolled, REROLL)))).toBe(false);
+    expect(stillLandsOn(latestRoll(rolled), latestRoll(createNewGame()))).toBe(false);
+    expect(stillLandsOn(latestRoll(createNewGame()), latestRoll(createNewGame()))).toBe(true);
   });
 
   it("compares the dice, the target and the reroll", () => {
@@ -56,36 +58,37 @@ describe("the roll a tumble lands on", () => {
     const roll: Roll = { dice: [scatter, ...d6s([3])], target: 4, reroll: null };
     const reroll: Roll = { ...roll, reroll: { which: "failed", indices: [1] } };
 
-    expect(isSameLatestRoll(latest(roll), latest({ ...roll, dice: [...roll.dice] }))).toBe(true);
+    expect(stillLandsOn(latest(roll), latest({ ...roll, dice: [...roll.dice] }))).toBe(true);
     expect(
-      isSameLatestRoll(
+      stillLandsOn(
         latest(roll),
         latest({ ...roll, dice: [{ ...scatter, heading: 0 }, ...d6s([3])] }),
       ),
     ).toBe(false);
-    expect(isSameLatestRoll(latest(roll), latest({ ...roll, dice: d6s([2, 3]) }))).toBe(false);
-    expect(isSameLatestRoll(latest(roll), latest({ ...roll, dice: d6s([3]) }))).toBe(false);
-    expect(isSameLatestRoll(latest(roll), latest({ ...roll, target: 5 }))).toBe(false);
-    expect(isSameLatestRoll(latest(roll), latest(reroll))).toBe(false);
+    expect(stillLandsOn(latest(roll), latest({ ...roll, dice: d6s([2, 3]) }))).toBe(false);
+    expect(stillLandsOn(latest(roll), latest({ ...roll, dice: d6s([3]) }))).toBe(false);
+    expect(stillLandsOn(latest(roll), latest({ ...roll, target: 5 }))).toBe(false);
+    expect(stillLandsOn(latest(roll), latest(reroll))).toBe(false);
     expect(
-      isSameLatestRoll(
+      stillLandsOn(
         latest(reroll),
         latest({ ...reroll, reroll: { which: "failed", indices: [1] } }),
       ),
     ).toBe(true);
     expect(
-      isSameLatestRoll(
+      stillLandsOn(
         latest(reroll),
         latest({ ...reroll, reroll: { which: "successes", indices: [1] } }),
       ),
     ).toBe(false);
     expect(
-      isSameLatestRoll(
+      stillLandsOn(
         latest(reroll),
         latest({ ...reroll, reroll: { which: "failed", indices: [0] } }),
       ),
     ).toBe(false);
-    expect(isSameLatestRoll(latest(roll), latest(roll, 2))).toBe(false);
+    expect(stillLandsOn(latest(roll, 2), latest(roll))).toBe(false);
+    expect(stillLandsOn(latest(roll), latest(roll, 2))).toBe(true);
   });
 });
 

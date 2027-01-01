@@ -1,6 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { isSameLatestRoll, latestRoll, throwOf } from "./dice-throw.ts";
+import { latestRoll, stillLandsOn, throwOf } from "./dice-throw.ts";
 import { type DiePose, restPose } from "./dice-tray.ts";
 import { TUMBLE_MS, tumblePose } from "./dice-tumble.ts";
 
@@ -33,7 +33,7 @@ type Tumble = { clocks: Map<number, number>; seed: number; landsOn: ReturnType<t
 
 function onChange(tumble: Tumble, state: GameState): void {
   const shown = latestRoll(state);
-  if (!isSameLatestRoll(shown, tumble.landsOn)) {
+  if (!stillLandsOn(tumble.landsOn, shown)) {
     tumble.clocks.clear();
   }
   tumble.landsOn = shown;
