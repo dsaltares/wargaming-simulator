@@ -68,8 +68,7 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
    pages only: the 3D table isn't loaded. Games nobody joins are cleaned up.
 4. **Shared table** (`shared-table`). Everyone in a game sees every command as it is applied. The server
    orders, validates and stores them, with who did what. Shows who is connected; a dropped connection or
-   a server restart loses nothing, so a game can go on another day. Before its `/intent`, a throwaway
-   spike: resuming and drag traffic over tRPC's WebSocket.
+   a server restart loses nothing, so a game can go on another day. Specced.
 5. **Server dice** (`server-dice`). The server draws the faces. Today the browser draws them and sends
    them in the command.
 6. **Live moves** (`live-moves`). Drags and wheels show on the other screens while they happen. Each
@@ -113,9 +112,6 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
 
 - `google-sign-in`: its migration is the first to run on real accounts, so the release has to copy the
   database first, as the Triumph! Army Builder's does.
-- `shared-table`: how old logs keep replaying the same after `core` changes (snapshots or versioned
-  commands). Also `players.set`, which replaces the whole list, so two people editing at once would
-  overwrite each other.
 - `shared-setup`: which player owns each step of the wizard.
 
 ## Later
