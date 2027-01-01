@@ -1,4 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import { readGameFile } from "@wargaming/core/game-file.ts";
+import { canRedo, canUndo } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
@@ -14,6 +16,8 @@ import {
 import { describe, expect, it } from "vitest";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
 import { createAppStore } from "#/shell/app-store.ts";
+import type { GameFiles } from "#/shell/file-io.ts";
+import { saveGame } from "#/shell/game-actions.ts";
 import { CANNOT_CHANGE_MESSAGE, openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
 import { wholeGameOf } from "#test/fixtures/shared-server.ts";
 import {
@@ -282,6 +286,39 @@ describe("what a shared store reports", () => {
     expect(ana.store.getHistory()).toBe(ana.store.getHistory());
     ana.store.markSaved();
     expect(ana.store.getHistory()).toMatchObject({ step: 1, saved: 1 });
+  });
+
+  it("[online.menu#copy] saves a copy that /play loads with the same state, one step to undo and one to redo, and no usernames", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    dispatched(ana, moveCommand(STAND_A, 300));
+    await pass(table);
+    dispatched(bo, moveCommand(STAND_B, 300, 300));
+    await pass(table);
+    expect(ana.store.undo()).toBe(true);
+    await pass(table);
+    const downloads: string[] = [];
+    const files: GameFiles = {
+      download: (saved) => downloads.push(saved),
+      pick: () => Promise.resolve(null),
+      now: () => new Date(2027, 0, 1),
+    };
+
+    saveGame(ana.store, files);
+
+    const [text = ""] = downloads;
+    const read = readGameFile(text);
+    if (!read.ok) {
+      throw new Error(`expected the copy to load, got ${read.error.code}`);
+    }
+    const solo = createAppStore(read.replayed.history.initial);
+    solo.load(read.replayed);
+    expect(solo.getState()).toEqual(ana.store.getState());
+    expect(solo.getHistory().step).toBe(1);
+    expect(solo.getHistory().commands).toHaveLength(2);
+    expect([canUndo(solo.getHistory()), canRedo(solo.getHistory())]).toEqual([true, true]);
+    expect(text).not.toMatch(/Ana|Bo/);
   });
 
   it("ends its connection and its timers when disposed", async () => {

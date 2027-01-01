@@ -42,6 +42,7 @@ function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStor
 }
 
 // req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog, pack.new-dialog-setup
+// req: online.menu
 /**
  * What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open;
  * "Create" opens the "Set up battle" wizard on the new game when asked to.
@@ -53,8 +54,11 @@ export function useGameMenu(stores: AppStores): GameMenuWiring {
   const askDiscard = (action: () => void) => setPending(() => action);
   const onSave = () => saveGame(stores.store, files);
   // After "Discard" the picker opens from the dialog's click handler: a user activation.
-  const onLoad = () =>
-    requestReplace(stores.store, () => void loadGame(stores, files, toast), askDiscard);
+  // req: online.menu
+  // At a shared table Ctrl+O does nothing, yet still keeps the browser's own open dialog away.
+  const onLoad = stores.online
+    ? () => undefined
+    : () => requestReplace(stores.store, () => void loadGame(stores, files, toast), askDiscard);
   return {
     game: {
       onNewGame: () => requestReplace(stores.store, () => setNewGameOpen(true), askDiscard),
@@ -62,6 +66,7 @@ export function useGameMenu(stores: AppStores): GameMenuWiring {
       onLoadGame: onLoad,
       // req: page.leave
       onHome: stores.onHome,
+      onGamePage: stores.online?.onGamePage,
       mac: isMac(platform),
     },
     newGameOpen,

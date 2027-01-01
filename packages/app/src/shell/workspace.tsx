@@ -51,7 +51,7 @@ function SidePanels({ stores }: { stores: AppStores }) {
   );
 }
 
-// req: shell.toolbar, dice.panel, token.panel, battle.card, battle.add
+// req: shell.toolbar, dice.panel, token.panel, battle.card, battle.add, online.menu
 /** The toolbar; below it the 3D view, the "Deployment" card, the side panels, and its messages. */
 export function Workspace({ stores }: { stores: AppStores }) {
   const { store } = stores;
@@ -74,7 +74,7 @@ export function Workspace({ stores }: { stores: AppStores }) {
         <DeploymentCard store={store} addUnit={stores.addUnit} armies={stores.armies} />
         <SidePanels stores={stores} />
       </div>
-      <GameDialogs gameMenu={gameMenu} store={store} />
+      {stores.online ? null : <GameDialogs gameMenu={gameMenu} store={store} />}
       <Toaster />
     </div>
   );

@@ -69,6 +69,8 @@ function useSharedStore(gameId: string, open: OpenTable, denied: (denial: Denial
 
 // req: online.open
 // req: online.share
+// req: online.menu
+// req: online.solo-apart
 /** The same table as `/play`, over the shared store: no autosave, and the choices kept in the browser stay as they are. */
 function SharedTable({ gameId, open }: { gameId: string; open: OpenTable }) {
   const { search } = useLocation();
@@ -81,7 +83,7 @@ function SharedTable({ gameId, open }: { gameId: string; open: OpenTable }) {
   return (
     <App
       store={store}
-      online={store}
+      online={{ onMessage: store.onMessage, onGamePage: () => void navigate(gamePathOf(gameId)) }}
       clipboard={window.localStorage}
       enableAdvancedLighting={advancedLighting}
       shadowMapSize={advancedLighting ? SHADOW_MAP_SIZE : undefined}

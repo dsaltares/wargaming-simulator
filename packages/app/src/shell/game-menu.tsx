@@ -1,6 +1,6 @@
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { Menu } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import type { RandomSource } from "#/logic/dice-draw.ts";
+import { type GameMenuItem, gameMenuItems, separatesBefore } from "#/logic/game-menu-items.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
@@ -32,6 +33,8 @@ export type GameMenuActions = {
   onSaveGame: () => void;
   onLoadGame: () => void;
   onHome: () => void;
+  /** What "Game page" does; set only at a shared table, whose menu has no "New game" or "Load game…". */
+  onGamePage?: () => void;
   /** Whether the platform is macOS, which reads Cmd for Ctrl. */
   mac: boolean;
 };
@@ -66,19 +69,77 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+type ItemsProps = GameMenuProps & { table: ReactNode; openPlayers: () => void };
+
+function shortcutItem(label: string, onSelect: () => void, hint: string) {
+  return (
+    <DropdownMenuItem onSelect={onSelect}>
+      {label}
+      <DropdownMenuShortcut>{hint}</DropdownMenuShortcut>
+    </DropdownMenuItem>
+  );
+}
+
+function plainItem(label: string, onSelect: () => void) {
+  return <DropdownMenuItem onSelect={onSelect}>{label}</DropdownMenuItem>;
+}
+
+// req: file.menu, online.menu
+function itemOf(item: GameMenuItem, props: ItemsProps): ReactNode {
+  const { mac } = props;
+  switch (item) {
+    case "Save game":
+      return shortcutItem(item, props.onSaveGame, shortcutHint("save", { mac }));
+    case "Load game…":
+      return shortcutItem(item, props.onLoadGame, shortcutHint("load", { mac }));
+    case "Table":
+      return <Submenu label={item}>{props.table}</Submenu>;
+    case "Units":
+      return (
+        <Submenu label={item}>
+          <UnitsRadioGroup units={props.units} />
+        </Submenu>
+      );
+    case "Theme":
+      return (
+        <Submenu label={item}>
+          <ThemeRadioGroup />
+        </Submenu>
+      );
+    default:
+      return plainItem(item, selectOf(item, props));
+  }
+}
+
+function selectOf(item: GameMenuItem, props: ItemsProps): () => void {
+  switch (item) {
+    case "New game":
+      return props.onNewGame;
+    case "Players…":
+      return props.openPlayers;
+    case "Armies…":
+      return () => props.armies.show();
+    case "Game page":
+      return props.onGamePage ?? (() => undefined);
+    default:
+      return props.onHome;
+  }
+}
+
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden, shell.toolbar-menus, player.dialog
-// req: army.panel, page.leave
+// req: army.panel, page.leave, online.menu
 /**
  * The "Game" toolbar menu: "New game", "Save game", "Load game…", "Players…" and, in Triumph!,
  * "Armies…", then the "Table", "Units" and "Theme" submenus, then "Home"; "Units" is left out
- * where the pack fixes the units.
+ * where the pack fixes the units. At a shared table "Game page" comes before "Home", and there is
+ * no "New game" or "Load game…".
  */
 export function GameMenu(props: GameMenuProps) {
-  const { onNewGame, onSaveGame, onLoadGame, onHome, mac, store, units } = props;
   const table = useTableMenu(props);
-  const pack = usePack(store);
-  const choosesUnits = pack.units === "choice";
+  const pack = usePack(props.store);
   const [playersOpen, setPlayersOpen] = useState(false);
+  const items = gameMenuItems(pack, { online: props.onGamePage !== undefined });
+  const itemsProps = { ...props, table: table.items, openPlayers: () => setPlayersOpen(true) };
   return (
     <>
       <DropdownMenu modal={false}>
@@ -86,34 +147,16 @@ export function GameMenu(props: GameMenuProps) {
           <ToolbarButton label="Game" icon={Menu} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={onNewGame}>New game</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onSaveGame}>
-            Save game
-            <DropdownMenuShortcut>{shortcutHint("save", { mac })}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onLoadGame}>
-            Load game…
-            <DropdownMenuShortcut>{shortcutHint("load", { mac })}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setPlayersOpen(true)}>Players…</DropdownMenuItem>
-          {pack.id === "triumph" && (
-            <DropdownMenuItem onSelect={() => props.armies.show()}>Armies…</DropdownMenuItem>
-          )}
-          <Submenu label="Table">{table.items}</Submenu>
-          {choosesUnits && (
-            <Submenu label="Units">
-              <UnitsRadioGroup units={units} />
-            </Submenu>
-          )}
-          <Submenu label="Theme">
-            <ThemeRadioGroup />
-          </Submenu>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onHome}>Home</DropdownMenuItem>
+          {items.map((item) => (
+            <Fragment key={item}>
+              {separatesBefore(items, item) && <DropdownMenuSeparator />}
+              {itemOf(item, itemsProps)}
+            </Fragment>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
       {table.dialog}
-      <PlayersDialog open={playersOpen} onOpenChange={setPlayersOpen} store={store} />
+      <PlayersDialog open={playersOpen} onOpenChange={setPlayersOpen} store={props.store} />
     </>
   );
 }
