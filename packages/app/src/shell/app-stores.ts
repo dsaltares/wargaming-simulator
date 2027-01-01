@@ -49,6 +49,7 @@ import { createUnitsStore, type UnitsStore } from "#/renderer/units-store.ts";
 import { type AppStore, createAppStore } from "./app-store.ts";
 import type { AutosaveStorage } from "./autosave.ts";
 import { BROWSER_FILES, type GameFiles } from "./file-io.ts";
+import type { OnlineTable } from "./online-table.ts";
 import { attachPanelWidthRule } from "./panel-width-rule.ts";
 import { cryptoRandom } from "./random.ts";
 import { installTestBridge } from "./test-bridge.ts";
@@ -195,4 +196,6 @@ export type AppProps = ViewProps & {
   random?: RandomSource;
   /** What "Home" in the "Game" menu does; nothing when omitted, as in browser tests. */
   onHome?: () => void;
+  /** Set at a shared table, whose store is then a `SharedStore`; a solo table when omitted. */
+  online?: OnlineTable;
 };

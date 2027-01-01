@@ -87,10 +87,11 @@ export type TableServer = {
   connect: (username: string) => FakeConnection;
 };
 
-export function tableServer(base: GameState): TableServer {
+/** `clock`: browser tests pass one that runs by itself. */
+export function tableServer(base: GameState, clock: FakeClock = fakeClock()): TableServer {
   const table: TableServer = {
     server: simulatedServer(base),
-    clock: fakeClock(),
+    clock,
     answerDelay: 0,
     received: [],
     connect: (username) => fakeConnection(table, followers, username),

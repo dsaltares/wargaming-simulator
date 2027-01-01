@@ -16,6 +16,7 @@ import {
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { z } from "zod";
+import type { OpenTable } from "#/logic/table-access.ts";
 import type { ApiClients } from "#/pages/api-provider.tsx";
 import { createAppAuthClient } from "#/pages/auth-client.ts";
 import {
@@ -69,6 +70,8 @@ export type FakeApiOptions = {
   resetTokens?: Record<string, string>;
   /** The online games, oldest first. */
   games?: FakeGame[];
+  /** How shared tables connect; over a real WebSocket when omitted. */
+  openTable?: OpenTable;
 };
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
@@ -520,6 +523,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     clients: {
       auth: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
       trpc: createAppTrpcClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
+      openTable: options.openTable,
     },
     requests,
     outgoing,

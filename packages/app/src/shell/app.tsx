@@ -9,6 +9,7 @@ import { createTroopTextures } from "#/renderer/triumph/troop-textures.ts";
 import { supportsWebgl2, WEBGL_MISSING_MESSAGE } from "#/renderer/webgl.ts";
 import { type AppProps, createAppStores, useStoreLinks } from "./app-stores.ts";
 import { useAutosave } from "./autosave-hook.ts";
+import { useOnlineMessages } from "./online-table.ts";
 import { Workspace } from "./workspace.tsx";
 
 // req: table.webgl-missing
@@ -33,6 +34,7 @@ export function App(props: AppProps) {
   const [webgl] = useState(supportsWebgl2);
   useStoreLinks(stores);
   useAutosave(stores.store, props);
+  useOnlineMessages(props.online);
   return (
     <MatTexturesProvider matTextures={matTextures}>
       <TroopTexturesProvider troopTextures={troopTextures}>

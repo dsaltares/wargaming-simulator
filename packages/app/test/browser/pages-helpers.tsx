@@ -24,10 +24,17 @@ function LocationProbe() {
   );
 }
 
-/** The pages at `path`, as `main.tsx` shows them, asking `api` who is signed in. */
-export async function openPage(api: FakeApi, path: string): Promise<void> {
+/** The pages at `path`, as `main.tsx` shows them, asking `api` who is signed in; `stored` starts in localStorage. */
+export async function openPage(
+  api: FakeApi,
+  path: string,
+  stored: Record<string, string> = {},
+): Promise<void> {
   await cleanup();
   localStorage.clear();
+  for (const [key, value] of Object.entries(stored)) {
+    localStorage.setItem(key, value);
+  }
   await render(
     <ApiProvider clients={api.clients}>
       <MemoryRouter initialEntries={[path]}>
@@ -41,6 +48,11 @@ export async function openPage(api: FakeApi, path: string): Promise<void> {
 /** Waits until the page shown is at `path`. */
 export async function expectLocation(path: string): Promise<void> {
   await expect.poll(() => page.getByTestId("location").element().textContent).toBe(path);
+}
+
+/** Follows a link to `path`, in the pages' own history. */
+export async function goTo(path: string): Promise<void> {
+  await probeNavigate?.(path);
 }
 
 /** The browser's Back button, in the pages' own history. */
