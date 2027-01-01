@@ -1,4 +1,5 @@
 import { createTRPCClient, httpLink } from "@trpc/client";
+import type { inferRouterOutputs } from "@trpc/server";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@wargaming/server/trpc/router.ts";
 import { REQUEST_TIMEOUT_MS } from "./auth-client.ts";
@@ -28,5 +29,13 @@ export function createAppTrpcClient({
     links: [httpLink({ url: TRPC_PATH, fetch: fetchWithTimeout })],
   });
 }
+
+type ApiOutputs = inferRouterOutputs<AppRouter>;
+/** "My games" and "Open games", as the server lists them. */
+export type Lobby = ApiOutputs["lobby"]["list"];
+/** A game as any signed-in player may see it in the lists. */
+export type GameSummary = Lobby["myGames"][number];
+/** A game's page, for one of its players or for a visitor. */
+export type GameView = NonNullable<ApiOutputs["lobby"]["game"]>;
 
 export type AppTrpcClient = ReturnType<typeof createAppTrpcClient>;

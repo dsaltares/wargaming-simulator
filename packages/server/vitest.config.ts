@@ -16,6 +16,8 @@ export default defineConfig({
           globalSetup: ["test/e2e/global-setup.ts"],
           testTimeout: 30_000,
           hookTimeout: 30_000,
+          // A poll waits for the production build's page, which can take seconds on a loaded runner.
+          expect: { poll: { timeout: 15_000 } },
         },
       },
     ],
