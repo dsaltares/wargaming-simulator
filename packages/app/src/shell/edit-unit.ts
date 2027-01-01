@@ -1,5 +1,4 @@
-import type { CommandResult } from "@wargaming/core/commands/command-result.ts";
-import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { GameStore, StoreResult } from "@wargaming/core/game-store.ts";
 import { unitStands } from "@wargaming/core/model/formation.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
@@ -20,13 +19,13 @@ export function standsOf(store: GameStore, unit: Unit): Stand[] {
 }
 
 // req: unit.rename-dialog
-export function renameUnit(store: GameStore, unitId: EntityId, name: string): CommandResult {
+export function renameUnit(store: GameStore, unitId: EntityId, name: string): StoreResult {
   return store.dispatch({ type: "unit.rename", args: { unitId, name } });
 }
 
 // req: unit.formation-dialog
 /** Applies one `unit.reform` of the unit. */
-export function reformUnit(store: GameStore, unitId: EntityId, reform: ReformSpec): CommandResult {
+export function reformUnit(store: GameStore, unitId: EntityId, reform: ReformSpec): StoreResult {
   return store.dispatch({ type: "unit.reform", args: unitReformArgs(unitId, reform) });
 }
 
@@ -36,13 +35,13 @@ export function setGeneral(
   store: GameStore,
   standId: EntityId,
   { general }: { general: boolean },
-): CommandResult {
+): StoreResult {
   return store.dispatch({ type: "stand.set-general", args: { standId, general } });
 }
 
 // req: unit.casualty, unit.casualties-dialog
 /** Applies one `stands.remove` of the unit's last `count` stands; the selection keeps what is left. */
-export function removeCasualties(store: GameStore, unit: Unit, count: number): CommandResult {
+export function removeCasualties(store: GameStore, unit: Unit, count: number): StoreResult {
   return store.dispatch(casualtiesCommand(unit, count));
 }
 
@@ -52,7 +51,7 @@ export function ungroupUnit(
   { store, selection }: EditUnitStores,
   unit: Unit,
   newId: () => EntityId = nanoid,
-): CommandResult {
+): StoreResult {
   const units = ungroupNames(unit.name, unit.standIds.length).map((name) => ({
     id: newId(),
     name,

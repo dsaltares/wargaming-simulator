@@ -61,5 +61,7 @@ export function createAppStore(initial: GameState): AppStore {
       notifyChanged();
     },
     onApplied: (listener) => addListener(applied, listener),
+    // req: online.disconnected
+    canChange: () => true,
   };
 }

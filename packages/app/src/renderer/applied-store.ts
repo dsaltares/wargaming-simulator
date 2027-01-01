@@ -7,4 +7,6 @@ export type CommandListener = (command: Command) => void;
 export type AppliedStore = GameStore & {
   /** Calls `listener` with every command the store applies. Returns the unsubscribe function. */
   onApplied(listener: CommandListener): () => void;
+  /** Whether the game can be changed now; always at a solo table. */
+  canChange(): boolean;
 };

@@ -1,5 +1,4 @@
-import type { CommandResult } from "@wargaming/core/commands/command-result.ts";
-import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { GameStore, StoreResult } from "@wargaming/core/game-store.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { nanoid } from "nanoid";
@@ -24,7 +23,7 @@ export function groupSelected(
   { store, selection }: GroupStores,
   group: GroupSpec,
   newId: () => EntityId = nanoid,
-): CommandResult {
+): StoreResult {
   const standIds = selectedStandIds(selection.getSelection(), store.getState());
   const args = unitGroupArgs(group, standIds, newId());
   const result = store.dispatch({ type: "unit.group", args });

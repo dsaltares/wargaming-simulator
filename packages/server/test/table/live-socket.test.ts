@@ -251,6 +251,25 @@ describe("following and changing a table", () => {
     );
   });
 
+  it("marks the steps a resumed follow missed, and not the ones that come after", async () => {
+    const { running, ana, gameId } = await startWithTable();
+    const client = clientOf(running, ana);
+    const standId = firstStandOf(await wholeGameOf(follow(client, gameId)));
+    await client.send(gameId, [moveStand(standId, 100), moveStand(standId, 200)]);
+
+    const resumed = follow(client, gameId, "1");
+    await expect.poll(() => resumed.events.length).toBe(1);
+    await client.send(gameId, [moveStand(standId, 300)]);
+
+    await expect.poll(() => resumed.events.length).toBe(2);
+    expect(
+      resumed.events.map(({ data }) => (data.type === "step" ? [data.step.seq, data.missed] : [])),
+    ).toEqual([
+      [2, true],
+      [3, false],
+    ]);
+  });
+
   it("sends the whole game to a follow whose last step it can't go on from", async () => {
     const { running, ana, gameId } = await startWithTable();
     const client = clientOf(running, ana);

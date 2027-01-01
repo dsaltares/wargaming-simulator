@@ -1,0 +1,55 @@
+import type { Change } from "@wargaming/core/shared/change.ts";
+import type { Refusal } from "@wargaming/core/shared/shared-history.ts";
+import type { Step } from "@wargaming/core/shared/step.ts";
+import type { Answer, WholeGame } from "./shared-game.ts";
+
+export type TablePlayer = { username: string; connected: boolean };
+
+/** What following a table receives; `missed` marks a step it catches up on. */
+export type TableEvent =
+  | ({ type: "game" } & WholeGame)
+  | { type: "step"; step: Step; missed: boolean }
+  | { type: "players"; players: readonly TablePlayer[] };
+
+/** The server's answer to one change: `no-access` and `invalid` are its own refusals. */
+export type SendAnswer =
+  | { type: "accepted"; seq: number }
+  | { type: "refused"; refusal: Refusal | "no-access" | "invalid" };
+
+export type FollowListener = {
+  /** The server took the follow: the table is connected. */
+  started: () => void;
+  event: (event: TableEvent) => void;
+  /** The follow ended, with its connection or by the server. */
+  ended: () => void;
+};
+
+/** A table's way to the server: one follow at a time, and the changes it sends. */
+export type TableConnection = {
+  /** Follows the game after step `lastSeq`, or from the whole game without it, until the returned stop. */
+  follow: (lastSeq: number | undefined, listener: FollowListener) => () => void;
+  /** Rejects when it fails, which says nothing about whether the changes were applied. */
+  send: (changes: readonly Change[]) => Promise<readonly SendAnswer[]>;
+  close: () => void;
+};
+
+const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 8000];
+
+// req: online.reconnect
+/** How long to wait before the attempt after `failed` ones in a row. */
+export function retryDelay(failed: number): number {
+  return RETRY_DELAYS_MS[Math.min(failed, RETRY_DELAYS_MS.length - 1)] ?? 0;
+}
+
+// req: online.own
+/** A refusal of the server's own takes the change back like one that no longer fits. */
+export function answerOf(sent: SendAnswer): Answer {
+  if (sent.type === "accepted") {
+    return { accepted: true, seq: sent.seq };
+  }
+  const { refusal } = sent;
+  return {
+    accepted: false,
+    refusal: refusal === "no-access" || refusal === "invalid" ? "not-current" : refusal,
+  };
+}

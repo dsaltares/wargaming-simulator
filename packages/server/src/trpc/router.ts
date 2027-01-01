@@ -233,10 +233,11 @@ function wholeGame(history: SharedHistory) {
 }
 
 export type WholeGame = ReturnType<typeof wholeGame>;
-export type TableEvent = WholeGame | { type: "step"; step: Step };
+/** `missed`: a step from before the follow started, which the table catches up on. */
+export type TableEvent = WholeGame | { type: "step"; step: Step; missed: boolean };
 
-function stepEvent(step: Step) {
-  const event: TableEvent = { type: "step", step };
+function stepEvent(step: Step, { missed }: { missed: boolean }) {
+  const event: TableEvent = { type: "step", step, missed };
   return tracked(String(step.seq), event);
 }
 
@@ -269,10 +270,10 @@ const follow = tableProcedure.input(FollowInputSchema).subscription(async functi
       yield tracked(String(answer.history.seq), event);
     }
     for (const step of answer.missed ?? []) {
-      yield stepEvent(step);
+      yield stepEvent(step, { missed: true });
     }
     for await (const step of feed.steps(signal ?? new AbortController().signal)) {
-      yield stepEvent(step);
+      yield stepEvent(step, { missed: false });
     }
   } finally {
     answer.stop();

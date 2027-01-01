@@ -10,10 +10,15 @@ export type GameStoreListener = () => void;
 /** A history with the state after each of its commands: `states[i]` follows `i` commands. */
 export type Replayed = { history: History; states: readonly GameState[] };
 
+/** Why a store applied nothing for a reason of its own, not the command's: a shared table without a connection. */
+export type CannotChange = { ok: false; error: { code: "cannot-change"; message: string } };
+
+export type StoreResult = CommandResult | CannotChange;
+
 export type GameStore = {
   getState(): GameState;
   /** Applies the command; on success it is recorded, the state replaced and subscribers notified. */
-  dispatch(command: Command): CommandResult;
+  dispatch(command: Command): StoreResult;
   /** Steps back one command; false, and no notification, when at step 0. */
   undo(): boolean;
   /** Steps forward one command; false, and no notification, when at the last step. */
@@ -24,6 +29,11 @@ export type GameStore = {
   load(replayed: Replayed): void;
   /** Calls `listener` after every change to the state or history. Returns the unsubscribe function. */
   subscribe(listener: GameStoreListener): () => void;
+};
+
+/** Core's own store, which only ever fails for the command's reasons. */
+export type CommandStore = Omit<GameStore, "dispatch"> & {
+  dispatch(command: Command): CommandResult;
 };
 
 function shownState({ history, states }: Replayed): GameState {
@@ -43,7 +53,7 @@ function replayedFromDispatch(game: Replayed, command: Command, state: GameState
 
 // req: state.commands
 /** The single place the game changes: dispatched commands, and undo and redo between their states. */
-export function createGameStore(initial: GameState): GameStore {
+export function createGameStore(initial: GameState): CommandStore {
   let game: Replayed = { history: historyOps.startHistory(initial), states: [initial] };
   const listeners = new Set<GameStoreListener>();
   const replace = (next: Replayed) => {
