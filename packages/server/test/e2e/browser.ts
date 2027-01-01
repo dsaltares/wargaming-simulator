@@ -31,7 +31,7 @@ export type Session = { browser: Browser; context: BrowserContext; page: Page; e
 
 export type Player = { context: BrowserContext; page: Page; errors: string[] };
 
-/** A new context in `browser` at 1280 × 800 with the OS preferring light, recording console errors. */
+/** A new context at 1280 × 800, preferring light, recording console errors. */
 export async function openPlayer(browser: Browser): Promise<Player> {
   const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: "light" });
   const page = await context.newPage();

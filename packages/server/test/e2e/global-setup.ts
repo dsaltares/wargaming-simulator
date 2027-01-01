@@ -45,7 +45,7 @@ async function seed(databaseUrl: string): Promise<void> {
 
 /**
  * Builds the app once and serves it with the production server (`main.ts`) on a free port, with its
- * database, holding `yarn seed`'s accounts, in a temporary folder. Tests run in other processes, so they read its output from a file.
+ * database in a temporary folder. Tests run in other processes, so they read its output from a file.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   buildApp();
