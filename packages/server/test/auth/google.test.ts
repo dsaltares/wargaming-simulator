@@ -71,7 +71,8 @@ async function googleRows(running: TestApp) {
 }
 
 const OTHER_PASSWORD = "another good password";
-const GOOGLE_FAILED = /^\/sign-in\?error=/;
+/** `/sign-in` with the message: any `error` but the cancellation (design §4). */
+const GOOGLE_FAILED = /^\/sign-in\?error=(?!access_denied)/;
 
 async function signsIn(running: TestApp, email: string, password: string): Promise<boolean> {
   const browser = browserOn(running);
