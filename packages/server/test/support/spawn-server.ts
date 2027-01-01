@@ -45,8 +45,8 @@ export type Exited = { code: number | null; stdout: string; stderr: string };
  * temporary folder of its own unless `env` names one. Resolves with the child and its output once it prints its
  * listening line; rejects with its error output if it exits first, for example because the port is busy.
  */
-export function startServer(env: Env = {}): Promise<Started> {
-  const child = runMain(env);
+export function startServer(env: Env = {}, preloads: string[] = []): Promise<Started> {
+  const child = runMain(env, preloads);
   const output: Output = { stdout: "", stderr: "" };
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -74,17 +74,17 @@ export function startServer(env: Env = {}): Promise<Started> {
 
 /** Runs `main.ts` to completion, as `startServer` does, and returns its exit code and output. */
 export function runToExit(env: Env = {}): Promise<Exited> {
-  return outputOf(runMain(env));
+  return outputOf(runMain(env, []));
 }
 
 /** Runs `yarn seed`'s script to completion with only `env` as its environment. */
 export function runSeed(env: Env): Promise<Exited> {
-  return outputOf(spawnScript(SEED, env));
+  return outputOf(spawnScript(SEED, env, []));
 }
 
 /** Runs `yarn migrate:down`'s script to completion with only `env` as its environment. */
 export function runMigrateDown(env: Env): Promise<Exited> {
-  return outputOf(spawnScript(MIGRATE_DOWN, env));
+  return outputOf(spawnScript(MIGRATE_DOWN, env, []));
 }
 
 /** Resolves with the server's output once its standard output holds `text`. */
@@ -144,22 +144,23 @@ export function temporaryFolder(): string {
   return mkdtempSync(join(tmpdir(), "wargaming-server-"));
 }
 
-function runMain(env: Env): ChildProcess {
+function runMain(env: Env, preloads: string[]): ChildProcess {
   if (env.databaseUrl !== undefined) {
-    return spawnScript(MAIN, env);
+    return spawnScript(MAIN, env, preloads);
   }
   const folder = temporaryFolder();
-  const child = spawnScript(MAIN, { ...env, databaseUrl: join(folder, "db.sqlite") });
+  const child = spawnScript(MAIN, { ...env, databaseUrl: join(folder, "db.sqlite") }, preloads);
   child.once("exit", () => rmSync(folder, { recursive: true, force: true }));
   return child;
 }
 
-function spawnScript(script: string, env: Env): ChildProcess {
+function spawnScript(script: string, env: Env, preloads: string[]): ChildProcess {
   const variables = Object.entries(env).map(([name, value]) => [
     VARIABLES[name as keyof Env],
     value,
   ]);
-  return spawn(process.execPath, [script], {
+  const imports = preloads.flatMap((preload) => ["--import", preload]);
+  return spawn(process.execPath, [...imports, script], {
     env: Object.fromEntries(variables),
     stdio: ["ignore", "pipe", "pipe"],
   });

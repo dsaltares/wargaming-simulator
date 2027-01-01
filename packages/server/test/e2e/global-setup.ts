@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TestProject } from "vitest/node";
+import { GOOGLE_SETTINGS } from "#test/support/fake-google.ts";
 import {
   freePort,
   runSeed,
@@ -17,6 +18,8 @@ declare module "vitest" {
     serverOutputFile: string;
   }
 }
+
+const FAKE_GOOGLE = new URL("../support/fake-google-preload.ts", import.meta.url).href;
 
 function buildApp(): void {
   const build = spawnSync("yarn workspace @wargaming/app build", {
@@ -38,7 +41,7 @@ async function seed(databaseUrl: string): Promise<void> {
 
 /**
  * Builds the app once and serves it with the production server (`main.ts`) on a free port, with its
- * database, holding `yarn seed`'s accounts, in a temporary folder. Tests run in other processes, so they read its output from a file.
+ * database, holding `yarn seed`'s accounts, in a temporary folder, and Google sign-in answered by the fake Google. Tests run in other processes, so they read its output from a file.
  */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   buildApp();
@@ -48,11 +51,16 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const outputFile = join(folder, "server-output.txt");
   const databaseUrl = join(folder, "db.sqlite");
   await seed(databaseUrl);
-  const { child: server, stdout } = await startServer({
-    port: String(port),
-    betterAuthUrl: baseUrl,
-    databaseUrl,
-  });
+  const { child: server, stdout } = await startServer(
+    {
+      port: String(port),
+      betterAuthUrl: baseUrl,
+      databaseUrl,
+      googleClientId: GOOGLE_SETTINGS.clientId,
+      googleClientSecret: GOOGLE_SETTINGS.clientSecret,
+    },
+    [FAKE_GOOGLE],
+  );
   writeFileSync(outputFile, stdout);
   server.stdout?.on("data", (chunk) => appendFileSync(outputFile, String(chunk)));
   project.provide("baseUrl", baseUrl);

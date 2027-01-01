@@ -1,37 +1,17 @@
-import { readFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
-import { lastLinkIn } from "#test/support/emails.ts";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { openSession, type Session, tableFramed } from "./browser.ts";
+import { linkInEmail, printedSoFar } from "./printed-emails.ts";
 
 const EMAIL = "e2e-player@example.com";
 const PASSWORD = "first-password-1";
 const NEW_PASSWORD = "second-password-2";
 const FLOW_TIMEOUT_MS = 90_000;
-const EMAIL_TIMEOUT_MS = 10_000;
 
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const header = (page: Page) => page.getByRole("banner");
-
-/** Waits until the server has printed an email to EMAIL with this subject, and returns its link. */
-async function linkInEmail(subject: string, printedBefore: number): Promise<string> {
-  const baseUrl = inject("baseUrl");
-  return await vi.waitFor(
-    () => {
-      const printed = readFileSync(inject("serverOutputFile"), "utf8").slice(printedBefore);
-      const start = printed.lastIndexOf(`Email to ${EMAIL}\nSubject: ${subject}`);
-      if (start === -1) {
-        throw new Error(`No email "${subject}" to ${EMAIL} yet`);
-      }
-      return lastLinkIn(printed.slice(start), baseUrl);
-    },
-    { timeout: EMAIL_TIMEOUT_MS },
-  );
-}
-
-const printedSoFar = () => readFileSync(inject("serverOutputFile"), "utf8").length;
 
 async function fillNewPassword(page: Page, label: string, password: string): Promise<void> {
   await page.getByLabel(label, { exact: true }).fill(password);
@@ -45,7 +25,7 @@ async function signUpAndConfirm(page: Page): Promise<void> {
   const before = printedSoFar();
   await button(page, "Create account").click();
   await heading(page, "Check your email").waitFor();
-  await page.goto(await linkInEmail("Confirm your email address", before));
+  await page.goto(await linkInEmail(EMAIL, "Confirm your email address", before));
   await heading(page, "Choose a username").waitFor();
 }
 
@@ -74,7 +54,7 @@ async function resetPassword(page: Page): Promise<void> {
   await page.getByLabel("Email", { exact: true }).fill(EMAIL);
   const before = printedSoFar();
   await button(page, "Email me a link").click();
-  await page.goto(await linkInEmail("Reset your password", before));
+  await page.goto(await linkInEmail(EMAIL, "Reset your password", before));
   await heading(page, "Choose a new password").waitFor();
   await fillNewPassword(page, "New password", NEW_PASSWORD);
   await button(page, "Set password").click();
