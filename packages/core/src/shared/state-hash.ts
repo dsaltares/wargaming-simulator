@@ -1,8 +1,12 @@
+import { z } from "zod";
 import { encodeJson } from "#/codec.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import { type Player, PlayersSchema } from "#/model/players.ts";
 
 const HASH_DIGITS = 14;
+
+// req: online.hash
+export const StateHashSchema = z.string().regex(/^[0-9a-f]{14}$/);
 
 // req: online.hash
 export function cyrb53(text: string): string {

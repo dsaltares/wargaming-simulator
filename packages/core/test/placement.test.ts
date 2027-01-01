@@ -3,7 +3,7 @@ import { applyCommand } from "#/apply-command.ts";
 import type { Command } from "#/commands/command.ts";
 import type { CommandResult } from "#/commands/command-result.ts";
 import type { Base } from "#/model/base.ts";
-import type { GameState } from "#/model/game-state.ts";
+import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import { standsOverlap } from "#/model/overlap.ts";
 import { moveGroup, straightOffset } from "#/model/placement.ts";
 import {
@@ -108,6 +108,16 @@ describe("stand.move between stands", () => {
     const s1 = okState(applyCommand(s0, move(A, 110)));
 
     expect(positionOf(s1, A)).toEqual({ x: 90, y: 0 });
+  });
+
+  it("ends short of a turned stand at a position to 0.1 mm", () => {
+    const square40: Base = { shape: "rect", width: 40, depth: 40 };
+    const s0 = table(stand(B, square40, 200, 0, 2829), stand(C, square40, -608, -73, 980));
+
+    const s1 = okState(applyCommand(s0, move(C, 193, 18)));
+
+    expect(GameStateSchema.safeParse(s1).success).toBe(true);
+    expect(positionOf(s1, C)).toEqual({ x: 160.2, y: 14.3 });
   });
 });
 

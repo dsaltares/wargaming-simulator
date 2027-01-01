@@ -23,10 +23,16 @@ export function record(history: History, command: Command): History {
   const { commands, step, saved } = history;
   return {
     ...history,
-    commands: [...commands.slice(0, step), command],
+    commands: branched(commands, step, command),
     step: step + 1,
     saved: saved !== null && saved > step ? null : saved,
   };
+}
+
+// req: history.branch
+/** The first `step` items, then `item`: what follows the current step is dropped. */
+export function branched<T>(items: readonly T[], step: number, item: T): T[] {
+  return [...items.slice(0, step), item];
 }
 
 export function canUndo(history: History): boolean {
