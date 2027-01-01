@@ -120,6 +120,17 @@ describe("Copy invite link", () => {
       .toHaveTextContent(`${COPY_REFUSED} ${window.location.origin}/games/duel?invite=invite-duel`);
     expect(status.element().textContent).not.toContain(COPIED);
   });
+
+  it("[lobby.invite] shows the link to copy by hand where the browser has no clipboard", async () => {
+    vi.spyOn(Navigator.prototype, "clipboard", "get").mockReturnValue(undefined as never);
+    await openPage(anaIn(DUEL), DUEL_PATH);
+
+    await userEvent.click(copyButton());
+
+    await expect
+      .element(copyStatus())
+      .toHaveTextContent(`${COPY_REFUSED} ${window.location.origin}/games/duel?invite=invite-duel`);
+  });
 });
 
 describe("Leave", () => {
@@ -185,7 +196,7 @@ describe("Leave", () => {
     expect(api.games).toEqual([]);
   });
 
-  it("a failed Leave shows a message in the dialog and changes nothing", async () => {
+  it("a failed Leave shows a message in the dialog, changes nothing, and is forgotten once the dialog closes", async () => {
     const api = anaIn(DUEL);
     await openLeaveDialog(api);
     api.goDown();
@@ -195,6 +206,10 @@ describe("Leave", () => {
     await expect.element(dialog().getByRole("alert")).toHaveTextContent(UNREACHABLE_MESSAGE);
     await expectLocation(DUEL_PATH);
     expect(api.games[0]?.players).toEqual(["Ana"]);
+
+    await userEvent.click(cancelLeave());
+    await userEvent.click(leaveButton());
+    await expect.element(dialog().getByRole("alert")).toHaveTextContent("");
   });
 
   it("can't be sent twice at once", async () => {
