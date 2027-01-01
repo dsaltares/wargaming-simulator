@@ -114,7 +114,7 @@ describe("the Group dialog", () => {
     expect(await groupEnabled()).toBe(true);
   });
 
-  it("Group is disabled with nothing selected and in measure mode, enabled for two stands", async () => {
+  it("[unit.group-dialog] Group is disabled with nothing selected and in measure mode, enabled for two stands", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     expect(await groupEnabled()).toBe(false);
 
@@ -132,7 +132,7 @@ describe("the Group dialog", () => {
     expect(outline[unit + 1]).toEqual({ item: "Group" });
   });
 
-  it("Cancel, then Escape, group nothing", async () => {
+  it("[unit.group-dialog] Cancel, then Escape, group nothing", async () => {
     await show(namedUnits(standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, -200)));
     select([A, B]);
 

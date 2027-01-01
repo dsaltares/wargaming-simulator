@@ -43,7 +43,7 @@ describe("signing up", () => {
     await expectLocation("/sign-up");
   });
 
-  it("shows every invalid field's message at once", async () => {
+  it("[account.sign-up] shows every invalid field's message at once", async () => {
     const api = createFakeApi();
     await openPage(api, "/sign-up");
 
@@ -70,7 +70,7 @@ describe("signing up", () => {
     expect(api.emails).toEqual([{ to: ANA.email, subject: "You already have an account" }]);
   });
 
-  it("says when there were too many attempts", async () => {
+  it("[account.limits-total] says when there were too many attempts", async () => {
     await openPage(createFakeApi({ refusals: { [SIGN_UP]: 429 } }), "/sign-up");
 
     await submitSignUp("ana@example.com", PASSWORD);
@@ -140,7 +140,7 @@ describe("sending the confirmation again", () => {
     await expect.element(sendAgain()).toHaveTextContent("Sent");
   });
 
-  it("says when there were too many attempts", async () => {
+  it("[account.limits] says when there were too many attempts", async () => {
     const api = createFakeApi({ refusals: { [RESEND]: 429 } });
     await openPage(api, "/sign-up");
     await submitSignUp("ana@example.com", PASSWORD);
@@ -169,7 +169,7 @@ describe("signing in to an address not yet confirmed", () => {
     expect(api.emails).toEqual([]);
   });
 
-  it("Send it again sends the confirmation", async () => {
+  it("[account.resend] Send it again sends the confirmation", async () => {
     const api = createFakeApi({ accounts: [BO] });
     await openPage(api, "/sign-in");
     await submitSignIn(BO.email, BO.password);

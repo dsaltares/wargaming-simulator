@@ -111,7 +111,7 @@ describe('the "Armies" panel', () => {
     await expect.poll(openPanels).toEqual({ dice: false, tokens: false, armies: true });
   });
 
-  it("closes with Close Armies, not with Escape, and narrowing the window with Dice open closes it", async () => {
+  it("[army.panel] closes with Close Armies, not with Escape, and narrowing the window with Dice open closes it", async () => {
     await show(newTriumphGame());
     await openArmies();
     await userEvent.keyboard("{Escape}");
@@ -174,7 +174,7 @@ describe('the "Armies" panel', () => {
     expect(document.documentElement.scrollHeight).toBe(800);
   });
 
-  it("closes when a Generic game is shown and doesn't come back with the next Triumph! game", async () => {
+  it("[army.panel] closes when a Generic game is shown and doesn't come back with the next Triumph! game", async () => {
     await show(newTriumphGame());
     await openArmies();
 

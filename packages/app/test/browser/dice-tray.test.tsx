@@ -93,7 +93,7 @@ describe("the dice tray", () => {
     expect(poses.map(({ opacity }) => opacity)).toEqual([1, 1]);
   });
 
-  it("rests one die per die of the latest roll at its resting pose, reported in core coordinates", async () => {
+  it("[dice.tray] rests one die per die of the latest roll at its resting pose, reported in core coordinates", async () => {
     await sceneObject("dice-tray");
     const dice: Die[] = [
       { kind: "d6", face: 3 },
@@ -120,7 +120,7 @@ describe("the dice tray", () => {
     }
   });
 
-  it("shows only the latest roll's dice, and none after undoing the only roll", async () => {
+  it("[dice.tray] shows only the latest roll's dice, and none after undoing the only roll", async () => {
     await sceneObject("dice-tray");
     await roll(
       store,

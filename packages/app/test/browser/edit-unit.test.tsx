@@ -108,7 +108,7 @@ describe("the Edit unit menu", () => {
     expect(await editUnitEnabled()).toBe(false);
   });
 
-  it("is disabled in measure mode", async () => {
+  it("[unit.edit-menu] is disabled in measure mode", async () => {
     const game = createNewGame();
     await show(game, [game.units[0]?.id ?? ""]);
     expect(await editUnitEnabled()).toBe(true);
@@ -133,7 +133,7 @@ describe("the Edit unit menu", () => {
     expect(store.getState().units[0]?.name).toBe("Skinks");
   });
 
-  it("Rename is disabled for a blank name, and Cancel and Escape rename nothing", async () => {
+  it("[unit.rename-dialog] Rename is disabled for a blank name, and Cancel and Escape rename nothing", async () => {
     const game = createNewGame();
     await show(game, [game.units[0]?.id ?? ""]);
     const dialog = page.getByRole("dialog", { name: "Rename unit" });

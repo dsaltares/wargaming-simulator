@@ -49,7 +49,7 @@ describe("setting a new password", () => {
     expect(api.signedInAs()).toBeNull();
   });
 
-  it("says when there were too many attempts, and keeps the password", async () => {
+  it("[account.limits-total] says when there were too many attempts, and keeps the password", async () => {
     const api = createFakeApi({
       accounts: [ANA],
       resetTokens: { [TOKEN]: ANA.email },
@@ -94,7 +94,7 @@ describe("setting a new password", () => {
     });
   });
 
-  it("checks the new password by the rules of signing up, and sends nothing until it passes", async () => {
+  it("[account.reset] checks the new password by the rules of signing up, and sends nothing until it passes", async () => {
     const api = withResetLink();
     await openPage(api, `/reset-password?token=${TOKEN}`);
     const newPassword = page.getByLabelText("New password", { exact: true });

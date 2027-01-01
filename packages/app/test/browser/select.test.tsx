@@ -112,7 +112,7 @@ describe("selecting stands", () => {
     expect(selection()?.ids).toEqual([]);
   });
 
-  it("Escape during a drag cancels the drag and keeps the selection", async () => {
+  it("[drag.cancel] Escape during a drag cancels the drag and keeps the selection", async () => {
     const id = await showNewGame();
     await click(id);
     const drawnX = () => Math.round(getScene()?.getObjectByName(`stand:${id}`)?.position.x ?? -1);
