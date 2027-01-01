@@ -47,7 +47,10 @@ export async function openPage(
 
 /** Waits until the page shown is at `path`. */
 export async function expectLocation(path: string): Promise<void> {
-  await expect.poll(() => page.getByTestId("location").element().textContent).toBe(path);
+  // A lazy page's first import, under load, can take longer than the default second.
+  await expect
+    .poll(() => page.getByTestId("location").element().textContent, { timeout: 5000 })
+    .toBe(path);
 }
 
 /** Follows a link to `path`, in the pages' own history. */

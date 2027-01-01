@@ -24,6 +24,7 @@ function fieldsOf(form: HTMLFormElement): SignInFields {
 // req: account.sign-in
 // req: account.return
 // req: account.reset
+// req: page.privacy-google
 export function SignInPage() {
   const client = useAuthClient();
   const { refetch } = client.useSession();
@@ -97,6 +98,9 @@ export function SignInPage() {
         </Link>
         <Link to="/forgot-password" className="underline underline-offset-4">
           Forgot your password?
+        </Link>
+        <Link to="/privacy" className="underline underline-offset-4">
+          Privacy
         </Link>
       </p>
     </PageLayout>

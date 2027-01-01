@@ -20,6 +20,7 @@ const linkClass = "underline underline-offset-4";
 
 // req: page.privacy
 // req: page.privacy-games
+// req: page.privacy-google
 export function PrivacyPage() {
   return (
     <PageLayout>
@@ -29,13 +30,26 @@ export function PrivacyPage() {
           <ul className="list-disc pl-6">
             <li>Your email address, and whether you have confirmed it.</li>
             <li>Your username.</li>
-            <li>A hash of your password, never the password itself.</li>
+            <li>
+              If your account has a password, a hash of your password, never the password itself.
+            </li>
             <li>For each session, the IP address and the browser it was started from.</li>
             <li>When the account and each session were created and last changed.</li>
           </ul>
           <p>
             A password reset link is kept until it is used or expires, after 1 hour. Nothing else is
             stored, and your email address is never shown to other players.
+          </p>
+        </Section>
+        <Section title="Google">
+          <p>
+            Signing in with Google tells Google that you use this app. The server then stores your
+            email address and Google's ID for your account. It never stores your name or picture at
+            Google, nor any access to anything at Google.
+          </p>
+          <p>
+            Disconnecting Google on your account page, or deleting your account, removes Google's
+            ID.
           </p>
         </Section>
         <Section title="Emails">
@@ -46,8 +60,12 @@ export function PrivacyPage() {
         </Section>
         <Section title="Cookies">
           <p>
-            The only cookie keeps you signed in. It is set when you sign in and removed when you
-            sign out.
+            One cookie keeps you signed in. It is set when you sign in and removed when you sign
+            out.
+          </p>
+          <p>
+            During a sign-in with Google, another cookie follows it from start to end. It lasts at
+            most 5 minutes.
           </p>
         </Section>
         <Section title="Solo games">
