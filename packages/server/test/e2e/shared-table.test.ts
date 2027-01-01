@@ -160,6 +160,7 @@ describe("a shared table from the game's page to leaving it, on the production b
   let ana: Player;
   let bo: Player;
   let gamePath: string;
+  let anaHeard: string[];
   let boHeard: string[];
 
   async function start(): Promise<void> {
@@ -176,6 +177,7 @@ describe("a shared table from the game's page to leaving it, on the production b
     browser = await chromium.launch();
     ana = await openPlayer(browser);
     bo = await openPlayer(browser);
+    anaHeard = recordTableMessages(ana.page);
   });
 
   afterAll(async () => {
@@ -307,7 +309,17 @@ describe("a shared table from the game's page to leaving it, on the production b
       expect(pathOf(bo.page)).toBe(gamePath);
       const heard = boHeard.length;
       expect(heard).toBeGreaterThan(0);
+      const anaBefore = anaHeard.length;
+      const unitId = (await readState(ana.page))?.units[0]?.id ?? "";
       await moveStand(ana.page, { x: 0, y: -200 });
+      // The server has sent the step to the game's tables once Ana's hears of it.
+      await expect
+        .poll(() =>
+          anaHeard
+            .slice(anaBefore)
+            .some((message) => message.includes('"type":"step"') && message.includes(unitId)),
+        )
+        .toBe(true);
 
       expect(boHeard.slice(heard)).toEqual([]);
       expect(ana.errors).toEqual([]);
