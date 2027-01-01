@@ -34,17 +34,21 @@ function GoogleLogo() {
   );
 }
 
+type GoogleAnswer = { data: { url?: string | undefined } | null; error: { status: number } | null };
+
 // req: account.google
 // req: account.google-limits
-/** Starts one Google sign-in at a time and leaves for Google; says why when it can't start. */
-function GoogleButton({
-  next,
+// req: account.google-connect
+/** Starts one Google sign-in or connection at a time and leaves for Google; says why when it can't start. */
+export function GoogleButton({
+  label,
+  send,
   onMessage,
 }: {
-  next: string | null;
+  label: string;
+  send: () => Promise<GoogleAnswer>;
   onMessage: (message: string | null) => void;
 }) {
-  const client = useAuthClient();
   const openAddress = useOpenAddress();
   const { pending, run } = useSingleRequest();
   const [leaving, setLeaving] = useState(false);
@@ -59,18 +63,14 @@ function GoogleButton({
     return () => window.removeEventListener("pageshow", shown);
   }, []);
 
-  const start = async () => {
+  const leave = async () => {
     let url: string | undefined;
-    const signIn = async () => {
-      const answer = await client.signIn.social({
-        provider: "google",
-        ...googleStartOf(next),
-        disableRedirect: true,
-      });
+    const start = async () => {
+      const answer = await send();
       url = answer.data?.url;
       return answer;
     };
-    const failure = await run(() => authRequest(signIn));
+    const failure = await run(() => authRequest(start));
     if (failure === "busy") {
       return;
     }
@@ -84,19 +84,19 @@ function GoogleButton({
   };
 
   return (
-    <Button variant="outline" disabled={pending || leaving} onClick={() => void start()}>
+    <Button variant="outline" disabled={pending || leaving} onClick={() => void leave()}>
       <GoogleLogo />
-      Continue with Google
+      {label}
     </Button>
   );
 }
 
 // req: account.google-failed
 /** Reads Google's `error` once, then drops it from the address, so the message stays until a reload. */
-function useGoogleMessage() {
+export function useGoogleMessage(messageOf: (search: string) => string | null) {
   const { search } = useLocation();
   const navigate = useNavigate();
-  const state = useState(() => signInGoogleMessage(search));
+  const state = useState(() => messageOf(search));
   useEffect(() => {
     if (hasGoogleError(search)) {
       void navigate({ search: withoutGoogleError(search) }, { replace: true });
@@ -113,8 +113,11 @@ function useGoogleMessage() {
  * sign-in; and the message of a Google sign-in that didn't work.
  */
 export function GoogleSignIn({ next }: { next: string | null }) {
+  const client = useAuthClient();
   const options = useQuery(useTrpc().account.signInOptions.queryOptions());
-  const [message, setMessage] = useGoogleMessage();
+  const [message, setMessage] = useGoogleMessage(signInGoogleMessage);
+  const signIn = () =>
+    client.signIn.social({ provider: "google", ...googleStartOf(next), disableRedirect: true });
   const offered = options.data?.google === true;
   if (message === null && !offered) {
     return null;
@@ -128,7 +131,7 @@ export function GoogleSignIn({ next }: { next: string | null }) {
       )}
       {offered && (
         <>
-          <GoogleButton next={next} onMessage={setMessage} />
+          <GoogleButton label="Continue with Google" send={signIn} onMessage={setMessage} />
           <div className="flex items-center gap-3 text-muted-foreground text-sm">
             <span className="h-px flex-1 bg-border" />
             or

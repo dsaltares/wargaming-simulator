@@ -187,7 +187,7 @@ describe("disconnecting Google", () => {
     expect(await googleIdsOf(running)).toEqual([]);
   });
 
-  it("refuses to disconnect Google from an account without a password, which Google still signs in to", async () => {
+  it("[account.google-disconnect#only-way] refuses to disconnect Google from an account without a password, which Google still signs in to", async () => {
     const running = await start();
     const browser = browserOn(running);
     expect(await continueWithGoogle(browser, ANA_GOOGLE)).toBe("/");

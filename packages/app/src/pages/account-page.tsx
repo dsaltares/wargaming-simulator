@@ -1,6 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import { readForm } from "#/logic/form.ts";
 import { UsernameFormSchema, usernameFailure } from "#/logic/username-form.ts";
@@ -12,6 +11,7 @@ import { useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { usernameFieldsOf } from "./username-page.tsx";
+import { WaysToSignIn } from "./ways-to-sign-in.tsx";
 
 const SAVED_MESSAGE = "Saved";
 
@@ -82,10 +82,8 @@ function AccountDetails({ user }: { user: SignedInUser }) {
         <p>{user.email}</p>
       </section>
       <RenameForm username={user.username ?? ""} />
+      <WaysToSignIn />
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <Link to="/forgot-password">Change password</Link>
-        </Button>
         <Button variant="outline" onClick={() => void signOut()}>
           Sign out
         </Button>

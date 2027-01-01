@@ -30,7 +30,11 @@ import {
 export type FakeAccount = {
   email: string;
   password: string;
+  /** False for an account made with Google that has no password yet; it has one unless a test says otherwise. */
+  hasPassword?: boolean;
   username: string | null;
+  /** Whether Google is connected; it isn't unless a test says so. */
+  google?: boolean;
   /** Whether the address is confirmed; it is unless a test says otherwise. */
   confirmed?: boolean;
 };
@@ -148,6 +152,10 @@ function sessionBody(account: FakeAccount) {
     updatedAt: FAR_FUTURE,
   };
   return { session, user };
+}
+
+function signInMethodsOf(account: FakeAccount) {
+  return { password: account.hasPassword !== false, google: account.google === true };
 }
 
 const OPEN_GAMES_LIMIT = 100;
@@ -348,13 +356,36 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     return json(200, { result: { data: answer(player.username) } });
   };
   const opened: string[] = [];
+  const startAtGoogle = () =>
+    options.google
+      ? json(200, { url: `${GOOGLE_PAGE}?prompt=select_account&state=fake`, redirect: false })
+      : json(404, { code: "NOT_FOUND" });
   const routes: Record<string, (body: string, url: URL) => Response> = {
     "GET /api/trpc/account.signInOptions": () =>
       json(200, { result: { data: { google: options.google ?? false } } }),
-    "POST /api/auth/sign-in/social": () =>
-      options.google
-        ? json(200, { url: `${GOOGLE_PAGE}?prompt=select_account&state=fake`, redirect: false })
-        : json(404, { code: "NOT_FOUND" }),
+    "POST /api/auth/sign-in/social": () => startAtGoogle(),
+    "POST /api/auth/link-social": () =>
+      findAccount(({ email }) => email === signedInAs) === undefined
+        ? json(401, { code: "UNAUTHORIZED" })
+        : startAtGoogle(),
+    "GET /api/trpc/account.signInMethods": () => {
+      const player = findAccount(({ email }) => email === signedInAs);
+      return player === undefined
+        ? trpcError(401, "UNAUTHORIZED", "UNAUTHORIZED")
+        : json(200, { result: { data: signInMethodsOf(player) } });
+    },
+    // req: account.google-disconnect
+    "POST /api/trpc/account.disconnectGoogle": () => {
+      const player = findAccount(({ email }) => email === signedInAs);
+      if (player === undefined) {
+        return trpcError(401, "UNAUTHORIZED", "UNAUTHORIZED");
+      }
+      if (player.hasPassword === false) {
+        return trpcError(400, "BAD_REQUEST", "Set a password first");
+      }
+      player.google = false;
+      return json(200, { result: { data: { disconnected: true } } });
+    },
     "GET /api/auth/get-session": () => {
       const account = findAccount(({ email }) => email === signedInAs);
       return json(200, account === undefined ? null : sessionBody(account));
@@ -363,7 +394,10 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       const sent = decodeJson(SignInBodySchema, body);
       const account = sent.ok
         ? findAccount(
-            ({ email, password }) => email === sent.value.email && password === sent.value.password,
+            ({ email, password, hasPassword }) =>
+              email === sent.value.email &&
+              hasPassword !== false &&
+              password === sent.value.password,
           )
         : undefined;
       if (account === undefined) {
@@ -410,6 +444,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       }
       resetTokens.delete(reset.value.token);
       account.password = reset.value.newPassword;
+      account.hasPassword = true;
       account.confirmed = true;
       if (signedInAs === account.email) {
         signedInAs = null;
