@@ -94,13 +94,25 @@ export function recordScripts(page: Page): string[] {
   return scripts;
 }
 
-/** Whether any of these scripts holds the 3D renderer. */
-export async function holdsRenderer(page: Page, urls: string[]): Promise<boolean> {
+// tRPC's WebSocket client's own message survives minification too.
+const LIVE_CLIENT_MARK = "Closed before connection was established";
+
+async function holdsMark(page: Page, urls: string[], mark: string): Promise<boolean> {
   for (const url of urls) {
     const body = await (await page.request.get(url)).text();
-    if (body.includes(RENDERER_MARK)) {
+    if (body.includes(mark)) {
       return true;
     }
   }
   return false;
+}
+
+/** Whether any of these scripts holds the 3D renderer. */
+export function holdsRenderer(page: Page, urls: string[]): Promise<boolean> {
+  return holdsMark(page, urls, RENDERER_MARK);
+}
+
+/** Whether any of these scripts holds the WebSocket client of shared tables. */
+export function holdsLiveClient(page: Page, urls: string[]): Promise<boolean> {
+  return holdsMark(page, urls, LIVE_CLIENT_MARK);
 }

@@ -1,0 +1,372 @@
+import { encodeJson } from "@wargaming/core/codec.ts";
+import type { Command } from "@wargaming/core/commands/command.ts";
+import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
+import { toast } from "sonner";
+import type { Camera } from "three";
+import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
+import { TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
+import { type Denial, OPENING_TABLE, type OpenTable } from "#/logic/table-access.ts";
+import { getScene } from "#/renderer/scene-access.ts";
+import { BROWSER_TIMERS, openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
+import { type FakeClock, type FakeConnection, tableServer } from "#test/fixtures/table-server.ts";
+import { createFakeApi, type FakeAccount, type FakeApi, type FakeGame } from "./fake-api.ts";
+import {
+  ANA,
+  expectLocation,
+  goBack,
+  goTo,
+  header,
+  openPage,
+  submitSignIn,
+} from "./pages-helpers.tsx";
+import { canvasElement, mountedCamera, pixelOf, untilStandHovered } from "./view-helpers.ts";
+
+const BO: FakeAccount = {
+  email: "bo@example.com",
+  password: "correct horse battery",
+  username: "Bo",
+};
+const CY: FakeAccount = {
+  email: "cy@example.com",
+  password: "correct horse battery",
+  username: "Cy",
+};
+
+const DUEL: FakeGame = {
+  id: "duel",
+  game: "generic",
+  name: "Duel",
+  seats: 3,
+  players: ["Ana", "Bo"],
+};
+const TABLE_PATH = "/games/duel/table";
+const GAME_REQUEST = "GET /api/trpc/lobby.game";
+const STAND_ID = "stand-000000000000001";
+const UNIT_ID = "unit-0000000000000001";
+
+// The shared store waits on real timers here, so the server's answers do too.
+const browserClock = (): FakeClock => ({
+  ...BROWSER_TIMERS,
+  advance: () => {
+    throw new Error("A browser test's clock runs by itself");
+  },
+  waiting: () => 0,
+});
+
+function newGame() {
+  const ids = [STAND_ID, UNIT_ID];
+  return createNewGame({ newId: () => ids.shift() ?? "extra-000000000000000" });
+}
+
+type FakeTables = {
+  openTable: OpenTable;
+  table: ReturnType<typeof tableServer>;
+  /** Every connection the page opened, in order. */
+  opened: FakeConnection[];
+  /** Whether the server is reachable, for connections open and to come. */
+  setReachable: (reachable: boolean) => void;
+  /** The next send is refused as the real connection would be: it fails, and the page hears why. */
+  refuseNextSend: (denial: Denial) => void;
+  /** Another browser at the same table. */
+  sit: (username: string) => Promise<SharedStore>;
+};
+
+function fakeTables(username: string): FakeTables {
+  const table = tableServer(newGame(), browserClock());
+  const opened: FakeConnection[] = [];
+  let reachable = true;
+  let refusal: Denial | undefined;
+  const openTable: OpenTable = (_gameId, denied) => {
+    const connection = table.connect(username);
+    connection.reachable = reachable;
+    const send = connection.send;
+    connection.send = (changes) => {
+      const denial = refusal;
+      if (denial === undefined) {
+        return send(changes);
+      }
+      refusal = undefined;
+      denied(denial);
+      return Promise.reject(new Error("UNAUTHORIZED"));
+    };
+    opened.push(connection);
+    return connection;
+  };
+  return {
+    openTable,
+    table,
+    opened,
+    setReachable: (value) => {
+      reachable = value;
+      for (const connection of opened) {
+        connection.reachable = value;
+      }
+    },
+    refuseNextSend: (denial) => {
+      refusal = denial;
+    },
+    sit: (player) => openSharedStore({ connection: table.connect(player) }),
+  };
+}
+
+function apiFor(account: FakeAccount | null, tables: FakeTables, down: string[] = []): FakeApi {
+  return createFakeApi({
+    accounts: [ANA, BO, CY],
+    signedInAs: account?.email,
+    games: [DUEL],
+    openTable: tables.openTable,
+    down,
+  });
+}
+
+const toolbar = () => page.getByRole("toolbar");
+const opening = () => page.getByRole("status").getByText(OPENING_TABLE, { exact: true });
+const toasts = () =>
+  [...document.querySelectorAll("[data-sonner-toast]")].map((shown) => shown.textContent);
+
+function bridge() {
+  const found = window.__wargaming;
+  if (found === undefined) {
+    throw new Error("the test bridge is not installed");
+  }
+  return found;
+}
+
+const standAt = (state = bridge().getState()) =>
+  state.stands.find(({ id }) => id === STAND_ID)?.position;
+
+/** Waits for the table, with its stand drawn, and returns the camera. */
+async function tableShown(): Promise<Camera> {
+  await expect.element(toolbar()).toBeVisible();
+  const view = await mountedCamera();
+  await expect.poll(() => getScene()?.getObjectByName(`stand:${STAND_ID}`)).toBeTruthy();
+  return view;
+}
+
+/** Drags the stand from (0, 0) to (150, 50). */
+async function dragStand(view: Camera): Promise<void> {
+  await untilStandHovered(view, { x: 0, y: 0 });
+  const target = canvasElement();
+  await userEvent.pointer([
+    { target, coords: pixelOf(view, { x: 0, y: 0 }), keys: "[MouseLeft>]" },
+    { target, coords: pixelOf(view, { x: 75, y: 25 }) },
+    { target, coords: pixelOf(view, { x: 150, y: 50 }) },
+    { keys: "[/MouseLeft]" },
+  ]);
+}
+
+function dispatched(store: SharedStore, command: Command): void {
+  const result = store.dispatch(command);
+  if (!result.ok) {
+    throw new Error(`expected the command to apply, got ${result.error.code}`);
+  }
+}
+
+const others: SharedStore[] = [];
+
+async function sit(tables: FakeTables, username: string): Promise<SharedStore> {
+  const store = await tables.sit(username);
+  others.push(store);
+  return store;
+}
+
+afterEach(() => {
+  for (const store of others.splice(0)) {
+    store.dispose();
+  }
+  // Sonner keeps its toasts across mounts; clear them so each test sees only its own.
+  toast.dismiss();
+});
+
+describe("opening a shared table", () => {
+  it("[online.open#visitor] Cy, who isn't in the game, sees its page with Join, and then Game not found", async () => {
+    const tables = fakeTables("Cy");
+    await openPage(apiFor(CY, tables), TABLE_PATH);
+
+    await expectLocation("/games/duel");
+    await expect.element(page.getByRole("button", { name: "Join", exact: true })).toBeVisible();
+
+    await goTo("/games/nope/table");
+    await expectLocation("/games/nope");
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(GAME_NOT_FOUND);
+    expect(tables.opened).toEqual([]);
+  });
+
+  it("[online.open#signed-out] a signed-out browser is sent to /sign-in, and once Ana signs in the table opens", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(null, tables), TABLE_PATH);
+
+    await expectLocation(`/sign-in?next=${encodeURIComponent(TABLE_PATH)}`);
+    expect(tables.opened).toEqual([]);
+    await submitSignIn(ANA.email, ANA.password);
+
+    await expectLocation(TABLE_PATH);
+    await tableShown();
+    expect(tables.opened).toHaveLength(1);
+  });
+
+  it("[online.open#unreachable] reads Opening the table… while the server doesn't answer, and shows the table without a reload once it does", async () => {
+    const tables = fakeTables("Ana");
+    tables.setReachable(false);
+    const api = apiFor(ANA, tables, [GAME_REQUEST]);
+    await openPage(api, TABLE_PATH);
+
+    await expect.element(opening()).toBeVisible();
+    await expect
+      .poll(() => api.requests.filter((request) => request === GAME_REQUEST).length, {
+        timeout: 5000,
+      })
+      .toBeGreaterThan(2);
+    expect(toolbar().query()).toBeNull();
+
+    api.goUp();
+    await expect.poll(() => tables.opened.length, { timeout: 10_000 }).toBe(1);
+    expect(opening().query()).not.toBeNull();
+    tables.setReachable(true);
+
+    await expect.element(toolbar(), { timeout: 10_000 }).toBeVisible();
+    expect(opening().query()).toBeNull();
+  });
+
+  it("[page.header] a shared table has no header, while it opens or once it is there", async () => {
+    const tables = fakeTables("Ana");
+    tables.setReachable(false);
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    await expect.element(opening()).toBeVisible();
+    expect(header().query()).toBeNull();
+
+    tables.setReachable(true);
+    await tableShown();
+    expect(header().query()).toBeNull();
+  });
+
+  it("[online.open] leaving the page closes its connection, and Back opens the table again", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    await tableShown();
+
+    await goTo("/games");
+    await expectLocation("/games");
+    expect(tables.opened.map(({ closed }) => closed)).toEqual([true]);
+
+    await goBack();
+    await tableShown();
+    expect(tables.opened.map(({ closed }) => closed)).toEqual([true, false]);
+  });
+});
+
+describe("a shared table", () => {
+  it("[online.access#session] with Ana's session ended elsewhere, a move is refused, nobody sees it, and /sign-in is shown", async () => {
+    const tables = fakeTables("Ana");
+    const api = apiFor(ANA, tables);
+    await openPage(api, TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+    api.endSession();
+    tables.refuseNextSend("signed-out");
+
+    await dragStand(view);
+
+    await expectLocation(`/sign-in?next=${encodeURIComponent(TABLE_PATH)}`);
+    expect(tables.table.server.log).toEqual([]);
+    expect(standAt(bo.getState())).toEqual({ x: 0, y: 0 });
+    expect(tables.opened.map(({ closed }) => closed)).toEqual([true]);
+  });
+
+  it("[online.access] a player who is no longer in the game is sent to its page", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    tables.refuseNextSend("not-a-player");
+
+    await dragStand(view);
+
+    await expectLocation("/games/duel");
+    expect(tables.opened.map(({ closed }) => closed)).toEqual([true]);
+  });
+
+  it("[online.share#own-view] Ana selects, pans and measures, and Bo's table hears of none of it", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+    const boBefore = encodeJson(GameStateSchema, bo.getState());
+    let boHeard = 0;
+    bo.subscribe(() => {
+      boHeard += 1;
+    });
+
+    await untilStandHovered(view, { x: 0, y: 0 });
+    await userEvent.click(canvasElement(), { position: pixelOf(view, { x: 0, y: 0 }) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    const camera = bridge().getCamera();
+    bridge().setCamera({ ...camera, focus: { x: camera.focus.x + 100, y: camera.focus.y } });
+    await userEvent.keyboard("{KeyM}");
+    expect(bridge().getMeasurement()?.tool).toBe("ruler");
+
+    expect(tables.table.received).toEqual([]);
+    expect(boHeard).toBe(0);
+    expect(encodeJson(GameStateSchema, bo.getState())).toBe(boBefore);
+  });
+
+  it("[online.share#two-tabs] a move in Ana's first tab shows in her second", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const secondTab = await sit(tables, "Ana");
+
+    await dragStand(view);
+
+    await expect.poll(() => standAt(secondTab.getState())).toEqual(standAt());
+    expect(standAt()).not.toEqual({ x: 0, y: 0 });
+  });
+
+  it("[online.undo] Ana sees Bo undo her move, as a message", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    await expect.poll(() => bo.getHistory().step).toBe(1);
+
+    expect(bo.undo()).toBe(true);
+
+    await expect.poll(toasts).toEqual(["Bo undid a change"]);
+    await expect.poll(() => standAt()).toEqual({ x: 0, y: 0 });
+  });
+
+  it("[online.own] Ana's move of a unit Bo removed first is taken back, with the message", async () => {
+    const tables = fakeTables("Ana");
+    tables.table.answerDelay = 2000;
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+
+    dispatched(bo, { type: "units.remove", args: { unitIds: [UNIT_ID] } });
+    await dragStand(view);
+    expect(tables.table.server.log).toEqual([]);
+
+    await expect.poll(toasts, { timeout: 5000 }).toEqual([TAKEN_BACK_MESSAGE]);
+    expect(bridge().getState().stands).toEqual([]);
+  });
+
+  it("[online.share] opening a shared table and moving on it changes none of the choices kept in the browser", async () => {
+    const tables = fakeTables("Ana");
+    const stored = {
+      "wargaming.units": '"cm"',
+      "wargaming.snap": "false",
+      "wargaming.theme": '"dark"',
+    };
+    await openPage(apiFor(ANA, tables), TABLE_PATH, stored);
+    const view = await tableShown();
+
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+
+    expect({ ...localStorage }).toEqual(stored);
+  });
+});

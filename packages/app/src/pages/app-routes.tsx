@@ -7,6 +7,7 @@ import { GamesPage } from "./games-page.tsx";
 import { HomePage } from "./home-page.tsx";
 import { NewGamePage } from "./new-game-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
+import { OpeningTable } from "./opening-table.tsx";
 import { PrivacyPage } from "./privacy-page.tsx";
 import { ResetPasswordPage } from "./reset-password-page.tsx";
 import { SignInPage } from "./sign-in-page.tsx";
@@ -19,6 +20,9 @@ import { UsernameRequired } from "./username-required.tsx";
 // req: page.home
 // The table's page, and Three.js with it, loads only when /play is opened.
 const PlayPage = lazy(() => import("./play-page.tsx"));
+// req: online.open
+// A shared table's page, with Three.js and the WebSocket client, loads only when it is opened.
+const SharedTablePage = lazy(() => import("./shared-table-page.tsx"));
 
 // req: page.addresses
 // req: account.username-choose
@@ -56,6 +60,14 @@ export function AppRoutes() {
           <Route path="/games" element={<GamesPage />} />
           <Route path="/games/new" element={<NewGamePage />} />
           <Route path="/games/:id" element={<GamePage />} />
+          <Route
+            path="/games/:id/table"
+            element={
+              <Suspense fallback={<OpeningTable />}>
+                <SharedTablePage />
+              </Suspense>
+            }
+          />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
