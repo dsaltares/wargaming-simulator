@@ -27,7 +27,7 @@ describe("state hash", () => {
     }
   });
 
-  it("[online.hash#equal] hashes a list of players, in order", () => {
+  it("hashes a list of players, in order", () => {
     const ana = { seat: 1, name: "Ana", colour: "red" } as const;
     const bo = { seat: 2, name: "Bo", colour: "blue" } as const;
     expect(hashPlayers([ana])).toBe("1b24341939fe11");
