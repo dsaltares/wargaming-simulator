@@ -9,9 +9,9 @@ import {
   gameDetailsOf,
   hasFreeSeat,
   inviteLinkOf,
-  NOT_AVAILABLE_YET,
   type ShownGame,
 } from "#/logic/game-page.ts";
+import { tablePathOf } from "#/logic/table-access.ts";
 import { JoinGameForm } from "./join-game-form.tsx";
 import { LeaveGameDialog } from "./leave-game-dialog.tsx";
 import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
@@ -52,15 +52,16 @@ function CopyInviteLink({ game, inviteToken }: { game: ShownGame; inviteToken: s
 }
 
 // req: lobby.game-page
+// req: online.open
 function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: string }) {
   return (
-    <>
-      <p className="text-muted-foreground">{NOT_AVAILABLE_YET}</p>
-      <div className="flex flex-wrap items-start justify-center gap-3">
-        <LeaveGameDialog game={game} />
-        {hasFreeSeat(game) && <CopyInviteLink game={game} inviteToken={inviteToken} />}
-      </div>
-    </>
+    <div className="flex flex-wrap items-start justify-center gap-3">
+      <Button asChild>
+        <Link to={tablePathOf(game.id)}>Open table</Link>
+      </Button>
+      <LeaveGameDialog game={game} />
+      {hasFreeSeat(game) && <CopyInviteLink game={game} inviteToken={inviteToken} />}
+    </div>
   );
 }
 

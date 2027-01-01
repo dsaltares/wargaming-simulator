@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import type { TestProject } from "vitest/node";
-import { runSeed, startServer, stopServer, temporaryFolder } from "#test/support/spawn-server.ts";
+import {
+  freePort,
+  runSeed,
+  startServer,
+  stopServer,
+  temporaryFolder,
+} from "#test/support/spawn-server.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
@@ -21,18 +26,6 @@ function buildApp(): void {
   if (build.status !== 0) {
     throw new Error(`Building the app failed with exit code ${build.status}`);
   }
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
 }
 
 /** Adds `yarn seed`'s two accounts, Ana and Bo, to the database at `databaseUrl`. */

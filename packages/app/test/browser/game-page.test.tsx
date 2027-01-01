@@ -2,13 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { UNREACHABLE_MESSAGE } from "#/logic/form.ts";
 import { NO_GAMES_OF_MINE } from "#/logic/game-lists.ts";
-import {
-  COPIED,
-  COPY_REFUSED,
-  GAME_NOT_FOUND,
-  LAST_PLAYER_WARNING,
-  NOT_AVAILABLE_YET,
-} from "#/logic/game-page.ts";
+import { COPIED, COPY_REFUSED, GAME_NOT_FOUND, LAST_PLAYER_WARNING } from "#/logic/game-page.ts";
 import { createFakeApi, type FakeAccount, type FakeApi, type FakeGame } from "./fake-api.ts";
 import { ANA, expectLocation, openPage } from "./pages-helpers.tsx";
 
@@ -25,6 +19,7 @@ const LEAVE_REQUEST = "POST /api/trpc/lobby.leave";
 const heading = () => page.getByRole("heading", { level: 1 });
 const players = () => page.getByRole("list", { name: "Players" }).getByRole("listitem");
 const leaveButton = () => page.getByRole("button", { name: "Leave", exact: true });
+const openTableLink = () => page.getByRole("link", { name: "Open table", exact: true });
 const copyButton = () => page.getByRole("button", { name: "Copy invite link", exact: true });
 const dialog = () => page.getByRole("dialog");
 const copyStatus = () => page.getByRole("main").getByRole("status");
@@ -51,7 +46,7 @@ afterEach(() => {
 });
 
 describe("a game's page", () => {
-  it("[lobby.game-page#player] Ana first sees Leave, Copy invite link and the notice; once Bo joined, a reload shows Ana, Bo, 2 of 2 players and Leave without Copy invite link", async () => {
+  it("[lobby.game-page#player] Ana first sees Leave, Copy invite link and Open table; once Bo joined, a reload shows Ana, Bo, 2 of 2 players, Open table and Leave without Copy invite link", async () => {
     const api = anaIn(DUEL);
     await openPage(api, DUEL_PATH);
 
@@ -59,13 +54,14 @@ describe("a game's page", () => {
     await expect.element(page.getByText("Triumph! · Public · 1 of 2 players")).toBeVisible();
     await expect.element(leaveButton()).toBeVisible();
     await expect.element(copyButton()).toBeVisible();
-    await expect.element(page.getByText(NOT_AVAILABLE_YET)).toBeVisible();
+    await expect.element(openTableLink()).toHaveAttribute("href", "/games/duel/table");
 
     api.games[0]?.players.push("Bo");
     await openPage(api, DUEL_PATH);
 
     await expect.element(page.getByText("Triumph! · Public · 2 of 2 players")).toBeVisible();
     expect(playerNames()).toEqual(["Ana", "Bo"]);
+    await expect.element(openTableLink()).toBeVisible();
     await expect.element(leaveButton()).toBeVisible();
     await expect.element(copyButton()).not.toBeInTheDocument();
   });
@@ -79,7 +75,7 @@ describe("a game's page", () => {
     await expectLocation("/games");
   });
 
-  it("[lobby.game-page] shows a visitor the game's details, without Leave or the invite link", async () => {
+  it("[lobby.game-page] shows a visitor the game's details, without Open table, Leave or the invite link", async () => {
     const api = createFakeApi({
       accounts: [ANA, BO],
       signedInAs: BO.email,
@@ -91,7 +87,7 @@ describe("a game's page", () => {
     expect(playerNames()).toEqual(["Ana"]);
     expect(leaveButton().elements()).toHaveLength(0);
     expect(copyButton().elements()).toHaveLength(0);
-    expect(document.body.textContent).not.toContain(NOT_AVAILABLE_YET);
+    expect(openTableLink().elements()).toHaveLength(0);
   });
 });
 

@@ -12,13 +12,16 @@ export type CameraParams = {
   pitch: number;
 };
 
+/** The game's commands, its current step and its saved step. */
+export type History = { commands: unknown[]; step: number; saved: number | null };
+
 /** The app's `window.__wargaming` test bridge, as far as these tests read it. */
 type TestBridge = {
   getState(): GameState;
   getCamera(): CameraParams;
   setCamera(params: CameraParams): void;
   commandCount(): number;
-  getHistory(): { step: number; saved: number | null };
+  getHistory(): History;
   getTableTop(): { map: string; repeat: { x: number; y: number } } | null;
 };
 
@@ -70,6 +73,14 @@ export async function tableFramed(page: Page): Promise<void> {
 
 export function readState(page: Page): Promise<GameState | undefined> {
   return page.evaluate(() => globalThis.__wargaming?.getState());
+}
+
+export async function readHistory(page: Page): Promise<History> {
+  const history = await page.evaluate(() => globalThis.__wargaming?.getHistory());
+  if (history === undefined) {
+    throw new Error("The page has no window.__wargaming test bridge");
+  }
+  return history;
 }
 
 export async function readCamera(page: Page): Promise<CameraParams> {
