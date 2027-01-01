@@ -147,6 +147,7 @@ describe("the dice tumble", () => {
 
   it("starts no clock for commands other than rolls", () => {
     rollDice(store, d6s(1), null, 7);
+    step(animation, 1300);
     store.markSaved();
 
     expect(atRest(animation, store, 0)).toBe(true);
