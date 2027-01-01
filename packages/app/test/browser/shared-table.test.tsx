@@ -1,5 +1,7 @@
 import { encodeJson } from "@wargaming/core/codec.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
+import { encodeAutosave } from "@wargaming/core/game-file.ts";
+import { record, startHistory } from "@wargaming/core/history.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { toast } from "sonner";
@@ -7,9 +9,12 @@ import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
+import { isMac } from "#/logic/platform.ts";
 import { TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
 import { type Denial, OPENING_TABLE, type OpenTable } from "#/logic/table-access.ts";
+import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { getScene } from "#/renderer/scene-access.ts";
+import { AUTOSAVE_KEY } from "#/shell/autosave.ts";
 import { BROWSER_TIMERS, openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
 import { type FakeClock, type FakeConnection, tableServer } from "#test/fixtures/table-server.ts";
 import { createFakeApi, type FakeAccount, type FakeApi, type FakeGame } from "./fake-api.ts";
@@ -22,6 +27,7 @@ import {
   openPage,
   submitSignIn,
 } from "./pages-helpers.tsx";
+import { menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf, untilStandHovered } from "./view-helpers.ts";
 
 const BO: FakeAccount = {
@@ -368,5 +374,70 @@ describe("a shared table", () => {
     await expect.poll(() => tables.table.server.log.length).toBe(1);
 
     expect({ ...localStorage }).toEqual(stored);
+  });
+});
+
+describe("the Game menu at a shared table", () => {
+  it("[online.menu] has no New game or Load game…, Ctrl+O changes nothing, and Game page opens the game's page without asking", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+
+    const menu = await openToolbarMenu(page, "Game");
+    expect(menuLabels(menu)).toEqual([
+      "Save game",
+      "Players…",
+      "Table",
+      "Units",
+      "Theme",
+      "Game page",
+      "Home",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    const state = bridge().getState();
+    // The page reads Cmd on macOS, where this browser may run.
+    const mac = isMac(browserPlatform());
+    const event = new KeyboardEvent("keydown", {
+      key: "o",
+      ctrlKey: !mac,
+      metaKey: mac,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(bridge().getState()).toBe(state);
+    expect(page.getByRole("dialog").query()).toBeNull();
+
+    await userEvent.click(menuItem(await openToolbarMenu(page, "Game"), "Game page"));
+
+    await expectLocation("/games/duel");
+    expect(tables.opened.map(({ closed }) => closed)).toEqual([true]);
+  });
+});
+
+describe("the solo game beside a shared table", () => {
+  it("[online.solo-apart#autosave] the stand moved to (100, 0) at /play is still there, with Undo enabled, after a shared table was changed", async () => {
+    const tables = fakeTables("Ana");
+    const solo = record(startHistory(newGame()), {
+      type: "stand.move",
+      args: { standId: STAND_ID, to: { x: 100, y: 0 } },
+    });
+    const stored = { [AUTOSAVE_KEY]: encodeAutosave(solo) };
+    await openPage(apiFor(ANA, tables), TABLE_PATH, stored);
+    const view = await tableShown();
+    expect(standAt()).toEqual({ x: 0, y: 0 });
+
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    expect(localStorage.getItem(AUTOSAVE_KEY)).toBe(stored[AUTOSAVE_KEY]);
+    await goTo("/play");
+
+    await expectLocation("/play");
+    await expect.poll(() => standAt()).toEqual({ x: 100, y: 0 });
+    await expect
+      .element(toolbar().getByRole("button", { name: "Undo", exact: true }))
+      .toBeEnabled();
   });
 });

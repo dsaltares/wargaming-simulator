@@ -79,6 +79,7 @@ export type AppStores = {
   random: RandomSource;
   prefersReducedMotion?: () => boolean;
   onHome: () => void;
+  online?: OnlineTable;
 } & Pick<ViewProps, "enableAdvancedLighting" | "shadowMapSize" | "bouncedLight">;
 
 export function createAppStores(props: AppProps): AppStores {
@@ -100,6 +101,7 @@ export function createAppStores(props: AppProps): AppStores {
     shadowMapSize,
     bouncedLight,
     onHome = () => undefined,
+    online,
   } = props;
   return {
     store,
@@ -127,6 +129,7 @@ export function createAppStores(props: AppProps): AppStores {
     shadowMapSize,
     bouncedLight,
     onHome,
+    online,
   };
 }
 
