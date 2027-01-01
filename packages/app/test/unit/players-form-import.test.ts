@@ -1,6 +1,6 @@
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   importCommands,
   initialForm,
@@ -27,7 +27,7 @@ function sample(): BuilderList {
   return result.list;
 }
 
-const GAME = newGameFor(PACKS.triumph, counter());
+const GAME = newGameFor("triumph", counter());
 const IMPORT: PlayersFormEvent = { type: "import", seat: 1, list: sample() };
 
 function formAfter(...events: PlayersFormEvent[]): PlayersForm {

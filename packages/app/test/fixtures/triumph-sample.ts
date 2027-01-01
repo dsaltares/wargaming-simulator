@@ -1,9 +1,8 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { reserveOf } from "@wargaming/core/triumph/army.ts";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { type BuilderList, readBuilderList } from "#/logic/triumph/builder-list.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
 import { troopBase } from "#/logic/triumph/troops.ts";
@@ -24,7 +23,7 @@ export function sampleList(): BuilderList {
 
 /** A new Triumph! game. */
 export function newTriumphGame(): GameState {
-  return newGameFor(PACKS.triumph, counter("id"));
+  return newGameFor("triumph", counter("id"));
 }
 
 /** The `army.import` of the sample list for "Player 1". */

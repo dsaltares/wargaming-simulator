@@ -1,10 +1,9 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { type Player, playersOf } from "@wargaming/core/model/players.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { renderWizard } from "./wizard-helpers.tsx";
 
@@ -29,7 +28,7 @@ function optionNames(): (string | undefined)[] {
 /** A new Triumph! game whose two players have these factions. */
 function triumphGame(a?: Faction, b?: Faction): GameState {
   let next = 0;
-  const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  const game = newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
   const players: Player[] = [
     { seat: 1, name: "Player 1", colour: "red", ...(a === undefined ? {} : { faction: a }) },
     { seat: 2, name: "Player 2", colour: "blue", ...(b === undefined ? {} : { faction: b }) },

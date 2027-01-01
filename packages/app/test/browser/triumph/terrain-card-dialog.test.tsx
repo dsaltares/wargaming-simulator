@@ -1,9 +1,8 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
@@ -18,7 +17,7 @@ const noCard = () => dialog().getByText("No card drawn yet.", { exact: true });
 
 function newTriumphGame(): GameState {
   let next = 0;
-  return newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  return newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
 }
 
 /** A random source whose draws give the faces in order, each roll followed by its seed. */

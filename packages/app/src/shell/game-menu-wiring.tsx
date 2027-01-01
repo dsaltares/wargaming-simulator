@@ -1,9 +1,8 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
 import { useState } from "react";
 import { toast } from "sonner";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { isMac } from "#/logic/platform.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
 import type { AppStore } from "./app-store.ts";
@@ -35,7 +34,7 @@ type GameMenuWiring = {
 // req: pack.new-dialog, pack.new-game, file.new-game, deploy.show
 /** Starts a new game of `game`, showing its deployment when it has one. */
 function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStore, game: GameId) {
-  const initial = newGameFor(PACKS[game], nanoid);
+  const initial = newGameFor(game, nanoid);
   newGame(stores, initial);
   if (initial.deployment !== undefined) {
     showDeployment.setShown(true);

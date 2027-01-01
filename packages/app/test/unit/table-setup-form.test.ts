@@ -1,10 +1,9 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
+import { MAP_GROUPS, mirror, SIZE_PRESETS, withIds } from "@wargaming/core/table-setup.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
-import { MAP_GROUPS, mirror, SIZE_PRESETS, withIds } from "#/logic/table-setup.ts";
 import {
   canApply,
   fieldErrors,
@@ -292,7 +291,7 @@ describe("table setup command", () => {
 });
 
 describe("table setup form in Triumph!", () => {
-  const TriumphGame = newGameFor(PACKS.triumph, counter());
+  const TriumphGame = newGameFor("triumph", counter());
   const customNone = (width: string): TableSetupForm => ({
     ...initialForm(TriumphGame, "mu"),
     size: "custom",

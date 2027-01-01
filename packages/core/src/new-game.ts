@@ -1,8 +1,9 @@
 import { nanoid } from "nanoid";
 import type { Deployment } from "./model/deployment.ts";
-import type { GameId } from "./model/game-id.ts";
+import { GAME_CATALOGUE, type GameId } from "./model/game-id.ts";
 import type { GameState, Table } from "./model/game-state.ts";
 import type { EntityId } from "./model/ids.ts";
+import { MAP_GROUPS, SIZE_PRESETS, withIds } from "./table-setup.ts";
 
 export type NewGameOptions = {
   /** Generates entity IDs. Defaults to nanoid (21 URL-safe characters); tests pass a fixed one. */
@@ -56,4 +57,20 @@ export function createEmptyGame({ game, table, deployment }: EmptyGameOptions): 
     ...(deployment === undefined ? {} : { deployment }),
     ...(game === "generic" ? {} : { game }),
   };
+}
+
+// req: pack.new-game
+export function newGameFor(game: GameId, newId: () => EntityId): GameState {
+  const { newGame } = GAME_CATALOGUE[game];
+  if (newGame.type === "sandbox") {
+    return createNewGame({ newId });
+  }
+  const size = SIZE_PRESETS.find(({ id }) => id === newGame.size);
+  const map = MAP_GROUPS.flatMap(({ maps }) => maps).find(({ id }) => id === newGame.map);
+  if (size === undefined || map === undefined) {
+    throw new Error(`Game ${game} names an unknown size or map`);
+  }
+  const table = { width: size.width, depth: size.depth, mat: "grass" as const };
+  const deployment = withIds(map.layout(table), newId);
+  return createEmptyGame({ game, table, deployment });
 }

@@ -4,10 +4,10 @@ import { GAME_IDS } from "@wargaming/core/model/game-id.ts";
 import { SeatSchema } from "@wargaming/core/model/seat.ts";
 import { TerrainKindSchema } from "@wargaming/core/model/terrain-kinds.ts";
 import { TokenKindSchema } from "@wargaming/core/model/tokens.ts";
+import { MAP_GROUPS, SIZE_PRESETS, type SizePresetId } from "@wargaming/core/table-setup.ts";
 import { CampSchema } from "@wargaming/core/triumph/camp.ts";
 import { TroopTypeSchema } from "@wargaming/core/triumph/troop.ts";
 import { z } from "zod";
-import { MAP_GROUPS, SIZE_PRESETS, type SizePresetId } from "#/logic/table-setup.ts";
 
 type Ids<T extends string> = [T, ...T[]];
 

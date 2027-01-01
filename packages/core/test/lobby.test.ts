@@ -14,10 +14,14 @@ function messagesOf(input: unknown): string[] {
 }
 
 describe("the games' catalogue", () => {
-  it("names each game and gives its player limits", () => {
+  it("names each game and gives its player limits and new game", () => {
     expect(GAME_CATALOGUE).toEqual({
-      generic: { name: "Generic", players: { min: 1, max: 8 } },
-      triumph: { name: "Triumph!", players: { min: 2, max: 2 } },
+      generic: { name: "Generic", players: { min: 1, max: 8 }, newGame: { type: "sandbox" } },
+      triumph: {
+        name: "Triumph!",
+        players: { min: 2, max: 2 },
+        newGame: { type: "empty", size: "triumph", map: "triumph-zones" },
+      },
     });
   });
 });

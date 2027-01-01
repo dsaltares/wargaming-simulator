@@ -3,8 +3,6 @@ import { gameOf } from "@wargaming/core/model/game-id.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Size } from "@wargaming/core/model/geometry.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { PACKS } from "./packs/index.ts";
-import type { Pack } from "./packs/pack.ts";
 import {
   MAP_GROUPS,
   type MapDef,
@@ -14,7 +12,9 @@ import {
   type SizePreset,
   type SizePresetId,
   withIds,
-} from "./table-setup.ts";
+} from "@wargaming/core/table-setup.ts";
+import { PACKS } from "./packs/index.ts";
+import type { Pack } from "./packs/pack.ts";
 import { type Range, valueIn } from "./terrain-form.ts";
 import { toTenths, toWholeMm, type Units } from "./units.ts";
 

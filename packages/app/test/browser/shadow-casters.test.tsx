@@ -3,6 +3,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { MAP_GROUPS, withIds } from "@wargaming/core/table-setup.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import {
   BoxGeometry,
@@ -17,7 +18,6 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { MAP_GROUPS, withIds } from "#/logic/table-setup.ts";
 import { DEPLOY_ZONE_PREFIX } from "#/renderer/deployment-layer.tsx";
 import { DICE_TRAY_NAME } from "#/renderer/dice-tray-mesh.tsx";
 import { MEASURE_RULER_NAME } from "#/renderer/measure-mesh.tsx";

@@ -1,9 +1,8 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { DEFAULT_PLAYERS } from "@wargaming/core/model/players.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   canAdd,
   canRemove,
@@ -213,7 +212,7 @@ describe("players form", () => {
   });
 
   it("[faction.field#choose] sets the first row's faction and saves it, the second row without one", () => {
-    const game = newGameFor(PACKS.triumph, counter());
+    const game = newGameFor("triumph", counter());
     const form = reduceForm(initialForm(game, PACKS.triumph), {
       type: "faction",
       seat: 1,

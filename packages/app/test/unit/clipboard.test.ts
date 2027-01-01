@@ -8,6 +8,7 @@ import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import { type Player, withPlayer, withPlayers } from "@wargaming/core/model/players.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import type { Unit } from "@wargaming/core/model/unit.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import {
   NEW_GAME_STAND_ID,
   NEW_GAME_UNIT_ID,
@@ -29,8 +30,6 @@ import {
   readClipboard,
   usableClipboard,
 } from "#/logic/clipboard.ts";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { NOTHING_SELECTED, type Selection } from "#/logic/selection.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
@@ -221,7 +220,7 @@ describe("usableClipboard", () => {
 
     expect(copySelected(stores)).toBe("copied");
     expect(storage.getItem(CLIPBOARD_KEY)).toContain('"version":1,"game":"triumph","paste"');
-    store.replace(newGameFor(PACKS.triumph, newIds()));
+    store.replace(newGameFor("triumph", newIds()));
     expect(store.getState().units).toEqual([]);
 
     expect(pasteClipboard(stores, { x: 0, y: 0 })).toBe("pasted");

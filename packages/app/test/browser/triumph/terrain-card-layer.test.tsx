@@ -1,11 +1,10 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { Box3, type Mesh, type MeshBasicMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import {
   CARD_MARKER_PREFIX,
@@ -26,7 +25,7 @@ type PlanRect = { minX: number; maxX: number; minY: number; maxY: number };
 
 function newTriumphGame(): GameState {
   let next = 0;
-  return newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  return newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
 }
 
 /** Dice that show 1 and 1: card 1. */

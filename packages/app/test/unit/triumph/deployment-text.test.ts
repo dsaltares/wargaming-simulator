@@ -1,12 +1,11 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { okState } from "@wargaming/core/test/fixtures.ts";
 import { type BattleCardCode, reserveOf, withArmy } from "@wargaming/core/triumph/army.ts";
 import type { Battle, Side } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   battleAfter,
   deploymentActions,
@@ -32,7 +31,7 @@ function shown(battle: Partial<Battle> & Pick<Battle, "step">): ShownDeployment 
 
 function triumphGame(): GameState {
   let next = 0;
-  const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  const game = newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
   return {
     ...game,
     players: [

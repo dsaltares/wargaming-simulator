@@ -2,8 +2,8 @@ import { DieKindSchema } from "@wargaming/core/model/dice.ts";
 import { GAME_CATALOGUE } from "@wargaming/core/model/game-id.ts";
 import { TERRAIN_KIND_IDS } from "@wargaming/core/model/terrain-kinds.ts";
 import { TOKEN_KINDS } from "@wargaming/core/model/tokens.ts";
+import { MAP_GROUPS, SIZE_PRESETS } from "@wargaming/core/table-setup.ts";
 import type { z } from "zod";
-import { MAP_GROUPS, SIZE_PRESETS } from "#/logic/table-setup.ts";
 import type { PackSchema } from "./pack.ts";
 
 // req: pack.data
@@ -13,7 +13,7 @@ export const GENERIC_PACK: z.input<typeof PackSchema> = {
   units: "choice",
   formations: true,
   factions: false,
-  newGame: { type: "sandbox" },
+  newGame: GAME_CATALOGUE.generic.newGame,
   sizes: SIZE_PRESETS.map(({ id }) => id),
   customSize: true,
   mapGroups: MAP_GROUPS.map(({ id }) => id),

@@ -1,12 +1,11 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { campArtUrl } from "#/logic/triumph/camps.ts";
 import { troopArtUrl } from "#/logic/triumph/troops.ts";
 import { App } from "#/shell/app.tsx";
@@ -80,7 +79,7 @@ const preview = () => dialog().getByRole("img");
 describe("the Add unit dialog in Triumph!", () => {
   let store: AppStore;
 
-  async function showTriumph(game: GameState = newGameFor(PACKS.triumph, nanoid)) {
+  async function showTriumph(game: GameState = newGameFor("triumph", nanoid)) {
     await resetTheme();
     store = createAppStore(game);
     await render(<App store={store} units={storedUnits(store)} />);
@@ -178,7 +177,7 @@ describe("the Add unit dialog in Triumph!", () => {
   });
 
   it("[troop.add-place#no-room] a full table shows the message and applies no command", async () => {
-    const game = newGameFor(PACKS.triumph, nanoid);
+    const game = newGameFor("triumph", nanoid);
     const filler = standAt("stand-A-0000000000000", { shape: "rect", width: 960, depth: 640 }, 0);
     await showTriumph({
       ...game,
@@ -265,7 +264,7 @@ describe("the Add unit dialog in Triumph!", () => {
   });
   it("[battle.place-troops] while the Deployment card shows, the dialog doesn't say the centre of the view and Add puts the stand in the zone", async () => {
     const battle: Battle = { advantage: "b", flankMarches: [], lateCamps: [], step: "centre" };
-    await showTriumph({ ...newGameFor(PACKS.triumph, nanoid), battle });
+    await showTriumph({ ...newGameFor("triumph", nanoid), battle });
     await expect.element(dialog().getByText(CENTRE_OF_VIEW)).not.toBeInTheDocument();
     await chooseType("Spear");
     await userEvent.click(addButton());

@@ -1,11 +1,10 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { type GameState, GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { okState } from "@wargaming/core/test/fixtures.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import {
   armyImportCommand,
   type ImportListView,
@@ -138,7 +137,7 @@ describe("what an import replaces", () => {
   });
 
   it("says nothing for a player without stands", () => {
-    const game = { ...newGameFor(PACKS.triumph, () => "x".repeat(21)), stands: [], units: [] };
+    const game = { ...newGameFor("triumph", () => "x".repeat(21)), stands: [], units: [] };
 
     expect(replacesText(game, 1, "Player 1")).toBeNull();
   });

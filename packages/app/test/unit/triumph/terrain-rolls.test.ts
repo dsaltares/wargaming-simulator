@@ -1,8 +1,7 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { drawCard, rollTwoD6 } from "#/shell/triumph/terrain-rolls.ts";
 
 function counter(): () => EntityId {
@@ -24,7 +23,7 @@ function scripted(...faces: [number, number][]): () => number {
 
 describe("drawCard", () => {
   it("[card.draw#number] draws cards 1, 11 and 36 from 1 and 1, 2 and 5, and 6 and 6", () => {
-    const store = createGameStore(newGameFor(PACKS.triumph, counter()));
+    const store = createGameStore(newGameFor("triumph", counter()));
     const random = scripted([1, 1], [2, 5], [6, 6]);
     const cards = [drawCard(store, random), drawCard(store, random), drawCard(store, random)];
     expect(cards).toEqual([
@@ -45,7 +44,7 @@ describe("drawCard", () => {
 
 describe("rollTwoD6", () => {
   it("applies one dice.roll of two D6 and gives its faces", () => {
-    const store = createGameStore(newGameFor(PACKS.triumph, counter()));
+    const store = createGameStore(newGameFor("triumph", counter()));
     expect(rollTwoD6(store, scripted([3, 4]))).toEqual([3, 4]);
     expect(store.getState().rolls.map((roll) => roll.dice.map((die) => die.kind))).toEqual([
       ["d6", "d6"],

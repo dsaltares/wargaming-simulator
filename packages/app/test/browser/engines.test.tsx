@@ -1,5 +1,6 @@
 import { createNewGame } from "@wargaming/core/new-game.ts";
-import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
+import { hashState } from "@wargaming/core/shared/state-hash.ts";
+import { newGame, standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { facingsNearMidpoint } from "@wargaming/core/test/trig-margin.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -96,5 +97,15 @@ describe("browser engines", () => {
 
   it("[state.trig#margin] this engine's sines and cosines lie far from every rounding midpoint", () => {
     expect(facingsNearMidpoint()).toEqual([]);
+  });
+
+  it("[online.hash#equal] hashes state.model#example as Node does, and a stand 1 mm further differently", () => {
+    const game = newGame();
+    const moved = {
+      ...game,
+      stands: game.stands.map((stand) => ({ ...stand, position: { x: 1, y: 0 } })),
+    };
+    expect(hashState(game)).toBe("1d32dcee392216");
+    expect(hashState(moved)).not.toBe("1d32dcee392216");
   });
 });

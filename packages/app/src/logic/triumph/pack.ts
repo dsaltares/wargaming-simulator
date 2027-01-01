@@ -12,7 +12,7 @@ export const TRIUMPH_PACK: z.input<typeof PackSchema> = {
   units: { name: "MU", mm: 20 },
   formations: false,
   factions: true,
-  newGame: { type: "empty", size: "triumph", map: "triumph-zones" },
+  newGame: GAME_CATALOGUE.triumph.newGame,
   sizes: ["triumph"],
   customSize: true,
   mapGroups: ["triumph"],

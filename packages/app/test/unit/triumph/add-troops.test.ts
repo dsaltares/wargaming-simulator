@@ -2,11 +2,10 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { TroopOrCamp } from "#/logic/triumph/troop-form.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
@@ -21,7 +20,7 @@ function counter(prefix: string): () => EntityId {
 }
 
 function triumphGame(): GameState {
-  return newGameFor(PACKS.triumph, counter("old"));
+  return newGameFor("triumph", counter("old"));
 }
 
 /** A Triumph! game holding the stands, each alone in a unit named as given. */
