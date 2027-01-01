@@ -318,17 +318,16 @@ describe("a log of accepted changes", () => {
     expect(replayed.seq).toBe(10);
   });
 
-  it("refuses a replay whose command fails or whose step is out of range", () => {
+  it("refuses a replay whose command fails, and throws on a step out of range", () => {
     const entries = [{ id: changeId("x", 1), command: moveCommand("N".padEnd(21, "n"), 0) }];
 
     expect(historyFrom({ base: threeStands(), entries, step: 1, seq: 1 })).toEqual({
       ok: false,
       refusal: "stand-not-found",
     });
-    expect(historyFrom({ base: threeStands(), entries: [], step: 1, seq: 1 })).toEqual({
-      ok: false,
-      refusal: "not-current",
-    });
+    expect(() => historyFrom({ base: threeStands(), entries: [], step: 1, seq: 1 })).toThrow(
+      "Step 1 is outside the 0 commands that count",
+    );
   });
 
   it("has no state for a step past the end", () => {

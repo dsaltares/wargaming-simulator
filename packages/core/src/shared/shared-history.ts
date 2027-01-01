@@ -112,10 +112,10 @@ export type HistoryFrom = {
 };
 
 // req: online.undo
-/** Replays the commands that count on `base`; the first that fails is refused. */
+/** Replays the commands that count on `base`; the first that fails is refused. Throws on a step out of range. */
 export function historyFrom({ base, entries, step, seq }: HistoryFrom): ChangeResult {
   if (step < 0 || step > entries.length) {
-    return refused("not-current");
+    throw new Error(`Step ${step} is outside the ${entries.length} commands that count`);
   }
   const states: GameState[] = [base];
   for (const { command } of entries) {

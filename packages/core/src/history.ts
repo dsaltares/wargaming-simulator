@@ -30,7 +30,6 @@ export function record(history: History, command: Command): History {
 }
 
 // req: history.branch
-/** The first `step` items, then `item`: what follows the current step is dropped. */
 export function branched<T>(items: readonly T[], step: number, item: T): T[] {
   return [...items.slice(0, step), item];
 }
