@@ -22,11 +22,7 @@ export const PLAYERS_CHANGED_MESSAGE = "Someone else changed the players. Open t
 
 export type Connection = "connected" | "disconnected" | "out-of-date";
 
-/**
- * A change of this browser that no step has confirmed yet; `seq` once the server numbered it.
- * `after` is a `players.set` it came with: it is sent once the server accepts that, and dropped
- * when it refuses it.
- */
+/** A change not yet confirmed by a step; `seq` once numbered, `after` the players.set it waits for. */
 export type Pending = { change: Change; seq?: number; after?: ChangeId };
 
 /** What the server sends when a table follows a game from the start. */
