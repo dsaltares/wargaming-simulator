@@ -75,7 +75,7 @@ describe("migrations", () => {
   it("creates the accounts', the games' and the tables' tables on a new database", async () => {
     const result = await migrateToLatest(db, MIGRATIONS);
 
-    expect(result).toEqual({ ok: true, applied: ["001-accounts", "002-games", "003-game-tables"] });
+    expect(result).toEqual({ ok: true, applied: MIGRATIONS.map(({ name }) => name) });
     expect(await tableNames()).toEqual(
       expect.arrayContaining([
         "accounts",
@@ -96,7 +96,10 @@ describe("migrations", () => {
 
     const result = await migrateToLatest(db, MIGRATIONS);
 
-    expect(result).toEqual({ ok: true, applied: ["002-games", "003-game-tables"] });
+    expect(result).toEqual({
+      ok: true,
+      applied: ["002-games", "003-game-tables", "004-google-accounts"],
+    });
     expect(await db.selectFrom("users").select("username").execute()).toEqual([
       { username: "Ana" },
     ]);
@@ -151,7 +154,7 @@ describe("undoing migrations", () => {
   });
 
   it("keeps the games when 003-game-tables is undone", async () => {
-    await migrateToLatest(db);
+    await migrateToLatest(db, MIGRATIONS.slice(0, 3));
     await insertAna();
     await insertGame(db, { id: "game-1", createdAt: new Date().toISOString() }, ["ana"]);
 

@@ -51,6 +51,10 @@ export type Auth = ReturnType<typeof createAuth>;
 // req: account.limits
 // req: account.limits-total
 // req: account.google
+// req: account.google-match
+// req: account.google-unconfirmed
+// req: account.google-failed
+// req: account.google-password
 // req: server.google
 /** Better Auth at `/api/auth/*`, on our own tables (design §2). */
 export function createAuth(dependencies: AuthDependencies) {
@@ -66,6 +70,7 @@ export function createAuth(dependencies: AuthDependencies) {
     database: { db, type: "sqlite" },
     telemetry: { enabled: false },
     user: {
+      ...google.user,
       modelName: "users",
       additionalFields: { username: { type: "string", required: false, input: false } },
     },

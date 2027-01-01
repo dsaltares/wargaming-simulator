@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Browser } from "#test/support/browser.ts";
+import { linkIn } from "#test/support/emails.ts";
 import {
   type FakeGoogle,
   GOOGLE_SETTINGS,
@@ -67,6 +68,36 @@ async function googleRows(running: TestApp) {
     .selectAll()
     .where("providerId", "=", "google")
     .execute();
+}
+
+const OTHER_PASSWORD = "another good password";
+/** `/sign-in` with the message: any `error` but the cancellation (design §4). */
+const GOOGLE_FAILED = /^\/sign-in\?error=(?!access_denied)/;
+
+async function signsIn(running: TestApp, email: string, password: string): Promise<boolean> {
+  const browser = browserOn(running);
+  const response = await browser.signIn(email, password);
+  return response.status === 200 && (await browser.user()) !== null;
+}
+
+async function passwordRows(running: TestApp) {
+  return await running.db
+    .selectFrom("accounts")
+    .selectAll()
+    .where("providerId", "=", "credential")
+    .execute();
+}
+
+/** Sets `password` with the link `/forgot-password` emails. */
+async function setPasswordByEmail(running: TestApp, email: string, password: string) {
+  const browser = browserOn(running);
+  await browser.requestPasswordReset(email);
+  await running.settled();
+  const link = await browser.open(linkIn(running.emails.at(-1), running.publicUrl));
+  const token = new URL(link.headers.get("location") ?? "", running.publicUrl).searchParams.get(
+    "token",
+  );
+  expect((await browser.resetPassword(token ?? "", password)).status).toBe(200);
 }
 
 /** Everything the server prints, Better Auth's own logger included. */
@@ -218,5 +249,144 @@ describe("what Better Auth offers that we don't", () => {
 
     expect(signIn.status).toBe(404);
     expect(connect.status).toBe(404);
+  });
+});
+
+describe("an address that has an account", () => {
+  it("[account.google-match#both] connects Google to the confirmed account and keeps its username, password and other sessions", async () => {
+    const running = await start();
+    const passwordBrowser = await playerBrowser(running, "ana@example.com", "Ana");
+    const browser = browserOn(running);
+
+    const location = await continueWithGoogle(browser, ANA);
+
+    expect(location).toBe("/");
+    const ana = await passwordBrowser.user();
+    expect(await browser.user()).toMatchObject({ id: ana?.id, username: "Ana" });
+    expect(await googleRows(running)).toEqual([
+      expect.objectContaining({ userId: ana?.id, accountId: ANA.id }),
+    ]);
+    expect(await passwordBrowser.user()).toMatchObject({ username: "Ana" });
+    expect(await signsIn(running, "ana@example.com", PASSWORD)).toBe(true);
+  });
+
+  it("[account.google-match#race] keeps one connection when two sign-ins come back at once, and the next one signs in", async () => {
+    const running = await start();
+    const ana = await (await playerBrowser(running, "ana@example.com", "Ana")).user();
+    const tabs = [browserOn(running), browserOn(running)];
+    const started = await Promise.all(tabs.map((tab) => startGoogleSignIn(tab)));
+    google.answerTogether(tabs.length);
+
+    const locations = await Promise.all(
+      tabs.map((tab, i) => comeBackFromGoogle(tab, started[i] as URL, ANA)),
+    );
+
+    expect(locations).toContain("/");
+    expect(await googleRows(running)).toEqual([
+      expect.objectContaining({ userId: ana?.id, accountId: ANA.id }),
+    ]);
+    const next = browserOn(running);
+    expect(await continueWithGoogle(next, ANA)).toBe("/");
+    expect(await next.user()).toMatchObject({ username: "Ana" });
+  });
+
+  it("[account.google-unconfirmed#takeover] confirms an account never confirmed, removes the password someone else typed, and signs the owner in without a username", async () => {
+    const running = await start();
+    await browserOn(running).signUp("ana@example.com", OTHER_PASSWORD);
+    await running.settled();
+    const browser = browserOn(running);
+
+    const location = await continueWithGoogle(browser, ANA);
+
+    expect(location).toBe("/");
+    expect(await browser.user()).toMatchObject({
+      email: "ana@example.com",
+      emailVerified: true,
+      username: null,
+    });
+    expect(await passwordRows(running)).toEqual([]);
+    const other = browserOn(running);
+    expect((await other.signIn("ana@example.com", OTHER_PASSWORD)).status).toBe(401);
+    expect(await other.user()).toBeNull();
+  });
+
+  it("keeps the password of an account signed up with an email address and not confirmed yet", async () => {
+    const running = await start();
+
+    await browserOn(running).signUp("ana@example.com", PASSWORD);
+    await running.settled();
+
+    expect(await passwordRows(running)).toHaveLength(1);
+  });
+});
+
+describe("an address Google hasn't verified", () => {
+  it("[account.google-failed#unverified] refuses a new Google account with an unverified address, whether or not an account has it, and changes nothing", async () => {
+    const running = await start();
+    await playerBrowser(running, "ana@example.com", "Ana");
+    const before = await everyRow(running);
+    const browsers = [browserOn(running), browserOn(running)];
+
+    const locations = [
+      await continueWithGoogle(browsers[0] as Browser, { ...ANA, verified: false }),
+      await continueWithGoogle(browsers[1] as Browser, {
+        ...ANA,
+        id: "google-id-bo",
+        email: "bo@example.com",
+        verified: false,
+      }),
+    ];
+
+    expect(locations).toEqual([
+      expect.stringMatching(GOOGLE_FAILED),
+      expect.stringMatching(GOOGLE_FAILED),
+    ]);
+    for (const browser of browsers) {
+      expect(await browser.user()).toBeNull();
+    }
+    expect(await everyRow(running)).toEqual(before);
+  });
+
+  it("still signs in a Google account already connected when Google says its address isn't verified", async () => {
+    const running = await start();
+    await anaWithGoogle(running);
+    const browser = browserOn(running);
+
+    const location = await continueWithGoogle(browser, { ...ANA, verified: false });
+
+    expect(location).toBe("/");
+    expect(await browser.user()).toMatchObject({ username: "Ana" });
+  });
+});
+
+describe("an account without a password", () => {
+  it("[account.google-password#set] refuses any password until one is set by email, then signs in both ways", async () => {
+    const running = await start();
+    await anaWithGoogle(running);
+    const first = browserOn(running);
+    expect((await first.signIn("ana@example.com", PASSWORD)).status).toBe(401);
+
+    await setPasswordByEmail(running, "ana@example.com", PASSWORD);
+
+    const second = browserOn(running);
+    expect((await second.signIn("ana@example.com", PASSWORD)).status).toBe(200);
+    expect(await second.user()).toMatchObject({ username: "Ana" });
+    const third = browserOn(running);
+    expect(await continueWithGoogle(third, ANA)).toBe("/");
+    expect(await third.user()).toMatchObject({ username: "Ana" });
+  });
+
+  it('[account.google-password#sign-up] answers a sign-up with its address as any other, sends only "You already have an account", and the password doesn\'t sign in', async () => {
+    const running = await start();
+    await anaWithGoogle(running);
+
+    const response = await browserOn(running).signUp("ana@example.com", OTHER_PASSWORD);
+    await running.settled();
+
+    expect(response.status).toBe(200);
+    expect(running.emails.map(({ to, subject }) => ({ to, subject }))).toEqual([
+      { to: "ana@example.com", subject: "You already have an account" },
+    ]);
+    expect(await signsIn(running, "ana@example.com", OTHER_PASSWORD)).toBe(false);
   });
 });
