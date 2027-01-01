@@ -9,6 +9,7 @@ import {
 } from "three";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import { scatter } from "#/logic/terrain-scatter.ts";
 import { thumbnailPiece } from "#/logic/terrain-thumbnail.ts";
 import { THUMBNAIL_BACKGROUND } from "#/renderer/colours.ts";
 import { GROUND_NAME, SUN_NAME } from "#/renderer/lighting/scene-lighting.tsx";
@@ -26,22 +27,41 @@ function viewScene(): Scene {
   return scene;
 }
 
-/** The colours of the wood's loaded trees, by material name, once they have replaced the placeholder. */
-function treeColours(): Record<string, string> {
-  const colours: Record<string, string> = {};
+function scatterMeshes(): InstancedMesh[] {
+  const meshes: InstancedMesh[] = [];
   viewScene().traverse((object) => {
     if (object instanceof InstancedMesh && object.name.startsWith(SCATTER_PREFIX)) {
-      for (const material of [object.material].flat() as MeshStandardMaterial[]) {
-        colours[material.name] = material.color.getHexString();
-      }
+      meshes.push(object);
     }
   });
+  return meshes;
+}
+
+/** The colours of the wood's loaded trees, by material name. */
+function treeColours(): Record<string, string> {
+  const colours: Record<string, string> = {};
+  for (const mesh of scatterMeshes()) {
+    for (const material of [mesh.material].flat() as MeshStandardMaterial[]) {
+      colours[material.name] = material.color.getHexString();
+    }
+  }
   return colours;
 }
 
+// Each tree model loads on its own: wait for every one the wood scatters, not just the first.
+const WOOD_ITEMS = [...new Set(scatter(thumbnailPiece("wood")).map(({ item }) => item))].sort();
+
 /** The sun, the soft light, the renderer's tone mapping and the trees' colours the view draws with. */
 async function lightingOfLoadedWood() {
-  await expect.poll(() => Object.keys(treeColours()).length, { timeout: 10000 }).toBeGreaterThan(0);
+  await expect
+    .poll(
+      () =>
+        scatterMeshes()
+          .map(({ name }) => name.slice(SCATTER_PREFIX.length))
+          .sort(),
+      { timeout: 10000 },
+    )
+    .toEqual(WOOD_ITEMS);
   const scene = viewScene();
   const sun = scene.getObjectByName(SUN_NAME) as DirectionalLight;
   sun.updateMatrixWorld();

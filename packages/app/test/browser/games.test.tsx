@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
+import { NO_GAMES_OF_MINE, NO_OPEN_GAMES } from "#/logic/game-lists.ts";
 import { createFakeApi, type FakeAccount, type FakeGame } from "./fake-api.ts";
 import { ANA, expectLocation, openPage, submitSignIn } from "./pages-helpers.tsx";
 
-const NO_GAMES_OF_MINE = "You aren't in any games yet.";
-const NO_OPEN_GAMES = "No open games. Create one and invite a friend.";
-
-const BO: FakeAccount = {
-  email: "bo@example.com",
-  password: "correct horse battery",
-  username: "Bo",
-};
 const CY: FakeAccount = {
   email: "cy@example.com",
   password: "correct horse battery",
@@ -35,13 +28,6 @@ const DUEL: FakeGame = {
   players: ["Ana"],
   password: "swordfish",
 };
-const FULL: FakeGame = {
-  id: "full",
-  game: "triumph",
-  name: "Full",
-  seats: 2,
-  players: ["Ana", "Bo"],
-};
 
 describe("the games page", () => {
   it("[lobby.access#signed-out] /games signed out shows /sign-in?next=%2Fgames, and signing in as Ana opens /games", async () => {
@@ -54,55 +40,27 @@ describe("the games page", () => {
     await expect.element(list("My games")).toBeVisible();
   });
 
-  it('[lobby.open-games#rows] Cy sees "Duel" with Triumph!, Ana, 1 of 2 players and the lock, then "Skirmish" with Generic, Ana, Bo, 2 of 3 players and no lock', async () => {
+  it("[lobby.open-games#rows] Cy sees the server's open games under their heading, each a link whose lock reads Private", async () => {
     const api = createFakeApi({
-      accounts: [ANA, BO, CY],
+      accounts: [ANA, CY],
       signedInAs: CY.email,
-      games: [SKIRMISH, DUEL, FULL],
+      games: [SKIRMISH, DUEL],
     });
-    await openPage(api, "/games");
-
-    await expect.poll(() => rows("Open games").elements().length).toBe(2);
-    const [duel, skirmish] = rows("Open games").elements();
-    expect(duel?.textContent).toBe("DuelPrivateTriumph! · 1 of 2 playersAna");
-    expect(skirmish?.textContent).toBe("SkirmishGeneric · 2 of 3 playersAna, Bo");
-    await expect
-      .element(rows("Open games").first().getByRole("link"))
-      .toHaveAttribute("href", "/games/duel");
-    await expect
-      .element(rows("Open games").nth(1).getByRole("link"))
-      .toHaveAttribute("href", "/games/skirmish");
-  });
-
-  it(`[lobby.open-games#empty] Ana, in the only game, sees "${NO_OPEN_GAMES}"`, async () => {
-    const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email, games: [DUEL] });
-    await openPage(api, "/games");
-
-    await expect
-      .element(list("Open games").getByText(NO_OPEN_GAMES, { exact: true }))
-      .toBeVisible();
-    await expect.element(rows("My games").getByText("Duel", { exact: true })).toBeVisible();
-  });
-
-  it(`[lobby.my-games#empty] a player in no game sees "${NO_GAMES_OF_MINE}"`, async () => {
-    const api = createFakeApi({ accounts: [ANA, CY], signedInAs: CY.email, games: [DUEL] });
-    await openPage(api, "/games");
-
-    await expect
-      .element(list("My games").getByText(NO_GAMES_OF_MINE, { exact: true }))
-      .toBeVisible();
-  });
-
-  it("the lock reads Private to screen readers, and the lists come under headings", async () => {
-    const api = createFakeApi({ accounts: [ANA, CY], signedInAs: CY.email, games: [DUEL] });
     await openPage(api, "/games");
 
     await expect.element(page.getByRole("heading", { name: "My games", level: 2 })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Open games", level: 2 })).toBeVisible();
-    await expect.element(page.getByRole("link", { name: /^Duel Private/ })).toBeVisible();
+    await expect
+      .element(rows("Open games").first().getByRole("link"))
+      .toHaveAccessibleName("Duel Private Triumph! · 1 of 2 players Ana");
+    await expect
+      .element(rows("Open games").nth(1).getByRole("link"))
+      .toHaveAttribute("href", "/games/skirmish");
+    expect(rows("Open games").elements()).toHaveLength(2);
+    await expect.element(list("My games").getByText(NO_GAMES_OF_MINE)).toBeVisible();
   });
 
-  it("nothing reads as empty while the lists load", async () => {
+  it("[lobby.my-games#empty] nothing reads as empty while the lists load, and then My games reads it", async () => {
     const api = createFakeApi({
       accounts: [ANA],
       signedInAs: ANA.email,

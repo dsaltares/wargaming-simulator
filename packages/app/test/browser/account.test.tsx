@@ -51,6 +51,8 @@ describe("the account page", () => {
     await userEvent.click(main().getByRole("button", { name: "Sign out" }));
 
     await expectLocation("/");
+    await expect.element(header().getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expectLocation("/");
     expect(api.signedInAs()).toBeNull();
   });
 
