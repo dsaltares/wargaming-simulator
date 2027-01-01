@@ -35,6 +35,25 @@ describe("the privacy page", () => {
       .toHaveAttribute("href", ISSUES);
   });
 
+  it("[page.privacy-google#content] opened from /sign-in, names Google's ID as stored, not the name or picture, and what removes the ID", async () => {
+    await openPage(createFakeApi(), "/sign-in");
+
+    await userEvent.click(page.getByRole("link", { name: "Privacy" }));
+
+    await expectLocation("/privacy");
+    const google = page.getByRole("main").getByRole("region", { name: "Google" });
+    await expect.element(google).toBeVisible();
+    const text = google.element().textContent;
+    for (const words of [
+      "tells Google that you use this app",
+      "Google's ID for your account",
+      "never stores your name or picture",
+      "Disconnecting Google on your account page, or deleting your account, removes Google's ID",
+    ]) {
+      expect(text).toContain(words);
+    }
+  });
+
   it("[page.privacy-games#content] names the games a player is in, their names, the password's hash and what each player did, what other players see, and what deleting leaves", async () => {
     await openPage(createFakeApi(), "/privacy");
 

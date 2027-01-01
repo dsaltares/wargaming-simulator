@@ -56,6 +56,31 @@ const browserClock = (): FakeClock => ({
   waiting: () => 0,
 });
 
+/** Holds the server's answers until `release`, then runs them in the order they were sent. */
+function heldClock(): FakeClock & { release: () => void } {
+  const clock = browserClock();
+  let held: (() => void)[] | undefined = [];
+  return {
+    ...clock,
+    after(ms, run) {
+      if (ms === 0 || held === undefined) {
+        return clock.after(ms, run);
+      }
+      held.push(run);
+      return () => {
+        held = held?.filter((other) => other !== run);
+      };
+    },
+    release() {
+      const runs = held ?? [];
+      held = undefined;
+      for (const run of runs) {
+        run();
+      }
+    },
+  };
+}
+
 function newGame() {
   const ids = [STAND_ID, UNIT_ID];
   return createNewGame({ newId: () => ids.shift() ?? "extra-000000000000000" });
@@ -74,8 +99,8 @@ type FakeTables = {
   sit: (username: string) => Promise<SharedStore>;
 };
 
-function fakeTables(username: string): FakeTables {
-  const table = tableServer(newGame(), browserClock());
+function fakeTables(username: string, clock = browserClock()): FakeTables {
+  const table = tableServer(newGame(), clock);
   const opened: FakeConnection[] = [];
   let reachable = true;
   let refusal: Denial | undefined;
@@ -340,17 +365,19 @@ describe("a shared table", () => {
   });
 
   it("[online.own] Ana's move of a unit Bo removed first is taken back, with the message", async () => {
-    const tables = fakeTables("Ana");
-    tables.table.answerDelay = 2000;
+    const clock = heldClock();
+    const tables = fakeTables("Ana", clock);
+    tables.table.answerDelay = 1;
     await openPage(apiFor(ANA, tables), TABLE_PATH);
     const view = await tableShown();
     const bo = await sit(tables, "Bo");
 
     dispatched(bo, { type: "units.remove", args: { unitIds: [UNIT_ID] } });
     await dragStand(view);
-    expect(tables.table.server.log).toEqual([]);
+    await expect.poll(() => tables.opened[0]?.sends.length).toBe(1);
+    clock.release();
 
-    await expect.poll(toasts, { timeout: 5000 }).toEqual([TAKEN_BACK_MESSAGE]);
+    await expect.poll(toasts).toEqual([TAKEN_BACK_MESSAGE]);
     expect(bridge().getState().stands).toEqual([]);
   });
 
