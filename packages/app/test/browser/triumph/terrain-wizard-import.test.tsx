@@ -1,10 +1,9 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { annAndBo } from "#test/fixtures/triumph-armies.ts";
 import SAMPLE from "#test/fixtures/triumph-army-builder/list.en.json.txt?raw";
@@ -25,7 +24,7 @@ const text = (line: string) => wizard().getByText(line, { exact: true });
 
 function newTriumphGame(): GameState {
   let next = 0;
-  return newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  return newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
 }
 
 /** A random source whose draws give the faces in order, each roll followed by its seed. */

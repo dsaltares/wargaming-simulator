@@ -1,10 +1,9 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
@@ -21,7 +20,7 @@ const field = (label: string) => dialog().getByLabelText(label);
 const dialogButton = (name: string) => dialog().getByRole("button", { name, exact: true });
 const message = (text: string) => dialog().getByText(text, { exact: true });
 
-const triumphGame = () => newGameFor(PACKS.triumph, nanoid);
+const triumphGame = () => newGameFor("triumph", nanoid);
 
 describe("terrain in Triumph!", () => {
   let store: AppStore;

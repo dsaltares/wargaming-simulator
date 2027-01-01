@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameStateSchema } from "#/model/game-state.ts";
 import { EntityIdSchema } from "#/model/ids.ts";
-import { createNewGame } from "#/new-game.ts";
+import { createNewGame, newGameFor } from "#/new-game.ts";
 import { idsFrom } from "./fixtures.ts";
 
 const FIXED_ID = "V1StGXR8_Z5jdHi6B-myT";
@@ -52,5 +52,73 @@ describe("createNewGame", () => {
     expect(first).toBeDefined();
     expect(second).toBeDefined();
     expect(first).not.toBe(second);
+  });
+});
+
+function counter() {
+  let next = 0;
+  return () => `id${String(next++).padStart(19, "0")}`;
+}
+
+describe("newGameFor", () => {
+  it("[pack.new-game#state] starts an empty 960 × 640 mm Triumph! game with its deployment", () => {
+    const state = newGameFor("triumph", counter());
+    expect(state.table).toEqual({ width: 960, depth: 640, mat: "grass" });
+    expect([state.terrain, state.stands, state.units, state.rolls]).toEqual([[], [], [], []]);
+    expect(state.game).toBe("triumph");
+    expect(state.deployment?.zones.map(({ name, side, outline }) => [name, side, outline])).toEqual(
+      [
+        [
+          "Deployment Zone A",
+          "a",
+          [
+            { x: -480, y: 160 },
+            { x: 480, y: 160 },
+            { x: 480, y: 320 },
+            { x: -480, y: 320 },
+          ],
+        ],
+        [
+          "Deployment Zone B",
+          "b",
+          [
+            { x: -480, y: -320 },
+            { x: 480, y: -320 },
+            { x: 480, y: -160 },
+            { x: -480, y: -160 },
+          ],
+        ],
+      ],
+    );
+    expect(state.deployment?.lines.map(({ from, to }) => [from, to])).toEqual([
+      [
+        { x: -160, y: -320 },
+        { x: -160, y: 320 },
+      ],
+      [
+        { x: 160, y: -320 },
+        { x: 160, y: 320 },
+      ],
+      [
+        { x: -480, y: 0 },
+        { x: 480, y: 0 },
+      ],
+    ]);
+  });
+
+  it("[pack.new-game#state] gives the deployment five new, distinct IDs", () => {
+    const state = newGameFor("triumph", counter());
+    const ids = [...(state.deployment?.zones ?? []), ...(state.deployment?.lines ?? [])].map(
+      ({ id }) => id,
+    );
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    for (const id of ids) {
+      expect(id).toMatch(/^[A-Za-z0-9_-]{21}$/);
+    }
+  });
+
+  it("[pack.new-game#state] starts today's new game for the Generic pack", () => {
+    expect(newGameFor("generic", counter())).toEqual(createNewGame({ newId: counter() }));
   });
 });

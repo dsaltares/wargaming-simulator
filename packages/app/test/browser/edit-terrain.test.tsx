@@ -1,12 +1,10 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { UnitsChoice } from "#/logic/units.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
@@ -71,7 +69,7 @@ function wood(id: string, x: number, width: number, depth: number): TerrainPiece
 }
 
 function triumphWithPieces(...terrain: TerrainPiece[]): GameState {
-  return { ...newGameFor(PACKS.triumph, nanoid), terrain };
+  return { ...newGameFor("triumph", nanoid), terrain };
 }
 
 function withPieces(...ids: string[]): GameState {
@@ -79,7 +77,7 @@ function withPieces(...ids: string[]): GameState {
 }
 
 function triumphWith(...ids: string[]): GameState {
-  const game = newGameFor(PACKS.triumph, nanoid);
+  const game = newGameFor("triumph", nanoid);
   return { ...game, terrain: ids.map((id) => PIECES[id] as TerrainPiece) };
 }
 

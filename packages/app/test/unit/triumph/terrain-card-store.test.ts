@@ -1,7 +1,6 @@
 import { encodeGameFile } from "@wargaming/core/game-file.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { terrainCardsFit } from "#/logic/triumph/terrain-cards.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore } from "#/renderer/dice-store.ts";
@@ -15,7 +14,7 @@ import { type GameActionStores, loadGame, newGame } from "#/shell/game-actions.t
 
 function newTriumphGame() {
   let next = 0;
-  return newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  return newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
 }
 
 /** A Triumph! game's stores with card 1 drawn and shown on the table. */

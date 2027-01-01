@@ -2,13 +2,12 @@ import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { okState, standAt, unitOf } from "@wargaming/core/test/fixtures.ts";
 import { armyOf, reserveOf } from "@wargaming/core/triumph/army.ts";
 import type { BattleStep } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import { removeCommand, removeSelected } from "#/logic/delete-selected.ts";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { readBuilderList } from "#/logic/triumph/builder-list.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
 import { takeOffCommand, takeOffPlaces } from "#/logic/triumph/take-off.ts";
@@ -33,7 +32,7 @@ function apply(state: GameState, command: Command): GameState {
 function triumphAt(step: BattleStep): GameState {
   const newId = idMaker("id");
   return {
-    ...newGameFor(PACKS.triumph, newId),
+    ...newGameFor("triumph", newId),
     players: [
       { seat: 1, name: "Player 1", colour: "red" },
       { seat: 2, name: "Player 2", colour: "blue" },

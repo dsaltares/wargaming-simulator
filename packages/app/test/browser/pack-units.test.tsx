@@ -1,14 +1,12 @@
 import { encodeGameFile } from "@wargaming/core/game-file.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { standAt, tableWith } from "@wargaming/core/test/fixtures.ts";
 import { nanoid } from "nanoid";
 import { type Camera, Quaternion, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
@@ -101,7 +99,7 @@ describe("Triumph! measures in MU", () => {
   });
 
   it("[pack.units#ruler] a 100 mm ruler in a new Triumph! game reads 5.0 MU", async () => {
-    await show(newGameFor(PACKS.triumph, nanoid));
+    await show(newGameFor("triumph", nanoid));
 
     await measure({ x: -50, y: 0 }, { x: 50, y: 0 });
 
@@ -139,7 +137,7 @@ describe("Triumph! measures in MU", () => {
     expect(menuLabels(await openToolbarMenu(page, "Game"))).toContain("Units");
     await userEvent.keyboard("{Escape}");
 
-    const saved = createAppStore(newGameFor(PACKS.triumph, nanoid)).getHistory();
+    const saved = createAppStore(newGameFor("triumph", nanoid)).getHistory();
     picks.push({ name: "triumph.json", text: encodeGameFile(saved) });
     await chooseToolbarItem(page, "Game", "Load game…");
     await expect.poll(() => store.getState().game).toBe("triumph");

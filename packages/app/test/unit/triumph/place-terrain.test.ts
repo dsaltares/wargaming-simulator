@@ -1,10 +1,9 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { describe, expect, it } from "vitest";
 import type { MeasureEvent } from "#/logic/measure.ts";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { SelectionEvent } from "#/logic/selection.ts";
 import type { TerrainView } from "#/logic/terrain-mode.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
@@ -38,7 +37,7 @@ function stores(view: TerrainView = TERRAIN_OFF) {
   let id = 0;
   const selectionEvents: SelectionEvent[] = [];
   const measureEvents: MeasureEvent[] = [];
-  const game = { ...newGameFor(PACKS.triumph, () => `id${String(id++).padStart(19, "0")}`) };
+  const game = { ...newGameFor("triumph", () => `id${String(id++).padStart(19, "0")}`) };
   return {
     store: createGameStore({ ...game, terrain: [POND] }),
     terrain: createTerrainStore(view),

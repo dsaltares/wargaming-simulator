@@ -1,11 +1,11 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
+import { MAP_GROUPS, withIds } from "@wargaming/core/table-setup.ts";
 import type { Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { SHOW_DEPLOYMENT_STORAGE_KEY } from "#/logic/show-deployment.ts";
-import { MAP_GROUPS, withIds } from "#/logic/table-setup.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";

@@ -1,12 +1,7 @@
-import { roundPosition } from "@wargaming/core/model/clamp.ts";
-import type {
-  Deployment,
-  DeploymentLine,
-  Zone,
-  ZoneSide,
-} from "@wargaming/core/model/deployment.ts";
-import type { PlanePoint, Size } from "@wargaming/core/model/geometry.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { roundPosition } from "./model/clamp.ts";
+import type { Deployment, DeploymentLine, Zone, ZoneSide } from "./model/deployment.ts";
+import type { PlanePoint, Size } from "./model/geometry.ts";
+import type { EntityId } from "./model/ids.ts";
 
 export type SizePresetId =
   "6x4-ft" | "4x4-ft" | "3x3-ft" | "3x2-ft" | "2x2-ft" | "battle-march" | "triumph";

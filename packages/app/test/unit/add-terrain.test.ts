@@ -1,10 +1,8 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { type AreaFormFields, readTerrainForm, terrainFormDefaults } from "#/logic/terrain-form.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
@@ -38,7 +36,7 @@ function setUp(game: GameState, focus: { x: number; y: number }) {
   return { store, commands, terrain, add };
 }
 
-const triumphGame = () => newGameFor(PACKS.triumph, counter("old"));
+const triumphGame = () => newGameFor("triumph", counter("old"));
 
 describe("adding an edge piece at the focus", () => {
   it("[gallery.place-edge#far] a half oval Marsh with the focus at (-300, 290) is added at (-300, 270) facing 1800", () => {

@@ -1,10 +1,8 @@
 import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { formatDistance, UNITS_STORAGE_KEY } from "#/logic/units.ts";
 import { createUnitsStore } from "#/renderer/units-store.ts";
 import { createAppStore } from "#/shell/app-store.ts";
@@ -24,7 +22,7 @@ function storage(text: string) {
 
 describe("the units store", () => {
   it("[pack.units] reads MU in a Triumph! game and the stored choice in a Generic one", () => {
-    const game = createAppStore(newGameFor(PACKS.triumph, nanoid));
+    const game = createAppStore(newGameFor("triumph", nanoid));
     const { get, writes } = storage('"cm"');
     const units = createUnitsStore(game, get);
 
@@ -40,9 +38,9 @@ describe("the units store", () => {
     const load = (initial: GameState) =>
       game.load({ history: startHistory(initial), states: [initial] });
 
-    load(newGameFor(PACKS.triumph, nanoid));
+    load(newGameFor("triumph", nanoid));
     expect(units.getState()).toEqual({ units: "mu", choice: "cm" });
-    load(newGameFor(PACKS.generic, nanoid));
+    load(newGameFor("generic", nanoid));
     expect(units.getState()).toEqual({ units: "cm", choice: "cm" });
   });
 
@@ -66,17 +64,17 @@ describe("the units store", () => {
 
     game.replace(createNewGame());
     expect(calls).toBe(0);
-    game.replace(newGameFor(PACKS.triumph, nanoid));
+    game.replace(newGameFor("triumph", nanoid));
     expect(calls).toBe(1);
     game.replace(createNewGame());
     expect(calls).toBe(2);
     unsubscribe();
-    game.replace(newGameFor(PACKS.triumph, nanoid));
+    game.replace(newGameFor("triumph", nanoid));
     expect(calls).toBe(2);
   });
 
   it("[pack.units] a choice made in a Triumph! game is saved and kept, but MU stays shown", () => {
-    const game = createAppStore(newGameFor(PACKS.triumph, nanoid));
+    const game = createAppStore(newGameFor("triumph", nanoid));
     const { get, writes } = storage('"in"');
     const units = createUnitsStore(game, get);
 

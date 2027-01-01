@@ -2,11 +2,10 @@ import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import type { CardBox } from "#/logic/triumph/terrain-card-data.ts";
 import { boxRect } from "#/logic/triumph/terrain-cards.ts";
 import { layOut } from "#/logic/triumph/terrain-layout.ts";
@@ -40,7 +39,7 @@ const text = (line: string) => wizard().getByText(line, { exact: true });
 
 function newTriumphGame(...terrain: TerrainPiece[]): GameState {
   let next = 0;
-  const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  const game = newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
   return { ...game, terrain };
 }
 

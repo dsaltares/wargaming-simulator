@@ -1,11 +1,6 @@
-import {
-  DeploymentLineSchema,
-  ZoneSchema,
-  type ZoneSide,
-} from "@wargaming/core/model/deployment.ts";
-import type { Size } from "@wargaming/core/model/geometry.ts";
 import { describe, expect, it } from "vitest";
-import { SIDE_COLOURS } from "#/logic/side-colours.ts";
+import { DeploymentLineSchema, ZoneSchema, type ZoneSide } from "#/model/deployment.ts";
+import type { Size } from "#/model/geometry.ts";
 import {
   CLOSE_ENCOUNTER_ARC,
   type Layout,
@@ -14,7 +9,7 @@ import {
   mirror,
   SIZE_PRESETS,
   withIds,
-} from "#/logic/table-setup.ts";
+} from "#/table-setup.ts";
 
 const SIX_BY_FOUR: Size = { width: 1829, depth: 1219 };
 
@@ -386,11 +381,5 @@ describe("mirroring", () => {
       zones: [],
       lines: [xLine(160, 320)],
     });
-  });
-});
-
-describe("side colours", () => {
-  it("[deploy.render] colours sides a, b and neutral", () => {
-    expect(SIDE_COLOURS).toEqual({ a: "#d64545", b: "#3d6fd6", neutral: "#9e9e9e" });
   });
 });

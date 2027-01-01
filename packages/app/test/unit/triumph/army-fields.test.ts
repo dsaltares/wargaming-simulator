@@ -1,8 +1,7 @@
 import { createGameStore } from "@wargaming/core/game-store.ts";
 import { type Player, playersOf } from "@wargaming/core/model/players.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { armyFields, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import { withSideFactions } from "#/logic/triumph/battle-edges.ts";
 import { canGoNext, canRoll, startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
@@ -172,7 +171,7 @@ describe("saving the factions", () => {
   it("[tgen.save-factions#roll] applies one players.set with the factions chosen, and nothing when they are as they were", () => {
     let next = 0;
     const newId = () => `id${String(next++).padStart(19, "0")}`;
-    const store = createGameStore(newGameFor(PACKS.triumph, newId));
+    const store = createGameStore(newGameFor("triumph", newId));
 
     saveFactions(store, { a: "1a" });
     saveFactions(store, { a: "1a" });

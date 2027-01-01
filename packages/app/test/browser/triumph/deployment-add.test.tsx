@@ -1,11 +1,10 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { type BattleCardCode, withArmy } from "@wargaming/core/triumph/army.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
@@ -23,7 +22,7 @@ function battle(step: Battle["step"], more: Partial<Battle> = {}): Battle {
 
 function triumphGame(more: Partial<GameState> = {}): GameState {
   let next = 0;
-  const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  const game = newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
   return { ...game, ...more };
 }
 

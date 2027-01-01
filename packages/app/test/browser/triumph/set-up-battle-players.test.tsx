@@ -1,10 +1,9 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Player } from "@wargaming/core/model/players.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { createAppStore } from "#/shell/app-store.ts";
 import { resetTheme } from "#test/browser/theme-helpers.tsx";
@@ -24,7 +23,7 @@ const text = (line: string) => wizard().getByText(line, { exact: true });
 
 function triumphGame(...players: Player[]): GameState {
   let next = 0;
-  const game = newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  const game = newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
   return { ...game, players };
 }
 

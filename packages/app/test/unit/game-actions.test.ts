@@ -1,11 +1,9 @@
 import { encodeGameFile } from "@wargaming/core/game-file.ts";
 import { startHistory } from "@wargaming/core/history.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
+import { createNewGame, newGameFor } from "@wargaming/core/new-game.ts";
 import { nanoid } from "nanoid";
 import { describe, expect, it } from "vitest";
 import { controlsDice, INITIAL_CONTROLS } from "#/logic/dice-controls.ts";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore } from "#/renderer/dice-store.ts";
 import { createLastPlayerStore } from "#/renderer/last-player-store.ts";
@@ -179,7 +177,7 @@ describe("the dice controls in the game that replaces another", () => {
 
   it("[pack.dice#reset] loading another pack's game resets the controls", async () => {
     const stores = storesWithDiceSet();
-    const text = encodeGameFile(startHistory(newGameFor(PACKS.triumph, nanoid)));
+    const text = encodeGameFile(startHistory(newGameFor("triumph", nanoid)));
 
     expect(await load(stores, { name: "triumph.json", text })).toEqual([]);
 
@@ -190,7 +188,7 @@ describe("the dice controls in the game that replaces another", () => {
   it("[pack.dice#reset] a new game of the same pack keeps the counts and target", () => {
     const stores = storesWithDiceSet();
 
-    newGame(stores, newGameFor(PACKS.generic, nanoid));
+    newGame(stores, newGameFor("generic", nanoid));
 
     const { controls } = stores.dice.getState();
     expect(controlsDice(controls)).toEqual(["d6", "d6", "scatter"]);

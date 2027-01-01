@@ -1,11 +1,10 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
+import { newGameFor } from "@wargaming/core/new-game.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { PlayersDialog } from "#/shell/players-dialog.tsx";
 import { renderDialog } from "#test/browser/dialog-helpers.tsx";
@@ -28,7 +27,7 @@ const statusLines = () =>
 
 function newTriumphGame(): GameState {
   let next = 0;
-  return newGameFor(PACKS.triumph, () => `id${String(next++).padStart(19, "0")}`);
+  return newGameFor("triumph", () => `id${String(next++).padStart(19, "0")}`);
 }
 
 describe('"Import list…" in the "Players" dialog', () => {
