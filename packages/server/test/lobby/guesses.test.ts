@@ -151,7 +151,7 @@ describe("limits on guessing a password", () => {
     expect(results.filter((result) => result === "too-many-attempts")).toHaveLength(15);
   });
 
-  it("[lobby.guesses#five] never refuses a guess outside production", async () => {
+  it("never refuses a guess outside production", async () => {
     const guesses = createPasswordGuesses(false);
 
     const taken = await Promise.all(Array.from({ length: 20 }, () => guesses.take("bo", "game")));
