@@ -259,12 +259,14 @@ describe("following and changing a table", () => {
     await client.send(gameId, [moveStand(standId, 100), moveStand(standId, 200)]);
 
     const resumed = follow(client, gameId, "1");
-    await expect.poll(() => resumed.events.length).toBe(1);
+    await expect.poll(() => stepsOf(resumed).length).toBe(1);
     await client.send(gameId, [moveStand(standId, 300)]);
 
-    await expect.poll(() => resumed.events.length).toBe(2);
+    await expect.poll(() => stepsOf(resumed).length).toBe(2);
     expect(
-      resumed.events.map(({ data }) => (data.type === "step" ? [data.step.seq, data.missed] : [])),
+      resumed.events.flatMap(({ data }) =>
+        data.type === "step" ? [[data.step.seq, data.missed]] : [],
+      ),
     ).toEqual([
       [2, true],
       [3, false],
