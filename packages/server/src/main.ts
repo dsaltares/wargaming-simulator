@@ -51,8 +51,14 @@ if (!migrated.ok) {
   process.exit(1);
 }
 
+// req: online.access
+const liveGames = createLiveGames({
+  store: createTableStore(db, { log: console.log }),
+  logError: console.error,
+});
+
 // req: lobby.clean-up
-const cleanUp = startCleanUp({ db, logError: console.error });
+const cleanUp = startCleanUp({ db, liveGames, logError: console.error });
 
 // req: account.sign-up
 // req: account.limits
@@ -77,6 +83,7 @@ const app = createApp({
   publicUrl: authSettings.publicUrl,
   emailLimits,
   passwordGuesses,
+  liveGames,
 });
 const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);
@@ -87,10 +94,7 @@ const liveSocket = attachLiveSocket(server, {
   db,
   auth,
   passwordGuesses,
-  liveGames: createLiveGames({
-    store: createTableStore(db, { log: console.log }),
-    logError: console.error,
-  }),
+  liveGames,
   publicUrl: authSettings.publicUrl,
 });
 
@@ -104,6 +108,7 @@ server.on("error", (error) => {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     cleanUp.stop();
+    liveGames.close();
     liveSocket.close();
     server.close(async () => {
       await db.destroy();

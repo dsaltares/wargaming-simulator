@@ -10,6 +10,7 @@ import type { EmailLimits } from "./auth/limits.ts";
 import type { Database } from "./db/schema.ts";
 import { jsonResponse } from "./json-response.ts";
 import type { PasswordGuesses } from "./lobby/admission.ts";
+import type { LiveGames } from "./table/live-games.ts";
 import { handleTrpc, isLiveOnly, TRPC_BASE_PATH } from "./trpc/handler.ts";
 
 export type AppOptions = {
@@ -21,6 +22,7 @@ export type AppOptions = {
   publicUrl: string;
   emailLimits: EmailLimits;
   passwordGuesses: PasswordGuesses;
+  liveGames: LiveGames;
 };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -34,6 +36,7 @@ export function createApp({
   publicUrl,
   emailLimits,
   passwordGuesses,
+  liveGames,
 }: AppOptions): Hono {
   const app = new Hono();
 
@@ -66,7 +69,7 @@ export function createApp({
   app.on(["GET", "POST"], `${TRPC_BASE_PATH}/*`, (c) =>
     isLiveOnly(c.req.raw)
       ? jsonResponse(c, ApiErrorSchema, { error: "not-found" }, 404)
-      : handleTrpc(c.req.raw, { db, auth, passwordGuesses }),
+      : handleTrpc(c.req.raw, { db, auth, passwordGuesses, liveGames }),
   );
 
   // req: server.health

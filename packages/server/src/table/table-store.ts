@@ -10,7 +10,7 @@ import {
 } from "@wargaming/core/shared/shared-history.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import type { Database, GameTablesTable } from "#/db/schema.ts";
 import { insertNewTable } from "./new-table.ts";
 
@@ -18,6 +18,8 @@ import { insertNewTable } from "./new-table.ts";
 export type TableStore = {
   /** The game's history, made on first opening; null if there is no such game. */
   openTable: (gameId: string) => Promise<SharedHistory | null>;
+  /** The game's players with a username, in the order they joined; none if there is no such game. */
+  playersOf: (gameId: string) => Promise<SeatedPlayer[]>;
   /** The player's username, or null if they aren't in the game or have no username. */
   usernameOf: (gameId: string, userId: string) => Promise<string | null>;
   /** The number of the game's step with this change, or null if it has none. */
@@ -27,6 +29,8 @@ export type TableStore = {
   /** The game's steps after `after` up to `upTo`, or null if a table can't go on from `after`. */
   stepsBetween: (gameId: string, after: number, upTo: number) => Promise<Step[] | null>;
 };
+
+export type SeatedPlayer = { userId: string; username: string };
 
 export type AcceptedStep = { step: Step; userId: string; state: GameState };
 
@@ -41,6 +45,7 @@ export class TableOpenError extends Error {}
 export function createTableStore(db: Kysely<Database>, { log }: TableStoreOptions): TableStore {
   return {
     openTable: (gameId) => openTable(db, log, gameId),
+    playersOf: (gameId) => playersOf(db, gameId),
     usernameOf: (gameId, userId) => usernameOf(db, gameId, userId),
     acceptedSeq: (gameId, changeId) => acceptedSeq(db, gameId, changeId),
     storeStep: (gameId, accepted) => storeStep(db, gameId, accepted),
@@ -146,6 +151,21 @@ async function rebased(
     .execute();
   log(`The log of game ${gameId} no longer replays to its state; it goes on from that state`);
   return startSharedHistory(state.value, kept.seq);
+}
+
+// req: online.presence
+// req: online.access
+async function playersOf(db: Kysely<Database>, gameId: string): Promise<SeatedPlayer[]> {
+  const rows = await db
+    .selectFrom("gamePlayers")
+    .innerJoin("users", "users.id", "gamePlayers.userId")
+    .select(["gamePlayers.userId", "users.username"])
+    .where("gamePlayers.gameId", "=", gameId)
+    .where("users.username", "is not", null)
+    .orderBy("gamePlayers.joinedAt")
+    .orderBy(sql`${sql.ref("gamePlayers")}.rowid`)
+    .execute();
+  return rows.flatMap(({ userId, username }) => (username ? [{ userId, username }] : []));
 }
 
 // req: online.access

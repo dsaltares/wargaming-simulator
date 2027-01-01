@@ -47,6 +47,8 @@ export type TestAppOptions = {
   passwordGuesses?: boolean;
   /** How the live tables' WebSocket pings; every 10 seconds by default, as in production. */
   keepAlive?: KeepAlive;
+  /** How often the followers of live tables are checked; once a minute by default, as in production. */
+  recheckMs?: number;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -76,6 +78,13 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     warn: (message) => warnings.push(message),
   });
   const passwordGuesses = createPasswordGuesses(options.passwordGuesses ?? false);
+  const errors: string[] = [];
+  const logs: string[] = [];
+  const liveGames = createLiveGames({
+    store: createTableStore(db, { log: (message) => logs.push(message) }),
+    logError: (message) => errors.push(message),
+    recheckMs: options.recheckMs,
+  });
   fetchApp = createApp({
     staticDir: STATIC_DIR,
     db,
@@ -83,13 +92,8 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     publicUrl,
     emailLimits,
     passwordGuesses,
+    liveGames,
   }).fetch;
-  const errors: string[] = [];
-  const logs: string[] = [];
-  const liveGames = createLiveGames({
-    store: createTableStore(db, { log: (message) => logs.push(message) }),
-    logError: (message) => errors.push(message),
-  });
   const liveSocket = attachLiveSocket(running.server, {
     db,
     auth,
@@ -109,6 +113,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     liveGames,
     settled: background.settled,
     close: async () => {
+      liveGames.close();
       liveSocket.close();
       await running.close();
       await db.destroy();

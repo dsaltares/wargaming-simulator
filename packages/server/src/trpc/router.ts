@@ -27,23 +27,28 @@ import {
   listGames,
   showGame,
 } from "#/lobby/lobby.ts";
-import type { LiveGames, SendAnswer } from "#/table/live-games.ts";
-import { createStepFeed } from "#/table/step-feed.ts";
+import { createFeed, type Feed } from "#/table/feed.ts";
+import type {
+  CloseReason,
+  Follower,
+  LiveGames,
+  PlayerPresence,
+  SendAnswer,
+} from "#/table/live-games.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
 /** A slow, salted hash of a game's password. */
 export type HashPassword = (password: string) => Promise<string>;
 
-/** A WebSocket's access to the live games, and who is signed in now, read again for each call. */
+/** On a WebSocket: who is signed in now, read again for each call. */
 export type LiveTables = {
-  games: LiveGames;
   currentUserId: () => Promise<string | null>;
 };
 
 /**
- * What each request knows: the database, who is signed in, how to sign this browser out, games' passwords, and
- * on a WebSocket only, the live games.
+ * What each request knows: the database, who is signed in, how to sign this browser out, games' passwords, the
+ * live games, and on a WebSocket only, who is signed in now.
  */
 export type TrpcContext = {
   db: Kysely<Database>;
@@ -52,6 +57,7 @@ export type TrpcContext = {
   hashPassword: HashPassword;
   verifyPassword: VerifyPassword;
   passwordGuesses: PasswordGuesses;
+  liveGames: LiveGames;
   live: LiveTables | null;
 };
 
@@ -121,11 +127,17 @@ const DeleteAccountInputSchema = z.strictObject({ username: z.string() });
 // req: account.delete
 // req: account.delete-all
 // req: lobby.delete-account
+// req: online.log
 /**
  * Deletes the account in one transaction: it leaves its games first, since the cascade alone would leave empty
- * games behind; sessions and accounts go by cascade, unused links by their value.
+ * games behind; sessions and accounts go by cascade, unused links by their value, and its steps keep no player.
+ * Returns the games it left, or null if the username is wrong.
  */
-function deleteAccount(db: Kysely<Database>, userId: string, username: string): Promise<boolean> {
+function deleteAccount(
+  db: Kysely<Database>,
+  userId: string,
+  username: string,
+): Promise<string[] | null> {
   return db.transaction().execute(async (trx) => {
     const user = await trx
       .selectFrom("users")
@@ -134,25 +146,28 @@ function deleteAccount(db: Kysely<Database>, userId: string, username: string): 
       .executeTakeFirst();
     // The column is COLLATE NOCASE, so the comparison happens here, case included.
     if (user === undefined || user.username !== username) {
-      return false;
+      return null;
     }
-    await leaveAllGamesIn(trx, userId);
+    const left = await leaveAllGamesIn(trx, userId);
     await trx
       .deleteFrom("verifications")
       .where(sql<number>`instr(${sql.ref("value")}, ${userId})`, ">", 0)
       .execute();
     await trx.deleteFrom("users").where("id", "=", userId).execute();
-    return true;
+    return left;
   });
 }
 
 // req: account.delete
+// req: online.access
 const deleteProcedure = signedInProcedure
   .input(DeleteAccountInputSchema)
   .mutation(async ({ ctx, input }) => {
-    if (!(await deleteAccount(ctx.db, ctx.userId, input.username))) {
+    const left = await deleteAccount(ctx.db, ctx.userId, input.username);
+    if (left === null) {
       throw new TRPCError({ code: "BAD_REQUEST", message: WRONG_USERNAME_MESSAGE });
     }
+    await Promise.all(left.map((gameId) => ctx.liveGames.playersChanged(gameId)));
     await ctx.endSession();
     return { deleted: true };
   });
@@ -186,16 +201,25 @@ const createProcedure = playerProcedure
 // req: lobby.guesses
 // req: lobby.invite
 // req: lobby.limit
+// req: online.presence
 /** Answers with what happened, not an error: the page shows a message for each (design §2). */
 const join = playerProcedure.input(JoinInputSchema).mutation(async ({ ctx, input }) => {
   const checks = { verifyPassword: ctx.verifyPassword, guesses: ctx.passwordGuesses };
-  const refusal = await refusalOf(ctx.db, ctx.userId, input, checks);
-  return { result: refusal ?? (await joinGame(ctx.db, ctx.userId, input.id)) };
+  const result =
+    (await refusalOf(ctx.db, ctx.userId, input, checks)) ??
+    (await joinGame(ctx.db, ctx.userId, input.id));
+  if (result === "joined") {
+    await ctx.liveGames.playersChanged(input.id);
+  }
+  return { result };
 });
 
 // req: lobby.leave
+// req: online.access
+// req: online.presence
 const leave = playerProcedure.input(LeaveInputSchema).mutation(async ({ ctx, input }) => {
   await leaveGame(ctx.db, ctx.userId, input.id);
+  await ctx.liveGames.playersChanged(input.id);
   return { left: true };
 });
 
@@ -234,11 +258,50 @@ function wholeGame(history: SharedHistory) {
 
 export type WholeGame = ReturnType<typeof wholeGame>;
 /** `missed`: a step from before the follow started, which the table catches up on. */
-export type TableEvent = WholeGame | { type: "step"; step: Step; missed: boolean };
+export type StepEvent = { type: "step"; step: Step; missed: boolean };
+/** The players, in the order they joined, at the start and after each change. */
+export type PlayersEvent = { type: "players"; players: PlayerPresence[] };
+export type TableEvent = WholeGame | StepEvent | PlayersEvent;
 
-function stepEvent(step: Step, { missed }: { missed: boolean }) {
-  const event: TableEvent = { type: "step", step, missed };
-  return tracked(String(step.seq), event);
+type FeedItem =
+  { type: "step"; step: Step } | PlayersEvent | { type: "closed"; reason: CloseReason };
+
+// req: online.access
+/** Where the table goes: the game's page after leaving it, `/sign-in` without a session or an account. */
+const CLOSED_CODES = { left: "FORBIDDEN", "signed-out": "UNAUTHORIZED" } as const;
+
+/** An event, tracked with the `seq` of the last step the table has once it has the event. */
+function trackedEvent(seq: number, event: TableEvent) {
+  return tracked(String(seq), event);
+}
+
+// req: online.access
+// req: online.presence
+/** What the follower is told after it starts, from the step `seq` on, until it is closed. */
+async function* fed(feed: Feed<FeedItem>, seq: number, signal: AbortSignal) {
+  let last = seq;
+  for await (const item of feed.items(signal)) {
+    if (item.type === "closed") {
+      throw new TRPCError({ code: CLOSED_CODES[item.reason] });
+    }
+    if (item.type === "step") {
+      last = item.step.seq;
+      yield trackedEvent(last, { ...item, missed: false });
+    } else {
+      yield trackedEvent(last, item);
+    }
+  }
+}
+
+/** A follower that puts what it is told in `feed`. */
+function feedFollower(feed: Feed<FeedItem>, userId: string, live: LiveTables): Follower {
+  return {
+    userId,
+    isSignedIn: async () => (await live.currentUserId()) === userId,
+    onStep: (step) => feed.push({ type: "step", step }),
+    onPlayers: (players) => feed.push({ type: "players", players }),
+    onClose: (reason) => feed.push({ type: "closed", reason }),
+  };
 }
 
 /** The last step a table has, if `lastEventId` names one. */
@@ -249,32 +312,31 @@ function lastSeqOf(lastEventId: string | null | undefined): number | undefined {
 // req: online.access
 // req: online.share
 // req: online.reconnect
+// req: online.presence
 /**
  * Starts listening before it reads the game, so that no step falls between the two: the whole game, or the steps
- * after `lastEventId`, and then each step as it is accepted. Each is tracked with its `seq`.
+ * after `lastEventId`, then each step as it is accepted and the players whenever they change, until the player may
+ * no longer see the table. Each event is tracked with the `seq` of the last step sent.
  */
 const follow = tableProcedure.input(FollowInputSchema).subscription(async function* ({
   ctx,
   input,
   signal,
 }) {
-  const feed = createStepFeed();
-  const after = lastSeqOf(input.lastEventId);
-  const answer = await ctx.live.games.follow(input.gameId, ctx.userId, feed.push, after);
+  const feed = createFeed<FeedItem>();
+  const follower = feedFollower(feed, ctx.userId, ctx.live);
+  const answer = await ctx.liveGames.follow(input.gameId, follower, lastSeqOf(input.lastEventId));
   if (!answer.ok) {
     throw new TRPCError({ code: "FORBIDDEN" });
   }
   try {
     if (answer.missed === null) {
-      const event: TableEvent = wholeGame(answer.history);
-      yield tracked(String(answer.history.seq), event);
+      yield trackedEvent(answer.history.seq, wholeGame(answer.history));
     }
     for (const step of answer.missed ?? []) {
-      yield stepEvent(step, { missed: true });
+      yield trackedEvent(step.seq, { type: "step", step, missed: true });
     }
-    for await (const step of feed.steps(signal ?? new AbortController().signal)) {
-      yield stepEvent(step, { missed: false });
-    }
+    yield* fed(feed, answer.history.seq, signal ?? new AbortController().signal);
   } finally {
     answer.stop();
   }
@@ -296,7 +358,7 @@ const send = tableProcedure.input(SendInputSchema).mutation(async ({ ctx, input 
     const change = ChangeSchema.safeParse(sent);
     answers.push(
       change.success
-        ? await ctx.live.games.send(input.gameId, ctx.userId, change.data)
+        ? await ctx.liveGames.send(input.gameId, ctx.userId, change.data)
         : { type: "refused", refusal: "invalid" },
     );
   }

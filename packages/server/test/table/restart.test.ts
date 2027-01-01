@@ -113,7 +113,8 @@ describe("a table across restarts", { timeout: 30_000 }, () => {
     const resumed = follow(clientOf(running, ana), gameId, "3");
 
     await expect.poll(() => stepsOf(resumed).length).toBe(3);
-    expect(resumed.events.map(({ id, data }) => [id, data.type])).toEqual([
+    const resumedSteps = resumed.events.filter(({ data }) => data.type === "step");
+    expect(resumedSteps.map(({ id, data }) => [id, data.type])).toEqual([
       ["4", "step"],
       ["5", "step"],
       ["6", "step"],

@@ -246,7 +246,8 @@ describe("following and changing a table", () => {
     expect(stepsOf(whole).map((step) => step.seq)).toEqual(range(first.seq + 1, 30));
     expect(sharedState(tableOf(whole)).stands[0]?.facing).toBe(30);
     await expect.poll(() => stepsOf(resumed).at(-1)?.seq).toBe(30);
-    expect(resumed.events.map(({ id, data }) => [id, data.type])).toEqual(
+    const resumedSteps = resumed.events.filter(({ data }) => data.type === "step");
+    expect(resumedSteps.map(({ id, data }) => [id, data.type])).toEqual(
       range(6, 30).map((seq) => [String(seq), "step"]),
     );
   });
@@ -258,12 +259,14 @@ describe("following and changing a table", () => {
     await client.send(gameId, [moveStand(standId, 100), moveStand(standId, 200)]);
 
     const resumed = follow(client, gameId, "1");
-    await expect.poll(() => resumed.events.length).toBe(1);
+    await expect.poll(() => stepsOf(resumed).length).toBe(1);
     await client.send(gameId, [moveStand(standId, 300)]);
 
-    await expect.poll(() => resumed.events.length).toBe(2);
+    await expect.poll(() => stepsOf(resumed).length).toBe(2);
     expect(
-      resumed.events.map(({ data }) => (data.type === "step" ? [data.step.seq, data.missed] : [])),
+      resumed.events.flatMap(({ data }) =>
+        data.type === "step" ? [[data.step.seq, data.missed]] : [],
+      ),
     ).toEqual([
       [2, true],
       [3, false],

@@ -11,6 +11,7 @@ import { createLiveGames, type LiveGames } from "#/table/live-games.ts";
 import { type AcceptedStep, createTableStore, type TableStore } from "#/table/table-store.ts";
 import { insertGame, insertUser } from "#test/support/lobby.ts";
 import {
+  collecting,
   commandChange,
   firstStandId,
   follower,
@@ -101,8 +102,8 @@ describe("opening a table", () => {
     const cy = await insertUser(db, "Cy");
     const live = liveGames();
 
-    expect(await live.follow(GAME, cy, () => {})).toEqual({ ok: false, refusal: "no-access" });
-    expect(await live.follow("nope", ana, () => {})).toEqual({ ok: false, refusal: "no-access" });
+    expect(await live.follow(GAME, collecting(cy))).toEqual({ ok: false, refusal: "no-access" });
+    expect(await live.follow("nope", collecting(ana))).toEqual({ ok: false, refusal: "no-access" });
     expect(live.isLoaded(GAME)).toBe(false);
   });
 
