@@ -1,4 +1,4 @@
-import { encodeJson } from "@wargaming/core/codec.ts";
+import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
@@ -312,12 +312,23 @@ describe("messages that are too large", () => {
 
 describe("connections that go silent", () => {
   const keepAlive = { pingMs: 50, pongWaitMs: 50 };
+  const DataSchema = z.object({ result: z.object({ type: z.literal("data") }) });
 
-  /** A raw connection that follows the game, answering the server's pings only if `answers`. */
+  /**
+   * A raw connection that follows the game, answering the server's pings only if `answers`. `followed` resolves
+   * with the first data it is sent, the whole game, which the server sends once the game is loaded.
+   */
   async function rawFollower(table: Table, answers: boolean) {
     const raw = await openRawSocket(table.running, pageHeaders(table.running, table.ana));
     let pings = 0;
+    let wasSent = () => {};
+    const followed = new Promise<void>((resolve) => {
+      wasSent = resolve;
+    });
     raw.socket.on("message", (data) => {
+      if (decodeJson(DataSchema, String(data)).ok) {
+        wasSent();
+      }
       if (String(data) === "PING") {
         pings += 1;
         if (answers) {
@@ -332,7 +343,7 @@ describe("connections that go silent", () => {
         params: { path: "table.follow", input: { gameId: table.gameId } },
       }),
     );
-    return { ...raw, pings: () => pings };
+    return { ...raw, followed, pings: () => pings };
   }
 
   it("keeps a connection that answers pings however long it sends nothing else", async () => {
@@ -349,7 +360,7 @@ describe("connections that go silent", () => {
   it("closes a connection that leaves a ping unanswered, and drops its game from memory", async () => {
     const table = await startWithTable({ keepAlive });
     const silent = await rawFollower(table, false);
-    await expect.poll(() => table.running.liveGames.isLoaded(table.gameId)).toBe(true);
+    await silent.followed;
 
     await silent.closed;
 
@@ -362,6 +373,7 @@ describe("connections that go silent", () => {
     const boClient = clientOf(table.running, table.bo);
     const standId = firstStandOf(await wholeGameOf(follow(boClient, table.gameId)));
     const silent = await rawFollower(table, false);
+    await silent.followed;
 
     await silent.closed;
 
