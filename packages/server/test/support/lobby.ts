@@ -3,6 +3,7 @@ import { GAME_IDS } from "@wargaming/core/model/game-id.ts";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { Database, GamesTable } from "#/db/schema.ts";
+import type { Browser } from "./browser.ts";
 
 const SummarySchema = z.strictObject({
   id: z.string(),
@@ -26,6 +27,17 @@ export const GameViewSchema = z
   .nullable();
 
 export const CreatedSchema = z.strictObject({ id: z.string() });
+
+export const JoinedSchema = z.strictObject({
+  result: z.enum([
+    "joined",
+    "full",
+    "wrong-password",
+    "too-many-games",
+    "too-many-attempts",
+    "not-found",
+  ]),
+});
 
 const TrpcAnswerSchema = z.object({ result: z.object({ data: z.unknown() }) });
 
@@ -88,4 +100,37 @@ export async function insertGame(
       .values({ gameId: game.id, userId, joinedAt: game.createdAt })
       .execute();
   }
+}
+
+/** Creates a game through the API and returns its ID, failing the test if it isn't created. */
+export async function createdGame(
+  browser: Browser,
+  input: Record<string, unknown>,
+): Promise<string> {
+  const response = await browser.createGame(input);
+  if (response.status !== 200) {
+    throw new Error(`Cannot create the game: ${response.status} ${await response.text()}`);
+  }
+  return (await dataOf(response, CreatedSchema)).id;
+}
+
+/** Joins a game through the API and returns what the server answered. */
+export async function joinResult(
+  browser: Browser,
+  input: Record<string, unknown>,
+): Promise<z.output<typeof JoinedSchema>["result"]> {
+  return (await dataOf(await browser.joinGame(input), JoinedSchema)).result;
+}
+
+/** The invite's secret of a game, as one of its players sees it. */
+export async function inviteOf(browser: Browser, id: string): Promise<string> {
+  const view = await dataOf(await browser.showGame(id), GameViewSchema);
+  if (view?.role !== "player") {
+    throw new Error(`Not a player of ${id}`);
+  }
+  return view.inviteToken;
+}
+
+export async function gameCount(db: Kysely<Database>): Promise<number> {
+  return (await db.selectFrom("games").select("id").execute()).length;
 }

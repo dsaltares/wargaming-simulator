@@ -125,6 +125,16 @@ export class Browser {
     return this.fetch(`/api/trpc/lobby.game?input=${encodeURIComponent(input)}`);
   }
 
+  /** `lobby.join` through tRPC, as "Join" sends it. */
+  joinGame(input: z.input<typeof BodySchema>): Promise<Response> {
+    return this.post("/api/trpc/lobby.join", input);
+  }
+
+  /** `lobby.leave` through tRPC, as "Leave" sends it once confirmed. */
+  leaveGame(id: string): Promise<Response> {
+    return this.post("/api/trpc/lobby.leave", { id });
+  }
+
   signOut(): Promise<Response> {
     return this.post("/api/auth/sign-out", {});
   }
