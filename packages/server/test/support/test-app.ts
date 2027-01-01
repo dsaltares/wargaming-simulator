@@ -9,6 +9,9 @@ import { migrateToLatest } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
 import type { Email, SendEmail } from "#/email/email.ts";
 import { createPasswordGuesses } from "#/lobby/guesses.ts";
+import { createLiveGames, type LiveGames } from "#/table/live-games.ts";
+import { attachLiveSocket } from "#/table/live-socket.ts";
+import { createTableStore } from "#/table/table-store.ts";
 import { collectEmails } from "./emails.ts";
 import { type Fetch, listen } from "./listen.ts";
 
@@ -24,6 +27,11 @@ export type TestApp = {
   emails: Email[];
   /** The warnings the server logged, in order. */
   warnings: string[];
+  /** The errors the server logged, in order. */
+  errors: string[];
+  /** The other lines the server printed, in order. */
+  logs: string[];
+  liveGames: LiveGames;
   /** Resolves once every email the requests so far started has been sent. */
   settled: () => Promise<void>;
   close: () => Promise<void>;
@@ -41,7 +49,10 @@ export type TestAppOptions = {
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
 
-/** `createApp` on a free port, with a migrated in-memory database and emails collected, not sent. */
+/**
+ * `createApp` on a free port with the live tables' WebSocket, a migrated in-memory database and emails collected,
+ * not sent.
+ */
 export async function startTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = openDatabase(IN_MEMORY);
   await migrateToLatest(db);
@@ -71,14 +82,31 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     emailLimits,
     passwordGuesses,
   }).fetch;
+  const errors: string[] = [];
+  const logs: string[] = [];
+  const liveGames = createLiveGames({
+    store: createTableStore(db, { log: (message) => logs.push(message) }),
+    logError: (message) => errors.push(message),
+  });
+  const liveSocket = attachLiveSocket(running.server, {
+    db,
+    auth,
+    passwordGuesses,
+    liveGames,
+    publicUrl,
+  });
   return {
     url: running.url,
     publicUrl,
     db,
     emails: collected.emails,
     warnings,
+    errors,
+    logs,
+    liveGames,
     settled: background.settled,
     close: async () => {
+      liveSocket.close();
       await running.close();
       await db.destroy();
     },

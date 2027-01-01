@@ -10,7 +10,7 @@ import type { EmailLimits } from "./auth/limits.ts";
 import type { Database } from "./db/schema.ts";
 import { jsonResponse } from "./json-response.ts";
 import type { PasswordGuesses } from "./lobby/admission.ts";
-import { handleTrpc, TRPC_BASE_PATH } from "./trpc/handler.ts";
+import { handleTrpc, isLiveOnly, TRPC_BASE_PATH } from "./trpc/handler.ts";
 
 export type AppOptions = {
   /** The built app: the folder holding `index.html` and `assets/`. */
@@ -62,8 +62,11 @@ export function createApp({
   // req: account.username-choose
   // req: account.delete
   // req: lobby.guesses
+  // req: online.access
   app.on(["GET", "POST"], `${TRPC_BASE_PATH}/*`, (c) =>
-    handleTrpc(c.req.raw, { db, auth, passwordGuesses }),
+    isLiveOnly(c.req.raw)
+      ? jsonResponse(c, ApiErrorSchema, { error: "not-found" }, 404)
+      : handleTrpc(c.req.raw, { db, auth, passwordGuesses }),
   );
 
   // req: server.health

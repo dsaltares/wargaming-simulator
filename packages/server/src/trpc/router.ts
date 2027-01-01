@@ -1,4 +1,4 @@
-import { initTRPC, TRPCError } from "@trpc/server";
+import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import {
   CreateGameInputSchema,
   GAME_LIMIT_MESSAGE,
@@ -11,6 +11,10 @@ import {
   UsernameSchema,
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
+import { ChangeSchema } from "@wargaming/core/shared/change.ts";
+import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
+import { hashState } from "@wargaming/core/shared/state-hash.ts";
+import type { Step } from "@wargaming/core/shared/step.ts";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
@@ -23,13 +27,24 @@ import {
   listGames,
   showGame,
 } from "#/lobby/lobby.ts";
+import type { LiveGames, SendAnswer } from "#/table/live-games.ts";
+import { createStepFeed } from "#/table/step-feed.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
 /** A slow, salted hash of a game's password. */
 export type HashPassword = (password: string) => Promise<string>;
 
-/** What each request knows: the database, who is signed in, how to sign this browser out, and games' passwords. */
+/** A WebSocket's access to the live games, and who is signed in now, read again for each call. */
+export type LiveTables = {
+  games: LiveGames;
+  currentUserId: () => Promise<string | null>;
+};
+
+/**
+ * What each request knows: the database, who is signed in, how to sign this browser out, games' passwords, and
+ * on a WebSocket only, the live games.
+ */
 export type TrpcContext = {
   db: Kysely<Database>;
   userId: string | null;
@@ -37,6 +52,7 @@ export type TrpcContext = {
   hashPassword: HashPassword;
   verifyPassword: VerifyPassword;
   passwordGuesses: PasswordGuesses;
+  live: LiveTables | null;
 };
 
 const t = initTRPC.context<TrpcContext>().create();
@@ -192,9 +208,104 @@ const game = playerProcedure
   .input(GameInputSchema)
   .query(({ ctx, input }) => showGame(ctx.db, ctx.userId, input.id, input.invite));
 
+// req: online.access
+/** On a WebSocket only, with a session that still holds; the HTTP adapter refuses it. */
+const tableProcedure = t.procedure.use(async ({ ctx, next }) => {
+  if (ctx.live === null) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+  const userId = await ctx.live.currentUserId();
+  if (userId === null) {
+    throw new TRPCError({ code: "UNAUTHORIZED" });
+  }
+  return next({ ctx: { ...ctx, userId, live: ctx.live } });
+});
+
+const FollowInputSchema = z.strictObject({
+  gameId: z.string(),
+  lastEventId: z.string().nullish(),
+});
+
+/** The whole game: what a table starts from, or goes on from when it can't from its last step. */
+function wholeGame(history: SharedHistory) {
+  const { base, entries, step, seq } = history;
+  return { type: "game" as const, base, entries, step, seq, hash: hashState(sharedState(history)) };
+}
+
+export type WholeGame = ReturnType<typeof wholeGame>;
+export type TableEvent = WholeGame | { type: "step"; step: Step };
+
+function stepEvent(step: Step) {
+  const event: TableEvent = { type: "step", step };
+  return tracked(String(step.seq), event);
+}
+
+/** The last step a table has, if `lastEventId` names one. */
+function lastSeqOf(lastEventId: string | null | undefined): number | undefined {
+  return /^\d{1,15}$/.test(lastEventId ?? "") ? Number(lastEventId) : undefined;
+}
+
+// req: online.access
+// req: online.share
+// req: online.reconnect
+/**
+ * Starts listening before it reads the game, so that no step falls between the two: the whole game, or the steps
+ * after `lastEventId`, and then each step as it is accepted. Each is tracked with its `seq`.
+ */
+const follow = tableProcedure.input(FollowInputSchema).subscription(async function* ({
+  ctx,
+  input,
+  signal,
+}) {
+  const feed = createStepFeed();
+  const after = lastSeqOf(input.lastEventId);
+  const answer = await ctx.live.games.follow(input.gameId, ctx.userId, feed.push, after);
+  if (!answer.ok) {
+    throw new TRPCError({ code: "FORBIDDEN" });
+  }
+  try {
+    if (answer.missed === null) {
+      const event: TableEvent = wholeGame(answer.history);
+      yield tracked(String(answer.history.seq), event);
+    }
+    for (const step of answer.missed ?? []) {
+      yield stepEvent(step);
+    }
+    for await (const step of feed.steps(signal ?? new AbortController().signal)) {
+      yield stepEvent(step);
+    }
+  } finally {
+    answer.stop();
+  }
+});
+
+const SendInputSchema = z.strictObject({
+  gameId: z.string(),
+  changes: z.array(z.unknown()),
+});
+
+export type TableSendAnswer = SendAnswer | { type: "refused"; refusal: "invalid" };
+
+// req: online.order
+// req: online.access
+/** Answers for each change, in order: one that isn't valid is refused by itself, and the rest go on. */
+const send = tableProcedure.input(SendInputSchema).mutation(async ({ ctx, input }) => {
+  const answers: TableSendAnswer[] = [];
+  for (const sent of input.changes) {
+    const change = ChangeSchema.safeParse(sent);
+    answers.push(
+      change.success
+        ? await ctx.live.games.send(input.gameId, ctx.userId, change.data)
+        : { type: "refused", refusal: "invalid" },
+    );
+  }
+  return answers;
+});
+
 export const appRouter = t.router({
   account: t.router({ setUsername, delete: deleteProcedure }),
   lobby: t.router({ create: createProcedure, list, game, join, leave }),
+  table: t.router({ follow, send }),
 });
 
 export type AppRouter = typeof appRouter;

@@ -24,6 +24,8 @@ export type TableStore = {
   acceptedSeq: (gameId: string, changeId: ChangeId) => Promise<number | null>;
   /** Stores the step and the state it led to, all or nothing. */
   storeStep: (gameId: string, accepted: AcceptedStep) => Promise<void>;
+  /** The game's steps after `after` up to `upTo`, or null if a table can't go on from `after`. */
+  stepsBetween: (gameId: string, after: number, upTo: number) => Promise<Step[] | null>;
 };
 
 export type AcceptedStep = { step: Step; userId: string; state: GameState };
@@ -42,6 +44,7 @@ export function createTableStore(db: Kysely<Database>, { log }: TableStoreOption
     usernameOf: (gameId, userId) => usernameOf(db, gameId, userId),
     acceptedSeq: (gameId, changeId) => acceptedSeq(db, gameId, changeId),
     storeStep: (gameId, accepted) => storeStep(db, gameId, accepted),
+    stepsBetween: (gameId, after, upTo) => stepsBetween(db, gameId, after, upTo),
   };
 }
 
@@ -202,4 +205,40 @@ function storeStep(
       .where("gameId", "=", gameId)
       .execute();
   });
+}
+
+// req: online.reconnect
+/** Steps from before the undoable history, of a deleted account, or unreadable, can't be sent again. */
+async function stepsBetween(
+  db: Kysely<Database>,
+  gameId: string,
+  after: number,
+  upTo: number,
+): Promise<Step[] | null> {
+  const table = await db
+    .selectFrom("gameTables")
+    .select("baseSeq")
+    .where("gameId", "=", gameId)
+    .executeTakeFirst();
+  if (table === undefined || after < table.baseSeq || after > upTo) {
+    return null;
+  }
+  const rows = await db
+    .selectFrom("gameSteps")
+    .leftJoin("users", "users.id", "gameSteps.userId")
+    .select(["seq", "change", "hash", "users.username"])
+    .where("gameId", "=", gameId)
+    .where("seq", ">", after)
+    .where("seq", "<=", upTo)
+    .orderBy("seq")
+    .execute();
+  const steps: Step[] = [];
+  for (const { seq, change, hash, username } of rows) {
+    const decoded = decodeJson(ChangeSchema, change);
+    if (!username || !decoded.ok) {
+      return null;
+    }
+    steps.push({ seq, change: decoded.value, by: username, hash });
+  }
+  return steps;
 }
