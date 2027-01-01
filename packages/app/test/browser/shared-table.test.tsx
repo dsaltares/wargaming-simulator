@@ -196,6 +196,22 @@ function apiFor(account: FakeAccount | null, tables: FakeTables, down: string[] 
 const toolbar = () => page.getByRole("toolbar");
 const toolbarButton = (name: string) => toolbar().getByRole("button", { name, exact: true });
 const connectionStatus = () => page.getByRole("status", { name: "Connection" });
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** The message about the connection shows, over none of the toolbar, the players and the dice panel. */
+function messageUncovered(): void {
+  const shown = connectionStatus().element().getBoundingClientRect();
+  expect(shown.width).toBeGreaterThan(0);
+  const neighbours = [
+    toolbar(),
+    page.getByRole("region", { name: "Players in this game", exact: true }),
+    page.getByRole("complementary", { name: "Dice", exact: true }),
+  ];
+  for (const neighbour of neighbours) {
+    expect(overlaps(shown, neighbour.element().getBoundingClientRect())).toBe(false);
+  }
+}
 const opening = () => page.getByRole("status").getByText(OPENING_TABLE, { exact: true });
 const toasts = () =>
   [...document.querySelectorAll("[data-sonner-toast]")].map((shown) => shown.textContent);
@@ -645,22 +661,6 @@ describe("a shared table without its connection", () => {
     expect(tables.table.received).toEqual([]);
   });
 
-  it("[online.disconnected] a dialog saved while disconnected applies nothing, and says only that the table can't be changed", async () => {
-    const tables = fakeTables("Ana");
-    await openPage(apiFor(ANA, tables), TABLE_PATH);
-    await tableShown();
-    const before = bridge().getState();
-
-    await disconnected(tables);
-    await chooseToolbarItem(page, "Add", "Add unit");
-    const dialog = page.getByRole("dialog", { name: "Add unit" });
-    await userEvent.click(dialog.getByRole("button", { name: "Add", exact: true }));
-
-    await expect.poll(toasts).toEqual([CANNOT_CHANGE_MESSAGE]);
-    expect(bridge().getState()).toBe(before);
-    expect(tables.table.received).toEqual([]);
-  });
-
   it("[online.hash] a page whose code gives another result reads that it is out of date, with Reload, and dragging a stand changes nothing", async () => {
     const tables = fakeTables("Ana");
     await openPage(apiFor(ANA, tables), TABLE_PATH);
@@ -678,5 +678,37 @@ describe("a shared table without its connection", () => {
 
     expect(standAt()).toEqual(shown);
     expect(tables.table.server.log).toHaveLength(1);
+  });
+
+  it("[online.disconnected] at 480 px a dialog saved while disconnected says only that the table can't be changed, and neither message covers the toolbar, the players or the dice panel", async () => {
+    await page.viewport(480, 800);
+    try {
+      const tables = fakeTables("Ana");
+      await openPage(apiFor(ANA, tables), TABLE_PATH);
+      await tableShown();
+      const bo = await sit(tables, "Bo");
+      const before = bridge().getState();
+
+      await disconnected(tables);
+      await chooseToolbarItem(page, "Add", "Add unit");
+      const dialog = page.getByRole("dialog", { name: "Add unit" });
+      await userEvent.click(dialog.getByRole("button", { name: "Add", exact: true }));
+      await expect.poll(toasts).toEqual([CANNOT_CHANGE_MESSAGE]);
+      expect(bridge().getState()).toBe(before);
+      expect(tables.table.received).toEqual([]);
+
+      await userEvent.click(toolbarButton("Dice"));
+      messageUncovered();
+      tables.setReachable(true);
+      await expect
+        .poll(() => connectionStatus().element().textContent, { timeout: 10_000 })
+        .toBe("");
+      tables.computeOtherResults();
+      dispatched(bo, { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 0, y: -100 } } });
+      await expect.element(connectionStatus().getByText(OUT_OF_DATE_MESSAGE)).toBeVisible();
+      messageUncovered();
+    } finally {
+      await page.viewport(1280, 800);
+    }
   });
 });
