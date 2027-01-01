@@ -3,6 +3,7 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import { encodeAutosave } from "@wargaming/core/game-file.ts";
 import { record, startHistory } from "@wargaming/core/history.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import { playersOf } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { toast } from "sonner";
 import type { Camera } from "three";
@@ -11,7 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
 import { isMac } from "#/logic/platform.ts";
 import { PLAYERS_LIST_LABEL } from "#/logic/players-list.ts";
-import { TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
+import { PLAYERS_CHANGED_MESSAGE, TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
 import { type Denial, OPENING_TABLE, type OpenTable } from "#/logic/table-access.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { getScene } from "#/renderer/scene-access.ts";
@@ -391,6 +392,34 @@ describe("a shared table", () => {
 
     await expect.poll(toasts).toEqual([TAKEN_BACK_MESSAGE]);
     expect(bridge().getState().stands).toEqual([]);
+  });
+
+  it("[online.players] Ana saves the players after Bo renamed one: nothing of hers applies, and she sees the message once", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    await tableShown();
+    const bo = await sit(tables, "Bo");
+    await userEvent.click(menuItem(await openToolbarMenu(page, "Game"), "Players…"));
+    const players = page.getByRole("dialog", { name: "Players" });
+    const secondName = players.getByRole("listitem").nth(1).getByRole("textbox", { name: "Name" });
+    await expect.element(secondName).toBeVisible();
+
+    const opened = playersOf(bo.getState());
+    bo.savePlayers({
+      shown: opened,
+      players: {
+        players: opened.map((player) => (player.seat === 1 ? { ...player, name: "Ann" } : player)),
+      },
+      imports: [],
+    });
+    await expect.poll(() => playersOf(bridge().getState())[0]?.name).toBe("Ann");
+    await userEvent.clear(secondName);
+    await userEvent.type(secondName, "Bob");
+    await userEvent.click(players.getByRole("button", { name: "Save", exact: true }));
+
+    await expect.poll(toasts).toEqual([PLAYERS_CHANGED_MESSAGE]);
+    expect(playersOf(bridge().getState()).map(({ name }) => name)).toEqual(["Ann", "Player 2"]);
+    expect(tables.opened[0]?.sends).toEqual([]);
   });
 
   it("[online.share] opening a shared table and moving on it changes none of the choices kept in the browser", async () => {

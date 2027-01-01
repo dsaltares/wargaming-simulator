@@ -1,4 +1,3 @@
-import { createGameStore } from "@wargaming/core/game-store.ts";
 import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
@@ -14,6 +13,7 @@ import {
   wizardFactions,
 } from "#/logic/triumph/terrain-wizard-state.ts";
 import { contestLines } from "#/logic/triumph/terrain-wizard-text.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 import { saveFactions } from "#/shell/triumph/save-factions.ts";
 
 const NAMES = { a: "Player 1", b: "Player 2" };
@@ -171,10 +171,10 @@ describe("saving the factions", () => {
   it("[tgen.save-factions#roll] applies one players.set with the factions chosen, and nothing when they are as they were", () => {
     let next = 0;
     const newId = () => `id${String(next++).padStart(19, "0")}`;
-    const store = createGameStore(newGameFor("triumph", newId));
+    const store = createAppStore(newGameFor("triumph", newId));
 
-    saveFactions(store, { a: "1a" });
-    saveFactions(store, { a: "1a" });
+    saveFactions(store, playersOf(store.getState()), { a: "1a" });
+    saveFactions(store, playersOf(store.getState()), { a: "1a" });
 
     expect(store.getHistory().commands.map(({ type }) => type)).toEqual(["players.set"]);
     expect(playersOf(store.getState())[0]?.faction).toBe("1a");

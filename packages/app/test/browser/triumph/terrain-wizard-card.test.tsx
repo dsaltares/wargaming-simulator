@@ -1,4 +1,3 @@
-import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
@@ -273,7 +272,7 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   it("[tgen.place#one-step] a failed layout reads its message and can't be placed; Lay out again and Turn the card still work", async () => {
     let fails = true;
     const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
-    await renderWizard(createGameStore(newTriumphGame()), random, {
+    await renderWizard(createAppStore(newTriumphGame()), random, {
       layOut: (card, pieces, source) => (fails ? null : layOut(card, pieces, source)),
     });
     await forestToCard();

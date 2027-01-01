@@ -1,3 +1,4 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
 import { createGameStore, type GameStoreListener } from "@wargaming/core/game-store.ts";
 import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
@@ -32,18 +33,19 @@ export function createAppStore(initial: GameState): AppStore {
     }
     return moved;
   };
+  const dispatch = (command: Command) => {
+    const result = game.dispatch(command);
+    if (result.ok) {
+      notifyChanged();
+      for (const { call } of [...applied]) {
+        call(command);
+      }
+    }
+    return result;
+  };
   return {
     getState: () => game.getState(),
-    dispatch(command) {
-      const result = game.dispatch(command);
-      if (result.ok) {
-        notifyChanged();
-        for (const { call } of [...applied]) {
-          call(command);
-        }
-      }
-      return result;
-    },
+    dispatch,
     undo: () => notifyIf(game.undo()),
     redo: () => notifyIf(game.redo()),
     getHistory: () => game.getHistory(),
@@ -63,5 +65,14 @@ export function createAppStore(initial: GameState): AppStore {
     onApplied: (listener) => addListener(applied, listener),
     // req: online.disconnected
     canChange: () => true,
+    // req: player.dialog-save
+    savePlayers({ players, imports }) {
+      if (players !== null) {
+        dispatch({ type: "players.set", args: players });
+      }
+      for (const command of imports) {
+        dispatch(command);
+      }
+    },
   };
 }

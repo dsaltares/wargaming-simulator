@@ -1,6 +1,6 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { createTerrainStore } from "#/renderer/terrain-store.ts";
 import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import {
@@ -12,7 +12,7 @@ import { resetTheme } from "#test/browser/theme-helpers.tsx";
 
 /** Shows the "Set up battle" wizard of `store`'s game alone. */
 export async function renderWizard(
-  store: GameStore,
+  store: AppliedStore,
   random: () => number,
   options: Pick<TerrainWizardDialogProps, "layOut"> = {},
 ): Promise<void> {

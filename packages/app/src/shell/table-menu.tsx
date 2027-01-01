@@ -1,4 +1,3 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { MatSchema } from "@wargaming/core/model/mat.ts";
 import { type ReactNode, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import { MAT_ORDER, MATS } from "#/logic/mats.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { terrainCardsFit } from "#/logic/triumph/terrain-cards.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import { usePlayers, useTable } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import type { ShowDeploymentStore } from "#/renderer/show-deployment-store.ts";
@@ -31,7 +31,7 @@ import { TerrainWizardDialog } from "./triumph/terrain-wizard-dialog.tsx";
 
 export type TableMenuProps = {
   /** The game whose table the submenu sets up. */
-  store: GameStore;
+  store: AppliedStore;
   /** The units the "Table setup" dialog's sizes are typed in. */
   units: UnitsStore;
   /** Whether the deployment is shown, which "Show deployment" shows and sets. */
@@ -119,7 +119,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
 
 export type MatRadioGroupProps = {
   /** The game whose table mat the group shows and sets. */
-  store: GameStore;
+  store: AppliedStore;
 };
 
 // req: mat.menu, mat.choose

@@ -3,6 +3,7 @@ import { readGameFile } from "@wargaming/core/game-file.ts";
 import { canRedo, canUndo } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
+import { type Player as PlayerOf, playersOf } from "@wargaming/core/model/players.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import { unitId } from "@wargaming/core/test/fixtures.ts";
 import {
@@ -15,10 +16,13 @@ import {
 } from "@wargaming/core/test/shared-fixtures.ts";
 import { describe, expect, it } from "vitest";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
+import { PLAYERS_CHANGED_MESSAGE } from "#/logic/shared-game.ts";
+import { armyImportCommand } from "#/logic/triumph/import-list.ts";
 import { createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
 import { saveGame } from "#/shell/game-actions.ts";
 import { CANNOT_CHANGE_MESSAGE, openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
+import { saveFactions } from "#/shell/triumph/save-factions.ts";
 import { wholeGameOf } from "#test/fixtures/shared-server.ts";
 import {
   type FakeConnection,
@@ -26,6 +30,7 @@ import {
   type TableServer,
   tableServer,
 } from "#test/fixtures/table-server.ts";
+import { counter, newTriumphGame, sampleList } from "#test/fixtures/triumph-sample.ts";
 
 type Player = {
   store: SharedStore;
@@ -395,5 +400,221 @@ describe("the players of a shared store", () => {
     await pass(table, 500);
     expect(ana.store.getConnection()).toBe("connected");
     expect(ana.store.getPresence().fresh).toBe(true);
+  });
+});
+
+describe("the players saved at a shared table", () => {
+  function renamed(players: readonly PlayerOf[], seat: number, name: string): PlayerOf[] {
+    return players.map((player) => (player.seat === seat ? { ...player, name } : player));
+  }
+
+  function names({ store }: Player): string[] {
+    return playersOf(store.getState()).map(({ name }) => name);
+  }
+
+  function armies({ store }: Player): number {
+    return store.getState().stands.length + (store.getState().armies?.length ?? 0);
+  }
+
+  function imports(): Command[] {
+    return [
+      armyImportCommand(1, sampleList(), counter("S")),
+      armyImportCommand(2, sampleList(), counter("T")),
+    ];
+  }
+
+  it("[online.players#both] the browser refuses Bo's save once it has heard of Ana's, with the message once", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+
+    ana.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 1, "Ann") },
+      imports: [],
+    });
+    await pass(table);
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: [],
+    });
+    await pass(table);
+
+    for (const player of [ana, bo]) {
+      expect(names(player)).toEqual(["Ann", "Player 2"]);
+    }
+    expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+    expect(ana.messages).toEqual([]);
+    expect(bo.connection.sends).toEqual([]);
+  });
+
+  it("[online.players#both] the server refuses Bo's save when both arrive at once, with the message once", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+
+    ana.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 1, "Ann") },
+      imports: [],
+    });
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: [],
+    });
+    expect(names(bo)).toEqual(["Player 1", "Bob"]);
+    await pass(table);
+
+    for (const player of [ana, bo]) {
+      expect(names(player)).toEqual(["Ann", "Player 2"]);
+    }
+    expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+    expect(ana.messages).toEqual([]);
+  });
+
+  it("[online.players#other-change] Bo's save after Ana moves a stand renames the second player on both tables", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+
+    dispatched(ana, moveCommand(STAND_A, 100));
+    await pass(table);
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: [],
+    });
+    await pass(table);
+
+    for (const player of [ana, bo]) {
+      expect(names(player)[1]).toBe("Bob");
+      expect(at(player, STAND_A)).toEqual({ x: 100, y: 0 });
+    }
+    expect(bo.messages).toEqual([]);
+  });
+
+  it("[online.players#both] a players.set the server refuses takes its two imports with it, on every table", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+    const before = armies(bo);
+
+    ana.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 1, "Ann") },
+      imports: [],
+    });
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: imports(),
+    });
+    expect(armies(bo)).toBeGreaterThan(before);
+    expect(bo.applied.map(({ type }) => type)).toEqual([
+      "players.set",
+      "army.import",
+      "army.import",
+    ]);
+    await pass(table, 1000);
+
+    for (const player of [ana, bo]) {
+      expect(armies(player)).toBe(before);
+    }
+    expect(table.received.map(({ type }) => type)).toEqual(["command", "command"]);
+    expect(table.server.log).toHaveLength(1);
+    expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+  });
+
+  it("[online.players#both] a players.set the browser refuses applies and sends none of its imports", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+    const before = armies(bo);
+
+    ana.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 1, "Ann") },
+      imports: [],
+    });
+    await pass(table);
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: imports(),
+    });
+    await pass(table);
+
+    expect(armies(bo)).toBe(before);
+    expect(bo.applied.map(({ type }) => type)).toEqual(["players.set"]);
+    expect(bo.connection.sends).toEqual([]);
+    expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+  });
+
+  it("[online.players#other-change] an accepted players.set sends its imports after the answer, and both tables get the armies", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+    const before = armies(bo);
+
+    bo.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 2, "Bob") },
+      imports: imports(),
+    });
+    expect(bo.connection.sends.map((sent) => sent.length)).toEqual([1]);
+    await pass(table);
+    await pass(table);
+
+    expect(bo.connection.sends.map((sent) => sent.length)).toEqual([1, 2]);
+    expect(table.server.log).toHaveLength(3);
+    for (const player of [ana, bo]) {
+      expect(armies(player)).toBeGreaterThan(before);
+      expect(names(player)).toEqual(["Player 1", "Bob"]);
+    }
+    expect(hashState(bo.store.getState())).toBe(wholeGameOf(table.server).hash);
+  });
+
+  it("[online.players#both] sends nothing for a save that changes nothing", async () => {
+    const table = tableServer(newTriumphGame());
+    const bo = await sit(table, "Bo");
+
+    bo.store.savePlayers({ shown: playersOf(bo.store.getState()), players: null, imports: [] });
+    await pass(table);
+
+    expect(bo.connection.sends).toEqual([]);
+    expect(bo.messages).toEqual([]);
+  });
+
+  it("[online.players#both] the wizard's refused save before the first roll applies no faction and no list", async () => {
+    const table = tableServer(newTriumphGame());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const opened = playersOf(bo.store.getState());
+    const before = armies(bo);
+
+    ana.store.savePlayers({
+      shown: opened,
+      players: { players: renamed(opened, 1, "Ann") },
+      imports: [],
+    });
+    saveFactions(bo.store, opened, { a: "1a", b: "1a" }, imports());
+    await pass(table);
+
+    for (const player of [ana, bo]) {
+      expect(playersOf(player.store.getState()).map(({ faction }) => faction)).toEqual([
+        undefined,
+        undefined,
+      ]);
+      expect(armies(player)).toBe(before);
+    }
+    expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
   });
 });

@@ -14,10 +14,12 @@ import {
   playersChange,
   STAND_A,
   STAND_B,
+  STAND_C,
   threeStands,
 } from "@wargaming/core/test/shared-fixtures.ts";
 import { describe, expect, it } from "vitest";
 import {
+  changesToSend,
   connectionBack,
   connectionLost,
   loadWholeGame,
@@ -27,6 +29,7 @@ import {
   receiveAnswer,
   receiveStep,
   redoChange,
+  type SharedGame,
   shownHistory,
   shownState,
   TAKEN_BACK_MESSAGE,
@@ -325,6 +328,88 @@ describe("a shared game's changes and answers", () => {
       type: "redo",
       target: changeId("m", 1),
     });
+  });
+});
+
+describe("the changes that come with a players.set", () => {
+  const renameFirst = [
+    { seat: 1, name: "Ann", colour: "red" },
+    { seat: 2, name: "Player 2", colour: "blue" },
+  ] as const;
+  const renameSecond = [
+    { seat: 1, name: "Player 1", colour: "red" },
+    { seat: 2, name: "Bob", colour: "blue" },
+  ] as const;
+  const boSet = changeId("bo", 2);
+
+  function made(result: ReturnType<typeof makeChange>): SharedGame {
+    if (!result.ok) {
+      throw new Error(result.refusal);
+    }
+    return result.game;
+  }
+
+  /** Bo's move, then his players.set with two moves that come with it, then another move. */
+  function boSaves(server: SimulatedServer): SharedGame {
+    const opened = openSharedGame(wholeGameOf(server));
+    const set = playersChange(boSet, shownState(opened), [...renameSecond]);
+    return [
+      { change: moveChange(changeId("bo", 1), STAND_C, 500) },
+      { change: set },
+      { change: moveChange(changeId("bo", 3), STAND_A, 100), after: boSet },
+      { change: moveChange(changeId("bo", 4), STAND_B, 300), after: boSet },
+      { change: moveChange(changeId("bo", 5), STAND_C, 600) },
+    ].reduce((game, { change, after }) => made(makeChange(game, change, after)), opened);
+  }
+
+  const ids = (changes: readonly { id: string }[]) => changes.map(({ id }) => id);
+
+  it("[online.players#both] sends the players.set alone, and what comes with it and after it once it is accepted", () => {
+    const game = boSaves(serverWith());
+
+    expect(ids(changesToSend(game))).toEqual([changeId("bo", 1), boSet]);
+    const numbered = receiveAnswer(game, changeId("bo", 1), { accepted: true, seq: 1 }).game;
+    expect(ids(changesToSend(numbered))).toEqual([boSet]);
+
+    const accepted = receiveAnswer(numbered, boSet, { accepted: true, seq: 2 }).game;
+    expect(ids(changesToSend(accepted))).toEqual([
+      changeId("bo", 3),
+      changeId("bo", 4),
+      changeId("bo", 5),
+    ]);
+  });
+
+  it("[online.players#both] drops what came with a refused players.set, and keeps the rest", () => {
+    const game = boSaves(serverWith());
+
+    const refused = receiveAnswer(game, boSet, { accepted: false, refusal: "players-changed" });
+
+    expect(refused.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+    expect(ids(refused.game.pending.map(({ change }) => change))).toEqual([
+      changeId("bo", 1),
+      changeId("bo", 5),
+    ]);
+    expect(positionOf(shownState(refused.game), STAND_A)).toEqual({ x: 0, y: 0 });
+    expect(positionOf(shownState(refused.game), STAND_C)).toEqual({ x: 600, y: 0 });
+  });
+
+  it("[online.players#both] shows nothing of what came with a players.set that another's step made fail", () => {
+    const server = serverWith();
+    const game = boSaves(server);
+    expect(positionOf(shownState(game), STAND_A)).toEqual({ x: 100, y: 0 });
+    const opened = openSharedGame(wholeGameOf(serverWith()));
+
+    serverReceives(
+      server,
+      playersChange(changeId("ana", 1), shownState(opened), [...renameFirst]),
+      "Ana",
+    );
+    const heard = server.log.reduce((current, step) => receiveStep(current, step).game, game);
+
+    expect(playersOf(shownState(heard)).map(({ name }) => name)).toEqual(["Ann", "Player 2"]);
+    expect(positionOf(shownState(heard), STAND_A)).toEqual({ x: 0, y: 0 });
+    expect(positionOf(shownState(heard), STAND_B)).toEqual({ x: 200, y: 0 });
+    expect(positionOf(shownState(heard), STAND_C)).toEqual({ x: 600, y: 0 });
   });
 });
 

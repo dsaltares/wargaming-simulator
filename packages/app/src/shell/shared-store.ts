@@ -7,7 +7,6 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Change } from "@wargaming/core/shared/change.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
-import { hashPlayers } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { nanoid } from "nanoid";
 import {
@@ -15,19 +14,23 @@ import {
   changedEntities,
   isNothingChanged,
 } from "#/logic/changed-entities.ts";
+import type { PlayersSave } from "#/logic/players-form.ts";
 import { NO_PRESENCE, type Presence, presenceLost } from "#/logic/players-list.ts";
 import {
   type Connection,
+  changesToSend,
   connectionBack,
   connectionLost,
   loadWholeGame,
   makeChange,
   openSharedGame,
+  playersChange,
   receiveAnswer,
   receiveStep,
   redoChange,
   type SharedGame,
   type SharedUpdate,
+  savedPlayers,
   shownHistory,
   undoChange,
   type WholeGame,
@@ -271,7 +274,7 @@ function send(table: Table): void {
   if (table.sending || game?.connection !== "connected") {
     return;
   }
-  const changes = game.pending.filter(({ seq }) => seq === undefined).map(({ change }) => change);
+  const changes = changesToSend(game);
   if (changes.length === 0) {
     return;
   }
@@ -338,10 +341,23 @@ function dispatch(table: Table, command: Command): StoreResult {
 }
 
 function commandChangeOf(table: Table, command: Command, shown: GameState): Change {
-  const id = table.newId();
   return command.type === "players.set"
-    ? { id, type: "command", command, replaces: hashPlayers(playersOf(shown)) }
-    : { id, type: "command", command };
+    ? playersChange(table.newId(), command.args, playersOf(shown))
+    : { id: table.newId(), type: "command", command };
+}
+
+// req: online.players
+function savePlayers(table: Table, save: PlayersSave): void {
+  const game = table.game;
+  if (game?.connection !== "connected") {
+    return;
+  }
+  const saved = savedPlayers(game, save, table.newId);
+  setGame(table, saved.game, saved.messages);
+  for (const command of saved.applied) {
+    tell(table.applied, command);
+  }
+  send(table);
 }
 
 // req: online.undo
@@ -372,6 +388,7 @@ function storeOf(table: Table): SharedStore {
     undo: () => moveInHistory(table, undoChange),
     redo: () => moveInHistory(table, redoChange),
     canChange: () => table.game?.connection === "connected",
+    savePlayers: (save) => savePlayers(table, save),
     getHistory: () => shownOf(table).appHistory,
     markSaved() {
       table.saved = shownOf(table).history.step;
