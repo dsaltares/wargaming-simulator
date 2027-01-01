@@ -1,11 +1,5 @@
 import { GAME_CATALOGUE, type GameId } from "@wargaming/core/model/game-id.ts";
-import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
-import {
-  FAILED_MESSAGE,
-  type RequestFailure,
-  TOO_MANY_MESSAGE,
-  UNREACHABLE_MESSAGE,
-} from "./form.ts";
+import { FAILED_MESSAGE, type RequestFailure, UNREACHABLE_MESSAGE } from "./form.ts";
 
 export const GAME_NOT_FOUND = "Game not found";
 export const NOT_AVAILABLE_YET = "Playing together isn't available yet.";
@@ -65,25 +59,4 @@ export function leaveWarningOf(game: ShownGame): string | null {
 /** The message for a "Leave" or "Join" the server refused, or a request it didn't answer. */
 export function gameRequestFailureMessage(failure: RequestFailure): string {
   return failure.kind === "unreachable" ? UNREACHABLE_MESSAGE : FAILED_MESSAGE;
-}
-
-/** What the server answers to "Join". */
-export type JoinResult =
-  "joined" | "full" | "wrong-password" | "too-many-games" | "too-many-attempts" | "not-found";
-
-const JOIN_MESSAGES: Record<Exclude<JoinResult, "joined">, string> = {
-  full: GAME_FULL,
-  "wrong-password": WRONG_PASSWORD,
-  "too-many-games": GAME_LIMIT_MESSAGE,
-  "too-many-attempts": TOO_MANY_MESSAGE,
-  "not-found": GAME_NOT_FOUND,
-};
-
-// req: lobby.join
-// req: lobby.join-private
-// req: lobby.guesses
-// req: lobby.limit
-/** The page's message for a "Join" that put nobody in the game. */
-export function joinMessageOf(result: Exclude<JoinResult, "joined">): string {
-  return JOIN_MESSAGES[result];
 }

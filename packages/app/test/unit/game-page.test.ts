@@ -1,18 +1,13 @@
-import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
 import { describe, expect, it } from "vitest";
-import { FAILED_MESSAGE, TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
+import { FAILED_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
 import {
-  GAME_FULL,
-  GAME_NOT_FOUND,
   gameDetailsOf,
   gameRequestFailureMessage,
   hasFreeSeat,
   inviteLinkOf,
-  joinMessageOf,
   LAST_PLAYER_WARNING,
   leaveWarningOf,
   type ShownGame,
-  WRONG_PASSWORD,
 } from "#/logic/game-page.ts";
 
 const DUEL: ShownGame = {
@@ -61,13 +56,5 @@ describe("a game's page", () => {
   it("says why leaving failed", () => {
     expect(gameRequestFailureMessage({ kind: "unreachable" })).toBe(UNREACHABLE_MESSAGE);
     expect(gameRequestFailureMessage({ kind: "status", status: 500 })).toBe(FAILED_MESSAGE);
-  });
-
-  it("has a message for each Join that adds nobody", () => {
-    expect(joinMessageOf("full")).toBe(GAME_FULL);
-    expect(joinMessageOf("wrong-password")).toBe(WRONG_PASSWORD);
-    expect(joinMessageOf("too-many-games")).toBe(GAME_LIMIT_MESSAGE);
-    expect(joinMessageOf("too-many-attempts")).toBe(TOO_MANY_MESSAGE);
-    expect(joinMessageOf("not-found")).toBe(GAME_NOT_FOUND);
   });
 });

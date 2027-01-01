@@ -2,7 +2,7 @@ import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
-import { GAME_FULL, WRONG_PASSWORD } from "#/logic/game-page.ts";
+import { GAME_FULL, GAME_NOT_FOUND, WRONG_PASSWORD } from "#/logic/game-page.ts";
 import { createFakeApi, type FakeAccount, type FakeApi, type FakeGame } from "./fake-api.ts";
 import { ANA, expectLocation, openPage, submitSignIn } from "./pages-helpers.tsx";
 
@@ -186,6 +186,18 @@ describe("a Join that adds nobody", () => {
 
     await expect.element(formMessage()).toHaveTextContent(GAME_LIMIT_MESSAGE);
     expect(api.games[0]?.players).toEqual(["Ana"]);
+  });
+
+  it("changes to Game not found when the game was deleted before Join", async () => {
+    const api = boVisits(DUEL);
+    await openPage(api, DUEL_PATH);
+    await expect.element(joinButton()).toBeVisible();
+    api.games.splice(0);
+
+    await userEvent.click(joinButton());
+
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(GAME_NOT_FOUND);
+    expect(joinButton().elements()).toHaveLength(0);
   });
 
   it("says the server can't be reached when it doesn't answer", async () => {

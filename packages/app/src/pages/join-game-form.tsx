@@ -1,31 +1,46 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
+import { TOO_MANY_MESSAGE } from "#/logic/form.ts";
 import {
   GAME_FULL,
+  GAME_NOT_FOUND,
   gameRequestFailureMessage,
   hasFreeSeat,
-  type JoinResult,
-  joinMessageOf,
   type ShownGame,
   WRONG_PASSWORD,
 } from "#/logic/game-page.ts";
 import { FormField, FormMessage } from "./form-field.tsx";
-import { useTrpc } from "./trpc-client.ts";
+import { type JoinResult, useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
 
 type JoinMessages = { password?: string; form: string | null };
 
 const NO_MESSAGES: JoinMessages = { form: null };
 
-/** A result that isn't "joined" goes under the password when it is about the password. */
+type JoinRefusal = Exclude<JoinResult, "joined">;
+
+// req: lobby.join
+// req: lobby.join-private
+// req: lobby.guesses
+// req: lobby.limit
+const JOIN_MESSAGES: Record<JoinRefusal, string> = {
+  full: GAME_FULL,
+  "wrong-password": WRONG_PASSWORD,
+  "too-many-games": GAME_LIMIT_MESSAGE,
+  "too-many-attempts": TOO_MANY_MESSAGE,
+  "not-found": GAME_NOT_FOUND,
+};
+
+/** The message for a "Join" that put nobody in the game: a wrong password's goes under the field. */
 function messagesOf(
-  result: Exclude<JoinResult, "joined">,
+  result: JoinRefusal,
   { asksPassword }: { asksPassword: boolean },
 ): JoinMessages {
-  const message = joinMessageOf(result);
-  return asksPassword && message === WRONG_PASSWORD
+  const message = JOIN_MESSAGES[result];
+  return asksPassword && result === "wrong-password"
     ? { password: message, form: null }
     : { form: message };
 }

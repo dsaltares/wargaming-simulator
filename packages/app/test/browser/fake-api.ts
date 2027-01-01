@@ -16,13 +16,13 @@ import {
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { z } from "zod";
-import type { JoinResult } from "#/logic/game-page.ts";
 import type { ApiClients } from "#/pages/api-provider.tsx";
 import { createAppAuthClient } from "#/pages/auth-client.ts";
 import {
   createAppTrpcClient,
   type GameSummary,
   type GameView,
+  type JoinResult,
   type Lobby,
 } from "#/pages/trpc-client.ts";
 
@@ -232,7 +232,7 @@ type JoinAttempt = { id: string; password?: string | undefined; invite?: string 
 function createGuesses() {
   const wrong = new Map<string, number>();
   return {
-    /** Whether `password` is the game's; false, without comparing, once the player has no guesses left. */
+    /** Null when `password` is the game's; "too-many-attempts", without comparing, once no guesses are left. */
     check: (username: string, game: FakeGame, password: string): JoinResult | null => {
       const key = `${username} ${game.id}`;
       const count = wrong.get(key) ?? 0;
