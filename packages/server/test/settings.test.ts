@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { readAuthSettings } from "#/config.ts";
-import { type Env, runToExit } from "./support/spawn-server.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { missingGoogleSettings, readAuthSettings } from "#/config.ts";
+import { Browser } from "./support/browser.ts";
+import { signInOptionsOf } from "./support/sign-in-options.ts";
+import {
+  type Env,
+  runToExit,
+  type Started,
+  startServer,
+  stopServer,
+} from "./support/spawn-server.ts";
 
 const VALID_URL = "https://wargames.example";
 const VALID_SECRET = "a-production-secret-of-32-characters-or-more";
@@ -74,5 +82,41 @@ describe("production settings", () => {
       { port: 9090, production: false },
     );
     expect(result).toMatchObject({ ok: true, settings: { publicUrl: "http://localhost:9090" } });
+  });
+});
+
+describe("Google's settings", () => {
+  let running: Started | undefined;
+
+  afterEach(async () => {
+    if (running) {
+      await stopServer(running.child);
+      running = undefined;
+    }
+  });
+
+  it("[server.google#half] a production server with only GOOGLE_CLIENT_SECRET starts, warns naming GOOGLE_CLIENT_ID without the secret, and offers no Google sign-in", async () => {
+    running = await startServer({
+      port: "9208",
+      nodeEnv: "production",
+      betterAuthUrl: "http://localhost:9208",
+      betterAuthSecret: VALID_SECRET,
+      googleClientSecret: "secret1",
+    });
+    const options = await signInOptionsOf(new Browser("http://localhost:9208"));
+
+    expect(running.stderr).toContain("GOOGLE_CLIENT_ID");
+    expect(running.stdout + running.stderr).not.toContain("secret1");
+    expect(options).toEqual({ google: false });
+  });
+
+  it("names the missing one only when one of the two is set", () => {
+    const none = { clientId: undefined, clientSecret: undefined };
+    expect(missingGoogleSettings(none)).toEqual([]);
+    expect(missingGoogleSettings({ clientId: "id1", clientSecret: "secret1" })).toEqual([]);
+    expect(missingGoogleSettings({ ...none, clientId: "id1" })).toEqual(["GOOGLE_CLIENT_SECRET"]);
+    expect(missingGoogleSettings({ ...none, clientSecret: "secret1" })).toEqual([
+      "GOOGLE_CLIENT_ID",
+    ]);
   });
 });

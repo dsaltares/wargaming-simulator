@@ -5,8 +5,7 @@ import {
   ForgotPasswordFormSchema,
   LINK_SENT_MESSAGE,
 } from "#/logic/forgot-password-form.ts";
-import { type FieldErrors, readForm } from "#/logic/form.ts";
-import { requestFailureMessage } from "#/logic/sign-up-form.ts";
+import { type FieldErrors, readForm, requestFailureMessage } from "#/logic/form.ts";
 import { useAuthClient } from "./auth-context.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
 import { PageLayout } from "./page-layout.tsx";

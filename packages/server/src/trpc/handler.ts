@@ -2,6 +2,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import type { Kysely } from "kysely";
 import type { Auth } from "#/auth/auth.ts";
+import { offersGoogle } from "#/auth/google.ts";
 import type { Database } from "#/db/schema.ts";
 import type { PasswordGuesses } from "#/lobby/admission.ts";
 import type { LiveGames } from "#/table/live-games.ts";
@@ -39,6 +40,7 @@ export async function contextOf(
   return {
     db,
     userId: await sessionUserId(auth, headers),
+    signInOptions: { google: offersGoogle(auth) },
     endSession,
     hashPassword,
     verifyPassword: (hash, password) => verifyPassword({ hash, password }),

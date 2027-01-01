@@ -9,6 +9,11 @@ export type GoogleStart = { callbackURL: string; errorCallbackURL: string };
 
 const SIGN_IN: GoogleStart = { callbackURL: "/", errorCallbackURL: "/sign-in" };
 const CONNECT: GoogleStart = { callbackURL: "/account", errorCallbackURL: "/account" };
+/** What the pages send from `/sign-in?next=%2Faccount`. */
+export const SIGN_IN_FROM_ACCOUNT: GoogleStart = {
+  callbackURL: "/account",
+  errorCallbackURL: "/sign-in?next=%2Faccount",
+};
 
 /** The request "Continue with Google" sends. */
 export function postGoogleSignIn(
@@ -44,6 +49,15 @@ export async function comeBackFromGoogle(
 ): Promise<string> {
   const callback = new URL(atGoogle.searchParams.get("redirect_uri") ?? "");
   callback.searchParams.set("code", googleCode(answer));
+  callback.searchParams.set("state", atGoogle.searchParams.get("state") ?? "");
+  const response = await browser.fetch(`${callback.pathname}${callback.search}`);
+  return response.headers.get("location") ?? `no redirect: ${response.status}`;
+}
+
+/** "Cancel" on Google's page: Google comes back with `error=access_denied`; returns where the app sends the browser. */
+export async function cancelAtGoogle(browser: Browser, atGoogle: URL): Promise<string> {
+  const callback = new URL(atGoogle.searchParams.get("redirect_uri") ?? "");
+  callback.searchParams.set("error", "access_denied");
   callback.searchParams.set("state", atGoogle.searchParams.get("state") ?? "");
   const response = await browser.fetch(`${callback.pathname}${callback.search}`);
   return response.headers.get("location") ?? `no redirect: ${response.status}`;

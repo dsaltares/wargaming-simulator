@@ -1,5 +1,6 @@
 import type { BetterAuthOptions } from "better-auth";
 import type { GoogleSettings } from "#/config.ts";
+import type { Auth } from "./auth.ts";
 
 export const GOOGLE_PROVIDER_ID = "google";
 const PASSWORD_PROVIDER_ID = "credential";
@@ -102,4 +103,9 @@ export function googleOptions({ clientId, clientSecret }: GoogleSettings) {
     disabledPaths: ["/unlink-account"],
     onAPIError: { errorURL: GOOGLE_FAILED_PATH },
   } satisfies BetterAuthOptions;
+}
+
+// req: server.google
+export function offersGoogle(auth: Auth): boolean {
+  return auth.options.socialProviders?.google !== undefined;
 }

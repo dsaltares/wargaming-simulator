@@ -13,6 +13,7 @@ import {
 import { useAuthClient } from "./auth-context.tsx";
 import { CheckEmail } from "./check-email.tsx";
 import { FormField, FormMessage } from "./form-field.tsx";
+import { GoogleSignIn } from "./google-sign-in.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { authRequest, useSingleRequest } from "./use-request.ts";
 
@@ -25,6 +26,7 @@ function fieldsOf(form: HTMLFormElement): SignInFields {
 // req: account.return
 // req: account.reset
 // req: page.privacy-google
+// req: account.google
 export function SignInPage() {
   const client = useAuthClient();
   const { refetch } = client.useSession();
@@ -68,6 +70,7 @@ export function SignInPage() {
     <PageLayout>
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {notice !== null && <p role="status">{notice}</p>}
+      <GoogleSignIn next={searchParams.get("next")} />
       <form
         noValidate
         className="grid w-full max-w-sm gap-4"

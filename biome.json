@@ -182,7 +182,8 @@
         "packages/server/src/auth/auth.ts",
         "packages/server/src/auth/google.ts",
         "packages/server/test/support/fake-google.ts",
-        "packages/server/test/support/google-sign-in.ts"
+        "packages/server/test/support/google-sign-in.ts",
+        "packages/app/src/logic/google-sign-in.ts"
       ],
       "linter": {
         "rules": {

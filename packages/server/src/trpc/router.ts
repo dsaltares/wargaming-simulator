@@ -47,13 +47,17 @@ export type LiveTables = {
   currentUserId: () => Promise<string | null>;
 };
 
+/** The ways to sign in this server offers besides a password. */
+export type SignInOptions = { google: boolean };
+
 /**
- * What each request knows: the database, who is signed in, how to sign this browser out, games' passwords, the
- * live games, and on a WebSocket only, who is signed in now.
+ * What each request knows: the database, who is signed in, the ways to sign in, how to sign this
+ * browser out, games' passwords, the live games, and on a WebSocket only, who is signed in now.
  */
 export type TrpcContext = {
   db: Kysely<Database>;
   userId: string | null;
+  signInOptions: SignInOptions;
   endSession: () => Promise<void>;
   hashPassword: HashPassword;
   verifyPassword: VerifyPassword;
@@ -122,6 +126,9 @@ const setUsername = signedInProcedure
     }
     return { username: input.username };
   });
+
+// req: server.google
+const signInOptions = t.procedure.query(({ ctx }): SignInOptions => ctx.signInOptions);
 
 const DeleteAccountInputSchema = z.strictObject({ username: z.string() });
 
@@ -381,6 +388,7 @@ export const appRouter = t.router({
   account: t.router({
     setUsername,
     delete: deleteProcedure,
+    signInOptions,
     signInMethods,
     disconnectGoogle: disconnectGoogleProcedure,
   }),

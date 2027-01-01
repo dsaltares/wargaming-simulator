@@ -72,6 +72,8 @@ export type FakeApiOptions = {
   games?: FakeGame[];
   /** How shared tables connect; over a real WebSocket when omitted. */
   openTable?: OpenTable;
+  /** Whether the server offers Google sign-in; it doesn't unless a test says so. */
+  google?: boolean;
 };
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
@@ -88,6 +90,8 @@ export type FakeApi = {
   accounts: FakeAccount[];
   /** The online games, oldest first. */
   games: FakeGame[];
+  /** The addresses at other sites the page left for, in order. */
+  opened: string[];
   release: () => void;
   /** From now on every request fails as if the server couldn't be reached. */
   goDown: () => void;
@@ -109,6 +113,8 @@ const CONFIRM_SUBJECT = "Confirm your email address";
 const AnySchema = z.unknown();
 
 const FAR_FUTURE = "2099-01-01T00:00:00.000Z";
+/** Where the server sends a Google sign-in. */
+export const GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/v2/auth";
 
 function json(status: number, body: unknown): Response {
   return new Response(encodeJson(AnySchema, body), {
@@ -341,7 +347,14 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     }
     return json(200, { result: { data: answer(player.username) } });
   };
+  const opened: string[] = [];
   const routes: Record<string, (body: string, url: URL) => Response> = {
+    "GET /api/trpc/account.signInOptions": () =>
+      json(200, { result: { data: { google: options.google ?? false } } }),
+    "POST /api/auth/sign-in/social": () =>
+      options.google
+        ? json(200, { url: `${GOOGLE_PAGE}?prompt=select_account&state=fake`, redirect: false })
+        : json(404, { code: "NOT_FOUND" }),
     "GET /api/auth/get-session": () => {
       const account = findAccount(({ email }) => email === signedInAs);
       return json(200, account === undefined ? null : sessionBody(account));
@@ -524,6 +537,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       auth: createAppAuthClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
       trpc: createAppTrpcClient({ fetch: fetchFake, timeoutMs: options.timeoutMs }),
       openTable: options.openTable,
+      openAddress: (url) => opened.push(url),
     },
     requests,
     outgoing,
@@ -531,6 +545,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     emails,
     accounts,
     games,
+    opened,
     release: () => release(),
     goDown: () => {
       down = true;
