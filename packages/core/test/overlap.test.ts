@@ -125,11 +125,13 @@ describe("overlap against a dense polygon oracle", () => {
       const fa = footprint(a);
       const fb = footprint(b);
       const outer = crossing(outline(fa, "outer"), outline(fb, "outer"));
-      const inner = crossing(outline(fa, "inner"), outline(fb, "inner"));
       const label = `pair ${i}`;
       if (outer < 0) {
         apart.push({ label: `apart by ${-outer}: ${label}`, overlap: footprintsOverlap(fa, fb) });
-      } else if (inner > 0.1) {
+        continue;
+      }
+      const inner = crossing(outline(fa, "inner"), outline(fb, "inner"));
+      if (inner > 0.1) {
         crossed.push({
           label: `crossing by ${inner}: ${label}`,
           overlap: footprintsOverlap(fa, fb),

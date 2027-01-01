@@ -232,12 +232,16 @@ function polygonsDistance(p: PlanePoint[], q: PlanePoint[]): number {
 }
 
 function boundaryDistance(point: PlanePoint, polygon: PlanePoint[]): number {
-  return Math.min(
-    ...polygon.map((start, i) => segmentDistance(point, start, polygon[(i + 1) % polygon.length])),
-  );
+  let nearest = Number.POSITIVE_INFINITY;
+  let start = polygon.at(-1) ?? point;
+  for (const end of polygon) {
+    nearest = Math.min(nearest, squaredSegmentDistance(point, start, end));
+    start = end;
+  }
+  return Math.sqrt(nearest);
 }
 
-function segmentDistance(point: PlanePoint, start: PlanePoint, end = start): number {
+function squaredSegmentDistance(point: PlanePoint, start: PlanePoint, end: PlanePoint): number {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const squared = dx * dx + dy * dy;
@@ -245,7 +249,7 @@ function segmentDistance(point: PlanePoint, start: PlanePoint, end = start): num
     squared === 0
       ? 0
       : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / squared));
-  return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy);
+  return (point.x - start.x - t * dx) ** 2 + (point.y - start.y - t * dy) ** 2;
 }
 
 /** Separating axis test over both polygons' edge normals. */

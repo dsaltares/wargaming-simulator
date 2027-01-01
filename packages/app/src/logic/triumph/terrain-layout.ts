@@ -45,7 +45,7 @@ const FACINGS = [0, 900, 1800, 2700] as const;
 const BLOBS: readonly Outline[] = ["blob-1", "blob-2", "blob-3"];
 const SIDE_EDGES: Record<CardSide, TableEdge> = { n: "far", s: "near", e: "right", w: "left" };
 
-type Laid = { piece: LaidOutPiece; polygon: PlanePoint[]; samples: PlanePoint[]; bounds: Bounds };
+type Laid = { piece: LaidOutPiece; polygon: PlanePoint[]; bounds: Bounds };
 
 // req: tgen.layout
 /** The areas, then the stream or coast, laid out on the card; null when 500 tries all fail. */
@@ -290,7 +290,7 @@ function laidOut(piece: LaidOutPiece): Laid {
     throw new Error("Only areas are laid out here");
   }
   const polygon = areaPolygon(piece, piece.size);
-  return { piece, polygon, samples: sampled(polygon), bounds: boundsOf(polygon) };
+  return { piece, polygon, bounds: boundsOf(polygon) };
 }
 
 /** The polygon's edge as points at most SAMPLE_MM apart. */
@@ -311,7 +311,7 @@ function overlaps(a: Laid, b: Laid): boolean {
   if (!boundsOverlap(a.bounds, b.bounds)) {
     return false;
   }
-  return deepInside(a.samples, b) || deepInside(b.samples, a);
+  return deepInside(a, b) || deepInside(b, a);
 }
 
 function boundsOverlap(a: Bounds, b: Bounds): boolean {
@@ -321,9 +321,9 @@ function boundsOverlap(a: Bounds, b: Bounds): boolean {
   );
 }
 
-function deepInside(points: readonly PlanePoint[], other: Laid): boolean {
+function deepInside(laid: Laid, other: Laid): boolean {
   const footprint = { kind: "polygon" as const, points: other.polygon };
-  return points.some(
+  return sampled(laid.polygon).some(
     (point) =>
       inBounds(point, other.bounds) &&
       insidePolygon(other.polygon, point) &&
