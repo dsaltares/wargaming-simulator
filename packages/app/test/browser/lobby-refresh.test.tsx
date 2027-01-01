@@ -137,6 +137,7 @@ describe("the games pages keep up with the others", () => {
 
     api.goUp();
     window.dispatchEvent(new Event("online"));
+    await nextRefresh(api, LIST_REQUEST);
 
     await expect.element(message()).not.toBeInTheDocument();
     await expect.element(openGames().getByRole("link")).toBeVisible();

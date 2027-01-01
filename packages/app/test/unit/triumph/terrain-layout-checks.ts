@@ -54,7 +54,15 @@ export function box(name: CardBox): Rect {
   return { minX, minY, maxX: minX + 320, maxY: minY + 320 };
 }
 
+const polygons = new WeakMap<LaidOutPiece, PlanePoint[]>();
+
 export function polygon(piece: LaidOutPiece): PlanePoint[] {
+  const points = polygons.get(piece) ?? polygonOf(piece);
+  polygons.set(piece, points);
+  return points;
+}
+
+function polygonOf(piece: LaidOutPiece): PlanePoint[] {
   const footprint = terrainFootprint({ id: ID, ...piece });
   if (footprint.kind !== "polygon") {
     throw new Error("expected an area");

@@ -45,6 +45,7 @@ const STEPS: readonly [number, number, number][] = [
 
 type Grid = { minX: number; minY: number; columns: number; rows: number; boxes: CardRect[] };
 type Ringed = Obstacle & { ring: PlanePoint[] };
+type Segment = readonly [PlanePoint, PlanePoint];
 
 // req: tgen.layout-water
 /** A stream from one of the card's sides to the other round the obstacles; null when none fits. */
@@ -346,31 +347,40 @@ function streamFits(
   );
 }
 
-function clearOfLine(line: readonly PlanePoint[], { polygon, ring, bounds }: Ringed): boolean {
-  const extent = boundsOf(line);
-  const apart =
-    extent.maxX + HALF_WIDTH_MM <= bounds.minX ||
-    extent.minX - HALF_WIDTH_MM >= bounds.maxX ||
-    extent.maxY + HALF_WIDTH_MM <= bounds.minY ||
-    extent.minY - HALF_WIDTH_MM >= bounds.maxY;
-  if (apart) {
-    return true;
+function clearOfLine(line: readonly PlanePoint[], obstacle: Ringed): boolean {
+  if (insidePolygon(obstacle.polygon, itemAt(line, 0))) {
+    return false;
   }
+  for (let i = 1; i < line.length; i++) {
+    const segment: Segment = [itemAt(line, i - 1), itemAt(line, i)];
+    if (withinReach(segment, obstacle.bounds) && !clearOfSegment(segment, obstacle)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function withinReach([p, q]: Segment, bounds: CardRect): boolean {
   return (
-    !insidePolygon(polygon, itemAt(line, 0)) &&
-    !linesCross(line, ring) &&
-    line.every((point) => distanceToLine(ring, point) >= HALF_WIDTH_MM) &&
-    polygon.every((point) => distanceToLine(line, point) >= HALF_WIDTH_MM)
+    Math.max(p.x, q.x) + HALF_WIDTH_MM > bounds.minX &&
+    Math.min(p.x, q.x) - HALF_WIDTH_MM < bounds.maxX &&
+    Math.max(p.y, q.y) + HALF_WIDTH_MM > bounds.minY &&
+    Math.min(p.y, q.y) - HALF_WIDTH_MM < bounds.maxY
   );
 }
 
-function linesCross(a: readonly PlanePoint[], b: readonly PlanePoint[]): boolean {
-  for (let i = 1; i < a.length; i++) {
-    for (let j = 1; j < b.length; j++) {
-      const crosses = segmentsCross(itemAt(a, i - 1), itemAt(a, i), itemAt(b, j - 1), itemAt(b, j));
-      if (crosses) {
-        return true;
-      }
+function clearOfSegment(segment: Segment, { polygon, ring }: Ringed): boolean {
+  return (
+    !crossesLine(segment, ring) &&
+    segment.every((point) => distanceToLine(ring, point) >= HALF_WIDTH_MM) &&
+    polygon.every((point) => distanceToLine(segment, point) >= HALF_WIDTH_MM)
+  );
+}
+
+function crossesLine([p, q]: Segment, line: readonly PlanePoint[]): boolean {
+  for (let i = 1; i < line.length; i++) {
+    if (segmentsCross(p, q, itemAt(line, i - 1), itemAt(line, i))) {
+      return true;
     }
   }
   return false;
