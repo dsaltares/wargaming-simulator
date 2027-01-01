@@ -5,6 +5,7 @@ import { ForgotPasswordPage } from "./forgot-password-page.tsx";
 import { GamePage } from "./game-page.tsx";
 import { GamesPage } from "./games-page.tsx";
 import { HomePage } from "./home-page.tsx";
+import { NewGamePage } from "./new-game-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
 import { PrivacyPage } from "./privacy-page.tsx";
 import { ResetPasswordPage } from "./reset-password-page.tsx";
@@ -24,6 +25,7 @@ const PlayPage = lazy(() => import("./play-page.tsx"));
 // req: account.page
 // req: lobby.access
 // req: lobby.game-page
+// req: lobby.create
 export function AppRoutes() {
   return (
     <Routes>
@@ -52,6 +54,7 @@ export function AppRoutes() {
         <Route element={<SignedInOnly />}>
           <Route path="/account" element={<AccountPage />} />
           <Route path="/games" element={<GamesPage />} />
+          <Route path="/games/new" element={<NewGamePage />} />
           <Route path="/games/:id" element={<GamePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
