@@ -10,10 +10,16 @@ import type { LiveGames } from "./live-games.ts";
 export const LIVE_PATH = "/api/live";
 const MAX_PAYLOAD = 1024 * 1024;
 
+/** How often the server pings a connection, and how long it waits for the answer before giving it up. */
+export type KeepAlive = { pingMs: number; pongWaitMs: number };
+
+const KEEP_ALIVE: KeepAlive = { pingMs: 10_000, pongWaitMs: 5_000 };
+
 export type LiveSocketOptions = TrpcDependencies & {
   liveGames: LiveGames;
   /** The address the app is served at; pages of any other origin can't connect. */
   publicUrl: string;
+  keepAlive?: KeepAlive;
 };
 
 export type LiveSocket = {
@@ -23,7 +29,11 @@ export type LiveSocket = {
 
 // req: online.access
 // req: online.size
-/** tRPC over a WebSocket at `/api/live`, on the server's own port; messages over 1 MB close their connection. */
+// req: online.disconnected
+/**
+ * tRPC over a WebSocket at `/api/live`, on the server's own port; messages over 1 MB close their connection, and so
+ * does a ping left unanswered.
+ */
 export function attachLiveSocket(server: ServerType, options: LiveSocketOptions): LiveSocket {
   if (!(server instanceof Server)) {
     throw new Error("The live tables need an HTTP/1.1 server");
@@ -32,6 +42,7 @@ export function attachLiveSocket(server: ServerType, options: LiveSocketOptions)
   applyWSSHandler({
     wss,
     router: appRouter,
+    keepAlive: { enabled: true, ...(options.keepAlive ?? KEEP_ALIVE) },
     createContext: ({ req }) => liveContext(req, options),
   });
   const ownOrigin = new URL(options.publicUrl).origin;

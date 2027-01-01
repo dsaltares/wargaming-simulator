@@ -21,8 +21,11 @@ import type { TestApp } from "./test-app.ts";
 
 export type PageHeaders = { cookie?: string; origin?: string };
 
+/** A server the tests can reach: a test app, or one started as its own process. */
+export type Reachable = Pick<TestApp, "url">;
+
 /** The address of the live tables' WebSocket. */
-export function liveUrl(running: TestApp): string {
+export function liveUrl(running: Reachable): string {
   return `${running.url.replace(/^http/, "ws")}${LIVE_PATH}`;
 }
 
@@ -47,7 +50,7 @@ export type TableClient = {
 };
 
 /** A tRPC client over the WebSocket, as a page of the app with `headers` would connect. */
-export function tableClient(running: TestApp, headers: PageHeaders): TableClient {
+export function tableClient(running: Reachable, headers: PageHeaders): TableClient {
   const client = createWSClient({ url: liveUrl(running), [PONYFILL]: socketWith(headers) });
   const trpc = createTRPCClient<AppRouter>({ links: [wsLink({ client })] });
   return {
@@ -117,7 +120,7 @@ export function firstStandOf(game: WholeGame): string {
 export type RawSocket = { socket: WebSocket; closed: Promise<number> };
 
 /** A plain WebSocket, for messages a tRPC client wouldn't send; rejects with the status of a refused upgrade. */
-export function openRawSocket(running: TestApp, headers: PageHeaders, path = LIVE_PATH) {
+export function openRawSocket(running: Reachable, headers: PageHeaders, path = LIVE_PATH) {
   const url = `${running.url.replace(/^http/, "ws")}${path}`;
   return new Promise<RawSocket>((resolve, reject) => {
     const socket = new WebSocket(url, { headers: { ...headers } });
