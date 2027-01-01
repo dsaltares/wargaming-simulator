@@ -1,0 +1,155 @@
+import { sql } from "kysely";
+import cron from "node-cron";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type CleanUp, startCleanUp } from "#/lobby/clean-up.ts";
+import type { Browser } from "#test/support/browser.ts";
+import {
+  DAY_0,
+  fakeDate,
+  fakeDateAndTimers,
+  fakeOnlyDate,
+  goToDay,
+  passUntil,
+} from "#test/support/clock.ts";
+import {
+  createdGame,
+  dataOf,
+  GameViewSchema,
+  gameCount,
+  insertGame,
+  insertUser,
+  LobbySchema,
+} from "#test/support/lobby.ts";
+import { playerBrowser } from "#test/support/players.ts";
+import { startTestApp, type TestApp } from "#test/support/test-app.ts";
+
+let app: TestApp | undefined;
+let cleanUp: CleanUp | undefined;
+
+afterEach(async () => {
+  cleanUp?.stop();
+  cleanUp = undefined;
+  vi.useRealTimers();
+  await app?.close();
+  app = undefined;
+});
+
+async function startApp(): Promise<TestApp> {
+  app = await startTestApp();
+  return app;
+}
+
+/** Starts the clean-up with the timers faked from `now`, and returns the lines it logs. */
+function startCleanUpAt(running: TestApp, now: string, db = running.db): string[] {
+  const errors: string[] = [];
+  fakeDateAndTimers(now);
+  cleanUp = startCleanUp({ db, logError: (message) => errors.push(message) });
+  return errors;
+}
+
+async function gameOf(browser: Browser, id: string) {
+  fakeOnlyDate();
+  return dataOf(await browser.showGame(id), GameViewSchema);
+}
+
+describe("clean-up", () => {
+  it("[lobby.clean-up#alone] keeps a game alone since 10:30 at 10:00 seven days later, and deletes it at 11:00", async () => {
+    const running = await startApp();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T10:30:00Z") });
+    const ana = await playerBrowser(running, "ana@example.com", "Ana");
+    const id = await createdGame(ana, { game: "generic", seats: 2 });
+    startCleanUpAt(running, "2027-01-01T10:30:00Z");
+
+    await passUntil("2027-01-08T10:59:59Z");
+    expect(await gameCount(running.db)).toBe(1);
+
+    await passUntil("2027-01-08T11:00:00Z");
+    expect(await gameCount(running.db)).toBe(0);
+    expect(await gameOf(ana, id)).toBeNull();
+  });
+
+  it("[lobby.clean-up#left] counts the seven days from when the other player left", async () => {
+    const running = await startApp();
+    fakeDate();
+    const ana = await playerBrowser(running, "ana@example.com", "Ana");
+    const bo = await playerBrowser(running, "bo@example.com", "Bob");
+    const id = await createdGame(ana, { game: "generic", seats: 2 });
+    goToDay(1);
+    await bo.joinGame({ id });
+    vi.setSystemTime(new Date("2027-01-10T10:30:00Z"));
+    await bo.leaveGame(id);
+    startCleanUpAt(running, "2027-01-10T10:30:00Z");
+
+    await passUntil("2027-01-17T10:45:00Z");
+    expect(await gameCount(running.db)).toBe(1);
+
+    await passUntil("2027-01-17T11:15:00Z");
+    expect(await gameCount(running.db)).toBe(0);
+  });
+
+  it("[lobby.clean-up#together] keeps a game in which two players have been for 30 days", async () => {
+    const running = await startApp();
+    const ana = await insertUser(running.db, "Ana");
+    const bo = await insertUser(running.db, "Bob");
+    const since = DAY_0.toISOString();
+    await insertGame(running.db, { id: "together", seats: 4, createdAt: since }, [ana, bo]);
+    await insertGame(running.db, { id: "alone", createdAt: since, aloneSince: since }, [ana]);
+    startCleanUpAt(running, "2027-01-31T10:30:00Z");
+
+    await passUntil("2027-01-31T11:00:00Z");
+
+    const ids = await running.db.selectFrom("games").select("id").execute();
+    expect(ids).toEqual([{ id: "together" }]);
+  });
+
+  it("[lobby.clean-up#failure] logs a refused clean-up, keeps answering, and deletes the game at the next one", async () => {
+    const running = await startApp();
+    fakeDate();
+    const ana = await playerBrowser(running, "ana@example.com", "Ana");
+    await createdGame(ana, { game: "generic", seats: 2, name: "Duel" });
+    await sql`create trigger refuse before delete on games begin select raise(abort, 'refused'); end`.execute(
+      running.db,
+    );
+    const errors = startCleanUpAt(running, "2027-01-09T10:30:00Z");
+
+    await passUntil("2027-01-09T11:00:00Z");
+    expect(await gameCount(running.db)).toBe(1);
+    expect(errors).toEqual(["The clean-up of lonely games failed: refused"]);
+
+    await sql`drop trigger refuse`.execute(running.db);
+    await passUntil("2027-01-09T12:00:00Z");
+    expect(await gameCount(running.db)).toBe(0);
+    expect(errors).toHaveLength(1);
+
+    fakeOnlyDate();
+    const lobby = await dataOf(await ana.listGames(), LobbySchema);
+    expect(lobby.myGames).toEqual([]);
+  });
+
+  it("runs on the hour in UTC, and nothing is left scheduled once stopped", async () => {
+    const running = await startApp();
+    const runs: string[] = [];
+    const timed = running.db.withPlugin({
+      transformQuery: ({ node }) => {
+        runs.push(new Date().toISOString());
+        return node;
+      },
+      transformResult: async ({ result }) => result,
+    });
+    const errors = startCleanUpAt(running, "2027-01-01T10:30:00Z", timed);
+    expect(cron.getTasks().size).toBe(1);
+
+    await passUntil("2027-01-01T13:30:00Z");
+    expect(runs).toEqual([
+      "2027-01-01T11:00:00.000Z",
+      "2027-01-01T12:00:00.000Z",
+      "2027-01-01T13:00:00.000Z",
+    ]);
+    expect(errors).toEqual([]);
+
+    cleanUp?.stop();
+    cleanUp = undefined;
+    expect(cron.getTasks().size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

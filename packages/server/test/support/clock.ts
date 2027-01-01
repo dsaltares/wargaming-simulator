@@ -16,3 +16,21 @@ export function goToDay(day: number): void {
 export function advanceMinutes(minutes: number): void {
   vi.setSystemTime(Date.now() + minutes * MINUTE_MS);
 }
+
+/** Fakes `Date` and the timers, starting at `now`, so scheduled jobs run as the hours pass. Sockets stop. */
+export function fakeDateAndTimers(now: Date | string): void {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    now: new Date(now),
+  });
+}
+
+/** Lets the time pass until `time`, running every timer due on the way. */
+export async function passUntil(time: string): Promise<void> {
+  await vi.advanceTimersByTimeAsync(new Date(time).getTime() - Date.now());
+}
+
+/** Keeps `Date` where it is but gives back the real timers, which requests over sockets need. */
+export function fakeOnlyDate(): void {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+}
