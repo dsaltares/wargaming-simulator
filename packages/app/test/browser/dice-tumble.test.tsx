@@ -66,16 +66,6 @@ function expectPoseClose(actual: DiePose, expected: DiePose) {
   expect(degrees).toBeLessThan(0.01);
 }
 
-function dieNames(): string[] {
-  const names: string[] = [];
-  getScene()?.traverse((object) => {
-    if (object.name.startsWith("die:")) {
-      names.push(object.name);
-    }
-  });
-  return names.sort();
-}
-
 describe("the dice tumble", () => {
   let store: AppStore;
   let animation: DiceAnimation;
@@ -181,19 +171,5 @@ describe("the dice tumble in the scene", () => {
     for (const [i, pose] of poses.entries()) {
       expectPoseClose(pose, restOf(store, i));
     }
-  });
-
-  it("[dice.tumble#interrupted] the app shows only die:0 and die:1 after a roll of two D6s interrupts a roll of five", async () => {
-    const store = createAppStore(createNewGame());
-    await render(<App store={store} prefersReducedMotion={() => false} />);
-    await expect
-      .poll(() => getScene()?.getObjectByName("dice-tray"), { timeout: 5000 })
-      .toBeDefined();
-
-    rollDice(store, d6s(5), null, 7);
-    await expect.poll(() => dieNames().length).toBe(5);
-    rollDice(store, d6s(2), null, 9);
-
-    await expect.poll(() => dieNames()).toEqual(["die:0", "die:1"]);
   });
 });

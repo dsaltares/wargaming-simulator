@@ -2,7 +2,6 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import type { TablePasteArgs } from "@wargaming/core/commands/table-paste.ts";
 import type { Base } from "@wargaming/core/model/base.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { TerrainPiece } from "@wargaming/core/model/terrain.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import {
@@ -21,16 +20,14 @@ import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts"
 import { CLIPBOARD_KEY, type ClipboardStorage, memoryStorage } from "#/renderer/clipboard-store.ts";
 import { createSelectionStore } from "#/renderer/selection-store.ts";
 import { App } from "#/shell/app.tsx";
-import { type AppStore, createAppStore } from "#/shell/app-store.ts";
+import { createAppStore } from "#/shell/app-store.ts";
 import { bridge } from "./measure-helpers.tsx";
-import { startNewGame } from "./new-game.ts";
 import { resetTheme } from "./theme-helpers.tsx";
 import { chooseToolbarItem, isDisabled, menuItem, openToolbarMenu } from "./toolbar.ts";
 
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const H = "HouSEAq8_Pw3rTz-k7Ld5";
 const R = "RoCKsAq8_Pw3rTz-k7Ld5";
-const OBJECTIVE = "ObjeCTq8_Pw3rTz-k7Ld5";
 const SPEARMEN_UNIT = "SpearUnit00000000000A";
 const SPEARMEN_STAND = "SpearStand0000000000A";
 const NO_ROOM = "No free space on the table to paste.";
@@ -64,7 +61,7 @@ function holding(paste: TablePasteArgs): ClipboardStorage {
   return storage;
 }
 
-type Shown = { store: AppStore; camera: CameraStore; applied: Command[] };
+type Shown = { camera: CameraStore; applied: Command[] };
 
 async function show(
   game: GameState,
@@ -86,7 +83,7 @@ async function show(
       clipboard={clipboard}
     />,
   );
-  return { store, camera, applied };
+  return { camera, applied };
 }
 
 function focusAt(camera: CameraStore, x: number, y: number): void {
@@ -118,16 +115,6 @@ afterEach(() => {
 });
 
 describe("where a paste goes", () => {
-  it("[clip.place-units#aside] pasting a new game's unit onto itself puts the copy at (0, -25)", async () => {
-    const { applied } = await show(newGame(), unitsSelected(NEW_GAME_UNIT_ID));
-
-    await choose("Copy");
-    await choose("Paste");
-
-    const [{ stands }] = pasted(applied[0]).units as [TablePasteArgs["units"][number]];
-    expect(stands.map(({ position }) => position)).toEqual([{ x: 0, y: -25 }]);
-  });
-
   it("[clip.place-units#no-room] a table-sized stand pastes nothing and shows the no-room message", async () => {
     const whole: Base = { shape: "rect", width: 1829, depth: 1219 };
     const unitId = "WholeUnit00000000000A";
@@ -161,25 +148,6 @@ describe("where a paste goes", () => {
     ]);
     expect(bridge().getTerrainSelection()).toEqual(terrain.map(({ id }) => id));
   });
-
-  it("[clip.place-clamp#token] an objective pasted at (0, -700) lands at (0, -609), the only selected token", async () => {
-    const objective: LooseToken = {
-      id: OBJECTIVE,
-      kind: "objective",
-      position: { x: 0, y: 0 },
-      number: 1,
-    };
-    const game = { ...createNewGame(), looseTokens: [objective] };
-    const { camera, applied } = await show(game, { kind: "loose", ids: [OBJECTIVE] });
-    await choose("Copy");
-
-    focusAt(camera, 0, -700);
-    await choose("Paste");
-
-    const [token] = pasted(applied[0]).looseTokens as [LooseToken];
-    expect(token.position).toEqual({ x: 0, y: -609 });
-    expect(bridge().getSelection()).toEqual({ kind: "loose", ids: [token.id] });
-  });
 });
 
 describe("pasting switches terrain mode", () => {
@@ -198,21 +166,6 @@ describe("pasting switches terrain mode", () => {
     expect(bridge().getTerrainSelection()).toEqual([copy.id]);
     expect(bridge().getSelection().ids).toEqual([]);
   });
-
-  it("[clip.mode#from-terrain] pasting a unit in terrain mode turns it off, selects only the unit and no piece", async () => {
-    const game = { ...createNewGame(), terrain: [house(H, 300)] };
-    const { applied } = await show(game, unitsSelected(), holding(SPEARMEN));
-    await toggleTerrain();
-    await choose("Select all");
-    expect(bridge().getTerrainSelection()).toEqual([H]);
-
-    await choose("Paste");
-
-    const [{ unit }] = pasted(applied[0]).units as [TablePasteArgs["units"][number]];
-    expect(bridge().getTerrainMode()).toBe(false);
-    expect(bridge().getSelection()).toEqual(unitsSelected(unit.id));
-    expect(bridge().getTerrainSelection()).toEqual([]);
-  });
 });
 
 describe("the clipboard in this browser", () => {
@@ -223,17 +176,6 @@ describe("the clipboard in this browser", () => {
     await choose("Copy");
 
     expect(localStorage.getItem(CLIPBOARD_KEY)).toBe(FORMAT_TEXT);
-  });
-
-  it("[clip.storage#new-game] Spearmen copied, then New game and Paste, adds a second unit named Spearmen", async () => {
-    const game = tableWithUnits(SPEARMEN.units[0] as TablePasteArgs["units"][number]);
-    const { store } = await show(game, unitsSelected(SPEARMEN_UNIT));
-    await choose("Copy");
-
-    await startNewGame(page);
-    await choose("Paste");
-
-    expect(store.getState().units.map(({ name }) => name)).toEqual(["Unit 1", "Spearmen"]);
   });
 
   it("[clip.storage#other-tab] another tab's copy enables Paste here, and Paste adds that unit", async () => {

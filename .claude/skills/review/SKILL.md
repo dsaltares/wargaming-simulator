@@ -30,6 +30,8 @@ they can't:
   and errors? Anything implemented that the spec doesn't ask for?
 - **Tests**: does each ID-carrying test actually exercise its scenario's WHEN and assert its
   THEN, or does it only carry the name?
+- **Test layer**: a browser test of a rule, message or number that a pure function could prove
+  is `blocking:`, even when no unit test repeats it: move the logic out and unit test it.
 - **Design**: follows `design.md`'s decisions and the patterns in `docs/architecture.md`; no
   new dependency or pattern either of them didn't choose.
 - **Constitution**: the one-command run still works; no spec edits.

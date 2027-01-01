@@ -48,10 +48,11 @@ function gapAboveFirstPart(): number {
 }
 
 describe("the victory condition in the Armies panel", () => {
-  it("[army.victory#panel] Delete on Bo's camp makes Ann meet it; undo takes it away, redo brings it back", async () => {
+  it("[army.victory#panel] Delete on Bo's camp makes Ann meet it; undo takes it away without leaving a gap, redo brings it back", async () => {
     const store = await show(boAboutToLose(), [BO_CAMP_UNIT]);
     await expect.element(victory()).toHaveTextContent("");
     const emptyGap = gapAboveFirstPart();
+    expect(emptyGap).toBe(Number.parseFloat(getComputedStyle(armiesPanel().element()).rowGap));
 
     await userEvent.keyboard("{Delete}");
 
@@ -61,14 +62,6 @@ describe("the victory condition in the Armies panel", () => {
     expect(gapAboveFirstPart()).toBe(emptyGap);
     store.redo();
     await expect.element(victory()).toHaveTextContent(ANN_MEETS_IT);
-  });
-
-  it("[army.victory#panel] with nobody meeting it the empty output leaves no gap", async () => {
-    await show(boAboutToLose());
-    const panel = armiesPanel().element();
-    const gap = Number.parseFloat(getComputedStyle(panel).rowGap);
-
-    expect(gapAboveFirstPart()).toBe(gap);
   });
 
   it("[army.victory#panel] wraps inside the panel with two names of the greatest length", async () => {

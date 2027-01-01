@@ -15,7 +15,6 @@ import { mountedCamera } from "./view-helpers.ts";
 
 const NEW_ID = /^[A-Za-z0-9_-]{21}$/;
 const O = "L1ooseXq8_Pw3rTz-k7L5";
-const X = "B1astXXq8_Pw3rTz-k7L5";
 
 const toolbarButton = (name: string) =>
   page.getByRole("toolbar").getByRole("button", { name, exact: true });
@@ -56,6 +55,7 @@ describe("the On the table section of the Tokens panel", () => {
   it("[loose.panel-add#objective] Add Objective then Add Blast add numbered and unnumbered tokens at the rounded focus", async () => {
     await show(newGameWith());
     focusOn(300.4, 199.6);
+    expect(numberOutput().query()).toBeNull();
 
     await userEvent.click(sectionButton("Add Objective"));
     await userEvent.click(sectionButton("Add Blast"));
@@ -82,30 +82,6 @@ describe("the On the table section of the Tokens panel", () => {
     await expect.poll(() => bridge().getSelection().ids).toEqual([]);
   });
 
-  it("[loose.panel-add#next-number] a new objective takes the lowest number no objective has", async () => {
-    await show(
-      newGameWith(
-        { id: "O1", kind: "objective", position: { x: 0, y: 100 }, number: 1 },
-        { id: "O3", kind: "objective", position: { x: 0, y: 200 }, number: 3 },
-        { id: "O0", kind: "objective", position: { x: 0, y: 300 } },
-        { id: "M2", kind: "marker", position: { x: 0, y: -100 }, number: 2 },
-      ),
-    );
-
-    await userEvent.click(sectionButton("Add Objective"));
-
-    expect(store.getState().looseTokens?.at(-1)).toMatchObject({ kind: "objective", number: 2 });
-  });
-
-  it("[loose.panel-add#off-table] a marker added with the focus past the west edge goes to (-914, 0)", async () => {
-    await show(newGameWith());
-    focusOn(-1100, 0);
-
-    await userEvent.click(sectionButton("Add Marker"));
-
-    expect(store.getState().looseTokens?.at(-1)?.position).toEqual({ x: -914, y: 0 });
-  });
-
   it("[loose.panel-number#raise-lower] Raise then Lower three times renumbers the objective down to none", async () => {
     await show(
       newGameWith({ id: O, kind: "objective", position: { x: 200, y: 0 }, number: 2 }),
@@ -129,19 +105,6 @@ describe("the On the table section of the Tokens panel", () => {
       .toBeVisible();
     await expect.element(numberOutput()).toHaveTextContent("None");
     await expect.element(sectionButton("Lower number")).toBeDisabled();
-  });
-
-  it("[loose.panel-number#two] with two tokens selected there is no Number row", async () => {
-    await show(
-      newGameWith(
-        { id: O, kind: "objective", position: { x: 200, y: 0 } },
-        { id: X, kind: "blast", position: { x: -200, y: 0 } },
-      ),
-      loose(O, X),
-    );
-
-    expect(onTheTable().getByText("Number", { exact: true }).query()).toBeNull();
-    expect(sectionButton("Raise number").query()).toBeNull();
   });
 
   it("the Number row is disabled for raising at 99", async () => {

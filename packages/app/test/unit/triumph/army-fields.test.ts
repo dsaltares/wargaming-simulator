@@ -1,8 +1,11 @@
-import type { Player } from "@wargaming/core/model/players.ts";
+import { createGameStore } from "@wargaming/core/game-store.ts";
+import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import { describe, expect, it } from "vitest";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import { armyFields, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import { withSideFactions } from "#/logic/triumph/battle-edges.ts";
-import { canRoll, startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
+import { canGoNext, canRoll, startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
 import {
   battlefieldOptions,
   type Dice,
@@ -11,6 +14,8 @@ import {
   type WizardState,
   wizardFactions,
 } from "#/logic/triumph/terrain-wizard-state.ts";
+import { contestLines } from "#/logic/triumph/terrain-wizard-text.ts";
+import { saveFactions } from "#/shell/triumph/save-factions.ts";
 
 const NAMES = { a: "Player 1", b: "Player 2" };
 
@@ -74,7 +79,13 @@ describe("the factions on the step Topography", () => {
       dryNear,
       roll(1, 4),
     );
-    expect(state.topography.rolls.at(-1)?.scores).toEqual({ a: 3, b: 4 });
+    const contest = state.topography.rolls.at(-1);
+    expect(contest?.scores).toEqual({ a: 3, b: 4 });
+    expect(contest && contestLines(contest, NAMES)).toEqual([
+      "Player 1 rolled 1, for a score of 3.",
+      "Player 2 rolled 4, for a score of 4.",
+    ]);
+    expect(canGoNext(state)).toBe(true);
     expect(state.topography.battlefield).toBe("arable");
   });
 
@@ -156,5 +167,18 @@ describe("saving the factions", () => {
 
   it("[tgen.save-factions#roll] nothing when no faction changed", () => {
     expect(withSideFactions(players, { a: "73c" })).toBeNull();
+  });
+
+  it("[tgen.save-factions#roll] applies one players.set with the factions chosen, and nothing when they are as they were", () => {
+    let next = 0;
+    const newId = () => `id${String(next++).padStart(19, "0")}`;
+    const store = createGameStore(newGameFor(PACKS.triumph, newId));
+
+    saveFactions(store, { a: "1a" });
+    saveFactions(store, { a: "1a" });
+
+    expect(store.getHistory().commands.map(({ type }) => type)).toEqual(["players.set"]);
+    expect(playersOf(store.getState())[0]?.faction).toBe("1a");
+    expect(playersOf(store.getState())[1]).not.toHaveProperty("faction");
   });
 });

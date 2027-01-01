@@ -1,6 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
 import {
   REGIMENT_STAND_IDS,
   REGIMENT_UNIT_ID,
@@ -44,7 +43,6 @@ describe("removing casualties", () => {
   }
 
   const regimentSelected = () => ({ kind: "units", ids: [REGIMENT_UNIT_ID] });
-  const nothingSelected = () => ({ kind: "units", ids: [] });
   const dialog = () => page.getByRole("dialog", { name: "Remove casualties" });
 
   async function openCasualties() {
@@ -53,7 +51,7 @@ describe("removing casualties", () => {
     return dialog();
   }
 
-  it("[unit.casualty#menu] Remove a casualty removes S7 with one stands.remove, the regiment still selected", async () => {
+  it("[unit.casualty#menu] Remove a casualty removes S7 with one stands.remove, then X removes S6, the regiment still selected", async () => {
     const applied = await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
     const front = positionsOf([S1, S2, S3, S4, S5, S6]);
 
@@ -65,32 +63,12 @@ describe("removing casualties", () => {
     expect(applied).toEqual([{ type: "stands.remove", args: { standIds: [S7] } }]);
     expect(positionsOf([S1, S2, S3, S4, S5, S6])).toEqual(front);
     expect(window.__wargaming?.getSelection()).toEqual(regimentSelected());
-  });
-
-  it("[unit.casualty#key] X then removes S6", async () => {
-    const applied = await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-    await chooseToolbarItem(page, "Edit", "Edit unit", "Remove a casualty");
     await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
 
     await userEvent.keyboard("{KeyX}");
 
-    expect(applied).toEqual([
-      { type: "stands.remove", args: { standIds: [S7] } },
-      { type: "stands.remove", args: { standIds: [S6] } },
-    ]);
+    expect(applied.slice(1)).toEqual([{ type: "stands.remove", args: { standIds: [S6] } }]);
     expect(window.__wargaming?.getSelection()).toEqual(regimentSelected());
-  });
-
-  it("[unit.casualty#last] X on a new game's one-stand unit leaves no units and nothing selected", async () => {
-    const game = createNewGame();
-    const unit = game.units[0];
-    const applied = await show(game, [unit?.id ?? ""]);
-
-    await userEvent.keyboard("{KeyX}");
-
-    expect(applied).toEqual([{ type: "stands.remove", args: { standIds: unit?.standIds } }]);
-    expect(store.getState().units).toEqual([]);
-    await expect.poll(() => window.__wargaming?.getSelection()).toEqual(nothingSelected());
   });
 
   it("[unit.casualty#ignored] X with two units selected, in measure mode, or with Cmd held on Windows, applies nothing", async () => {
@@ -120,6 +98,9 @@ describe("removing casualties", () => {
 
     const open = await openCasualties();
     await expect.element(open.getByLabelText("Casualties")).toHaveValue("1");
+    await userEvent.fill(open.getByLabelText("Casualties"), "8");
+    await expect.element(open.getByText(RANGE_ERROR)).toBeVisible();
+    await expect.element(open.getByRole("button", { name: "Remove" })).toBeDisabled();
     await userEvent.fill(open.getByLabelText("Casualties"), "2");
     await userEvent.click(open.getByRole("button", { name: "Remove" }));
 
@@ -127,31 +108,6 @@ describe("removing casualties", () => {
     expect(applied).toEqual([{ type: "stands.remove", args: { standIds: [S6, S7] } }]);
     expect(positionsOf([S1, S2, S3, S4, S5])).toEqual(front);
     expect(window.__wargaming?.getSelection()).toEqual(regimentSelected());
-  });
-
-  it("[unit.casualties-dialog#range] 0, 8 and 1.5 show the range and disable Remove", async () => {
-    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-    const open = await openCasualties();
-
-    for (const text of ["0", "8", "1.5"]) {
-      await userEvent.fill(open.getByLabelText("Casualties"), text);
-      await expect.element(open.getByText(RANGE_ERROR)).toBeVisible();
-      await expect.element(open.getByRole("button", { name: "Remove" })).toBeDisabled();
-    }
-  });
-
-  it("[unit.casualties-dialog#all] 7 casualties remove every stand and the unit", async () => {
-    const applied = await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-
-    const open = await openCasualties();
-    await userEvent.fill(open.getByLabelText("Casualties"), "7");
-    await userEvent.click(open.getByRole("button", { name: "Remove" }));
-
-    expect(applied).toEqual([
-      { type: "stands.remove", args: { standIds: [S1, S2, S3, S4, S5, S6, S7] } },
-    ]);
-    expect(store.getState().units).toEqual([]);
-    await expect.poll(() => window.__wargaming?.getSelection()).toEqual(nothingSelected());
   });
 
   it("[unit.casualties-dialog#cancel] Cancel and Escape close the dialog and apply nothing", async () => {

@@ -98,6 +98,7 @@ describe("the terrain wizard", () => {
     expect(canRoll(state)).toBe(false);
     state = play(state, { type: "army", side: "b", army: army(["dry"]) });
     expect(canRoll(state)).toBe(true);
+    expect(canGoNext(state)).toBe(false);
   });
 
   it("[tgen.armies#ready] the armies can't be changed after the first roll", () => {
@@ -257,7 +258,7 @@ describe('the terrain wizard\'s step "Pieces"', () => {
     const step = stepOf(state);
     expect(coastBox("delta", 5, step.choices)).toEqual({ checked: true, enabled: false });
     expect(streamBox("delta", 5, step.choices).enabled).toBe(false);
-    expect(step.choices.pieces).toHaveLength(3);
+    expect(step.choices.pieces.map((piece) => piece.kind)).toEqual(["marsh", null, null]);
 
     state = play(state, { type: "coast", checked: false }, { type: "stream", checked: true });
     expect(stepOf(state).choices.water).toBe("coast");

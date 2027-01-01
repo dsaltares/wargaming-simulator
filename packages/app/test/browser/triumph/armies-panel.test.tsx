@@ -1,6 +1,5 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { playersOf } from "@wargaming/core/model/players.ts";
 import { okState } from "@wargaming/core/test/fixtures.ts";
 import type { Battle } from "@wargaming/core/triumph/battle.ts";
 import { afterEach, describe, expect, it } from "vitest";
@@ -132,12 +131,15 @@ describe('the "Armies" panel', () => {
     await openArmies();
 
     await expect.element(part("Player 1")).toBeVisible();
-    expect(partTexts("Player 1").slice(0, 5)).toEqual([
+    expect(partTexts("Player 1").slice(0, 8)).toEqual([
       "Player 1",
       "Kish at dawn",
       "Battle cards: Deployment Dismounting, Fortified Camp, Sword-Fighting Cavalry, Shower Shooting",
       "On the table: 0 stands, 0 points",
       "Reserve: 12 stands, 42.5 points",
+      "Chariots, general",
+      "1",
+      "Chariots with 2 crew · Battle line · 5 points each",
     ]);
     expect(partTexts("Player 1").join()).not.toMatch(/Set aside|Garrison/);
     expect(partTexts("Player 2")).toEqual(["Player 2", 'No army. Import a list in "Players…".']);
@@ -150,56 +152,6 @@ describe('the "Armies" panel', () => {
     await expect
       .element(part("Player 1").getByRole("heading", { name: "Reserve: 11 stands, 37.5 points" }))
       .toBeVisible();
-  });
-
-  it("[army.panel-rows#sample] the reserve's rows, in order, and the lines below them", async () => {
-    await show(imported(1));
-    await openArmies();
-
-    const reserve = part("Player 1").getByRole("region", {
-      name: "Reserve: 12 stands, 42.5 points",
-    });
-    await expect.element(reserve).toBeVisible();
-    const rows = [...reserve.element().querySelectorAll("li")].map((row) =>
-      [...row.querySelectorAll("span, p")].map((each) => each.textContent),
-    );
-    expect(rows.map(([name, count]) => [name, count])).toEqual([
-      ["Chariots, general", "1"],
-      ["Chariots", "2"],
-      ["Light Foot", "1"],
-      ["Rabble", "1"],
-      ["Raiders", "2"],
-      ["Knights", "3"],
-      ["Horde", "2"],
-    ]);
-    expect([rows[0]?.[2], rows[5]?.[2], rows[6]?.[2]]).toEqual([
-      "Chariots with 2 crew · Battle line · 5 points each",
-      "Noble knights · Half battle line · 3.5 points each",
-      "Battle line · 2 points each",
-    ]);
-  });
-
-  it("follows undo, redo, a loaded game and a renamed player", async () => {
-    const store = await show(newTriumphGame());
-    await openArmies();
-    expect(store.dispatch(importSample()).ok).toBe(true);
-    await expect.element(part("Player 1").getByText("Kish at dawn")).toBeVisible();
-
-    store.undo();
-    await expect.element(part("Player 1").getByText(/^No army/)).toBeVisible();
-    store.redo();
-    await expect.element(part("Player 1").getByText("Kish at dawn")).toBeVisible();
-
-    store.replace(imported(1, 2));
-    await expect.element(part("Player 2").getByText("Kish at dawn")).toBeVisible();
-
-    const players = playersOf(store.getState());
-    const renamed = players.map((player) =>
-      player.seat === 1 ? { ...player, name: "Ann" } : player,
-    );
-    expect(store.dispatch({ type: "players.set", args: { players: renamed } }).ok).toBe(true);
-    await expect.element(part("Ann")).toBeVisible();
-    expect(part("Player 1").query()).toBeNull();
   });
 
   it("gives each part and section a heading, and scrolls inside itself with two whole armies in reserve", async () => {

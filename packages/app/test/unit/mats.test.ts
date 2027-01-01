@@ -7,7 +7,7 @@ const PUBLIC_DIR = new URL("../../public/", import.meta.url);
 const MAX_TEXTURE_BYTES = 1024 * 1024;
 
 describe("the mat catalogue", () => {
-  it("[mat.catalog] lists the seven mats in order with their names and base colours", () => {
+  it("[mat.catalog#list] lists the seven mats in order with their names and base colours", () => {
     expect(MAT_ORDER).toEqual(MAT_IDS);
     expect(MAT_ORDER.map((mat) => [mat, MATS[mat].name, MATS[mat].colour])).toEqual([
       ["grass", "Grass", "#606d30"],

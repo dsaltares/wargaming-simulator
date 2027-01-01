@@ -1,5 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
-import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
+import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { standAt, tableWithUnits, unitOf } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
@@ -27,24 +27,6 @@ function rank(): GameState {
   const unit = unitOf(RANK, [A, B, C], { type: "close-order", files: 3 });
   const members = [standAt(A, SQUARE_25, 0), standAt(B, SQUARE_25, 25), standAt(C, SQUARE_25, 50)];
   return tableWithUnits({ unit, stands: members });
-}
-
-/** The units `U1` and `U2` of `state.wheel-frame#group`: two ranks of three, 100 mm apart. */
-function line(): GameState {
-  const files = { type: "close-order", files: 3 } as const;
-  const members = (name: string, x: number) =>
-    [0, 25, 50].map((dx, index) =>
-      standAt(`stand-${name}-${index}`.padEnd(21, "0"), SQUARE_25, x + dx),
-    );
-  const unit = (name: string, stands: Stand[]) =>
-    unitOf(
-      `unit-${name}`.padEnd(21, "0"),
-      stands.map(({ id }) => id),
-      files,
-    );
-  const u1 = members("U1", 0);
-  const u2 = members("U2", 100);
-  return tableWithUnits({ unit: unit("U1", u1), stands: u1 }, { unit: unit("U2", u2), stands: u2 });
 }
 
 function commandCount(): number {
@@ -91,20 +73,14 @@ describe("dragging a wheel handle", () => {
     return store.getHistory().commands.at(-1);
   }
 
-  /** Clicks the stands in turn, Shift held from the second on, and waits for the wheel handles. */
-  async function select(...ids: string[]) {
-    for (const [index, id] of ids.entries()) {
-      const at = store.getState().stands.find((stand) => stand.id === id)?.position;
-      if (index > 0) {
-        await userEvent.keyboard("{Shift>}");
-      }
-      await userEvent.pointer({
-        target: canvasElement(),
-        coords: pixelOf(view, at ?? EMPTY_TABLE),
-        keys: "[MouseLeft]",
-      });
-      await userEvent.keyboard("{/Shift}");
-    }
+  /** Clicks the stand and waits for the wheel handles. */
+  async function select(id: string) {
+    const at = store.getState().stands.find((stand) => stand.id === id)?.position;
+    await userEvent.pointer({
+      target: canvasElement(),
+      coords: pixelOf(view, at ?? EMPTY_TABLE),
+      keys: "[MouseLeft]",
+    });
     await expect.poll(() => getScene()?.getObjectByName("wheel-handle:left")?.visible).toBe(true);
   }
 
@@ -118,7 +94,6 @@ describe("dragging a wheel handle", () => {
   }
 
   afterEach(async () => {
-    await userEvent.keyboard("{/Shift}");
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
@@ -141,55 +116,6 @@ describe("dragging a wheel handle", () => {
     ]);
   });
 
-  it("[wheel.swing#left] dragging the rear-right handle applies one units.wheel about the left pivot", async () => {
-    await show(rank());
-    await select(A);
-
-    await wheelTowards({ x: 73.1, y: -23.1 }, { x: 23.1, y: 98.1 });
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(commandCount()).toBe(1);
-    expect(lastCommand()).toEqual({
-      type: "units.wheel",
-      args: { unitIds: [RANK], pivot: "left", turn: -900 },
-    });
-    expect(placed(A, B, C)).toEqual([
-      { x: 0, y: 25, facing: 2700 },
-      { x: 0, y: 50, facing: 2700 },
-      { x: 0, y: 75, facing: 2700 },
-    ]);
-  });
-
-  it("[wheel.swing#tenths] the rank is drawn facing 717 and nothing is applied", async () => {
-    await show(rank());
-    await select(A);
-
-    await wheelTowards(REAR_LEFT, { x: 1.8, y: 82.6 });
-    await expect.poll(() => [A, B, C].map(drawnFacing)).toEqual([717, 717, 717]);
-
-    expect(placed(A, B, C).map((stand) => stand?.facing)).toEqual([0, 0, 0]);
-    expect(commandCount()).toBe(0);
-  });
-
-  it("[wheel.swing#group] a line of two units wheels with one units.wheel", async () => {
-    const game = line();
-    await show(game);
-    const [u1, u2] = game.units;
-    await select(u1?.standIds[0] ?? "", u2?.standIds[0] ?? "");
-
-    await wheelTowards(REAR_LEFT, { x: 126.9, y: 198.1 });
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(commandCount()).toBe(1);
-    expect(lastCommand()).toEqual({
-      type: "units.wheel",
-      args: { unitIds: [u1?.id, u2?.id], pivot: "right", turn: 900 },
-    });
-    expect(placed(...game.stands.map(({ id }) => id))).toEqual(
-      [175, 150, 125, 75, 50, 25].map((y) => ({ x: 150, y, facing: 900 })),
-    );
-  });
-
   it("[wheel.release#escape] Escape restores the rank and keeps the selection", async () => {
     await show(rank());
     await select(A);
@@ -208,19 +134,6 @@ describe("dragging a wheel handle", () => {
       ]);
     expect(commandCount()).toBe(0);
     expect(selectedStands()).toEqual([A, B, C]);
-  });
-
-  it("[wheel.release#still] pressing and releasing a wheel handle applies nothing", async () => {
-    await show(createNewGame());
-    await select(store.getState().stands[0]?.id ?? "");
-    const target = canvasElement();
-
-    await userEvent.pointer([
-      { target, coords: pixelOf(view, REAR_LEFT), keys: "[MouseLeft>]" },
-      { keys: "[/MouseLeft]" },
-    ]);
-
-    expect(commandCount()).toBe(0);
   });
 
   it("[wheel.release#cursor] the cursor goes grab, grabbing, default", async () => {

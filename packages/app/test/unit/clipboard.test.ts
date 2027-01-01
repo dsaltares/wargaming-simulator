@@ -29,7 +29,35 @@ import {
   readClipboard,
   usableClipboard,
 } from "#/logic/clipboard.ts";
+import { PACKS } from "#/logic/packs/index.ts";
+import { newGameFor } from "#/logic/packs/new-game.ts";
 import { NOTHING_SELECTED, type Selection } from "#/logic/selection.ts";
+import { switchTerrainMode } from "#/logic/terrain-mode.ts";
+import { createCameraStore } from "#/renderer/camera-store.ts";
+import {
+  CLIPBOARD_KEY,
+  type ClipboardStorage,
+  createClipboardStore,
+  memoryStorage,
+} from "#/renderer/clipboard-store.ts";
+import { createDiceStore } from "#/renderer/dice-store.ts";
+import { createLastPlayerStore } from "#/renderer/last-player-store.ts";
+import { createMeasureStore } from "#/renderer/measure-store.ts";
+import { createSelectionStore, followGame as followSelection } from "#/renderer/selection-store.ts";
+import {
+  createTerrainStore,
+  followGame as followTerrain,
+  selectAllPieces,
+} from "#/renderer/terrain-store.ts";
+import { createTerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
+import { createAppStore } from "#/shell/app-store.ts";
+import {
+  type ClipboardStores,
+  copySelected,
+  cutSelected,
+  pasteClipboard,
+} from "#/shell/clipboard.ts";
+import { newGame as startNewGame } from "#/shell/game-actions.ts";
 
 const ROUND_25: Base = { shape: "round", diameter: 25 };
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
@@ -152,6 +180,13 @@ describe("readClipboard and encodeClipboard", () => {
       expect(readClipboard(stored)).toBeNull();
     }
   });
+
+  it("[clip.storage#garbage] a store over another version's clipboard starts empty", () => {
+    const storage = memoryStorage();
+    storage.setItem(CLIPBOARD_KEY, encodeClipboard(generic).replace('"version":1', '"version":2'));
+
+    expect(createClipboardStore(storage).getState().contents).toBeNull();
+  });
 });
 
 describe("usableClipboard", () => {
@@ -166,6 +201,31 @@ describe("usableClipboard", () => {
   it("[pack.clipboard#same-pack] gives the copies in a game of their own pack", () => {
     expect(usableClipboard({ game: "triumph", paste }, triumphGame)).toBe(paste);
     expect(usableClipboard({ game: "generic", paste }, newGame())).toBe(paste);
+  });
+
+  it("[pack.clipboard#same-pack] Spears copied in Triumph! paste into a new Triumph! game", () => {
+    const stand = standAt(id("SpearsStand"), { shape: "rect", width: 40, depth: 15 }, 0);
+    const spears = unitOf(id("Spears"), [stand.id], undefined, "Spears");
+    const store = createAppStore({
+      ...tableWithUnits({ unit: spears, stands: [stand] }),
+      game: "triumph",
+    });
+    const storage = memoryStorage();
+    const stores: ClipboardStores = {
+      store,
+      selection: createSelectionStore(units([spears.id])),
+      terrain: createTerrainStore(),
+      clipboard: createClipboardStore(storage),
+      measure: createMeasureStore(store.getState),
+    };
+
+    expect(copySelected(stores)).toBe("copied");
+    expect(storage.getItem(CLIPBOARD_KEY)).toContain('"version":1,"game":"triumph","paste"');
+    store.replace(newGameFor(PACKS.triumph, newIds()));
+    expect(store.getState().units).toEqual([]);
+
+    expect(pasteClipboard(stores, { x: 0, y: 0 })).toBe("pasted");
+    expect(store.getState().units.map(({ name }) => name)).toEqual(["Spears"]);
   });
 
   it("gives nothing for an empty clipboard", () => {
@@ -501,6 +561,293 @@ describe("pastePlan", () => {
     expect(planned(game, clipboard, 0, -700).looseTokens).toEqual([
       { id: id("New1"), kind: "objective", position: { x: 0, y: -609 }, number: 1 },
     ]);
+  });
+});
+
+/** The stores of a game with `selected` selected, pruned as the app does, and the commands applied. */
+function clipboardIn(
+  game: GameState,
+  selected: Selection = NOTHING_SELECTED,
+  storage = memoryStorage(),
+) {
+  const store = createAppStore(game);
+  const selection = createSelectionStore(selected);
+  const terrain = createTerrainStore();
+  followSelection(selection, store);
+  followTerrain(terrain, store);
+  const applied: Command[] = [];
+  store.onApplied((command) => applied.push(command));
+  const clipboard = createClipboardStore(storage);
+  const measure = createMeasureStore(store.getState);
+  const stores: ClipboardStores = { store, selection, terrain, clipboard, measure };
+  return { ...stores, stores, applied, held: () => clipboard.getState().contents?.paste };
+}
+
+/** Turns terrain mode on and selects every piece. */
+function selectTerrain({ stores }: ReturnType<typeof clipboardIn>): void {
+  switchTerrainMode(stores, { on: true });
+  selectAllPieces(stores.terrain, stores.store);
+}
+
+/** Storage already holding `paste` as the clipboard. */
+function holding(paste: Partial<TablePasteArgs>): ClipboardStorage {
+  const storage = memoryStorage();
+  const whole = { units: [], terrain: [], looseTokens: [], ...paste };
+  storage.setItem(CLIPBOARD_KEY, encodeClipboard({ game: "generic", paste: whole }));
+  return storage;
+}
+
+function pasteOf(command: Command | undefined): TablePasteArgs {
+  if (command?.type !== "table.paste") {
+    throw new Error(`Expected a table.paste, got ${command?.type}`);
+  }
+  return command.args;
+}
+
+const positionsOf = (items: readonly { position: { x: number; y: number } }[]) =>
+  items.map(({ position }) => position);
+
+describe("copying and cutting the selection", () => {
+  it("[clip.copy#units] applies nothing, keeps the selection, and holds the units in game order", () => {
+    const game = gameWithUnitsNamed("A", "B", "C");
+    const selected = units([id("U2"), id("U0")]);
+    const { stores, selection, applied, held } = clipboardIn(game, selected);
+
+    expect(copySelected(stores)).toBe("copied");
+
+    expect(applied).toEqual([]);
+    expect(selection.getSelection()).toEqual(selected);
+    expect(held()).toEqual({
+      units: [
+        { unit: game.units[0], stands: [game.stands[0]] },
+        { unit: game.units[2], stands: [game.stands[2]] },
+      ],
+      terrain: [],
+      looseTokens: [],
+    });
+  });
+
+  it("[clip.copy#replace] copying B's unit replaces the copy of A's", () => {
+    const game = gameWithUnitsNamed("A", "B", "C");
+    const { stores, selection, held } = clipboardIn(game, units([id("U0")]));
+    copySelected(stores);
+
+    selection.dispatch({ type: "all", unitIds: [id("U1")] });
+    copySelected(stores);
+
+    expect(held()).toEqual({
+      units: [{ unit: game.units[1], stands: [game.stands[1]] }],
+      terrain: [],
+      looseTokens: [],
+    });
+  });
+
+  it("[clip.cut#units] applies one units.remove; Paste puts the unit back at the target, alone selected", () => {
+    const { stores, selection, applied } = clipboardIn(
+      gameWithUnitsNamed("Alpha", "Bravo", "Charlie"),
+      units([id("U0")]),
+    );
+
+    expect(cutSelected(stores)).toBe("copied");
+    expect(selection.getSelection().ids).toEqual([]);
+    expect(pasteClipboard(stores, { x: 0, y: 300 })).toBe("pasted");
+
+    expect(applied).toHaveLength(2);
+    expect(applied[0]).toEqual({ type: "units.remove", args: { unitIds: [id("U0")] } });
+    const [added] = pasteOf(applied[1]).units;
+    expect(added?.unit.name).toBe("Alpha");
+    expect(positionsOf(added?.stands ?? [])).toEqual([{ x: 0, y: 300 }]);
+    expect(selection.getSelection()).toEqual(units([added?.unit.id ?? ""]));
+  });
+
+  it("[clip.cut#terrain] in terrain mode applies one terrain.remove of W and H and holds both", () => {
+    const wood: TerrainPiece = {
+      ...house("W", -300),
+      kind: "wood",
+      size: { type: "area", outline: "oval", width: 100, depth: 100 },
+    };
+    const game = { ...newGame(), terrain: [wood, house("H", 300)] };
+    const shown = clipboardIn(game);
+    selectTerrain(shown);
+    expect(shown.terrain.getState().selection).toEqual([id("W"), id("H")]);
+
+    expect(cutSelected(shown.stores)).toBe("copied");
+
+    expect(shown.applied).toEqual([
+      { type: "terrain.remove", args: { terrainIds: [id("W"), id("H")] } },
+    ]);
+    expect(shown.terrain.getState().selection).toEqual([]);
+    expect(shown.held()).toEqual({ units: [], terrain: game.terrain, looseTokens: [] });
+  });
+
+  it("[clip.cut#undo] undoing a cut restores the new game and keeps the clipboard usable", () => {
+    const game = newGame();
+    const { stores, store, clipboard } = clipboardIn(game, units([NEW_GAME_UNIT_ID]));
+
+    cutSelected(stores);
+    expect(store.getState().units).toEqual([]);
+    store.undo();
+
+    expect(store.getState()).toEqual(game);
+    expect(usableClipboard(clipboard.getState().contents, store.getState())).not.toBeNull();
+  });
+});
+
+describe("pasting the clipboard", () => {
+  it("[clip.paste#twice] adds Unit 2 at the first target and Unit 3 at the second, with new IDs", () => {
+    const { stores, selection, applied } = clipboardIn(newGame(), units([NEW_GAME_UNIT_ID]));
+    copySelected(stores);
+    const targets = [
+      { x: 300, y: 200 },
+      { x: -300, y: 200 },
+    ];
+
+    for (const target of targets) {
+      expect(pasteClipboard(stores, target)).toBe("pasted");
+    }
+
+    const added = applied.flatMap((command) => pasteOf(command).units);
+    expect(added).toEqual(
+      targets.map((position, i) => ({
+        unit: {
+          id: expect.stringMatching(/^.{21}$/),
+          name: `Unit ${i + 2}`,
+          formation: { type: "skirmish", chain: 25, spread: 229 },
+          standIds: [added[i]?.stands[0]?.id],
+        },
+        stands: [{ id: expect.stringMatching(/^.{21}$/), base: SQUARE_25, position, facing: 0 }],
+      })),
+    );
+    const ids = added.flatMap(({ unit, stands }) => [unit.id, ...stands.map((stand) => stand.id)]);
+    expect(new Set([NEW_GAME_UNIT_ID, NEW_GAME_STAND_ID, ...ids]).size).toBe(6);
+    expect(selection.getSelection()).toEqual(units([added[1]?.unit.id ?? ""]));
+  });
+
+  it("[clip.paste#tokens] the pasted unit keeps its 2 pinned tokens and its first stand's 3 wounds", () => {
+    const base = newGame();
+    const game: GameState = {
+      ...base,
+      units: base.units.map((unit) => ({ ...unit, tokens: [{ kind: "pinned", count: 2 }] })),
+      stands: base.stands.map((stand) => ({ ...stand, wounds: 3 })),
+    };
+    const { stores, store, held } = clipboardIn(game, units([NEW_GAME_UNIT_ID]));
+
+    copySelected(stores);
+    pasteClipboard(stores, { x: 0, y: 0 });
+
+    expect(store.getState().units).toHaveLength(2);
+    expect(store.getState().units[1]?.tokens).toEqual([{ kind: "pinned", count: 2 }]);
+    expect(store.getState().stands[1]?.wounds).toBe(3);
+    expect(held()).toBeDefined();
+  });
+
+  it("[clip.place#layout] a regiment keeps its layout about the target (-300, 0)", () => {
+    const base: Base = { shape: "rect", width: 20, depth: 20 };
+    const stands = [
+      standAt(id("S1"), base, 100, 100),
+      standAt(id("S2"), base, 120, 100),
+      standAt(id("S3"), base, 100, 80),
+    ];
+    const standIds = stands.map((stand) => stand.id);
+    const unit = unitOf(id("Spearmen"), standIds, { type: "close-order", files: 2 }, "Spearmen");
+    const { stores, applied } = clipboardIn(tableWithUnits({ unit, stands }), units([unit.id]));
+    copySelected(stores);
+
+    pasteClipboard(stores, { x: -300, y: 0 });
+
+    const pasted = pasteOf(applied[0]).units[0]?.stands ?? [];
+    expect(pasted.map(({ position, facing }) => ({ position, facing }))).toEqual([
+      { position: { x: -310, y: 10 }, facing: 0 },
+      { position: { x: -290, y: 10 }, facing: 0 },
+      { position: { x: -310, y: -10 }, facing: 0 },
+    ]);
+  });
+
+  it("[clip.place-units#aside] a new game's unit pasted onto itself lands at (0, -25)", () => {
+    const { stores, applied } = clipboardIn(newGame(), units([NEW_GAME_UNIT_ID]));
+    copySelected(stores);
+
+    pasteClipboard(stores, { x: 0, y: 0 });
+
+    expect(positionsOf(pasteOf(applied[0]).units[0]?.stands ?? [])).toEqual([{ x: 0, y: -25 }]);
+  });
+
+  it("[clip.place-clamp#terrain] H and R pasted at (900, 0) land at (814, 0) and (914, 0), both selected", () => {
+    const shown = clipboardIn({ ...newGame(), terrain: [house("H", 0), house("R", 100)] });
+    selectTerrain(shown);
+    copySelected(shown.stores);
+
+    pasteClipboard(shown.stores, { x: 900, y: 0 });
+
+    const { terrain } = pasteOf(shown.applied[0]);
+    expect(positionsOf(terrain)).toEqual([
+      { x: 814, y: 0 },
+      { x: 914, y: 0 },
+    ]);
+    expect(shown.terrain.getState().selection).toEqual(terrain.map((piece) => piece.id));
+  });
+
+  it("[clip.place-clamp#token] an objective pasted at (0, -700) lands at (0, -609), the only selected token", () => {
+    const game = { ...newGame(), looseTokens: [objective("O1", 1, 0)] };
+    const { stores, selection, applied } = clipboardIn(game, { kind: "loose", ids: [id("O1")] });
+    copySelected(stores);
+
+    pasteClipboard(stores, { x: 0, y: -700 });
+
+    const { looseTokens } = pasteOf(applied[0]);
+    expect(positionsOf(looseTokens)).toEqual([{ x: 0, y: -609 }]);
+    expect(selection.getSelection()).toEqual({
+      kind: "loose",
+      ids: looseTokens.map((token) => token.id),
+    });
+  });
+
+  it("[clip.mode#to-terrain] pasting a house turns terrain mode on, selects only it and no unit", () => {
+    const { stores, selection, terrain, applied } = clipboardIn(
+      newGame(),
+      units([NEW_GAME_UNIT_ID]),
+      holding({ terrain: [house("H", 0)] }),
+    );
+
+    pasteClipboard(stores, { x: 0, y: 0 });
+
+    const [copy] = pasteOf(applied[0]).terrain;
+    expect(terrain.getState()).toMatchObject({ mode: true, selection: [copy?.id] });
+    expect(selection.getSelection().ids).toEqual([]);
+  });
+
+  it("[clip.mode#from-terrain] pasting a unit in terrain mode turns it off, selects only the unit and no piece", () => {
+    const shown = clipboardIn(
+      { ...newGame(), terrain: [house("H", 300)] },
+      NOTHING_SELECTED,
+      holding(copied(gameWithUnitsNamed("Spearmen"), units([id("U0")]))),
+    );
+    selectTerrain(shown);
+    expect(shown.terrain.getState().selection).toEqual([id("H")]);
+
+    pasteClipboard(shown.stores, { x: 0, y: 0 });
+
+    const [added] = pasteOf(shown.applied[0]).units;
+    expect(shown.terrain.getState()).toMatchObject({ mode: false, selection: [] });
+    expect(shown.selection.getSelection()).toEqual(units([added?.unit.id ?? ""]));
+  });
+
+  it("[clip.storage#new-game] Spearmen copied, then a new game and Paste, adds a second unit named Spearmen", () => {
+    const { stores, store } = clipboardIn(gameWithUnitsNamed("Spearmen"), units([id("U0")]));
+    copySelected(stores);
+
+    startNewGame({
+      ...stores,
+      store,
+      camera: createCameraStore(),
+      measure: createMeasureStore(store.getState),
+      dice: createDiceStore(),
+      lastPlayer: createLastPlayerStore(),
+      terrainCard: createTerrainCardStore(),
+    });
+    expect(pasteClipboard(stores, { x: 0, y: 0 })).toBe("pasted");
+
+    expect(store.getState().units.map(({ name }) => name)).toEqual(["Unit 1", "Spearmen"]);
   });
 });
 

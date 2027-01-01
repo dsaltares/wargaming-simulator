@@ -27,7 +27,6 @@ import { resetTheme } from "./theme-helpers.tsx";
 import { menuItem, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf, selectedStands } from "./view-helpers.ts";
 
-const POINTER_MM = 1;
 const LIVE_MM = 2;
 const EXACT_MM = 0.01;
 
@@ -59,27 +58,6 @@ describe("the ruler", () => {
 
   afterEach(async () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
-  });
-
-  it('[measure.ruler#points] point to point reads 4.0"', async () => {
-    await show(gameWith(), { units: "in", camera: CLOSE_VIEW });
-
-    await measure({ x: -50, y: 0 }, { x: 51.6, y: 0 });
-
-    expect(offBy("from", { x: -50, y: 0 })).toBeLessThanOrEqual(POINTER_MM);
-    expect(offBy("to", { x: 51.6, y: 0 })).toBeLessThanOrEqual(POINTER_MM);
-    await expect.element(label()).toHaveTextContent('4.0"');
-    expect(rulerDrawn()).toBe(true);
-  });
-
-  it('[measure.ruler#edges] from inside A to B runs base edge to base edge and reads 3.5"', async () => {
-    await show(gameWith(rect(A, 0), round(B, 114)), { units: "in" });
-
-    await measure({ x: 5, y: 5 }, { x: 114, y: 0 });
-
-    expect(offBy("from", { x: 12.5, y: 0 })).toBeLessThanOrEqual(EXACT_MM);
-    expect(offBy("to", { x: 101.5, y: 0 })).toBeLessThanOrEqual(EXACT_MM);
-    await expect.element(label()).toHaveTextContent('3.5"');
   });
 
   it("[measure.ruler#live] the ruler follows the pointer while the button is held", async () => {
@@ -138,17 +116,6 @@ describe("the ruler", () => {
     await userEvent.keyboard("{KeyM}");
 
     await expect.element(label()).not.toBeVisible();
-    await expect.poll(rulerDrawn).toBe(false);
-  });
-
-  it("[measure.ruler] a ruler whose stand is gone is cleared", async () => {
-    await show(gameWith(rect(A, 0), round(B, 114)), { units: "in" });
-    await measure({ x: 0, y: 0 }, { x: 114, y: 0 });
-    expect(ruler()).not.toBeNull();
-
-    bridge().setGame(gameWith(rect(A, 0)));
-
-    expect(bridge().getMeasurement()?.shown).toBeNull();
     await expect.poll(rulerDrawn).toBe(false);
   });
 

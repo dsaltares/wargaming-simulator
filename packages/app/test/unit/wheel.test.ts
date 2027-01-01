@@ -13,6 +13,7 @@ import {
   unitOf,
 } from "@wargaming/core/test/fixtures.ts";
 import { describe, expect, it } from "vitest";
+import { handlePose, IDLE_ROTATE } from "#/logic/rotate.ts";
 import type { Selection } from "#/logic/selection.ts";
 import { formatDistance, type Units } from "#/logic/units.ts";
 import {
@@ -78,7 +79,7 @@ describe("wheelTarget", () => {
     expect(wheelTarget(units(unitId(0), unitId(1)), game)).toEqual([]);
   });
 
-  it("[wheel.handles#stands] targets nothing for a stand selection", () => {
+  it("[wheel.handles#stands] targets nothing for a stand selection, which keeps its rotate handle", () => {
     const unit = unitOf("skirmish", ["A", "B"]);
     const game = tableWithUnits({
       unit,
@@ -86,6 +87,10 @@ describe("wheelTarget", () => {
     });
 
     expect(wheelTarget({ kind: "stands", ids: ["A"] }, game)).toEqual([]);
+    const rotate = handlePose(IDLE_ROTATE, { kind: "stand", standId: "A" }, game);
+    expect(farthestOff(rotate === null ? [] : [rotate.centre], { x: 0, y: -27.5 })).toBeLessThan(
+      0.5,
+    );
   });
 
   it("[wheel.handles#stand] targets nothing with nothing selected or a unit that is gone", () => {
@@ -212,13 +217,20 @@ describe("reduceWheel", () => {
       { x: 0, y: 50, facing: 2700 },
       { x: 0, y: 75, facing: 2700 },
     ]);
+    expect(reduceWheel(state, { type: "release" }, game).command).toEqual({
+      type: "units.wheel",
+      args: { unitIds: [RANK], pivot: "left", turn: -900 },
+    });
   });
 
   it("[wheel.swing#tenths] rounds the turn to tenths of a degree", () => {
     const game = wheelRank();
     const start = pressed(game, [RANK], "left", { x: -23.1, y: -23.1 });
 
-    expect(wheelTo(game, start, { x: 1.8, y: 82.6 })).toMatchObject({ turn: 717 });
+    const state = wheelTo(game, start, { x: 1.8, y: 82.6 });
+
+    expect(state).toMatchObject({ turn: 717 });
+    expect(placed(state).map(({ facing }) => facing)).toEqual([717, 717, 717]);
   });
 
   it("[wheel.swing#group] wheels a line of units as one", () => {
@@ -227,14 +239,13 @@ describe("reduceWheel", () => {
     const state = wheelTo(game, start, { x: 126.9, y: 198.1 });
 
     expect(state).toMatchObject({ pivot: "right", turn: 900 });
-    expect(placed(state).map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: 150, y: 175 },
-      { x: 150, y: 150 },
-      { x: 150, y: 125 },
-      { x: 150, y: 75 },
-      { x: 150, y: 50 },
-      { x: 150, y: 25 },
-    ]);
+    expect(placed(state)).toEqual(
+      [175, 150, 125, 75, 50, 25].map((y) => ({ x: 150, y, facing: 900 })),
+    );
+    expect(reduceWheel(state, { type: "release" }, game).command).toEqual({
+      type: "units.wheel",
+      args: { unitIds: [U1, U2], pivot: "right", turn: 900 },
+    });
   });
 
   it("[wheel.release#escape] a cancel ends the wheel with no command", () => {

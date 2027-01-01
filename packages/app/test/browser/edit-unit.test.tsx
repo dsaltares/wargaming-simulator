@@ -153,14 +153,21 @@ describe("the Edit unit menu", () => {
     expect(bridge().commandCount()).toBe(0);
   });
 
-  it("[unit.formation-dialog#skirmish] staggers the regiment into skirmish in its 3 files", async () => {
+  it("[unit.formation-dialog#skirmish] staggers the regiment into skirmish in its 3 files, with no Redress checkbox", async () => {
     await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
     const applied = recordCommands();
 
     const dialog = await openReform();
+    const redress = dialog.getByRole("checkbox", { name: "Redress the stands" });
     await expect.element(dialog.getByRole("radio", { name: "Close order" })).toBeChecked();
+    await expect.element(redress).not.toBeInTheDocument();
+    await userEvent.fill(dialog.getByLabelText("Files"), "8");
+    await expect.element(dialog.getByText("Enter a whole number from 1 to 7.")).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Reform" })).toBeDisabled();
+
     await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
     await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
+    await expect.element(redress).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
 
     await expect.element(dialog).not.toBeInTheDocument();
@@ -189,64 +196,6 @@ describe("the Edit unit menu", () => {
         [6.5, -38.7],
         [43.5, -38.7],
         [80.5, -38.7],
-      ].map(([x, y]) => ({ x, y, facing: 0 })),
-    );
-  });
-
-  it("[unit.formation-dialog#skirmish-stays] changes a skirmish unit's spread without moving a stand", async () => {
-    const game = chainOfThree();
-    await show(game, [SKIRMISHERS]);
-    const applied = recordCommands();
-
-    const dialog = await openReform();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Redress the stands" }));
-    await userEvent.fill(dialog.getByLabelText("Spread"), "10");
-    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
-
-    await expect.element(dialog).not.toBeInTheDocument();
-    expect(applied).toEqual([
-      {
-        type: "unit.reform",
-        args: {
-          unitId: SKIRMISHERS,
-          formation: { type: "skirmish", chain: 25, spread: 254 },
-          face: "front",
-        },
-      },
-    ]);
-    const { units, stands } = store.getState();
-    expect(units[0]?.formation).toEqual({ type: "skirmish", chain: 25, spread: 254 });
-    expect(stands).toEqual(game.stands);
-  });
-
-  it("[unit.formation-dialog#centre] forms the regiment up in 4 files about its centre", async () => {
-    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-    const applied = recordCommands();
-
-    const dialog = await openReform();
-    await userEvent.fill(dialog.getByLabelText("Files"), "4");
-    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
-
-    await expect.element(dialog).not.toBeInTheDocument();
-    expect(applied).toEqual([
-      {
-        type: "unit.reform",
-        args: {
-          unitId: REGIMENT_UNIT_ID,
-          formation: { type: "close-order", files: 4 },
-          face: "front",
-        },
-      },
-    ]);
-    expect(standPlaces()).toEqual(
-      [
-        [-12.5, -12.5],
-        [12.5, -12.5],
-        [37.5, -12.5],
-        [62.5, -12.5],
-        [-12.5, -37.5],
-        [12.5, -37.5],
-        [37.5, -37.5],
       ].map(([x, y]) => ({ x, y, facing: 0 })),
     );
   });
@@ -285,40 +234,6 @@ describe("the Edit unit menu", () => {
     );
   });
 
-  it("[unit.redress#redress] redresses a skirmish unit in 1 file facing right", async () => {
-    await show(chainOfThree(), [SKIRMISHERS]);
-    const applied = recordCommands();
-
-    const dialog = await openReform();
-    await expect
-      .element(dialog.getByRole("checkbox", { name: "Redress the stands" }))
-      .toBeChecked();
-    await expect.element(dialog.getByLabelText("Files")).toHaveValue("3");
-    await userEvent.fill(dialog.getByLabelText("Files"), "1");
-    await userEvent.click(dialog.getByRole("radio", { name: "Right" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Reform" }));
-
-    await expect.element(dialog).not.toBeInTheDocument();
-    expect(applied).toEqual([
-      {
-        type: "unit.reform",
-        args: {
-          unitId: SKIRMISHERS,
-          formation: { type: "skirmish", chain: 25, spread: 229 },
-          face: "right",
-          stagger: 1,
-        },
-      },
-    ]);
-    expect(standPlaces()).toEqual(
-      [
-        [61.3, 0],
-        [29.3, 18.5],
-        [29.3, -18.5],
-      ].map(([x, y]) => ({ x, y, facing: 900 })),
-    );
-  });
-
   it("[unit.redress#untick] unticking hides Files and holds Face at a disabled Front", async () => {
     await show(chainOfThree(), [SKIRMISHERS]);
 
@@ -332,28 +247,6 @@ describe("the Edit unit menu", () => {
     for (const face of ["Front", "Left", "Right", "Back"]) {
       await expect.element(dialog.getByRole("radio", { name: face })).toBeDisabled();
     }
-    await userEvent.keyboard("{Escape}");
-    expect(bridge().commandCount()).toBe(0);
-  });
-
-  it("[unit.redress#close-order] shows a regiment no Redress checkbox", async () => {
-    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-
-    const dialog = await openReform();
-    const redress = dialog.getByRole("checkbox", { name: "Redress the stands" });
-    await expect.element(redress).not.toBeInTheDocument();
-    await userEvent.click(dialog.getByRole("radio", { name: "Skirmish" }));
-    await expect.element(dialog.getByLabelText("Spread")).toBeVisible();
-    await expect.element(redress).not.toBeInTheDocument();
-  });
-
-  it("Files go from 1 to the unit's stand count", async () => {
-    await show(regimentOfSeven(), [REGIMENT_UNIT_ID]);
-
-    const dialog = await openReform();
-    await userEvent.fill(dialog.getByLabelText("Files"), "8");
-    await expect.element(dialog.getByText("Enter a whole number from 1 to 7.")).toBeVisible();
-    await expect.element(dialog.getByRole("button", { name: "Reform" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     expect(bridge().commandCount()).toBe(0);
   });

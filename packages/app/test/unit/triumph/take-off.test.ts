@@ -250,7 +250,9 @@ describe('"Take off the table"', () => {
       args: { unitIds: [SPEAR_1_UNIT, CAMP_UNIT], place: "lost" },
     });
     const after = apply(state, command);
-    expect(lostOf(after, 1)).toHaveLength(1);
-    expect(armyOf(after, 1)?.lostCamps).toHaveLength(1);
+    expect(armyOf(after, 1)?.offTable.map(({ id, place }) => [id, place])).toEqual([
+      ["Sspear100000000000000", "lost"],
+    ]);
+    expect(armyOf(after, 1)?.lostCamps).toEqual([{ id: "Scamp0000000000000000", camp: "camp" }]);
   });
 });

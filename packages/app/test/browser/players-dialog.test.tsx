@@ -5,8 +5,6 @@ import { createNewGame } from "@wargaming/core/new-game.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { PACKS } from "#/logic/packs/index.ts";
-import { newGameFor } from "#/logic/packs/new-game.ts";
 import { App } from "#/shell/app.tsx";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
 import { PlayersDialog } from "#/shell/players-dialog.tsx";
@@ -77,28 +75,11 @@ describe('the "Players" dialog', () => {
     await expect.element(nameField(1)).toHaveValue("Player 2");
     await expect.element(colourField(1)).toHaveTextContent("Blue");
     await expect.element(rowText(1, "No units")).toBeVisible();
-    await expect.element(removeButton(0)).toBeInTheDocument();
-    await expect.element(removeButton(1)).toBeInTheDocument();
+    await expect.element(removeButton(0)).toBeDisabled();
+    await expect.element(removeButton(1)).toBeEnabled();
     await expect.element(dialogButton("Add player")).toBeVisible();
     expect(dialog().getByText("Faction").elements()).toEqual([]);
-  });
-
-  it("[player.dialog#generic] a pack whose fewest and most players are equal, Triumph!, has no Remove and no Add player", async () => {
-    await showDialog(newGameFor(PACKS.triumph, () => "x".repeat(21)));
-
-    expect(rows().elements()).toHaveLength(2);
-    expect(dialog().getByRole("button", { name: "Remove" }).elements()).toEqual([]);
-    expect(dialog().getByRole("button", { name: "Add player" }).elements()).toEqual([]);
-  });
-
-  it("[player.dialog-add#third] Add player adds a third row reading Player 3, Green and No units", async () => {
-    await showDialog();
-
-    await userEvent.click(dialogButton("Add player"));
-
-    await expect.element(nameField(2)).toHaveValue("Player 3");
-    await expect.element(colourField(2)).toHaveTextContent("Green");
-    await expect.element(rowText(2, "No units")).toBeVisible();
+    expect(dialog().getByRole("button", { name: "Import list…" }).elements()).toEqual([]);
   });
 
   it("[player.dialog-add#refill] removing the first row and adding one saves Player 2 in seat 2, then Player 1 in seat 1", async () => {
@@ -122,28 +103,13 @@ describe('the "Players" dialog', () => {
     ]);
   });
 
-  it("[player.dialog-add#limits] Remove is disabled for a player with units and for the last row; Add player at eight rows", async () => {
-    await showDialog();
-
-    await expect.element(removeButton(0)).toBeDisabled();
-    await expect.element(removeButton(1)).toBeEnabled();
-    await userEvent.click(removeButton(1));
-    expect(rows().elements()).toHaveLength(1);
-    await expect.element(removeButton(0)).toBeDisabled();
-
-    for (let added = 0; added < 7; added++) {
-      await userEvent.click(dialogButton("Add player"));
-    }
-
-    expect(rows().elements()).toHaveLength(8);
-    await expect.element(dialogButton("Add player")).toBeDisabled();
-  });
-
   it("[player.dialog-add#limits] eight rows fit at 1280 × 800, and the last Name can be typed and saved with Enter", async () => {
     await showDialog(NO_UNITS);
     for (let added = 0; added < 6; added++) {
       await userEvent.click(dialogButton("Add player"));
     }
+    expect(rows().elements()).toHaveLength(8);
+    await expect.element(dialogButton("Add player")).toBeDisabled();
     const box = dialog().element().getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(0);
     expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);

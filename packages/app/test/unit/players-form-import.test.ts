@@ -92,6 +92,7 @@ describe('importing in the "Players" form', () => {
       colour: "red",
       faction: "1a",
     });
+    expect(early.rows.map((row) => rowListName(row, GAME))).toEqual([undefined, undefined]);
     expect(importCommands(early, counter("n"))).toEqual([]);
     expect(importCommands(none, counter("n"))).toEqual([]);
   });

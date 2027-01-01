@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canConfirm, terrainFormFields } from "#/logic/terrain-form.ts";
 import {
   acrossError,
   chooseSizeOrShape,
@@ -26,6 +27,33 @@ describe("the Triumph! area form", () => {
     expect(usesTriumphAreaForm("triumph", "ford")).toBe(false);
     expect(usesTriumphAreaForm("generic", "hill")).toBe(false);
   });
+
+  it("[pack.terrain] a pond of 200 × 150 mm in a Triumph! game shows Outline, Width and Depth in MU", () => {
+    const pond = { type: "area", outline: "oval", width: 200, depth: 150 } as const;
+    expect(terrainFormFields(pond, "mu")).toEqual({
+      type: "area",
+      outline: "oval",
+      width: "10.0",
+      depth: "7.5",
+    });
+  });
+
+  it.each(["hill", "wooded-hill", "wood", "field", "rough", "dunes", "oasis", "village"] as const)(
+    "[pack.terrain-fields] a new %s is Small, Ordinary, 7.0 × 6.0, with no message",
+    (kind) => {
+      const fields = triumphAreaDefaults(kind);
+      expect(usesTriumphAreaForm("triumph", kind)).toBe(true);
+      expect(fields).toMatchObject({
+        size: "small",
+        shape: "ordinary",
+        width: "7.0",
+        depth: "6.0",
+      });
+      const result = readTriumphAreaForm(fields);
+      expect(result.errors).toEqual({});
+      expect(canConfirm(result)).toBe(true);
+    },
+  );
 
   it("[pack.terrain-fields] a new piece is Small, Ordinary, with its outline, and a hill's Height is 1.0, a steep hill's 1.5", () => {
     expect(triumphAreaDefaults("hill")).toEqual({
@@ -128,10 +156,13 @@ describe("the Triumph! area form", () => {
     });
     expect(triumphAreaFields("wood", oval(200, 160)).size).toBe("large");
     const illegal = triumphAreaFields("wood", oval(305, 203));
-    expect(illegal.size).toBe("large");
-    expect(readTriumphAreaForm(illegal).errors).toEqual({
-      width: "Enter a width from 6 to 12 MU.",
-      depth: "Enter a depth from 6 to 8 MU.",
+    expect(illegal).toMatchObject({ size: "large", shape: "ordinary", outline: "oval" });
+    expect(readTriumphAreaForm(illegal)).toEqual({
+      errors: {
+        width: "Enter a width from 6 to 12 MU.",
+        depth: "Enter a depth from 6 to 8 MU.",
+      },
+      size: null,
     });
   });
 

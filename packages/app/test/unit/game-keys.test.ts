@@ -61,10 +61,10 @@ describe("game shortcuts", () => {
 
   it("[clip.keys#windows] Ctrl+X, C and V cut, copy and paste, upper or lower case; Cmd does not", () => {
     expect(
-      [ctrl("x"), ctrl("C"), ctrl("v"), cmd("x"), cmd("c"), cmd("v")].map((k) =>
-        gameShortcut(k, { mac: false }),
+      [ctrl("x"), ctrl("X"), ctrl("c"), ctrl("C"), ctrl("v"), cmd("x"), cmd("c"), cmd("v")].map(
+        (k) => gameShortcut(k, { mac: false }),
       ),
-    ).toEqual(["cut", "copy", "paste", null, null, null]);
+    ).toEqual(["cut", "cut", "copy", "copy", "paste", null, null, null]);
   });
 
   it("[clip.keys#mac] Cmd+X, C and V cut, copy and paste on macOS; Ctrl does not", () => {

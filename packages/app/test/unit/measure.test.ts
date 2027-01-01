@@ -14,6 +14,7 @@ import {
   resolveRuler,
   shownLabel,
 } from "#/logic/measure.ts";
+import { formatDistance } from "#/logic/units.ts";
 
 const GAME: GameState = tableWith();
 
@@ -113,6 +114,13 @@ describe("reduceMeasure", () => {
     expect(state.shown).toEqual({ tool: "ruler", from: point(800, 0), to: point(914.5, -609.5) });
   });
 
+  it('[measure.clamp#edge] a ruler past the east edge stops at it and reads 4.5"', () => {
+    const state = run(MEASURE_OFF, RULER, { type: "press", anchor: point(800, 0) }, move(1000, 0));
+
+    expect(state.shown).toEqual({ tool: "ruler", from: point(800, 0), to: point(914.5, 0) });
+    expect(formatDistance(shownLabel(state, GAME)?.distance ?? 0, "in")).toBe('4.5"');
+  });
+
   it("[measure.clamp] a press off the table starts nothing", () => {
     const state = run(MEASURE_OFF, RULER, { type: "press", anchor: null }, move(800, 0), {
       type: "release",
@@ -128,7 +136,7 @@ describe("reduceMeasure", () => {
     expect(state).toBe(MEASURE_OFF);
   });
 
-  it("[measure.lifetime] a new drag replaces the shown ruler", () => {
+  it("[measure.lifetime#replace] a new drag replaces the shown ruler", () => {
     const state = run(rulerShown(), { type: "press", anchor: point(0, -200) }, move(0, 200), {
       type: "release",
       moved: true,
@@ -147,7 +155,7 @@ describe("reduceMeasure", () => {
     expect(state).toEqual({ tool: "ruler", drag: null, shown: null });
   });
 
-  it("[measure.lifetime] Escape clears, then leaves measure mode", () => {
+  it("[measure.lifetime#escape] Escape clears, then leaves measure mode", () => {
     const shown = run(MEASURE_OFF, RANGE, { type: "press", anchor: point(0, 0) }, move(100, 0), {
       type: "release",
       moved: true,
@@ -172,7 +180,7 @@ describe("reduceMeasure", () => {
     expect(released).toEqual({ tool: "ruler", drag: null, shown: null });
   });
 
-  it("[measure.lifetime] turning the tool off, on, and switching tools clear the ruler", () => {
+  it("[measure.lifetime#off] turning the tool off, on, and switching tools clear the ruler", () => {
     const seen = steps(rulerShown(), RULER, RULER, RANGE);
 
     expect(seen.map(({ shown }) => shown)).toEqual([null, null, null]);
@@ -368,6 +376,50 @@ describe("resolveRange", () => {
     expect(closestTo(points, corner, corner)).toBeLessThan(CHORD_MM);
   });
 
+  /** The ring and label text of a range pressed on `from` and ended at (x, y), over `hovered`. */
+  function ranged(state: GameState, from: Anchor, x: number, y: number, hovered?: string) {
+    const measured = [
+      RANGE,
+      { type: "press", anchor: from } as const,
+      move(x, y, hovered),
+      { type: "release", moved: true } as const,
+    ].reduce((current, event) => reduceMeasure(current, event, state), MEASURE_OFF);
+    const { shown } = measured;
+    const ring = shown?.tool === "range" ? resolveRange(state, shown.from, shown.to) : null;
+    const text = formatDistance(shownLabel(measured, state)?.distance ?? 0, "in");
+    return { points: ring?.points ?? [], text };
+  }
+
+  it('[measure.range#point] from a table point the ring is a 101.6 mm circle reading 4.0"', () => {
+    const { points, text } = ranged(GAME, point(0, 0), 0, 101.6);
+
+    expect(text).toBe('4.0"');
+    expect(points).toHaveLength(RING_POINTS);
+    for (const { x, y } of points) {
+      expect(Math.hypot(x, y)).toBeCloseTo(101.6, 9);
+    }
+  });
+
+  it('[measure.range#over-stand] ending over B measures to its centre and reads 4.0"', () => {
+    const { points, text } = ranged(
+      gameWith(rect(A, 0, 0), round(B, 114, 0)),
+      standAnchor(A),
+      114,
+      0,
+      B,
+    );
+
+    expect(text).toBe('4.0"');
+    expect(closestTo(points, 114, 0)).toBeLessThan(CHORD_MM);
+  });
+
+  it('[measure.range#past-edge] the ring runs past the east edge and reads 7.5"', () => {
+    const { points, text } = ranged(gameWith(round(A, 850, 0)), standAnchor(A), 850, 203);
+
+    expect(text).toBe('7.5"');
+    expect(closestTo(points, 1053, 0)).toBeLessThan(CHORD_MM);
+  });
+
   it("[measure.range] a ring whose stand is gone resolves to null", () => {
     expect(resolveRange(GAME, stand, { x: 0, y: 0 })).toBeNull();
   });
@@ -447,6 +499,7 @@ describe("measuring to a loose token", () => {
     const ring = resolveRange(withToken(0, 0), token, { x: 0, y: 121.6 });
 
     expect(ring?.distance).toBeCloseTo(101.6, 4);
+    expect(ring?.points).toHaveLength(RING_POINTS);
     for (const { x, y } of ring?.points ?? []) {
       expect(Math.hypot(x, y)).toBeCloseTo(121.6, 4);
     }

@@ -1,6 +1,8 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { FactoryConfig } from "#/config.ts";
 import { type CheckResult, type Finding, outcomeOf } from "#/result.ts";
+import { browserTests } from "./browser-tests.ts";
 import { copiedBlocks } from "./copied-blocks.ts";
 
 /** Checks of the product's source that Biome can't make: it reads one file at a time. */
@@ -27,19 +29,33 @@ const DECLARATION =
 const COMMENT = /^[ \t]*\/\*\*[\s\S]*?\*\/|(?:^[ \t]*\/\/(?! req:).*\n?)+/gm;
 
 export function loadSources(root: string): SourceFile[] {
-  return globSync("packages/*/src/**/*.{ts,tsx}", { cwd: root })
-    .filter((path) => !path.startsWith(GENERATED))
+  return load(root, "packages/*/src/**/*.{ts,tsx}").filter(
+    ({ path }) => !path.startsWith(GENERATED),
+  );
+}
+
+export function loadTests(root: string): SourceFile[] {
+  return load(root, "packages/{app,core}/test/**/*.test.{ts,tsx}");
+}
+
+function load(root: string, pattern: string): SourceFile[] {
+  return globSync(pattern, { cwd: root })
     .sort()
     .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
 }
 
-export function checkCode(files: readonly SourceFile[]): CheckResult {
+export function checkCode(
+  files: readonly SourceFile[],
+  tests: readonly SourceFile[],
+  config: FactoryConfig["tests"],
+): CheckResult {
   const findings = [
     ...copiedHelpers(files),
     ...copiedBlocks(files),
     ...files.flatMap(tooManyImports),
     ...files.flatMap(longComments),
     ...files.flatMap(tooManyProps),
+    ...browserTests(tests, config),
   ];
   return { check: "code", outcome: outcomeOf(findings), findings };
 }

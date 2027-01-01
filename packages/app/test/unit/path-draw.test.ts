@@ -1,5 +1,7 @@
+import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { Table } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
+import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import {
   addPathPoint,
@@ -8,6 +10,7 @@ import {
   removeLastPathPoint,
   startPathDraw,
 } from "#/logic/path-draw.ts";
+import { addDrawnPoint, createTerrainStore, finishDrawing } from "#/renderer/terrain-store.ts";
 
 const TABLE: Table = { width: 1829, depth: 1219, mat: "grass" };
 
@@ -85,5 +88,26 @@ describe("path-draw reducers", () => {
   it("[path-draw.finish] fewer than 2 points finish nothing", () => {
     expect(finishPathDraw(startPathDraw("river", 102))).toBeNull();
     expect(finishPathDraw(clicked(startPathDraw("river", 102), { x: 0, y: 0 }))).toBeNull();
+  });
+
+  it("[path-draw.finish] finishing one point keeps drawing; with two it adds the path and selects it", () => {
+    const store = createGameStore({ ...createNewGame(), terrain: [] });
+    const terrain = createTerrainStore({
+      mode: true,
+      selection: [],
+      drawing: startPathDraw("river", 102),
+    });
+    const id = "RiVeRAq8_Pw3rTz-k7Ld5";
+
+    addDrawnPoint({ terrain, store }, { x: -300, y: 0 });
+    finishDrawing({ terrain, store }, () => id);
+    expect(store.getHistory().commands).toEqual([]);
+    expect(terrain.getState().drawing?.points).toEqual([{ x: -300, y: 0 }]);
+
+    addDrawnPoint({ terrain, store }, { x: 300, y: 0 });
+    finishDrawing({ terrain, store }, () => id);
+    expect(store.getHistory().commands.map(({ type }) => type)).toEqual(["terrain.add"]);
+    expect(store.getState().terrain.map((piece) => piece.id)).toEqual([id]);
+    expect(terrain.getState()).toEqual({ mode: true, selection: [id], drawing: null });
   });
 });

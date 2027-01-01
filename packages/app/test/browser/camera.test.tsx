@@ -257,20 +257,6 @@ describe("camera input", () => {
     expect(focus.x / focus.y).toBeCloseTo(2, 1);
   });
 
-  it("[camera.zoom#off-table] above the horizon the zoom is about the focus", async () => {
-    camera.setParams({ focus: { x: 0, y: 0 }, distance: 1000, yaw: 0, pitch: 80 });
-    await frames(2);
-    const view = await mountedCamera();
-    const sky = { x: 640, y: 40 };
-    expect(tablePointAt(view, sky)).toBeNull();
-
-    wheelAt(sky, { deltaY: -100 });
-
-    await expect.poll(() => camera.getParams().distance).toBeCloseTo(1000 / 1.15, 3);
-    expect(camera.getParams().focus.x).toBeCloseTo(0, 6);
-    expect(camera.getParams().focus.y).toBeCloseTo(0, 6);
-  });
-
   it("[camera.wheel-units#horizontal] a horizontal swipe changes nothing and doesn't scroll", async () => {
     const before = camera.getParams();
 

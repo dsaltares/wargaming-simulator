@@ -8,6 +8,7 @@ import {
   bridge,
   CLOSE_VIEW,
   dragOver,
+  drawn,
   gameWith,
   label,
   type ShowOptions,
@@ -39,7 +40,7 @@ describe("measuring to a loose token", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[loose.measure#ruler] the ruler ends on the token's disc edge", async () => {
+  it("[loose.measure#ruler] the ruler ends on the token's disc edge, and goes with the token", async () => {
     await show(tokenAt({ x: 100, y: 0 }), "KeyM");
 
     await dragOver(view, { x: -21.6, y: 0 }, { x: 100, y: 0 });
@@ -48,29 +49,12 @@ describe("measuring to a loose token", () => {
     expect(distanceTo(ruler?.from, { x: -21.6, y: 0 })).toBeLessThanOrEqual(END_MM);
     expect(distanceTo(ruler?.to, { x: 80, y: 0 })).toBeLessThanOrEqual(END_MM);
     await expect.element(label()).toHaveTextContent('4.0"');
-  });
-
-  it("[loose.measure#range] the ring around a token is a 121.6 mm circle", async () => {
-    await show(tokenAt({ x: 0, y: 0 }), "KeyR");
-
-    await dragOver(view, { x: 0, y: 0 }, { x: 0, y: 121.6 });
-
-    await expect.element(label()).toHaveTextContent('4.0"');
-    const ring = bridge().getMeasurement()?.ring ?? [];
-    expect(ring.length).toBeGreaterThan(0);
-    for (const point of ring) {
-      expect(Math.abs(Math.hypot(point.x, point.y) - 121.6)).toBeLessThanOrEqual(END_MM);
-    }
-  });
-
-  it("[loose.measure] removing the anchored token clears the measurement", async () => {
-    await show(tokenAt({ x: 0, y: 0 }), "KeyR");
-    await dragOver(view, { x: 0, y: 0 }, { x: 0, y: 121.6 });
-    await expect.element(label()).toHaveTextContent('4.0"');
+    expect(drawn("measure-ruler")).toBe(true);
 
     store.dispatch({ type: "loose.remove", args: { tokenIds: [T] } });
 
     await expect.poll(() => bridge().getMeasurement()?.shown ?? null).toBeNull();
     await expect.element(label()).not.toBeVisible();
+    await expect.poll(() => drawn("measure-ruler")).toBe(false);
   });
 });

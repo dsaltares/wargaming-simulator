@@ -57,23 +57,6 @@ describe("the Table menu", () => {
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   }
 
-  it("[mat.catalog#list] the mat items read Grass to Volcanic under Mat", async () => {
-    await show();
-
-    const table = await openTable();
-
-    await expect.element(table.getByText("Mat", { exact: true })).toBeVisible();
-    expect(matItems().map(({ name }) => name)).toEqual([
-      "Grass",
-      "Grass and dirt",
-      "Forest floor",
-      "Wasteland",
-      "Desert",
-      "Snow",
-      "Volcanic",
-    ]);
-  });
-
   it("[mat.menu#marked] the Game menu's Table submenu marks only Grass in a new game", async () => {
     await show();
 

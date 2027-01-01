@@ -1,11 +1,6 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import {
-  standAt as placedStand,
-  tableWith,
-  tableWithUnits,
-  unitOf,
-} from "@wargaming/core/test/fixtures.ts";
+import { standAt as placedStand, tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -20,28 +15,11 @@ type TablePoint = { x: number; y: number };
 
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
-const C = "stand-C-0000000000000";
-const D = "stand-D-0000000000000";
 const RECT_40 = { shape: "rect", width: 40, depth: 20 } as const;
 
 /** `snap.contact#front`: `A` at (0, 0) facing 0, `B` at (0, 50) facing 1800 (front edge on y 40). */
 function frontToFront(): GameState {
   return tableWith(placedStand(A, RECT_40, 0, 0), placedStand(B, RECT_40, 0, 50, 1800));
-}
-
-/** `snap.align#corner`: close-order `B` of three 40 × 20 mm stands, and `A` at (0, 200) facing 1800. */
-function lineAndStand(): GameState {
-  return tableWithUnits(
-    {
-      unit: unitOf("line-unit-0000000000", [B, C, D], { type: "close-order", files: 3 }),
-      stands: [
-        placedStand(B, RECT_40, -40),
-        placedStand(C, RECT_40, 0),
-        placedStand(D, RECT_40, 40),
-      ],
-    },
-    { unit: unitOf("lone-unit-0000000000", [A]), stands: [placedStand(A, RECT_40, 0, 200, 1800)] },
-  );
 }
 
 /** The contact line's ends, west end first; null when none is shown. */
@@ -65,11 +43,8 @@ describe("snapped drags", () => {
   let applied: Command[];
   let unsubscribe: () => void = () => undefined;
 
-  async function show(game: GameState, units?: "in" | "cm", snap?: boolean) {
+  async function show(game: GameState, snap?: boolean) {
     await resetTheme();
-    if (units !== undefined) {
-      localStorage.setItem("wargaming.units", `"${units}"`);
-    }
     if (snap !== undefined) {
       localStorage.setItem("wargaming.snap", `${snap}`);
     }
@@ -143,22 +118,6 @@ describe("snapped drags", () => {
     return contactLine();
   }
 
-  it("[snap.contact-line#front] a contact line runs from (-20, 40) to (20, 40)", async () => {
-    await show(frontToFront());
-
-    await grab(A, { x: 2, y: 27 });
-    await drawnAt(A, { x: 0, y: 30 });
-    expect(await contactOffBy({ x: -20, y: 40 }, { x: 20, y: 40 })).toBeLessThanOrEqual(1);
-  });
-
-  it("[snap.contact-line#corner] only the shared stretch, from (-60, 10) to (-20, 10)", async () => {
-    await show(lineAndStand());
-
-    await grab(A, { x: -37, y: 23 });
-    await drawnAt(A, { x: -40, y: 20 });
-    expect(await contactOffBy({ x: -60, y: 10 }, { x: -20, y: 10 })).toBeLessThanOrEqual(1);
-  });
-
   it("[snap.contact-line#gone] the line goes at (2, 24), comes back at (2, 27) and goes on release", async () => {
     await show(frontToFront());
 
@@ -173,36 +132,8 @@ describe("snapped drags", () => {
     expect(await contactOnceGone()).toBeNull();
   });
 
-  it("[snap.contact-line#gone] the line goes on Escape", async () => {
-    await show(frontToFront());
-
-    await grab(A, { x: 2, y: 27 });
-    expect(await contactOffBy({ x: -20, y: 40 }, { x: 20, y: 40 })).toBeLessThanOrEqual(1);
-    await userEvent.keyboard("{Escape}");
-    expect(await contactOnceGone()).toBeNull();
-    expect(applied).toEqual([]);
-  });
-
-  it('[snap.release#move] the label reads 1.2" and one units.move by (0, 30) leaves A at (0, 30)', async () => {
-    await show(frontToFront(), "in");
-
-    await grab(A, { x: 2, y: 27 });
-    await drawnAt(A, { x: 0, y: 30 });
-    await expect.element(page.getByTestId("move-label")).toHaveTextContent('1.2"');
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(applied).toEqual([
-      {
-        type: "units.move",
-        args: { unitIds: [store.getState().units[0]?.id], by: { x: 0, y: 30 } },
-      },
-    ]);
-    expect(standAt(A)).toEqual({ x: 0, y: 30 });
-    expect(store.getState().stands.find(({ id }) => id === A)?.facing).toBe(0);
-  });
-
   it("[snap.skip#off] with the Snap toggle off, A ends at (2, 27)", async () => {
-    await show(frontToFront(), undefined, false);
+    await show(frontToFront(), false);
     await expect
       .element(page.getByRole("toolbar").getByRole("button", { name: "Snap", exact: true }))
       .toHaveAttribute("aria-pressed", "false");

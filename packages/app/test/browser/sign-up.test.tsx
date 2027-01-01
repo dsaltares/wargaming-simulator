@@ -43,31 +43,6 @@ describe("signing up", () => {
     await expectLocation("/sign-up");
   });
 
-  it("[account.sign-up#invalid] shows each invalid field's message, and sends nothing", async () => {
-    const api = createFakeApi();
-    await openPage(api, "/sign-up");
-    const cases = [
-      { email: "ana", password: PASSWORD, label: "Email", message: "Enter an email address" },
-      { password: "a".repeat(11), label: "Password", message: "Use at least 12 characters" },
-      { password: "a".repeat(129), label: "Password", message: "Use at most 128 characters" },
-      {
-        password: "a".repeat(12),
-        repeat: "b".repeat(12),
-        label: "Repeat password",
-        message: "The passwords don't match",
-      },
-    ];
-
-    for (const { email = "ana@example.com", password, repeat, label, message } of cases) {
-      await submitSignUp(email, password, repeat);
-      await expect.element(field(label)).toHaveAccessibleDescription(message);
-    }
-
-    expect(countOf(api.requests, SIGN_UP)).toBe(0);
-    expect(api.accounts).toEqual([]);
-    expect(api.emails).toEqual([]);
-  });
-
   it("shows every invalid field's message at once", async () => {
     const api = createFakeApi();
     await openPage(api, "/sign-up");

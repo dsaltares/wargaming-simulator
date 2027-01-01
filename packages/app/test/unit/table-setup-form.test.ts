@@ -1,3 +1,4 @@
+import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
@@ -51,7 +52,7 @@ describe("table setup form", () => {
     expect(keepAvailable(NEW_GAME)).toBe(false);
   });
 
-  it("[setup.dialog] opens a 1000 × 700 mm game with a deployment as Custom, Keep current", () => {
+  it("[setup.dialog#custom-size] opens a 1000 × 700 mm game with a deployment as Custom, Keep current", () => {
     const game = withOpenBattle(NEW_GAME, { ...NEW_GAME.table, width: 1000, depth: 700 });
     const form = initialForm(game, "cm");
     expect(form).toEqual({
@@ -255,6 +256,21 @@ describe("table setup command", () => {
     });
   });
 
+  it("[setup.dialog-apply#keep] 4 × 4 ft with Keep current resizes the table and keeps the same zones", () => {
+    const game = withOpenBattle(NEW_GAME);
+    const form = reduceForm(initialForm(game, "in"), { type: "size", size: "4x4-ft", units: "in" });
+    const args = setupCommand(form, game, "in", counter());
+    if (args === null) {
+      throw new Error("expected a command");
+    }
+    const store = createGameStore(game);
+    store.dispatch({ type: "table.setup", args });
+
+    expect(store.getHistory().commands).toHaveLength(1);
+    expect(store.getState().table).toMatchObject({ width: 1219, depth: 1219 });
+    expect(store.getState().deployment).toEqual(game.deployment);
+  });
+
   it("[setup.dialog-apply] None removes a game's deployment", () => {
     const game = withOpenBattle(NEW_GAME);
     const form = reduceForm(initialForm(game, "in"), {
@@ -288,7 +304,10 @@ describe("table setup form in Triumph!", () => {
     expect(packSizePresets(PACKS.triumph).map(({ name }) => name)).toEqual([
       "Triumph! (960 × 640 mm)",
     ]);
-    expect(packMapGroups(PACKS.triumph).map(({ name }) => name)).toEqual(["Triumph!"]);
+    expect(PACKS.triumph.customSize).toBe(true);
+    expect(
+      packMapGroups(PACKS.triumph).map(({ name, maps }) => [name, maps.map((map) => map.name)]),
+    ).toEqual([["Triumph!", ["Terrain boxes", "Deployment zones"]]]);
     expect(packSizePresets(PACKS.generic)).toEqual(SIZE_PRESETS);
     expect(packMapGroups(PACKS.generic)).toEqual(MAP_GROUPS);
   });

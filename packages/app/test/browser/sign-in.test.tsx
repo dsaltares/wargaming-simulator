@@ -3,7 +3,6 @@ import { page, userEvent } from "vitest/browser";
 import { createFakeApi } from "./fake-api.ts";
 import { ANA, expectLocation, header, openPage, submitSignIn } from "./pages-helpers.tsx";
 
-const MISMATCH = "That email and password don't match an account";
 const UNREACHABLE = "The server can't be reached. Try again in a moment.";
 const TOO_MANY = "Too many attempts. Try again later.";
 
@@ -22,20 +21,6 @@ describe("signing in", () => {
     await expectLocation("/");
     await expect.element(header().getByRole("button", { name: "Ana", exact: true })).toBeVisible();
     expect(api.signedInAs()).toBe(ANA.email);
-  });
-
-  it("[account.sign-in#wrong] a wrong password and an unknown address both don't match, with no session", async () => {
-    const api = createFakeApi({ accounts: [ANA] });
-    await openPage(api, "/sign-in");
-
-    await submitSignIn(ANA.email, "a wrong password");
-    await expect.element(formMessage()).toHaveTextContent(MISMATCH);
-    await submitSignIn("nobody@example.com", ANA.password);
-
-    await expect.poll(() => signInRequests(api.requests)).toHaveLength(2);
-    await expect.element(formMessage()).toHaveTextContent(MISMATCH);
-    await expectLocation("/sign-in");
-    expect(api.signedInAs()).toBeNull();
   });
 
   it("shows every invalid field's message at once, announced, and sends nothing", async () => {

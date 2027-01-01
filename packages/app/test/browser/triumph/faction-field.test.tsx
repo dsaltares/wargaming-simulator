@@ -63,8 +63,28 @@ describe('the Faction field of the "Players" dialog', () => {
     expect(dialog().getByRole("button", { name: "Add player" }).elements()).toEqual([]);
   });
 
-  it("[faction.field#choose] typing alexandrian and choosing the list sets the row, and Save stores it", async () => {
+  it("[faction.field#choose] offers No faction, then every list in order; choosing one sets the row, No faction clears it, and Save stores the last choice", async () => {
     await show();
+    await expect.element(factionField(0)).toHaveTextContent("No faction");
+
+    await openFaction(0);
+    const names = optionNames();
+    expect(names).toHaveLength(657);
+    expect(names.slice(0, 3)).toEqual([
+      "No faction",
+      "Early Sumerian (3000–2800 BC)",
+      "Gilgamesh Era Sumerian (2799–2334 BC)",
+    ]);
+    expect(names.at(-1)).toBe("California Coastal First Nations (1100–1770 AD)");
+    await expect.element(option("No faction")).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(option("Early Sumerian (3000–2800 BC)"));
+    await expect.element(factionField(0)).toHaveTextContent("Early Sumerian (3000–2800 BC)");
+
+    await openFaction(0);
+    await expect
+      .element(option("Early Sumerian (3000–2800 BC)"))
+      .toHaveAttribute("aria-selected", "true");
+    await userEvent.click(option("No faction"));
     await expect.element(factionField(0)).toHaveTextContent("No faction");
 
     await openFaction(0);
@@ -79,45 +99,6 @@ describe('the Faction field of the "Players" dialog', () => {
     expect(applied.map(({ type }) => type)).toEqual(["players.set"]);
     expect(playersOf(store.getState()).map(({ faction }) => faction)).toEqual(["73c", undefined]);
     expect(playersOf(store.getState())[1]).not.toHaveProperty("faction");
-  });
-
-  it("[faction.field#choose] opens with No faction, then every list in order, the current choice marked", async () => {
-    await show();
-
-    await openFaction(0);
-
-    const names = optionNames();
-    expect(names).toHaveLength(657);
-    expect(names.slice(0, 3)).toEqual([
-      "No faction",
-      "Early Sumerian (3000–2800 BC)",
-      "Gilgamesh Era Sumerian (2799–2334 BC)",
-    ]);
-    expect(names.at(-1)).toBe("California Coastal First Nations (1100–1770 AD)");
-    await expect.element(option("No faction")).toHaveAttribute("aria-selected", "true");
-  });
-
-  it("[faction.field#none] choosing No faction and saving leaves the state without players", async () => {
-    const game = newTriumphGame();
-    await show({
-      ...game,
-      players: [
-        { seat: 1, name: "Player 1", colour: "red", faction: "73c" },
-        { seat: 2, name: "Player 2", colour: "blue" },
-      ],
-    });
-    await expect.element(factionField(0)).toHaveTextContent("Alexandrian Macedonian (335–319 BC)");
-
-    await openFaction(0);
-    await expect
-      .element(option("Alexandrian Macedonian (335–319 BC)"))
-      .toHaveAttribute("aria-selected", "true");
-    await userEvent.click(option("No faction"));
-    await userEvent.click(dialog().getByRole("button", { name: "Save", exact: true }));
-
-    await expect.element(dialog()).not.toBeInTheDocument();
-    expect(applied.map(({ type }) => type)).toEqual(["players.set"]);
-    expect(store.getState()).not.toHaveProperty("players");
   });
 
   it("[faction.field#keys] Escape closes only the list", async () => {

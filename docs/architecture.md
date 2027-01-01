@@ -1201,6 +1201,9 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
   clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`. (ACC §7)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
+- Browser tests are far slower than unit tests. `factory check code` allows a
+  requirement one browser test of scenarios that unit tests prove; `browserRepeats` in
+  `factory.config.json` names those that need more.
 - Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`, from the
   unit tests alone. (WS §7)
 - CI gives each kind of test a machine: `unit`, `integration` (the server), `e2e` (with the engine

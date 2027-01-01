@@ -80,22 +80,9 @@ describe("covered stand outlines", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[loose.cover-outline#show] outlines A, then B once X is moved by (0, 50)", async () => {
-    await show(coverGame());
-    await frames(1);
-    const seen = [coveredOutlines()];
-
-    expect(
-      store.dispatch({ type: "loose.move", args: { tokenIds: [X], by: { x: 0, y: 50 } } }).ok,
-    ).toBe(true);
-    await frames(1);
-    seen.push(coveredOutlines());
-
-    expect(seen).toEqual([[`stand-covered:${A}`], [`stand-covered:${B}`]]);
-  });
-
   it("[loose.cover-outline#drag] dragging X to (0, 50) outlines B while the button is held", async () => {
     await show(coverGame());
+    expect(coveredOutlines()).toEqual([`stand-covered:${A}`]);
 
     await pressAndMove({ x: 0, y: 0 }, { x: 0, y: 25 }, { x: 0, y: 50 });
 

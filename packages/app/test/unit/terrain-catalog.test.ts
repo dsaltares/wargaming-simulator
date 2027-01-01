@@ -6,9 +6,11 @@ import {
   type Theme,
 } from "@wargaming/core/model/terrain-kinds.ts";
 import { describe, expect, it } from "vitest";
+import { PACKS } from "#/logic/packs/index.ts";
 import {
   CATEGORIES_INFO,
   galleryTabs,
+  kindLabel,
   TERRAIN_CATALOG,
   THEME_KINDS,
   THEME_NAMES,
@@ -150,5 +152,20 @@ describe("the gallery's tabs", () => {
     expect(galleryTabs(Object.keys(TERRAIN_KINDS) as TerrainKind[])).toEqual(
       THEME_ORDER.map((theme) => ({ theme, kinds: THEME_KINDS[theme] })),
     );
+  });
+
+  it("[pack.terrain#gallery] a Generic game keeps its four tabs and its own names", () => {
+    const tabs = galleryTabs(PACKS.generic.terrain);
+    expect(tabs.map(({ theme }) => THEME_NAMES[theme])).toEqual([
+      "Nature",
+      "Medieval",
+      "Fantasy",
+      "Futuristic",
+    ]);
+    expect(tabs[0]?.kinds).toContain("house");
+    expect(tabs[0]?.kinds.slice(0, 2).map((kind) => kindLabel("generic", kind))).toEqual([
+      { name: "Hill", type: "Hill" },
+      { name: "Steep hill", type: "Hill" },
+    ]);
   });
 });

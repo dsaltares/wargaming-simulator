@@ -169,18 +169,6 @@ describe("dragging terrain", () => {
     expect(bridge().getTerrainSelection()).toEqual([A]);
   });
 
-  it("[terrain-drag.move#escape] a drag back to where it started applies nothing", async () => {
-    await show(withTerrain(house(A, { x: 0, y: 0 })));
-
-    await pressAndMoveTo({ x: 0, y: 0 }, { x: 100, y: 0 });
-    await userEvent.pointer({ target: canvasElement(), coords: over({ x: 0, y: 0 }) });
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-    await frames(2);
-
-    expect(bridge().commandCount()).toBe(0);
-    await expect.poll(() => drawnOffset(A)).toEqual({ x: 0, y: 0 });
-  });
-
   it("[terrain-drag.cursor#states] the cursor goes grab, grabbing, then default", async () => {
     await show(withTerrain(house(A, { x: 0, y: 0 })));
     const target = canvasElement();

@@ -95,43 +95,6 @@ describe("the Add terrain gallery", () => {
     expect(bridge().getTerrainSelection()).toEqual([piece?.id]);
   });
 
-  it("[gallery.place#off-table] a watchtower added with the focus off the table goes to (914, 609)", async () => {
-    await show();
-    focusOn(1200, 700);
-
-    await addModel("Medieval", "watchtower");
-
-    await expect.poll(() => store.getState().terrain[0]?.position).toEqual({ x: 914, y: 609 });
-  });
-
-  it("[gallery.area#hill] the Hill tile shows its default size in inches, and Add adds the hill as typed", async () => {
-    await show("in");
-    focusOn(0, 0);
-    await openGallery();
-
-    await userEvent.click(tile("hill"));
-
-    await expect.element(field("Outline")).toHaveTextContent("Oval");
-    await expect.element(field("Width")).toHaveValue("12.0");
-    await expect.element(field("Depth")).toHaveValue("8.0");
-    await expect.element(field("Height")).toHaveValue("1.5");
-    await userEvent.fill(field("Width"), "18");
-    await userEvent.click(dialogButton("Add"));
-
-    await expect.element(dialog()).not.toBeInTheDocument();
-    expect(applied).toHaveLength(1);
-    const [hill] = store.getState().terrain;
-    expect(hill?.kind).toBe("hill");
-    expect(hill?.size).toEqual({
-      type: "area",
-      outline: "oval",
-      width: 457,
-      depth: 203,
-      height: 38,
-    });
-    expect(bridge().getTerrainSelection()).toEqual([hill?.id]);
-  });
-
   it("[gallery.area] Half oval is the Outline's sixth option, and a half oval hill lies on the nearest edge", async () => {
     await show("in");
     focusOn(-500, 550);
@@ -188,30 +151,6 @@ describe("the Add terrain gallery", () => {
       size: { type: "area", outline: "shore", width: 1829, depth: 102 },
     });
     expect(bridge().getTerrainSelection()).toEqual([coast?.id]);
-  });
-
-  it("[gallery.coast] Edge offers Left, Right, Far and Near; a bad Depth in cm disables Add; a Left coast is as long as the edge", async () => {
-    await show("cm");
-    await openGallery();
-    await userEvent.click(tile("coast"));
-
-    await userEvent.click(field("Edge"));
-    const options = page.getByRole("option").elements();
-    expect(options.map((option) => option.textContent)).toEqual(["Left", "Right", "Far", "Near"]);
-    await userEvent.click(page.getByRole("option", { name: "Left", exact: true }));
-    await userEvent.fill(field("Depth"), "30.1");
-    await expect.element(dialog().getByText("Enter a depth from 2 to 30 cm.")).toBeVisible();
-    await expect.element(dialogButton("Add")).toBeDisabled();
-    await userEvent.fill(field("Depth"), "6");
-    await userEvent.click(dialogButton("Add"));
-
-    await expect
-      .poll(() => store.getState().terrain[0])
-      .toMatchObject({
-        position: { x: -885, y: 0 },
-        facing: 900,
-        size: { type: "area", outline: "shore", width: 1219, depth: 60 },
-      });
   });
 
   it("[gallery.open#tabs] Add terrain turns terrain mode on, and the Fantasy tab shows its tiles with names, categories and thumbnails", async () => {
@@ -307,18 +246,5 @@ describe("the Add terrain gallery", () => {
     await userEvent.click(tile("hill"));
 
     await expect.element(field("Width")).toHaveValue("30.5");
-  });
-
-  it("[terrain-form.validation] a bad Width shows its message and disables Add", async () => {
-    await show("in");
-    await openGallery();
-    await userEvent.click(tile("hill"));
-
-    await userEvent.fill(field("Width"), "1.9");
-
-    await expect.element(dialog().getByText("Enter a size from 2 to 48 in.")).toBeVisible();
-    await expect.element(dialogButton("Add")).toBeDisabled();
-    await userEvent.fill(field("Width"), "2");
-    await expect.element(dialogButton("Add")).toBeEnabled();
   });
 });

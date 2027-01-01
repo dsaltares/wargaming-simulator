@@ -1,6 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import { playersOf } from "@wargaming/core/model/players.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -35,10 +34,6 @@ function scripted(...faces: [number, number][]): () => number {
   return () => queue.shift() ?? 0;
 }
 
-async function check(side: string, topography: string) {
-  await userEvent.click(player(side).getByRole("checkbox", { name: topography, exact: true }));
-}
-
 describe('"Import list…" in the "Set up battle" wizard', () => {
   let store: AppStore;
   let applied: Command[];
@@ -66,8 +61,9 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
     await expect.element(wizard()).toBeVisible();
   }
 
-  it("[army.wizard#roll] the sample list for Player 1 shows 2, 2 and Delta, then Roll applies players.set, army.import for seat 1 and dice.roll", async () => {
-    await openWizard(newTriumphGame(), scripted([1, 4]));
+  it("[army.wizard#roll] with both players importing, Roll applies players.set, the far player's army.import, the near one's and dice.roll, a second Roll only its dice.roll, and undoing one by one gives back the game", async () => {
+    const before = newTriumphGame();
+    await openWizard(before, scripted([3, 3], [1, 4]));
 
     await importList(PLAYER_A);
     await expect
@@ -77,24 +73,6 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
     await expect.element(field(PLAYER_A, "Invasion rating")).toHaveTextContent("2");
     await expect.element(field(PLAYER_A, "Maneuver rating")).toHaveTextContent("2");
     await expect.element(field(PLAYER_A, "Home topography")).toHaveTextContent("Delta");
-    await check(PLAYER_B, "Dry");
-    expect(applied).toEqual([]);
-
-    await userEvent.click(button("Roll"));
-
-    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
-    expect(applied.map(({ type }) => type)).toEqual(["players.set", "army.import", "dice.roll"]);
-    expect(applied[1]).toMatchObject({ type: "army.import", args: { seat: 1 } });
-    expect(armyOf(store.getState(), 1)?.offTable).toHaveLength(12);
-    await expect.element(importButton(PLAYER_A)).toBeDisabled();
-    await expect.element(importButton(PLAYER_B)).toBeDisabled();
-  });
-
-  it("[army.wizard#roll] with both players importing, the far player's first, undoing one by one gives back the game", async () => {
-    const before = newTriumphGame();
-    await openWizard(before, scripted([3, 3]));
-
-    await importList(PLAYER_A);
     await importList(PLAYER_B);
     await expect.element(player(PLAYER_B).getByText("List: Kish at dawn")).toBeVisible();
 
@@ -103,6 +81,7 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
     expect(dialog.bottom).toBeLessThanOrEqual(800);
     expect(dialog.right).toBeLessThanOrEqual(1280);
     await expect.element(button("Cancel")).toBeInViewport();
+    expect(applied).toEqual([]);
 
     await userEvent.click(button("Roll"));
 
@@ -117,55 +96,20 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
       { seat: 1 },
       { seat: 2 },
     ]);
+    expect(armyOf(store.getState(), 1)?.offTable).toHaveLength(12);
+    await expect.element(importButton(PLAYER_A)).toBeDisabled();
+    await expect.element(importButton(PLAYER_B)).toBeDisabled();
+
+    await userEvent.click(button("Roll"));
+    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
+    expect(applied.slice(4).map(({ type }) => type)).toEqual(["dice.roll"]);
     for (const _ of applied) {
       store.undo();
     }
     expect(store.getState()).toEqual(before);
   });
 
-  it("[army.wizard#roll] after a tie the second Roll applies only its dice.roll", async () => {
-    await openWizard(newTriumphGame(), scripted([1, 3], [1, 4]));
-    await importList(PLAYER_A);
-    await check(PLAYER_B, "Dry");
-
-    await userEvent.click(button("Roll"));
-    await expect.element(text("A tie. Roll again.")).toBeVisible();
-    const first = applied.length;
-    await userEvent.click(button("Roll"));
-    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
-
-    expect(applied.slice(first).map(({ type }) => type)).toEqual(["dice.roll"]);
-    expect(armyOf(store.getState(), 1)?.offTable).toHaveLength(12);
-  });
-
-  it("[army.wizard#roll] another faction forgets the import, and Roll imports nothing", async () => {
-    await openWizard(newTriumphGame(), scripted([1, 4]));
-    await importList(PLAYER_A);
-
-    await userEvent.click(factionField(PLAYER_A));
-    await userEvent.type(page.getByRole("combobox", { name: "Search army lists" }), "sumerian");
-    await userEvent.click(page.getByRole("option", { name: "Early Sumerian (3000–2800 BC)" }));
-    await expect.element(player(PLAYER_A).getByText("List: Kish at dawn")).not.toBeInTheDocument();
-    await check(PLAYER_B, "Dry");
-    await userEvent.click(button("Roll"));
-
-    await expect.element(text("Player 1 rolled 1, for a score of 3.")).toBeVisible();
-    expect(applied.map(({ type }) => type)).toEqual(["players.set", "dice.roll"]);
-    expect(playersOf(store.getState())[0]?.faction).toBe("1a");
-  });
-
-  it("[army.wizard#cancel] Cancel after the import applies no command", async () => {
-    await openWizard();
-    await importList(PLAYER_A);
-
-    await userEvent.click(button("Cancel"));
-
-    await expect.element(wizard()).not.toBeInTheDocument();
-    expect(applied).toEqual([]);
-    expect(store.getHistory().commands).toEqual([]);
-  });
-
-  it("[army.wizard#cancel] the import dialog says what it replaces, and a player's list shows under Faction", async () => {
+  it("[army.wizard#cancel] the import dialog says what it replaces, a player's list shows under Faction, and Cancel after an import applies no command", async () => {
     await openWizard({ ...annAndBo(), table: newTriumphGame().table });
     await expect.element(player("Ann (far edge)").getByText("List: Ur")).toBeVisible();
 
@@ -179,6 +123,12 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
 
     await expect.element(importDialog()).not.toBeInTheDocument();
     await expect.element(wizard()).toBeVisible();
+
+    await importList("Ann (far edge)");
+    await userEvent.click(button("Cancel"));
+
+    await expect.element(wizard()).not.toBeInTheDocument();
     expect(applied).toEqual([]);
+    expect(store.getHistory().commands).toEqual([]);
   });
 });

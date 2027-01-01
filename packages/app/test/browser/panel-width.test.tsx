@@ -41,15 +41,4 @@ describe("one panel at a time in a narrow window", () => {
     await expect.element(panel("Tokens")).toBeVisible();
     await expect.poll(openPanels).toEqual({ dice: false, tokens: true });
   });
-
-  it("[token.panel-narrow#resize] narrowing from 960 to 959 px with both open closes Tokens", async () => {
-    await show(960);
-    await userEvent.click(toolbarButton("Tokens"));
-    await userEvent.click(toolbarButton("Dice"));
-    await expect.poll(openPanels).toEqual({ dice: true, tokens: true });
-
-    await page.viewport(959, 800);
-
-    await expect.poll(openPanels).toEqual({ dice: true, tokens: false });
-  });
 });

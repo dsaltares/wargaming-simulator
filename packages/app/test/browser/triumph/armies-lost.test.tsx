@@ -15,14 +15,6 @@ const lost = () => part("Player 1").getByRole("region", { name: /^Lost: / });
 const button = (name: string) => lost().getByRole("button", { name, exact: true });
 const text = (value: string) => part("Player 1").getByText(value, { exact: true });
 
-/** The texts of the "Lost" section, from top to bottom, heading and rows included. */
-function lostTexts(): string[] {
-  const element = lost().element();
-  return [...element.querySelectorAll("h4, p, li > div > span")].map(
-    (each) => each.textContent ?? "",
-  );
-}
-
 async function show(game: GameState) {
   await resetTheme();
   const store = createAppStore(game);
@@ -35,42 +27,15 @@ async function show(game: GameState) {
 }
 
 describe('the "Lost" section', () => {
-  it("[army.lost-section#rows] reads the lost general, two Horde and the camp above the reserve", async () => {
-    await show(sampleWithLosses());
-
-    await expect.element(text("Lost: 4 stands, 17 of 16 points")).toBeVisible();
-    expect(lostTexts()).toEqual([
-      "Lost: 4 stands, 17 of 16 points",
-      "Chariots, general",
-      "1",
-      "Chariots with 2 crew · Battle line · 5 points each",
-      "Horde",
-      "2",
-      "Battle line · 2 points each",
-      "Fortified Camp",
-      "1",
-      "8 points each",
-    ]);
-    const headings = [...part("Player 1").element().querySelectorAll("h4")].map(
-      (each) => each.textContent,
-    );
-    expect(headings.slice(0, 2)).toEqual([
-      "Lost: 4 stands, 17 of 16 points",
-      "Reserve: 9 stands, 33.5 points",
-    ]);
-    await expect
-      .element(part("Player 2").getByText("On the table: 1 stand, 4 points"))
-      .toBeVisible();
-    expect(
-      part("Player 2")
-        .getByText(/^Lost: /)
-        .query(),
-    ).toBeNull();
-  });
-
   it("[army.lost-section#mistakes] Back to reserve on a Horde, then Remove on the camp", async () => {
     const { applied } = await show(sampleWithLosses());
     await expect.element(button("Back to reserve: Chariots, general")).toBeVisible();
+    const row = lost().getByRole("listitem").first().element();
+    expect([...row.querySelectorAll("div > span, p")].map((each) => each.textContent)).toEqual([
+      "Chariots, general",
+      "1",
+      "Chariots with 2 crew · Battle line · 5 points each",
+    ]);
 
     await userEvent.click(button("Back to reserve: Horde"));
 

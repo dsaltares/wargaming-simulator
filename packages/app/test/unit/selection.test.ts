@@ -1,3 +1,4 @@
+import { createGameStore } from "@wargaming/core/game-store.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import {
   REGIMENT_STAND_IDS,
@@ -17,6 +18,7 @@ import {
   selectedStandIds,
   turnTarget,
 } from "#/logic/selection.ts";
+import { createSelectionStore, followGame } from "#/renderer/selection-store.ts";
 
 const SQUARE_25 = { shape: "rect", width: 25, depth: 25 } as const;
 const [S1 = "", S2 = "", S5 = ""] = [0, 1, 4].map((i) => REGIMENT_STAND_IDS[i]);
@@ -149,6 +151,26 @@ describe("reduceSelection", () => {
       looseIds: [],
     } as const;
     expect(reduceSelection(stands(S1, S2), pruned)).toEqual(stands(S1));
+  });
+
+  it("[select.highlight#removed-unit] the selection store drops a unit removed from the game", () => {
+    const game = createGameStore(threeStands);
+    const selection = createSelectionStore(units(unitA ?? "", unitB ?? ""));
+    followGame(selection, game);
+
+    game.dispatch({ type: "units.remove", args: { unitIds: [unitA ?? ""] } });
+
+    expect(selection.getSelection()).toEqual(units(unitB ?? ""));
+  });
+
+  it("[select.highlight#removed] the selection store drops a stand removed from the game", () => {
+    const game = createGameStore(regimentOfSeven());
+    const selection = createSelectionStore(stands(S1, S2));
+    followGame(selection, game);
+
+    game.dispatch({ type: "stands.remove", args: { standIds: [S2] } });
+
+    expect(selection.getSelection()).toEqual(stands(S1));
   });
 
   it("[select.highlight#removed] keeps the same selection when everything remains", () => {

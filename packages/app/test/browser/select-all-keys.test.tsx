@@ -1,5 +1,4 @@
 import type { GameState, Stand } from "@wargaming/core/model/game-state.ts";
-import { createNewGame } from "@wargaming/core/new-game.ts";
 import { tableWith } from "@wargaming/core/test/fixtures.ts";
 import type { Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,7 +14,6 @@ import { chooseToolbarItem } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf } from "./view-helpers.ts";
 
 const WINDOWS = "Windows";
-const MAC = "macOS";
 const A = "stand-A-0000000000000";
 const B = "stand-B-0000000000000";
 const C = "stand-C-0000000000000";
@@ -76,34 +74,15 @@ describe("Ctrl+A in the app", () => {
     await userEvent.keyboard("{/Control}{/Meta}");
   });
 
-  it("[select.all-keys#windows] Ctrl+A selects every unit in game order and is prevented", async () => {
+  it("[select.all-keys#windows] Ctrl+A with the Ruler tool on selects every unit in game order and is prevented", async () => {
     await show(threeStands(), WINDOWS);
+    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
     expect(bridge().getSelection()).toEqual(NOTHING_SELECTED);
 
     const event = ctrlA(window);
 
     expect(bridge().getSelection()).toEqual(unitsOf(A, B, C));
     expect(event.defaultPrevented).toBe(true);
-  });
-
-  it("[select.all-keys#windows] Ctrl+A works with the Ruler tool on", async () => {
-    await show(threeStands(), WINDOWS);
-    await userEvent.click(page.getByRole("toolbar").getByRole("button", { name: "Ruler" }));
-
-    await userEvent.keyboard("{Control>}a{/Control}");
-
-    expect(bridge().getSelection()).toEqual(unitsOf(A, B, C));
-  });
-
-  it("[select.all-keys#mac] Ctrl+A does nothing on macOS, Cmd+A selects the unit", async () => {
-    await show(createNewGame(), MAC);
-    const standId = store.getState().stands[0]?.id ?? "";
-
-    await userEvent.keyboard("{Control>}a{/Control}");
-    expect(bridge().getSelection()).toEqual(NOTHING_SELECTED);
-    await userEvent.keyboard("{Meta>}a{/Meta}");
-
-    expect(bridge().getSelection()).toEqual(unitsOf(standId));
   });
 
   it("[select.all-keys#paused] Ctrl+A does nothing in the Name field or during a box", async () => {

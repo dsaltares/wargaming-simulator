@@ -23,7 +23,6 @@ type TablePoint = { x: number; y: number };
 const SQUARE_25: Base = { shape: "rect", width: 25, depth: 25 };
 const U1 = "unit-U1".padEnd(21, "0");
 const U2 = "unit-U2".padEnd(21, "0");
-const U3 = "unit-U3".padEnd(21, "0");
 
 /** A close-order unit of 3 files of 25 × 25 mm stands facing 0, the first at (x, y). */
 function rankOf(unitId: string, x: number, y: number): { unit: Unit; stands: Stand[] } {
@@ -38,18 +37,12 @@ function rankOf(unitId: string, x: number, y: number): { unit: Unit; stands: Sta
   return { unit, stands };
 }
 
-/** Where the block's rotate handle of `line()` is, and of `column()`. */
+/** Where the block's rotate handle of `line()` is. */
 const LINE_HANDLE: TablePoint = { x: 75, y: -27.5 };
-const COLUMN_HANDLE: TablePoint = { x: 25, y: -52.5 };
 
 /** The units `U1` and `U2` of `state.wheel-frame#group`. */
 function line(): GameState {
   return tableWithUnits(rankOf(U1, 0, 0), rankOf(U2, 100, 0));
-}
-
-/** The units `U1` and `U3` of `state.turn-units#column`. */
-function column(): GameState {
-  return tableWithUnits(rankOf(U1, 0, 0), rankOf(U3, 0, -25));
 }
 
 function handle(): Object3D | undefined {
@@ -119,16 +112,16 @@ describe("turning several units together", () => {
 
   /**
    * Shows the game and selects both of its units, as a click and a Shift+click, then waits for
-   * the block's handle at `handleAt`: the first unit's own handle shows until it replaces it.
+   * the block's handle: the first unit's own handle shows until it replaces it.
    */
-  async function showSelected(game: GameState, handleAt = LINE_HANDLE) {
+  async function showSelected(game: GameState) {
     await show(game);
     const [first, second] = game.units;
     await clickOn(first?.standIds[0] ?? "");
     await clickOn(second?.standIds[0] ?? "", "Shift");
     expect(selectedStands()).toHaveLength(6);
     await expect.poll(handlesShown).toBe(1);
-    await expect.poll(() => handleOffFrom(handleAt)).toBeLessThanOrEqual(0.5);
+    await expect.poll(() => handleOffFrom(LINE_HANDLE)).toBeLessThanOrEqual(0.5);
   }
 
   function overHandle(): ScreenPoint {
@@ -154,18 +147,6 @@ describe("turning several units together", () => {
     await userEvent.pointer({ keys: "[/MouseLeft]" });
   });
 
-  it("[rotate.block-handle#line] two units side by side show one rotate handle at (75, -27.5)", async () => {
-    await showSelected(line());
-
-    expect(handleOffFrom(LINE_HANDLE)).toBeLessThanOrEqual(0.5);
-  });
-
-  it("[rotate.block-handle#column] a column of two ranks shows its rotate handle at (25, -52.5)", async () => {
-    await showSelected(column(), COLUMN_HANDLE);
-
-    expect(handleOffFrom(COLUMN_HANDLE)).toBeLessThanOrEqual(0.5);
-  });
-
   it("[rotate.block-drag#quarter] dragging the handle to (-25, 0) applies one units.turn of 900", async () => {
     await showSelected(line());
 
@@ -185,32 +166,6 @@ describe("turning several units together", () => {
       [{ x: 75, y: -50 }, 900],
       [{ x: 75, y: -75 }, 900],
     ]);
-  });
-
-  it("[rotate.block-drag#precision] the stands are drawn at 733, then 750 with Shift", async () => {
-    await showSelected(line());
-    const facings = () => standIds().map((id) => drawn(id)[1]);
-
-    await turnTowards({ x: -25, y: -30 });
-    await expect.poll(facings).toEqual([733, 733, 733, 733, 733, 733]);
-    await userEvent.keyboard("{Shift>}");
-    await expect.poll(facings).toEqual([750, 750, 750, 750, 750, 750]);
-
-    expect(store.getState().stands.every(({ facing }) => facing === 0)).toBe(true);
-    expect(commandCount()).toBe(0);
-  });
-
-  it("[rotate.block-drag#escape] Escape restores the stands and keeps both units selected", async () => {
-    await showSelected(line());
-    await turnTowards({ x: -25, y: 0 });
-    await expect.poll(() => drawn(standIds()[0] ?? "")[1]).toBe(900);
-
-    await userEvent.keyboard("{Escape}");
-    await userEvent.pointer({ keys: "[/MouseLeft]" });
-
-    expect(standIds().map(drawn)).toEqual([0, 25, 50, 100, 125, 150].map((x) => [{ x, y: 0 }, 0]));
-    expect(commandCount()).toBe(0);
-    expect(selectedStands()).toHaveLength(6);
   });
 
   it("[rotate.block-keys#line] E then Shift+Q apply units.turn 150 then -10", async () => {

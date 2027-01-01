@@ -168,5 +168,10 @@ describe("Q and E on a terrain piece", () => {
   it("[terrain-turn.keys] other keys, or no piece, give no command", () => {
     expect(pieceTurnForKey({ code: "KeyW", shift: false }, house(A))).toBeNull();
     expect(pieceTurnForKey({ code: "KeyE", shift: false }, null)).toBeNull();
+    const two = game(house(A), house(B, 250));
+    for (const selection of [[], [A, B]]) {
+      const piece = turnedPiece(selection, two);
+      expect(pieceTurnForKey({ code: "KeyE", shift: false }, piece)).toBeNull();
+    }
   });
 });
