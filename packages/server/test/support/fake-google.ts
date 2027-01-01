@@ -30,6 +30,7 @@ export type FakeGoogle = {
 };
 
 const SECONDS_PER_HOUR = 3600;
+const GOOGLE_HOST = /(^|\.)(google|googleapis|gstatic)\.com$/;
 
 /**
  * The code Google's page would send back to the app, which makes the fake answer with `answer`. The answer
@@ -40,8 +41,8 @@ export function googleCode(answer: GoogleAnswer): string {
 }
 
 /**
- * Replaces `globalThis.fetch` so requests to Google's token address get the answer their code names; every
- * other request goes through.
+ * Replaces `globalThis.fetch` so requests to Google's token address get the answer their code names, and
+ * any other request to Google fails; every other request goes through.
  */
 export function installFakeGoogle(): FakeGoogle {
   const realFetch = globalThis.fetch;
@@ -50,6 +51,9 @@ export function installFakeGoogle(): FakeGoogle {
   globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     if (request.url !== GOOGLE_TOKEN_URL) {
+      if (GOOGLE_HOST.test(new URL(request.url).hostname)) {
+        throw new Error(`The fake Google doesn't answer ${request.url}`);
+      }
       return realFetch(input, init);
     }
     const form = new URLSearchParams(await request.text());
