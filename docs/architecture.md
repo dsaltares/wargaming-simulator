@@ -1204,10 +1204,12 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Browser tests are far slower than unit tests. `factory check code` allows a
   requirement one browser test of scenarios that unit tests prove; `browserRepeats` in
   `factory.config.json` names those that need more.
-- Coverage gate: 95% lines and functions, 90% branches over `core/src` and `app/src/logic`, from the
-  unit tests alone. (WS §7)
+- Coverage gate: 95% lines and functions, 90% branches in each of `core/src` and `app/src/logic`
+  (`factory check coverage`). Code counts as tested when any run reaches it: unit, the server's or
+  the app's browser tests. The `e2e` and `engines` runs aren't measured. (WS §7)
 - CI gives each kind of test a machine: `unit`, `integration` (the server), `e2e` (with the engine
-  smoke) and `browser`. The `test` check passes when they all did.
+  smoke) and `browser`. The `test` check passes when they all did and their coverage,
+  added up, meets the gate.
 
 ## Run it
 

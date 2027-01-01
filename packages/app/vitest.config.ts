@@ -7,10 +7,6 @@ import viteConfig from "./vite.config.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
-// Coverage applies to the pure view logic. Until src/logic/ has files there is nothing to
-// measure, and an empty report would fail the thresholds; it turns on with the first file.
-const hasLogic = globSync("src/logic/**/*.{ts,tsx}", { cwd: root }).length > 0;
-
 /** Emulates the operating system's colour-scheme preference (design §7). */
 const emulateColorScheme: BrowserCommand<[colorScheme: "light" | "dark"]> = async (
   { page },
@@ -103,13 +99,13 @@ export default mergeConfig(
         },
       ],
       passWithNoTests: true,
-      // scripts/test.ts turns coverage off for all but the unit tests.
+      // scripts/test.ts turns it on. `yarn factory check coverage` adds up every package's and
+      // applies the thresholds.
       coverage: {
-        enabled: hasLogic,
         provider: "v8",
-        include: ["src/logic/**"],
-        reporter: ["text-summary"],
-        thresholds: { lines: 95, functions: 95, branches: 90 },
+        include: ["src/logic/**", "../core/src/**"],
+        allowExternal: true,
+        reporter: ["json"],
       },
     },
   }),

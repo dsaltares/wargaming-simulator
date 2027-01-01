@@ -29,6 +29,10 @@
   "tests": {
     "command": "yarn test",
     "reports": "reports/tests",
+    "coverage": {
+      "folders": ["packages/core/src/", "packages/app/src/logic/"],
+      "thresholds": { "lines": 95, "functions": 95, "branches": 90 }
+    },
     "browserUnnamed": 55,
     "browserRepeats": {
       "account.reset": 2,

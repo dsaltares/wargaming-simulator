@@ -138,11 +138,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-kind-${{ matrix.kind }}
-          path: reports/tests/
+          path: reports/
           if-no-files-found: ignore
 
-  # The required check for the tests. always(): were it skipped after a failure, it would count as
-  # passed.
+  # The required check for the tests: every kind passed, and together they cover enough. always():
+  # were it skipped after a failure, it would count as passed.
   test:
     needs: [changes, test-kind]
     if: always() && needs.changes.outputs.code == 'true'
@@ -153,10 +153,22 @@ jobs:
         run: |
           echo "Not every kind of test passed: ${{ needs.test-kind.result }}"
           exit 1
-      - uses: actions/upload-artifact/merge@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: yarn install --immutable
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-kind-*
+          path: reports/
+          merge-multiple: true
+      - uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          pattern: test-kind-*
+          path: reports/tests/
+      - run: yarn factory check coverage
 
   # The production image builds, starts and reports healthy (design §6, §9).
   docker:

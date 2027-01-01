@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
 
 // `yarn test` for the app runs every part; `yarn test unit` runs one, as CI does, a machine each.
-// Only the unit tests count towards coverage: they must prove the logic on their own.
+// V8 coverage only works in Chromium, so the cross-engine smoke (`engines`) runs without it.
+const covered = (part: string) =>
+  `--coverage.enabled --coverage.reportsDirectory=../../reports/coverage/app-${part}`;
 const PARTS: Record<string, string> = {
-  unit: "--project unit",
-  browser: "--project browser --project pixels --coverage.enabled=false",
-  engines: "--project engines --coverage.enabled=false",
+  unit: `--project unit ${covered("unit")}`,
+  browser: `--project browser --project pixels ${covered("browser")}`,
+  engines: "--project engines",
 };
 
 const asked = process.argv.slice(2);
