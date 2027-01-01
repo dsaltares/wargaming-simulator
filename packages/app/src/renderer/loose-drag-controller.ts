@@ -5,6 +5,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { LooseToken } from "@wargaming/core/model/loose-tokens.ts";
 import type { Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { type Held, NOTHING_HELD } from "#/logic/changed-entities.ts";
 import {
   IDLE_LOOSE_DRAG,
   type LooseDragEvent,
@@ -28,6 +29,10 @@ export type LooseDragController = {
   cancel(): void;
   frame(): void;
   busy(): boolean;
+  /** The tokens being dragged. */
+  held(): Held;
+  /** Another player changed the game: the preview follows it at the next frame. */
+  gameChanged(): void;
 };
 
 export type LooseDragOptions = {
@@ -144,5 +149,10 @@ export function createLooseDragController(options: LooseDragOptions): LooseDragC
     cancel: () => end({ type: "cancel" }),
     frame: follow,
     busy: () => state.kind === "dragging",
+    // req: online.interrupt
+    held: () => (state.kind === "dragging" ? { looseTokens: state.tokenIds } : NOTHING_HELD),
+    gameChanged() {
+      followed = null;
+    },
   };
 }

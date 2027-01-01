@@ -18,6 +18,7 @@ import type { FrameEdge } from "./frame-loop.tsx";
 import type { HoverStore } from "./hover-store.ts";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
 import { createLooseDragController, type LooseDragController } from "./loose-drag-controller.ts";
+import { cancelWhenOthersChange } from "./others-changes.ts";
 import { packOf } from "./pack-hooks.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { trackPointer } from "./pointer-tracking.ts";
@@ -329,6 +330,12 @@ export function attachDragInput(options: DragInputOptions): DragInputEdge {
     ...listenToEdgeDrag(canvas, edgeDrag),
     // req: online.disconnected
     cancelWhenCannotChange(options.store, cancelAll),
+    // req: online.interrupt
+    // The release that follows selects nothing either.
+    cancelWhenOthersChange(options.store, [drag, loose, rotate, wheel], () => {
+      cancelAll();
+      gestures.click.forget();
+    }),
   ];
   return {
     update: () => {

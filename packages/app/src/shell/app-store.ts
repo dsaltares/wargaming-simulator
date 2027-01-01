@@ -65,6 +65,8 @@ export function createAppStore(initial: GameState): AppStore {
     onApplied: (listener) => addListener(applied, listener),
     // req: online.disconnected
     canChange: () => true,
+    // req: online.interrupt
+    onOthersChanged: () => () => undefined,
     // req: player.dialog-save
     savePlayers({ players, imports }) {
       if (players !== null) {

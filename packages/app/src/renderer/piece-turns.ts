@@ -1,6 +1,7 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Scene } from "three";
+import { NOTHING_HELD } from "#/logic/changed-entities.ts";
 import {
   IDLE_PIECE_TURN,
   type PieceTurnState,
@@ -92,6 +93,8 @@ export function pieceTurns({ scene, terrain, dragging }: PieceTurnsOptions) {
     restore: (_turning, game) => {
       drawAt(game, NO_TURN);
     },
+    // req: online.interrupt
+    held: (state) => (state.kind === "turning" ? { terrain: [state.pieceId] } : NOTHING_HELD),
   };
   return subject;
 }

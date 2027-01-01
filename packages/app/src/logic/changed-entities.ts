@@ -17,6 +17,29 @@ export function changedEntities(before: GameState, after: GameState): ChangedEnt
   };
 }
 
+/** The entities a drag or turn would move or turn. */
+export type Held = {
+  stands?: Iterable<EntityId>;
+  terrain?: Iterable<EntityId>;
+  looseTokens?: Iterable<EntityId>;
+};
+
+export const NOTHING_HELD: Held = {};
+
+// req: online.interrupt
+/** Whether another player's step changed anything that a drag or turn holds: it then ends. */
+export function isInterrupted(held: Held, changed: ChangedEntities): boolean {
+  return (
+    anyOf(held.stands, changed.stands) ||
+    anyOf(held.terrain, changed.terrain) ||
+    anyOf(held.looseTokens, changed.looseTokens)
+  );
+}
+
+function anyOf(held: Iterable<EntityId> = [], changed: ReadonlySet<EntityId>): boolean {
+  return [...held].some((id) => changed.has(id));
+}
+
 export function isNothingChanged({ stands, terrain, looseTokens }: ChangedEntities): boolean {
   return stands.size === 0 && terrain.size === 0 && looseTokens.size === 0;
 }
