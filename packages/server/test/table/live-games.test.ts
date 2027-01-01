@@ -123,7 +123,10 @@ describe("an older database", () => {
   it("[online.start#older] starts a game from before tables as a new game of its pack", async () => {
     await withPlayers(MIGRATIONS.slice(0, 2));
     await insertGame(db, { id: GAME, game: "triumph", createdAt: new Date().toISOString() }, [ana]);
-    expect(await migrateToLatest(db)).toEqual({ ok: true, applied: ["003-game-tables"] });
+    expect(await migrateToLatest(db)).toEqual({
+      ok: true,
+      applied: ["003-game-tables", "004-google-accounts"],
+    });
 
     const { history } = await follower(liveGames(), GAME, ana);
 

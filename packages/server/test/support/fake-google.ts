@@ -24,6 +24,8 @@ export type GoogleAnswer = z.output<typeof AnswerSchema>;
 export type FakeGoogle = {
   /** Every token it has answered with, in order. */
   tokens: string[];
+  /** Holds the next `count` answers until the last of them is asked for, so they arrive at once. */
+  answerTogether: (count: number) => void;
   restore: () => void;
 };
 
@@ -44,18 +46,45 @@ export function googleCode(answer: GoogleAnswer): string {
 export function installFakeGoogle(): FakeGoogle {
   const realFetch = globalThis.fetch;
   const tokens: string[] = [];
+  const held = heldAnswers();
   globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     if (request.url !== GOOGLE_TOKEN_URL) {
       return realFetch(input, init);
     }
     const form = new URLSearchParams(await request.text());
+    await held.wait();
     return tokenResponse(form, tokens);
   };
   return {
     tokens,
+    answerTogether: held.hold,
     restore: () => {
       globalThis.fetch = realFetch;
+    },
+  };
+}
+
+function heldAnswers() {
+  let left = 0;
+  let waiting: (() => void)[] = [];
+  return {
+    hold: (count: number) => {
+      left = count;
+    },
+    wait: (): Promise<void> => {
+      if (left === 0) {
+        return Promise.resolve();
+      }
+      left--;
+      const answered = new Promise<void>((resolve) => waiting.push(resolve));
+      if (left === 0) {
+        for (const resolve of waiting) {
+          resolve();
+        }
+        waiting = [];
+      }
+      return answered;
     },
   };
 }
