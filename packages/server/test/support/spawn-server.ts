@@ -39,15 +39,13 @@ const VARIABLES: Record<keyof Env, string> = {
 export type Output = { stdout: string; stderr: string };
 export type Started = { child: ChildProcess; stdout: string; stderr: string; output: Output };
 export type Exited = { code: number | null; stdout: string; stderr: string };
-/** Modules Node loads before `main.ts`, as `node --import` does. */
-export type Preloads = string[];
 
 /**
  * Runs `main.ts` in a fresh Node process whose environment holds only `env`, with `DATABASE_URL` in a
  * temporary folder of its own unless `env` names one. Resolves with the child and its output once it prints its
  * listening line; rejects with its error output if it exits first, for example because the port is busy.
  */
-export function startServer(env: Env = {}, preloads: Preloads = []): Promise<Started> {
+export function startServer(env: Env = {}, preloads: string[] = []): Promise<Started> {
   const child = runMain(env, preloads);
   const output: Output = { stdout: "", stderr: "" };
   return new Promise((resolve, reject) => {
@@ -76,17 +74,17 @@ export function startServer(env: Env = {}, preloads: Preloads = []): Promise<Sta
 
 /** Runs `main.ts` to completion, as `startServer` does, and returns its exit code and output. */
 export function runToExit(env: Env = {}): Promise<Exited> {
-  return outputOf(runMain(env));
+  return outputOf(runMain(env, []));
 }
 
 /** Runs `yarn seed`'s script to completion with only `env` as its environment. */
 export function runSeed(env: Env): Promise<Exited> {
-  return outputOf(spawnScript(SEED, env));
+  return outputOf(spawnScript(SEED, env, []));
 }
 
 /** Runs `yarn migrate:down`'s script to completion with only `env` as its environment. */
 export function runMigrateDown(env: Env): Promise<Exited> {
-  return outputOf(spawnScript(MIGRATE_DOWN, env));
+  return outputOf(spawnScript(MIGRATE_DOWN, env, []));
 }
 
 /** Resolves with the server's output once its standard output holds `text`. */
@@ -146,7 +144,7 @@ export function temporaryFolder(): string {
   return mkdtempSync(join(tmpdir(), "wargaming-server-"));
 }
 
-function runMain(env: Env, preloads: Preloads = []): ChildProcess {
+function runMain(env: Env, preloads: string[]): ChildProcess {
   if (env.databaseUrl !== undefined) {
     return spawnScript(MAIN, env, preloads);
   }
@@ -156,7 +154,7 @@ function runMain(env: Env, preloads: Preloads = []): ChildProcess {
   return child;
 }
 
-function spawnScript(script: string, env: Env, preloads: Preloads = []): ChildProcess {
+function spawnScript(script: string, env: Env, preloads: string[]): ChildProcess {
   const variables = Object.entries(env).map(([name, value]) => [
     VARIABLES[name as keyof Env],
     value,

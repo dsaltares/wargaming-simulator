@@ -1,8 +1,7 @@
 import type { BrowserContext, Route } from "playwright";
-import { type GoogleProfile, googleCode } from "#test/support/fake-google.ts";
+import { GOOGLE_HOST, type GoogleProfile, googleCode } from "#test/support/fake-google.ts";
 
 const GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/v2/auth**";
-const GOOGLE_HOST = /^https?:\/\/([^/]+\.)?(google|googleapis|gstatic)\.com(\/|$)/;
 
 const escaped = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -39,10 +38,13 @@ export async function fakeGooglePage(
   profiles: GoogleProfile[],
 ): Promise<string[]> {
   const unanswered: string[] = [];
-  await context.route(GOOGLE_HOST, (route: Route) => {
-    unanswered.push(route.request().url());
-    return route.abort();
-  });
+  await context.route(
+    (url) => GOOGLE_HOST.test(url.hostname),
+    (route: Route) => {
+      unanswered.push(route.request().url());
+      return route.abort();
+    },
+  );
   await context.route(GOOGLE_PAGE, (route: Route) =>
     route.fulfill({
       contentType: "text/html",

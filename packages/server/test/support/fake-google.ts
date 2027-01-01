@@ -30,7 +30,8 @@ export type FakeGoogle = {
 };
 
 const SECONDS_PER_HOUR = 3600;
-const GOOGLE_HOST = /(^|\.)(google|googleapis|gstatic)\.com$/;
+/** The hostnames of Google's servers, which no test may reach. */
+export const GOOGLE_HOST = /(^|\.)(google|googleapis|gstatic)\.com$/;
 
 /**
  * The code Google's page would send back to the app, which makes the fake answer with `answer`. The answer
