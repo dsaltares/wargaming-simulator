@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { MIGRATIONS, migrateDown, migrateToLatest, type NamedMigration } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
+import { insertGame } from "#test/support/lobby.ts";
 
 let db: Kysely<Database>;
 
@@ -71,10 +72,10 @@ describe("migrations", () => {
     expect(again).toEqual({ ok: true, applied: [] });
   });
 
-  it("creates the accounts' and the games' tables on a new database", async () => {
+  it("creates the accounts', the games' and the tables' tables on a new database", async () => {
     const result = await migrateToLatest(db, MIGRATIONS);
 
-    expect(result).toEqual({ ok: true, applied: ["001-accounts", "002-games"] });
+    expect(result).toEqual({ ok: true, applied: ["001-accounts", "002-games", "003-game-tables"] });
     expect(await tableNames()).toEqual(
       expect.arrayContaining([
         "accounts",
@@ -83,6 +84,8 @@ describe("migrations", () => {
         "verifications",
         "games",
         "gamePlayers",
+        "gameTables",
+        "gameSteps",
       ]),
     );
   });
@@ -93,7 +96,7 @@ describe("migrations", () => {
 
     const result = await migrateToLatest(db, MIGRATIONS);
 
-    expect(result).toEqual({ ok: true, applied: ["002-games"] });
+    expect(result).toEqual({ ok: true, applied: ["002-games", "003-game-tables"] });
     expect(await db.selectFrom("users").select("username").execute()).toEqual([
       { username: "Ana" },
     ]);
@@ -147,8 +150,22 @@ describe("undoing migrations", () => {
     expect(await schema()).toEqual(latest);
   });
 
-  it("keeps the accounts when 002-games is undone", async () => {
+  it("keeps the games when 003-game-tables is undone", async () => {
     await migrateToLatest(db);
+    await insertAna();
+    await insertGame(db, { id: "game-1", createdAt: new Date().toISOString() }, ["ana"]);
+
+    expect(await migrateDown(db)).toEqual({ ok: true, undone: "003-game-tables" });
+
+    expect(await db.selectFrom("games").select("id").execute()).toEqual([{ id: "game-1" }]);
+    expect(await db.selectFrom("gamePlayers").select("userId").execute()).toEqual([
+      { userId: "ana" },
+    ]);
+    expect(await tableNames()).not.toContain("gameTables");
+  });
+
+  it("keeps the accounts when 002-games is undone", async () => {
+    await migrateToLatest(db, MIGRATIONS.slice(0, 2));
     await insertAna();
 
     expect(await migrateDown(db)).toEqual({ ok: true, undone: "002-games" });

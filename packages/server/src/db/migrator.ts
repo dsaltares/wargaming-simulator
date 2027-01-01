@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 import { type Migration, type MigrationResult, Migrator } from "kysely/migration";
 import * as accounts from "./migrations/001-accounts.ts";
 import * as games from "./migrations/002-games.ts";
+import * as gameTables from "./migrations/003-game-tables.ts";
 
 type Step = (db: Kysely<unknown>) => Promise<void>;
 
@@ -18,6 +19,7 @@ export type MigrateDownResult =
 export const MIGRATIONS: NamedMigration[] = [
   { name: "001-accounts", up: accounts.up, down: accounts.down },
   { name: "002-games", up: games.up, down: games.down },
+  { name: "003-game-tables", up: gameTables.up, down: gameTables.down },
 ];
 
 // req: server.migrate
