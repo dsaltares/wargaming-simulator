@@ -1,4 +1,6 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
+import type { GameId } from "@wargaming/core/model/game-id.ts";
+import { GameInputSchema, gameName } from "@wargaming/core/model/lobby.ts";
 import {
   USERNAME_RULES_MESSAGE,
   USERNAME_TAKEN_MESSAGE,
@@ -8,7 +10,12 @@ import {
 import { z } from "zod";
 import type { ApiClients } from "#/pages/api-provider.tsx";
 import { createAppAuthClient } from "#/pages/auth-client.ts";
-import { createAppTrpcClient } from "#/pages/trpc-client.ts";
+import {
+  createAppTrpcClient,
+  type GameSummary,
+  type GameView,
+  type Lobby,
+} from "#/pages/trpc-client.ts";
 
 export type FakeAccount = {
   email: string;
@@ -16,6 +23,20 @@ export type FakeAccount = {
   username: string | null;
   /** Whether the address is confirmed; it is unless a test says otherwise. */
   confirmed?: boolean;
+};
+
+/** An online game on the fake server. */
+export type FakeGame = {
+  id: string;
+  game: GameId;
+  /** Null for a game called after its first player. */
+  name: string | null;
+  seats: number;
+  /** Usernames, in the order they joined. */
+  players: string[];
+  /** Set for a private game. */
+  password?: string;
+  inviteToken?: string;
 };
 
 /** An email the fake server sent, to whom and about what. */
@@ -27,13 +48,18 @@ export type FakeApiOptions = {
   signedInAs?: string;
   /** Every request fails as if the server couldn't be reached. */
   down?: boolean;
-  /** Requests get no answer until `release()`, or until the client gives up. */
-  held?: boolean;
+  /**
+   * Requests get no answer until `release()`, or until the client gives up: all of them, or only
+   * those listed, such as `GET /api/trpc/lobby.list`.
+   */
+  held?: boolean | string[];
   timeoutMs?: number;
   /** Requests, such as `POST /api/auth/sign-up/email`, that the server refuses with the given status. */
   refusals?: Record<string, number>;
   /** Reset tokens that still work, each with the address of its account. */
   resetTokens?: Record<string, string>;
+  /** The online games, oldest first. */
+  games?: FakeGame[];
 };
 
 /** The server's accounts API as browser tests of the pages see it, recording every request. */
@@ -48,6 +74,8 @@ export type FakeApi = {
   emails: FakeEmail[];
   /** The accounts, including those created by signing up. */
   accounts: FakeAccount[];
+  /** The online games, oldest first. */
+  games: FakeGame[];
   release: () => void;
   /** From now on every request fails as if the server couldn't be reached. */
   goDown: () => void;
@@ -98,6 +126,51 @@ function sessionBody(account: FakeAccount) {
   return { session, user };
 }
 
+const OPEN_GAMES_LIMIT = 100;
+
+function summaryOf(game: FakeGame): GameSummary {
+  return {
+    id: game.id,
+    game: game.game,
+    name: gameName(game.name, game.players[0] ?? ""),
+    seats: game.seats,
+    players: [...game.players],
+    isPrivate: game.password !== undefined,
+  };
+}
+
+// The real server orders "My games" by when the player joined; the fake takes the newest game first for both.
+function lobbyOf(games: FakeGame[], username: string): Lobby {
+  const newestFirst = [...games].reverse();
+  const isIn = (game: FakeGame) => game.players.includes(username);
+  return {
+    myGames: newestFirst.filter(isIn).map(summaryOf),
+    openGames: newestFirst
+      .filter((game) => !isIn(game) && game.players.length < game.seats)
+      .slice(0, OPEN_GAMES_LIMIT)
+      .map(summaryOf),
+  };
+}
+
+function gameViewOf(game: FakeGame, username: string, invite: string | undefined): GameView {
+  const summary = summaryOf(game);
+  const inviteToken = game.inviteToken ?? `invite-${game.id}`;
+  if (game.players.includes(username)) {
+    return { role: "player", ...summary, inviteToken };
+  }
+  return {
+    role: "visitor",
+    ...summary,
+    needsPassword: summary.isPrivate && invite !== inviteToken,
+  };
+}
+
+/** A tRPC query's input, sent as JSON in the address. */
+function queryInput(url: URL): unknown {
+  const decoded = decodeJson(AnySchema, url.searchParams.get("input") ?? "");
+  return decoded.ok ? decoded.value : undefined;
+}
+
 function waitFor(gate: Promise<void>, signal: AbortSignal | null | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
     signal?.addEventListener("abort", () => reject(signal.reason));
@@ -112,9 +185,12 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
   const requests: string[] = [];
   const outgoing: { url: string; body: string }[] = [];
   const emails: FakeEmail[] = [];
+  const games = (options.games ?? []).map((game) => ({ ...game, players: [...game.players] }));
   let signedInAs = options.signedInAs ?? null;
   let down = options.down ?? false;
   let release = () => {};
+  const isHeld = (request: string) =>
+    Array.isArray(options.held) ? options.held.includes(request) : options.held === true;
   const gate = options.held
     ? new Promise<void>((resolve) => {
         release = resolve;
@@ -122,7 +198,19 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     : Promise.resolve();
 
   const findAccount = (match: (account: FakeAccount) => boolean) => accounts.find(match);
-  const routes: Record<string, (body: string) => Response> = {
+  // req: lobby.access
+  /** Answers for a player with a username, as the lobby's procedures do; otherwise 401 or 403. */
+  const asPlayer = (answer: (username: string) => unknown): Response => {
+    const player = findAccount(({ email }) => email === signedInAs);
+    if (player === undefined) {
+      return trpcError(401, "UNAUTHORIZED", "UNAUTHORIZED");
+    }
+    if (!player.username) {
+      return trpcError(403, "FORBIDDEN", "FORBIDDEN");
+    }
+    return json(200, { result: { data: answer(player.username) } });
+  };
+  const routes: Record<string, (body: string, url: URL) => Response> = {
     "GET /api/auth/get-session": () => {
       const account = findAccount(({ email }) => email === signedInAs);
       return json(200, account === undefined ? null : sessionBody(account));
@@ -224,6 +312,18 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       signedInAs = null;
       return json(200, { result: { data: { deleted: true } } });
     },
+    "GET /api/trpc/lobby.list": () => asPlayer((username) => lobbyOf(games, username)),
+    "GET /api/trpc/lobby.game": (_body, url) => {
+      const input = GameInputSchema.safeParse(queryInput(url));
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      const { id, invite } = input.data;
+      const game = games.find((candidate) => candidate.id === id);
+      return asPlayer((username) =>
+        game === undefined ? null : gameViewOf(game, username, invite),
+      );
+    },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
       return json(200, { success: true });
@@ -232,12 +332,15 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
 
   const fetchFake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
     requests.push(`${request.method} ${path}`);
     if (down) {
       throw new TypeError("Failed to fetch");
     }
-    await waitFor(gate, init?.signal ?? request.signal);
+    if (isHeld(`${request.method} ${path}`)) {
+      await waitFor(gate, init?.signal ?? request.signal);
+    }
     const refusal = options.refusals?.[`${request.method} ${path}`];
     if (refusal !== undefined) {
       return json(refusal, { code: "REFUSED" });
@@ -245,7 +348,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     const route = routes[`${request.method} ${path}`];
     const body = await request.text();
     outgoing.push({ url: request.url, body });
-    return route === undefined ? json(404, { error: "not-found" }) : route(body);
+    return route === undefined ? json(404, { error: "not-found" }) : route(body, url);
   };
 
   return {
@@ -258,6 +361,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     signedInAs: () => signedInAs,
     emails,
     accounts,
+    games,
     release: () => release(),
     goDown: () => {
       down = true;

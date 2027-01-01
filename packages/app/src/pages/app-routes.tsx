@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 import { AccountPage } from "./account-page.tsx";
 import { ForgotPasswordPage } from "./forgot-password-page.tsx";
+import { GamesPage } from "./games-page.tsx";
 import { HomePage } from "./home-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
 import { PrivacyPage } from "./privacy-page.tsx";
@@ -20,6 +21,7 @@ const PlayPage = lazy(() => import("./play-page.tsx"));
 // req: page.addresses
 // req: account.username-choose
 // req: account.page
+// req: lobby.access
 export function AppRoutes() {
   return (
     <Routes>
@@ -47,6 +49,7 @@ export function AppRoutes() {
         </Route>
         <Route element={<SignedInOnly />}>
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/games" element={<GamesPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
