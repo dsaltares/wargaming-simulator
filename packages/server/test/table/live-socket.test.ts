@@ -20,7 +20,7 @@ import {
 } from "#test/support/live.ts";
 import { createdGame, inviteOf, joinResult } from "#test/support/lobby.ts";
 import { playerBrowser } from "#test/support/players.ts";
-import { commandChange, moveStand } from "#test/support/tables.ts";
+import { commandChange, moveStand, undo } from "#test/support/tables.ts";
 import { startTestApp, type TestApp } from "#test/support/test-app.ts";
 
 let app: TestApp | undefined;
@@ -152,6 +152,7 @@ describe("who can reach a table", () => {
 
     expect(await healthStatus(running)).toBe(200);
     expect(await wholeGameOf(follow(clientOf(running, ana), gameId))).toMatchObject({ seq: 0 });
+    expect(running.errors).toEqual([]);
   });
 });
 
@@ -272,8 +273,11 @@ describe("following and changing a table", () => {
     const boTable = follow(clientOf(running, bo), gameId);
     const standId = firstStandOf(await wholeGameOf(boTable));
 
-    const answers = await anaClient.send(gameId, [moveStand(standId, 100), undoOf(standId)]);
-    await expect.poll(() => stepsOf(boTable).length).toBe(1);
+    const move = moveStand(standId, 100);
+    const answers = await anaClient.send(gameId, [move, undo(move.id)]);
+    await expect
+      .poll(() => stepsOf(boTable).map((step) => step.change.type))
+      .toEqual(["command", "undo"]);
 
     const text = encodeJson(z.unknown(), [answers, boTable.events]);
     expect(text).not.toContain("@example.com");
@@ -308,8 +312,4 @@ describe("messages that are too large", () => {
 
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, index) => from + index);
-}
-
-function undoOf(standId: string) {
-  return { id: nanoid(), type: "undo", target: standId };
 }

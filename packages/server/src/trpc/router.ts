@@ -242,8 +242,7 @@ function stepEvent(step: Step) {
 
 /** The last step a table has, if `lastEventId` names one. */
 function lastSeqOf(lastEventId: string | null | undefined): number | undefined {
-  const seq = /^\d{1,15}$/.test(lastEventId ?? "") ? Number(lastEventId) : undefined;
-  return seq;
+  return /^\d{1,15}$/.test(lastEventId ?? "") ? Number(lastEventId) : undefined;
 }
 
 // req: online.access
