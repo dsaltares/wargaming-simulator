@@ -9,11 +9,17 @@ import { toast } from "sonner";
 import type { Camera } from "three";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import {
+  CANNOT_CHANGE_MESSAGE,
+  OUT_OF_DATE_MESSAGE,
+  RECONNECTING_MESSAGE,
+} from "#/logic/connection-message.ts";
 import { GAME_NOT_FOUND } from "#/logic/game-page.ts";
 import { isMac } from "#/logic/platform.ts";
 import { PLAYERS_LIST_LABEL } from "#/logic/players-list.ts";
 import { PLAYERS_CHANGED_MESSAGE, TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
 import { type Denial, OPENING_TABLE, type OpenTable } from "#/logic/table-access.ts";
+import type { TableEvent } from "#/logic/table-connection.ts";
 import { browserPlatform } from "#/renderer/game-keys-edge.ts";
 import { getScene } from "#/renderer/scene-access.ts";
 import { AUTOSAVE_KEY } from "#/shell/autosave.ts";
@@ -29,7 +35,7 @@ import {
   openPage,
   submitSignIn,
 } from "./pages-helpers.tsx";
-import { menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
+import { chooseToolbarItem, menuItem, menuLabels, openToolbarMenu } from "./toolbar.ts";
 import { canvasElement, mountedCamera, pixelOf, untilStandHovered } from "./view-helpers.ts";
 
 const BO: FakeAccount = {
@@ -103,18 +109,42 @@ type FakeTables = {
   setReachable: (reachable: boolean) => void;
   /** The next send is refused as the real connection would be: it fails, and the page hears why. */
   refuseNextSend: (denial: Denial) => void;
+  /** Cuts the page's connections, which stay cut while the server is unreachable. */
+  drop: () => void;
+  /** From now on the page's code gives other results than the server's, as after an update. */
+  computeOtherResults: () => void;
   /** Another browser at the same table. */
   sit: (username: string) => Promise<SharedStore>;
 };
+
+/** The event as a server whose code gives other results than the page's would send it. */
+function withOtherHash(event: TableEvent): TableEvent {
+  const hash = "f".repeat(14);
+  switch (event.type) {
+    case "step":
+      return { ...event, step: { ...event.step, hash } };
+    case "game":
+      return { ...event, hash };
+    default:
+      return event;
+  }
+}
 
 function fakeTables(username: string, clock = browserClock()): FakeTables {
   const table = tableServer(newGame(), clock);
   const opened: FakeConnection[] = [];
   let reachable = true;
   let refusal: Denial | undefined;
+  let otherResults = false;
   const openTable: OpenTable = (_gameId, denied) => {
     const connection = table.connect(username);
     connection.reachable = reachable;
+    const follow = connection.follow;
+    connection.follow = (lastSeq, listener) =>
+      follow(lastSeq, {
+        ...listener,
+        event: (event) => listener.event(otherResults ? withOtherHash(event) : event),
+      });
     const send = connection.send;
     connection.send = (changes) => {
       const denial = refusal;
@@ -141,6 +171,14 @@ function fakeTables(username: string, clock = browserClock()): FakeTables {
     refuseNextSend: (denial) => {
       refusal = denial;
     },
+    drop: () => {
+      for (const connection of opened) {
+        connection.drop();
+      }
+    },
+    computeOtherResults: () => {
+      otherResults = true;
+    },
     sit: (player) => openSharedStore({ connection: table.connect(player) }),
   };
 }
@@ -156,6 +194,24 @@ function apiFor(account: FakeAccount | null, tables: FakeTables, down: string[] 
 }
 
 const toolbar = () => page.getByRole("toolbar");
+const toolbarButton = (name: string) => toolbar().getByRole("button", { name, exact: true });
+const connectionStatus = () => page.getByRole("status", { name: "Connection" });
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** The message about the connection shows, over none of the toolbar, the players and the dice panel. */
+function messageUncovered(): void {
+  const shown = connectionStatus().element().getBoundingClientRect();
+  expect(shown.width).toBeGreaterThan(0);
+  const neighbours = [
+    toolbar(),
+    page.getByRole("region", { name: "Players in this game", exact: true }),
+    page.getByRole("complementary", { name: "Dice", exact: true }),
+  ];
+  for (const neighbour of neighbours) {
+    expect(overlaps(shown, neighbour.element().getBoundingClientRect())).toBe(false);
+  }
+}
 const opening = () => page.getByRole("status").getByText(OPENING_TABLE, { exact: true });
 const toasts = () =>
   [...document.querySelectorAll("[data-sonner-toast]")].map((shown) => shown.textContent);
@@ -181,14 +237,26 @@ async function tableShown(): Promise<Camera> {
 
 /** Drags the stand from (0, 0) to (150, 50). */
 async function dragStand(view: Camera): Promise<void> {
-  await untilStandHovered(view, { x: 0, y: 0 });
+  await pressStand(view);
+  await userEvent.pointer({ keys: "[/MouseLeft]" });
+}
+
+/** Presses the stand at (0, 0) and drags it to (150, 50), keeping the button held. */
+async function pressStand(view: Camera, from = { x: 0, y: 0 }): Promise<void> {
+  await untilStandHovered(view, from);
   const target = canvasElement();
   await userEvent.pointer([
-    { target, coords: pixelOf(view, { x: 0, y: 0 }), keys: "[MouseLeft>]" },
-    { target, coords: pixelOf(view, { x: 75, y: 25 }) },
-    { target, coords: pixelOf(view, { x: 150, y: 50 }) },
-    { keys: "[/MouseLeft]" },
+    { target, coords: pixelOf(view, from), keys: "[MouseLeft>]" },
+    { target, coords: pixelOf(view, { x: from.x + 75, y: from.y + 25 }) },
+    { target, coords: pixelOf(view, { x: from.x + 150, y: from.y + 50 }) },
   ]);
+}
+
+/** Drops the connection and waits until the page says it is reconnecting. */
+async function disconnected(tables: FakeTables): Promise<void> {
+  tables.setReachable(false);
+  tables.drop();
+  await expect.element(connectionStatus().getByText(RECONNECTING_MESSAGE)).toBeVisible();
 }
 
 function dispatched(store: SharedStore, command: Command): void {
@@ -267,6 +335,8 @@ describe("opening a shared table", () => {
 
     await expect.element(toolbar(), { timeout: 10_000 }).toBeVisible();
     expect(opening().query()).toBeNull();
+    expect(page.getByText(RECONNECTING_MESSAGE).query()).toBeNull();
+    expect(connectionStatus().element().textContent).toBe("");
   });
 
   it("[page.header] a shared table has no header, while it opens or once it is there", async () => {
@@ -528,5 +598,117 @@ describe("the solo game beside a shared table", () => {
     await expect
       .element(toolbar().getByRole("button", { name: "Undo", exact: true }))
       .toBeEnabled();
+  });
+});
+
+describe("a shared table without its connection", () => {
+  it("[online.disconnected#view-only] Ana can pan and measure, but drags, Delete, Undo and Redo change nothing", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    const moved = standAt();
+    if (moved === undefined) {
+      throw new Error("the stand is gone");
+    }
+    await expect.element(toolbarButton("Undo")).toBeEnabled();
+
+    await disconnected(tables);
+    await pressStand(view, moved);
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await userEvent.click(canvasElement(), { position: pixelOf(view, moved) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    await userEvent.keyboard("{Delete}");
+    const focus = bridge().getCamera().focus;
+    const centre = pixelOf(view, { x: 0, y: -300 });
+    await userEvent.pointer([
+      { target: canvasElement(), coords: centre, keys: "[MouseMiddle>]" },
+      { target: canvasElement(), coords: { x: centre.x + 100, y: centre.y } },
+      { keys: "[/MouseMiddle]" },
+    ]);
+    await userEvent.keyboard("{KeyM}");
+    const from = pixelOf(view, { x: -300, y: -300 });
+    await userEvent.pointer([
+      { target: canvasElement(), coords: from, keys: "[MouseLeft>]" },
+      { target: canvasElement(), coords: { x: from.x + 100, y: from.y } },
+      { keys: "[/MouseLeft]" },
+    ]);
+
+    await expect.element(connectionStatus().getByText(RECONNECTING_MESSAGE)).toBeVisible();
+    expect(standAt()).toEqual(moved);
+    await expect.element(toolbarButton("Undo")).toBeDisabled();
+    await expect.element(toolbarButton("Redo")).toBeDisabled();
+    expect(bridge().getCamera().focus).not.toEqual(focus);
+    expect(bridge().getMeasurement()?.ruler).not.toBeNull();
+    expect(tables.table.received).toHaveLength(1);
+  });
+
+  it("[online.disconnected#mid-drag] a drag the drop interrupts ends with the unit where it was, though the connection is back at the release", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+
+    await pressStand(view);
+    await disconnected(tables);
+    tables.setReachable(true);
+    await expect.poll(() => connectionStatus().element().textContent, { timeout: 10_000 }).toBe("");
+    await userEvent.pointer({ target: canvasElement(), coords: pixelOf(view, { x: 200, y: 50 }) });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+
+    expect(standAt()).toEqual({ x: 0, y: 0 });
+    expect(bridge().getHistory().step).toBe(0);
+    expect(tables.table.received).toEqual([]);
+  });
+
+  it("[online.hash] a page whose code gives another result reads that it is out of date, with Reload, and dragging a stand changes nothing", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+    tables.computeOtherResults();
+
+    dispatched(bo, { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 0, y: -100 } } });
+    await expect.element(connectionStatus().getByText(OUT_OF_DATE_MESSAGE)).toBeVisible();
+    await expect
+      .element(connectionStatus().getByRole("button", { name: "Reload", exact: true }))
+      .toBeVisible();
+    const shown = standAt();
+    await dragStand(view);
+
+    expect(standAt()).toEqual(shown);
+    expect(tables.table.server.log).toHaveLength(1);
+  });
+
+  it("[online.disconnected] at 480 px a dialog saved while disconnected says only that the table can't be changed, and neither message covers the toolbar, the players or the dice panel", async () => {
+    await page.viewport(480, 800);
+    try {
+      const tables = fakeTables("Ana");
+      await openPage(apiFor(ANA, tables), TABLE_PATH);
+      await tableShown();
+      const bo = await sit(tables, "Bo");
+      const before = bridge().getState();
+
+      await disconnected(tables);
+      await chooseToolbarItem(page, "Add", "Add unit");
+      const dialog = page.getByRole("dialog", { name: "Add unit" });
+      await userEvent.click(dialog.getByRole("button", { name: "Add", exact: true }));
+      await expect.poll(toasts).toEqual([CANNOT_CHANGE_MESSAGE]);
+      expect(bridge().getState()).toBe(before);
+      expect(tables.table.received).toEqual([]);
+
+      await userEvent.click(toolbarButton("Dice"));
+      messageUncovered();
+      tables.setReachable(true);
+      await expect
+        .poll(() => connectionStatus().element().textContent, { timeout: 10_000 })
+        .toBe("");
+      tables.computeOtherResults();
+      dispatched(bo, { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 0, y: -100 } } });
+      await expect.element(connectionStatus().getByText(OUT_OF_DATE_MESSAGE)).toBeVisible();
+      messageUncovered();
+    } finally {
+      await page.viewport(1280, 800);
+    }
   });
 });

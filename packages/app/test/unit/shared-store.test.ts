@@ -16,7 +16,9 @@ import {
 } from "@wargaming/core/test/shared-fixtures.ts";
 import { describe, expect, it } from "vitest";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
+import { connectionMessage, OUT_OF_DATE_MESSAGE } from "#/logic/connection-message.ts";
 import { PLAYERS_CHANGED_MESSAGE } from "#/logic/shared-game.ts";
+import type { TableEvent } from "#/logic/table-connection.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
 import { createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
@@ -74,6 +76,20 @@ function positionOf(state: GameState, standId: EntityId) {
 
 function at({ store }: Player, standId: EntityId) {
   return positionOf(store.getState(), standId);
+}
+
+const OTHER_HASH = "f".repeat(14);
+
+/** The event as a server whose code gives other results than this page's would send it. */
+function withOtherHash(event: TableEvent): TableEvent {
+  switch (event.type) {
+    case "step":
+      return { ...event, step: { ...event.step, hash: OTHER_HASH } };
+    case "game":
+      return { ...event, hash: OTHER_HASH };
+    default:
+      return event;
+  }
 }
 
 function dispatched(player: Player, command: Command): void {
@@ -214,6 +230,77 @@ describe("a shared store", () => {
   });
 });
 
+describe("a shared store that loses its connection", () => {
+  it("[online.reconnect#missed] shows steps 4 to 8, missed while disconnected, within 10 seconds, and can be changed again", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    const moveC = async (step: number) => {
+      dispatched(bo, moveCommand(STAND_C, 400, 50 * step));
+      await pass(table);
+    };
+    for (const step of [1, 2, 3]) {
+      await moveC(step);
+    }
+    expect(ana.store.getHistory().step).toBe(3);
+
+    ana.connection.reachable = false;
+    ana.connection.drop();
+    for (const step of [4, 5, 6, 7, 8]) {
+      await moveC(step);
+    }
+    expect(at(ana, STAND_C)).toEqual({ x: 400, y: 150 });
+    await pass(table, 20_000);
+    expect(connectionMessage(ana.store.getConnection())).not.toBeNull();
+    ana.connection.reachable = true;
+    await pass(table, 10_000);
+
+    expect(table.server.history.seq).toBe(8);
+    expect(ana.store.getHistory().step).toBe(8);
+    expect(at(ana, STAND_C)).toEqual({ x: 400, y: 400 });
+    expect(hashState(ana.store.getState())).toBe(hashState(bo.store.getState()));
+    expect(ana.connection.follows.at(-1)).toBe(3);
+    expect(ana.store.getConnection()).toBe("connected");
+    expect(connectionMessage(ana.store.getConnection())).toBeNull();
+    expect(ana.store.canChange()).toBe(true);
+    expect(ana.messages).toEqual([]);
+  });
+
+  it("[online.hash#outdated] a page whose code gives another result for a step is out of date, and can't be changed", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const boConnection = table.connect("Bo");
+    let otherResults = false;
+    const follow = boConnection.follow;
+    boConnection.follow = (lastSeq, listener) =>
+      follow(lastSeq, {
+        ...listener,
+        event: (event) => listener.event(otherResults ? withOtherHash(event) : event),
+      });
+    const opening = openSharedStore({ connection: boConnection, timers: table.clock });
+    table.clock.advance(0);
+    const bo = await opening;
+    otherResults = true;
+
+    dispatched(ana, moveCommand(STAND_A, 300));
+    await pass(table);
+
+    expect(boConnection.follows).toEqual([undefined, undefined]);
+    expect(bo.getConnection()).toBe("out-of-date");
+    expect(connectionMessage(bo.getConnection())).toEqual({
+      text: OUT_OF_DATE_MESSAGE,
+      reload: true,
+    });
+    expect(bo.canChange()).toBe(false);
+    expect(bo.dispatch(moveCommand(STAND_B, 500)).ok).toBe(false);
+    expect(bo.undo()).toBe(false);
+    await pass(table, 20_000);
+    expect(bo.getConnection()).toBe("out-of-date");
+    expect(positionOf(bo.getState(), STAND_B)).toEqual({ x: 200, y: 0 });
+    expect(table.received.map(({ id }) => id)).toEqual([changeId("ana", 1)]);
+  });
+});
+
 describe("what a shared store reports", () => {
   it("calls onApplied for one's own commands and others' live ones, never for a confirmation or a catch-up", async () => {
     const table = tableServer(threeStands());
@@ -268,7 +355,13 @@ describe("what a shared store reports", () => {
       error: { code: "cannot-change", message: CANNOT_CHANGE_MESSAGE },
     });
     expect(ana.store.undo()).toBe(false);
+    const players = playersOf(ana.store.getState());
+    ana.store.savePlayers({ shown: players, players: { players: [] }, imports: [] });
+    await pass(table);
     expect(at(ana, STAND_A)).toEqual({ x: 300, y: 0 });
+    expect(playersOf(ana.store.getState())).toEqual(players);
+    expect(table.received).toHaveLength(1);
+    expect(ana.messages).toEqual([CANNOT_CHANGE_MESSAGE, CANNOT_CHANGE_MESSAGE]);
   });
 
   it("fails a command as a solo store does, applying nothing", async () => {

@@ -13,6 +13,7 @@ import { useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { standPlayerColour } from "#/logic/player-colours.ts";
 import { isStandWarned } from "#/logic/unit-coherency.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { STAND_COLOUR } from "./colours.ts";
 
 /**
@@ -87,11 +88,17 @@ export function usePlayerColour(store: GameStore, standId: EntityId): string {
 
 export type HistoryControls = { canUndo: boolean; canRedo: boolean };
 
-// req: history.controls
-/** Whether the game has a step to undo and one to redo. */
-export function useHistory(store: GameStore): HistoryControls {
-  const canUndo = useSyncExternalStore(store.subscribe, () => historyCanUndo(store.getHistory()));
-  const canRedo = useSyncExternalStore(store.subscribe, () => historyCanRedo(store.getHistory()));
+// req: history.controls, online.disconnected
+/** Whether the game has a step to undo and one to redo, and can be changed now. */
+export function useHistory(store: AppliedStore): HistoryControls {
+  const canUndo = useSyncExternalStore(
+    store.subscribe,
+    () => store.canChange() && historyCanUndo(store.getHistory()),
+  );
+  const canRedo = useSyncExternalStore(
+    store.subscribe,
+    () => store.canChange() && historyCanRedo(store.getHistory()),
+  );
   return { canUndo, canRedo };
 }
 

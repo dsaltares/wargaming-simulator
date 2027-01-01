@@ -1,4 +1,4 @@
-import { createGameStore } from "@wargaming/core/game-store.ts";
+import { createGameStore, type GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { newGameFor } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
@@ -49,5 +49,19 @@ describe("rollTwoD6", () => {
     expect(store.getState().rolls.map((roll) => roll.dice.map((die) => die.kind))).toEqual([
       ["d6", "d6"],
     ]);
+  });
+});
+
+describe("rolls while the game can't be changed", () => {
+  it("[online.disconnected] give no faces and no card, and throw nothing", () => {
+    const store = createGameStore(newGameFor("triumph", counter()));
+    const refusing: GameStore = {
+      ...store,
+      dispatch: () => ({ ok: false, error: { code: "cannot-change", message: "Not now" } }),
+    };
+
+    expect(rollTwoD6(refusing, scripted([3, 4]))).toBeNull();
+    expect(drawCard(refusing, scripted([1, 1]))).toBeNull();
+    expect(store.getState().rolls).toEqual([]);
   });
 });

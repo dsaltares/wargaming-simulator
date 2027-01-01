@@ -28,7 +28,7 @@ export function PlayersList({ online }: { online: OnlineTable }) {
   return (
     <section
       aria-labelledby={id}
-      className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-col gap-1 rounded-md border bg-background p-2 text-xs shadow-lg"
+      className="pointer-events-none flex max-w-full flex-col gap-1 rounded-md border bg-background p-2 text-xs shadow-lg"
     >
       <h2 id={id} className="font-semibold">
         {PLAYERS_LIST_LABEL}

@@ -1,5 +1,4 @@
 import type { Seat } from "@wargaming/core/model/seat.ts";
-import { toast } from "sonner";
 import { playerChoice } from "#/logic/player-field.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import { deploymentShown } from "#/logic/triumph/deployment-text.ts";
@@ -12,27 +11,27 @@ import { startDrawing } from "#/renderer/terrain-store.ts";
 import { useUnits, useUnitsChoice } from "#/renderer/units-store-hooks.ts";
 import type { AddMenuProps } from "./add-menu.tsx";
 import { addTerrainAtFocus } from "./add-terrain.ts";
-import { addUnitAtFocus, NO_ROOM_MESSAGE } from "./add-unit.ts";
+import { addUnitAtFocus, warnNoRoom } from "./add-unit.ts";
 import type { AppStores } from "./app-stores.ts";
 import { addTroopsInPlace } from "./triumph/add-troops.ts";
 
-// req: unit.add-place, unit.no-room
+// req: unit.add-place, unit.no-room, online.disconnected
 function addUnitOrWarn(
   stores: Pick<AppStores, "store" | "camera" | "selection">,
   unit: UnitSpec,
 ): void {
   if (!addUnitAtFocus(stores, unit)) {
-    toast(NO_ROOM_MESSAGE);
+    warnNoRoom(stores.store);
   }
 }
 
-// req: troop.add, troop.add-place, camp.add-place
+// req: troop.add, troop.add-place, camp.add-place, online.disconnected
 function addTroopsOrWarn(
   stores: Pick<AppStores, "store" | "camera" | "selection">,
   adds: TroopOrCamp,
 ): void {
   if (!addTroopsInPlace(stores, adds)) {
-    toast(NO_ROOM_MESSAGE);
+    warnNoRoom(stores.store);
   }
 }
 

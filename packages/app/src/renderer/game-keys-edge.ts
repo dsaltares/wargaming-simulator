@@ -1,6 +1,6 @@
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { TablePoint } from "#/logic/camera-input.ts";
 import { type GameShortcut, gameShortcut } from "#/logic/game-keys.ts";
+import type { AppliedStore } from "./applied-store.ts";
 import { keyBelongsElsewhere } from "./key-owners.ts";
 
 /** What Ctrl+S, O, A, X, C and V do; a shortcut with no action is left to the browser. */
@@ -15,7 +15,8 @@ export type ShellShortcuts = {
 };
 
 export type GameKeysOptions = {
-  store: GameStore;
+  /** Undo and redo do nothing while the game can't be changed. */
+  store: AppliedStore;
   /** Whether the keys use Cmd (macOS) rather than Ctrl. */
   mac: boolean;
   /** Whether a drag or turn is in progress: keys then belong to it. */
@@ -56,13 +57,14 @@ function clipboardAction(
   return (shortcut === "cut" ? actions().onCut : actions().onCopy) ?? null;
 }
 
+// req: history.keys, online.disconnected
 function shortcutAction(shortcut: GameShortcut, options: GameKeysOptions): (() => void) | null {
   const { store, measureOn, actions } = options;
   switch (shortcut) {
     case "undo":
-      return () => !measureOn() && store.undo();
+      return () => !measureOn() && store.canChange() && store.undo();
     case "redo":
-      return () => !measureOn() && store.redo();
+      return () => !measureOn() && store.canChange() && store.redo();
     case "save":
       return actions().onSave ?? null;
     case "load":

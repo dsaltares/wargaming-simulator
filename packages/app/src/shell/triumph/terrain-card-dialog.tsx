@@ -28,7 +28,7 @@ export type TerrainCardDialogProps = {
   random: RandomSource;
 };
 
-// req: card.dialog
+// req: card.dialog, online.disconnected
 /** The "Terrain card" dialog: the current card, "Draw a card", "Turn the card" and "Show on the table". */
 export function TerrainCardDialog(props: TerrainCardDialogProps) {
   const { open, onOpenChange, store, cards, random } = props;
@@ -50,7 +50,12 @@ export function TerrainCardDialog(props: TerrainCardDialogProps) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => cards.setCard(drawCard(store, random))}
+            onClick={() => {
+              const drawn = drawCard(store, random);
+              if (drawn !== null) {
+                cards.setCard(drawn);
+              }
+            }}
           >
             Draw a card
           </Button>

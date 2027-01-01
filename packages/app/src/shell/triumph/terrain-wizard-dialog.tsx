@@ -125,7 +125,7 @@ function saveBeforeFirstRoll(props: WizardProps, state: WizardState): void {
   );
 }
 
-// req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions
+// req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions, online.disconnected
 function useWizard(props: WizardProps): Wizard {
   const { store, random, cards, layOut = layOutCard } = props;
   const [state, dispatch] = useReducer(wizardReducer, props.opening, ({ names, factions }) =>
@@ -143,9 +143,17 @@ function useWizard(props: WizardProps): Wizard {
     dispatch,
     roll: () => {
       saveBeforeFirstRoll(props, state);
-      dispatch({ type: "roll", dice: rollTwoD6(store, random) });
+      const dice = rollTwoD6(store, random);
+      if (dice !== null) {
+        dispatch({ type: "roll", dice });
+      }
     },
-    draw: () => show(drawCard(store, random)),
+    draw: () => {
+      const drawnCard = drawCard(store, random);
+      if (drawnCard !== null) {
+        show(drawnCard);
+      }
+    },
     turn: () => drawn !== undefined && show({ ...drawn, turned: !drawn.turned }),
     layOutAgain: () => drawn !== undefined && dispatch({ type: "layout", layout: lay(drawn) }),
     next: () => {

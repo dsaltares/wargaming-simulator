@@ -7,6 +7,7 @@ import { useArmiesOpen } from "#/renderer/triumph/armies-store.ts";
 import { useAddMenu } from "./add-menu-wiring.ts";
 import type { AppStores } from "./app-stores.ts";
 import { clipboardKeys } from "./clipboard-wiring.ts";
+import { ConnectionStatus } from "./connection-status.tsx";
 import { attachDiceDismiss } from "./dice-dismiss.ts";
 import { DicePanel } from "./dice-panel.tsx";
 import { useEditMenu } from "./edit-menu-wiring.ts";
@@ -52,13 +53,21 @@ function SidePanels({ stores }: { stores: AppStores }) {
   );
 }
 
-// req: online.presence
-/** Over the 3D view: the side panels at the right, and left of them the list of players of a shared table. */
+// req: online.presence, online.disconnected
+/**
+ * Over the 3D view: the side panels at the right, and left of them, at the bottom, the message
+ * about a shared table's connection above its list of players.
+ */
 function OverView({ stores }: { stores: AppStores }) {
   return (
     <div className="pointer-events-none absolute inset-0 flex">
       <div className="relative min-w-0 flex-1">
-        {stores.online ? <PlayersList online={stores.online} /> : null}
+        {stores.online ? (
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-start gap-2">
+            <ConnectionStatus online={stores.online} />
+            <PlayersList online={stores.online} />
+          </div>
+        ) : null}
       </div>
       <SidePanels stores={stores} />
     </div>
