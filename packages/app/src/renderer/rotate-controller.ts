@@ -4,6 +4,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
+import { type Held, NOTHING_HELD } from "#/logic/changed-entities.ts";
 import {
   type HandlePose,
   handlePose,
@@ -31,6 +32,10 @@ export type RotateController = {
   /** Once per frame: turns the target toward the pointer, then places the handle. */
   frame(): void;
   busy(): boolean;
+  /** What is being turned. */
+  held(): Held;
+  /** Another player changed the game: the preview follows it at the next frame. */
+  gameChanged(): void;
 };
 
 type TurnKind = { kind: "idle" } | { kind: "turning" | "wheeling" };
@@ -53,6 +58,8 @@ export type TurnSubject<S extends TurnKind> = {
   draw(state: S, game: GameState): boolean;
   /** Draws the target of `turning` back as the game has it: after a cancel or a failed command. */
   restore(turning: S, game: GameState): void;
+  /** What `state` turns. */
+  held(state: S): Held;
 };
 
 export type RotateControllerOptions<S extends TurnKind> = {
@@ -111,6 +118,9 @@ export function standTurns(options: StandTurnsOptions): TurnSubject<RotateState>
         drawStands(scene, game, targetStands(game, turning.target));
       }
     },
+    // req: online.interrupt
+    held: (state) =>
+      state.kind === "turning" ? { stands: state.stands.map(({ id }) => id) } : NOTHING_HELD,
   };
 }
 
@@ -213,5 +223,12 @@ export function createRotateController<S extends TurnKind>(
       placeHandles(options, state);
     },
     busy: () => state.kind !== "idle",
+    // req: online.interrupt
+    held: () => subject.held(state),
+    gameChanged() {
+      if (state.kind !== "idle") {
+        markStale();
+      }
+    },
   };
 }

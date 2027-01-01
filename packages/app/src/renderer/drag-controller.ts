@@ -2,6 +2,7 @@ import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint } from "#/logic/camera-input.ts";
+import { type Held, NOTHING_HELD } from "#/logic/changed-entities.ts";
 import {
   type DragEvent,
   type DragResult,
@@ -68,6 +69,10 @@ export type DragController = {
   busy(): boolean;
   /** Sets the cursor for what is under the pointer. */
   hover(): void;
+  /** The stands being dragged. */
+  held(): Held;
+  /** Another player changed the game: the preview follows it at the next frame. */
+  gameChanged(): void;
 };
 
 type ControllerOptions = Omit<DragInputOptions, "camera"> & {
@@ -166,10 +171,9 @@ function publish({ dragStore, hover, selection }: ControllerOptions, result: Dra
   }
 }
 
-// req: drag.move, drag.cursor, camera.edge-pan
+// req: drag.move, drag.cursor, camera.edge-pan, online.interrupt
 export function createDragController(options: ControllerOptions): DragController {
   const { canvas, scene, store, selection, invalidate, picker, enabled, boxing, snap } = options;
-  const { looseDragging } = options;
   const drawer = createGroupDrawer(scene, store, invalidate);
   let state: DragState = IDLE_DRAG;
   let pointer: ScreenPoint | null = null;
@@ -182,13 +186,15 @@ export function createDragController(options: ControllerOptions): DragController
   // req: measure.exclusive
   // In measure mode the cursor belongs to the measure edge.
   const hover = () => {
-    if (enabled() && !looseDragging()) {
+    if (enabled() && !options.looseDragging() && state.kind !== "dragging") {
       showCursor(canvas, hoverCursor(picker, pointer, { boxing: boxing() }));
     }
   };
   const markStale = () => {
-    stale = true;
-    invalidate();
+    if (state.kind === "dragging") {
+      stale = true;
+      invalidate();
+    }
   };
   const reduce = (event: DragEvent) => {
     const result = reduceDrag(state, event, store.getState(), selection.getSelection());
@@ -237,15 +243,11 @@ export function createDragController(options: ControllerOptions): DragController
     move(point, held) {
       pointer = point;
       keys = held;
-      if (state.kind !== "dragging") {
-        hover();
-      } else {
-        markStale();
-      }
+      hover();
+      markStale();
     },
     keys(held) {
-      const changed = held.shift !== keys.shift || held.snapKeys !== keys.snapKeys;
-      if (changed && state.kind === "dragging") {
+      if (held.shift !== keys.shift || held.snapKeys !== keys.snapKeys) {
         markStale();
       }
       keys = held;
@@ -255,5 +257,7 @@ export function createDragController(options: ControllerOptions): DragController
     frame: follow,
     busy: () => state.kind === "dragging",
     hover,
+    held: () => (state.kind === "dragging" ? { stands: state.standIds } : NOTHING_HELD),
+    gameChanged: markStale,
   };
 }

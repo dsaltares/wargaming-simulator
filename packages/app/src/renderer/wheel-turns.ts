@@ -1,6 +1,7 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { withStandsReplaced } from "@wargaming/core/model/placement.ts";
 import type { Scene } from "three";
+import { NOTHING_HELD } from "#/logic/changed-entities.ts";
 import type { HandlePose } from "#/logic/rotate.ts";
 import {
   IDLE_WHEEL,
@@ -74,6 +75,9 @@ export function wheelTurns({
         );
       }
     },
+    // req: online.interrupt
+    held: (state) =>
+      state.kind === "wheeling" ? { stands: state.stands.map(({ id }) => id) } : NOTHING_HELD,
   };
 }
 

@@ -4,6 +4,7 @@ import { showCursor } from "./canvas-cursor.ts";
 import { createEdgeDragSync, listenToEdgeDrag } from "./edge-drag.ts";
 import type { FrameEdge } from "./frame-loop.tsx";
 import { listen, listenOnWindow, type Remove } from "./listen.ts";
+import { cancelWhenOthersChange } from "./others-changes.ts";
 import { listenToDrawing } from "./path-draw-input.ts";
 import { createPicker, type Picker, pointIn, viewPoint } from "./picker.ts";
 import { pieceTurns } from "./piece-turns.ts";
@@ -29,19 +30,21 @@ export type TerrainInputEdge = FrameEdge & {
   dispose(): void;
 };
 
+type Clicks = { removers: Remove[]; forget: () => void };
+
 // req: terrain-select.click
 /** A left press and release without moving, Ctrl not held, is a click: it goes to the selection. */
 function listenToClicks(
   options: TerrainInputOptions,
   picker: Picker,
   turning: () => boolean,
-): Remove[] {
+): Clicks {
   const { canvas, terrain, store } = options;
   let pressed: Press | null = null;
   const forget = () => {
     pressed = null;
   };
-  return [
+  const removers = [
     listen(canvas, "pointerdown", (event) => {
       // A press on the rotate handle starts a turn, never a click.
       if (!isLeftPress(event, options.spaceHeld) || !piecesLive(terrain) || turning()) {
@@ -70,6 +73,7 @@ function listenToClicks(
       }
     }),
   ];
+  return { removers, forget };
 }
 
 // req: terrain-label.hover, terrain-mode.exclusive
@@ -201,11 +205,13 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
     rotate.cancel();
     edgeDrag.sync();
   };
+  // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
+  const turn = listenToTurn(options, rotate);
+  const clicks = listenToClicks(options, picker, rotate.busy);
   const removers = [
     ...drawing.removers,
-    // Registered first, so a press on the handle is seen as a turn by the clicks and the drag.
-    ...listenToTurn(options, rotate),
-    ...listenToClicks(options, picker, rotate.busy),
+    ...turn,
+    ...clicks.removers,
     // Registered after the drag and turn start, so a press that starts one hides the label.
     ...listenToDrag(options, drag, rotate.busy),
     ...listenToHover(options, picker, busy),
@@ -214,6 +220,12 @@ export function attachTerrainInput(options: TerrainInputOptions): TerrainInputEd
     options.terrain.subscribe(edgeDrag.sync),
     // req: online.disconnected
     cancelWhenCannotChange(options.store, cancelChanges),
+    // req: online.interrupt
+    // The release that follows selects nothing either.
+    cancelWhenOthersChange(options.store, [drag, rotate], () => {
+      cancelChanges();
+      clicks.forget();
+    }),
   ];
   return {
     update() {

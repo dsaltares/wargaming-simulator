@@ -1,7 +1,8 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import type { Stand } from "@wargaming/core/model/game-state.ts";
+import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import type { DialogSubject } from "#/logic/dialog-subject.ts";
 import type { GroupSpec } from "#/logic/group-form.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { Units, UnitsChoice } from "#/logic/units.ts";
@@ -76,19 +78,41 @@ export type EditMenuProps = {
   formations: boolean;
   /** Whether the game's pack has troop types: "General" and "Take off the table" show only then. */
   troops: boolean;
+  /** Whether a dialog's unit or piece is no longer in the game. */
+  isGone: (subject: DialogSubject) => boolean;
 };
 
-type OpenDialog = { kind: "group" } | { kind: "edit-terrain" } | UnitDialog;
+type OpenDialog = { kind: "group" } | { kind: "edit-terrain"; pieceId: EntityId } | UnitDialog;
 
 function isUnitDialog(dialog: OpenDialog | null): dialog is UnitDialog {
   return dialog !== null && dialog.kind !== "group" && dialog.kind !== "edit-terrain";
+}
+
+function subjectOf(dialog: OpenDialog | null): DialogSubject {
+  if (dialog === null || dialog.kind === "group") {
+    return null;
+  }
+  return dialog.kind === "edit-terrain" ? { pieceId: dialog.pieceId } : { unitId: dialog.unit.id };
+}
+
+// req: online.interrupt
+/** The dialog that is open, closed once its unit or piece is gone from the game. */
+function useOpenDialog(isGone: EditMenuProps["isGone"]) {
+  const [open, setDialog] = useState<OpenDialog | null>(null);
+  const gone = isGone(subjectOf(open));
+  useEffect(() => {
+    if (gone) {
+      setDialog(null);
+    }
+  }, [gone]);
+  return { dialog: gone ? null : open, setDialog };
 }
 
 // req: shell.toolbar-menus, shell.toolbar-names
 /** The "Edit" toolbar menu: the "Clipboard", "Select", "Unit" and "Terrain" sections, then "Delete"; it owns the dialogs its items open. */
 export function EditMenu(props: EditMenuProps) {
   const { group, editUnit, editTerrain, units, gameId, unitsChoice } = props;
-  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const { dialog, setDialog } = useOpenDialog(props.isGone);
   const close = () => setDialog(null);
   const onOpenChange = (open: boolean) => open || close();
   return (
@@ -205,7 +229,9 @@ function EditMenuItems({
       <DropdownMenuLabel>Terrain</DropdownMenuLabel>
       <DropdownMenuItem
         disabled={editTerrain.piece === null}
-        onSelect={() => onOpenDialog({ kind: "edit-terrain" })}
+        onSelect={() =>
+          editTerrain.piece && onOpenDialog({ kind: "edit-terrain", pieceId: editTerrain.piece.id })
+        }
       >
         Edit terrain
       </DropdownMenuItem>

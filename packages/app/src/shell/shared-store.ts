@@ -65,8 +65,6 @@ export type SharedStore = AppStore & {
   getPresence(): Presence;
   /** Calls `listener` with each message to show. */
   onMessage(listener: (message: string) => void): () => void;
-  /** Calls `listener` with what each of another player's steps changed, when it changed something. */
-  onOthersChanged(listener: (changed: ChangedEntities) => void): () => void;
   /** Ends the connection and the timers. */
   dispose(): void;
 };

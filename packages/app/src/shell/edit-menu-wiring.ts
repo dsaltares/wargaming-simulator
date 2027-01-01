@@ -1,6 +1,13 @@
+import type { GameStore } from "@wargaming/core/game-store.ts";
+import { type DialogSubject, isSubjectGone } from "#/logic/dialog-subject.ts";
 import { isMac } from "#/logic/platform.ts";
 import { defaultUnitName } from "#/logic/unit-names.ts";
-import { useHasPieces, useHasUnits, useTerrainPiece } from "#/renderer/game-store-hooks.ts";
+import {
+  useGame,
+  useHasPieces,
+  useHasUnits,
+  useTerrainPiece,
+} from "#/renderer/game-store-hooks.ts";
 import { useMeasureTool } from "#/renderer/measure-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
 import { deleteSelected } from "#/renderer/selection-store.ts";
@@ -81,6 +88,13 @@ function useEditTerrain({
   };
 }
 
+// req: online.interrupt
+function useIsGone(store: GameStore): (subject: DialogSubject) => boolean {
+  const units = useGame(store, (game) => game.units);
+  const terrain = useGame(store, (game) => game.terrain);
+  return (subject) => isSubjectGone(subject, { units, terrain });
+}
+
 // req: clip.menu, select.menu, delete.selected, unit.group-dialog, unit.edit-menu, terrain-edit.dialog, army.menu
 /** Everything the "Edit" menu shows and does. */
 export function useEditMenu(stores: AppStores): EditMenuProps {
@@ -107,5 +121,6 @@ export function useEditMenu(stores: AppStores): EditMenuProps {
     gameId: pack.id,
     formations: pack.formations,
     troops: pack.troops.length > 0,
+    isGone: useIsGone(store),
   };
 }

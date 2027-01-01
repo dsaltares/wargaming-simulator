@@ -601,6 +601,45 @@ describe("the solo game beside a shared table", () => {
   });
 });
 
+describe("changes under one's hands at a shared table", () => {
+  it("[online.interrupt] Bo's move of the unit Ana drags ends her drag: the release moves and selects nothing", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+
+    await untilStandHovered(view, { x: 0, y: 0 });
+    const pressed = pixelOf(view, { x: 0, y: 0 });
+    await userEvent.pointer({ target: canvasElement(), coords: pressed, keys: "[MouseLeft>]" });
+    dispatched(bo, { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 0, y: -100 } } });
+    await expect.poll(() => standAt()).toEqual({ x: 0, y: -100 });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await userEvent.pointer({ target: canvasElement(), coords: pixelOf(view, { x: 200, y: 50 }) });
+
+    expect(standAt()).toEqual({ x: 0, y: -100 });
+    expect(bridge().getSelection().ids).toEqual([]);
+    expect(tables.opened.flatMap(({ sends }) => sends)).toEqual([]);
+  });
+
+  it("[online.interrupt] the Rename dialog closes when Bo deletes its unit, and nothing is applied", async () => {
+    const tables = fakeTables("Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    const bo = await sit(tables, "Bo");
+    await userEvent.click(canvasElement(), { position: pixelOf(view, { x: 0, y: 0 }) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    await chooseToolbarItem(page, "Edit", "Edit unit", "Rename…");
+    const dialog = page.getByRole("dialog", { name: "Rename unit" });
+    await expect.element(dialog).toBeVisible();
+
+    dispatched(bo, { type: "units.remove", args: { unitIds: [UNIT_ID] } });
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(bridge().getState().units).toEqual([]);
+    expect(tables.opened.flatMap(({ sends }) => sends)).toEqual([]);
+  });
+});
+
 describe("a shared table without its connection", () => {
   it("[online.disconnected#view-only] Ana can pan and measure, but drags, Delete, Undo and Redo change nothing", async () => {
     const tables = fakeTables("Ana");

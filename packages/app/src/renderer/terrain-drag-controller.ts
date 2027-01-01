@@ -4,6 +4,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { ZERO } from "@wargaming/core/model/vector.ts";
 import type { Camera, Scene } from "three";
 import type { ScreenPoint, TablePoint } from "#/logic/camera-input.ts";
+import { type Held, NOTHING_HELD } from "#/logic/changed-entities.ts";
 import {
   IDLE_TERRAIN_DRAG,
   reduceTerrainDrag,
@@ -91,6 +92,10 @@ export type DragController = {
   hover(): void;
   frame(): void;
   busy(): boolean;
+  /** The pieces being dragged. */
+  held(): Held;
+  /** Another player changed the game: the preview follows it at the next frame. */
+  gameChanged(): void;
 };
 
 // req: terrain-drag.cursor
@@ -192,5 +197,10 @@ export function createDragController(
       preview.draw(state);
     },
     busy: () => state.kind === "dragging",
+    // req: online.interrupt
+    held: () => (state.kind === "dragging" ? { terrain: state.pieceIds } : NOTHING_HELD),
+    gameChanged() {
+      followed = null;
+    },
   };
 }
