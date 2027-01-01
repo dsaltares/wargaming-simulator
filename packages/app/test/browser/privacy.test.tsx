@@ -35,6 +35,23 @@ describe("the privacy page", () => {
       .toHaveAttribute("href", ISSUES);
   });
 
+  it("[page.privacy-games#content] names the games a player is in, their names and the password's hash, and what other players see", async () => {
+    await openPage(createFakeApi(), "/privacy");
+
+    const main = page.getByRole("main");
+    const games = main.getByRole("region", { name: "Online games" });
+    await expect.element(games).toBeVisible();
+    const text = games.element().textContent;
+    for (const words of [
+      "online games you are in",
+      "name it was given",
+      "hash of a private game's password",
+      "Other signed-in players see the names of games and the usernames of their players",
+    ]) {
+      expect(text).toContain(words);
+    }
+  });
+
   it("has the page header, signed out", async () => {
     await openPage(createFakeApi(), "/privacy");
 
