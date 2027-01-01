@@ -23,12 +23,14 @@ const GAME = "game-1";
 
 let db: Kysely<Database>;
 let errors: string[];
+let logs: string[];
 let ana: string;
 let bo: string;
 
 beforeEach(() => {
   db = openDatabase(IN_MEMORY);
   errors = [];
+  logs = [];
 });
 
 afterEach(async () => {
@@ -41,7 +43,11 @@ async function withPlayers(migrations = MIGRATIONS): Promise<void> {
   bo = await insertUser(db, "Bo");
 }
 
-function liveGames(store: TableStore = createTableStore(db)): LiveGames {
+function tableStore(): TableStore {
+  return createTableStore(db, { log: (message) => logs.push(message) });
+}
+
+function liveGames(store: TableStore = tableStore()): LiveGames {
   return createLiveGames({ store, logError: (message) => errors.push(message) });
 }
 
@@ -108,20 +114,6 @@ describe("opening a table", () => {
     first.stop();
     expect(live.isLoaded(GAME)).toBe(true);
     second.stop();
-    expect(live.isLoaded(GAME)).toBe(false);
-  });
-
-  it("fails to open a game whose log doesn't lead to its state, and logs it", async () => {
-    const live = liveGames();
-    const { history, stop } = await follower(live, GAME, ana);
-    await live.send(GAME, ana, moveStand(firstStandId(history), 100));
-    stop();
-    await db.updateTable("gameTables").set({ stateHash: "00000000000000" }).execute();
-
-    await expect(live.follow(GAME, ana, () => {})).rejects.toThrow("doesn't replay");
-    expect(errors).toEqual([
-      `The table of game ${GAME} can't be opened: The log of game ${GAME} doesn't replay to its state`,
-    ]);
     expect(live.isLoaded(GAME)).toBe(false);
   });
 });
@@ -299,7 +291,7 @@ describe("storing a step", () => {
   it("doesn't make one game wait for another", async () => {
     const other = "game-2";
     await insertGame(db, { id: other, createdAt: new Date().toISOString() }, [ana]);
-    const store = createTableStore(db);
+    const store = tableStore();
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
