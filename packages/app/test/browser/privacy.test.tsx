@@ -52,7 +52,7 @@ describe("the privacy page", () => {
     }
   });
 
-  it("has the page header, signed out", async () => {
+  it("[page.header] has the page header, signed out", async () => {
     await openPage(createFakeApi(), "/privacy");
 
     await expect.element(header().getByRole("link", { name: "Sign up" })).toBeVisible();

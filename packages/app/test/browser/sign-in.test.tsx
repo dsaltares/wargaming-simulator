@@ -86,7 +86,7 @@ describe("signing in", () => {
     await expect.element(signInButton()).toBeEnabled();
   });
 
-  it("links to /sign-up and /forgot-password", async () => {
+  it("[account.sign-in] links to /sign-up and /forgot-password", async () => {
     await openPage(createFakeApi(), "/sign-in");
 
     const main = page.getByRole("main");
@@ -111,7 +111,7 @@ describe("going back to the page that asked", () => {
     expect(window.location.host).not.toBe("evil.test");
   });
 
-  it("a next of this app opens that path", async () => {
+  it("[account.return] a next of this app opens that path", async () => {
     await openPage(createFakeApi({ accounts: [ANA] }), "/sign-in?next=%2Faccount%3Ftab%3D1");
 
     await submitSignIn(ANA.email, ANA.password);

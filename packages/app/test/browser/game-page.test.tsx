@@ -79,7 +79,7 @@ describe("a game's page", () => {
     await expectLocation("/games");
   });
 
-  it("shows a visitor the game's details, without Leave or the invite link", async () => {
+  it("[lobby.game-page] shows a visitor the game's details, without Leave or the invite link", async () => {
     const api = createFakeApi({
       accounts: [ANA, BO],
       signedInAs: BO.email,
@@ -96,7 +96,7 @@ describe("a game's page", () => {
 });
 
 describe("Copy invite link", () => {
-  it("copies the game's link at the app's address and announces Copied", async () => {
+  it("[lobby.invite] copies the game's link at the app's address and announces Copied", async () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     await openPage(anaIn(DUEL), DUEL_PATH);
 

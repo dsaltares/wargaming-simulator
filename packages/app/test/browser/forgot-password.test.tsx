@@ -53,7 +53,7 @@ describe("asking for a password reset", () => {
     expect(answers[0]).toContain(LINK_SENT);
   });
 
-  it("works signed in, without leaving the page", async () => {
+  it("[account.forgot] works signed in, without leaving the page", async () => {
     const api = createFakeApi({ accounts: [ANA], signedInAs: ANA.email });
     await openPage(api, "/forgot-password");
 

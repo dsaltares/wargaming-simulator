@@ -110,7 +110,7 @@ describe("the games pages keep up with the others", () => {
     await expect.element(openGames().getByRole("link")).toBeVisible();
   });
 
-  it("shows the message when the very first load fails, and it goes by itself", async () => {
+  it("[lobby.refresh] shows the message when the very first load fails, and it goes by itself", async () => {
     const api = anaWith([SKIRMISH], { down: [LIST_REQUEST] });
     await openPage(api, "/games");
 
@@ -124,7 +124,7 @@ describe("the games pages keep up with the others", () => {
     await expect.element(message()).not.toBeInTheDocument();
   });
 
-  it("an offline browser shows the message, and recovers when it is back online", async () => {
+  it("[lobby.refresh] an offline browser shows the message, and recovers when it is back online", async () => {
     const api = anaWith([SKIRMISH]);
     await openPage(api, "/games");
     await expect.element(openGames().getByRole("link")).toBeVisible();
@@ -157,7 +157,7 @@ describe("the games pages keep up with the others", () => {
     expect(countOf(api, LIST_REQUEST)).toBe(lists);
   });
 
-  it("a page left open on a game that is deleted changes to Game not found", async () => {
+  it("[lobby.refresh] a page left open on a game that is deleted changes to Game not found", async () => {
     const api = anaWith([DUEL]);
     await openPage(api, "/games/duel");
     await expect.element(page.getByRole("heading", { name: "Duel" })).toBeVisible();
@@ -168,7 +168,7 @@ describe("the games pages keep up with the others", () => {
     await expect.element(page.getByRole("heading", { name: GAME_NOT_FOUND })).toBeVisible();
   });
 
-  it("a session that ends sends the player to sign in, and back here afterwards", async () => {
+  it("[lobby.access] a session that ends sends the player to sign in, and back here afterwards", async () => {
     const api = anaWith([SKIRMISH]);
     await openPage(api, "/games");
     await expect.element(openGames().getByRole("link")).toBeVisible();

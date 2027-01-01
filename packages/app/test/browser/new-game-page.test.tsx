@@ -166,7 +166,7 @@ describe("the New game form", () => {
     expect(api.outgoing.some(({ body }) => body.includes("swordfish"))).toBe(false);
   });
 
-  it("the twenty-first game shows the limit's message and keeps what was typed", async () => {
+  it("[lobby.limit] the twenty-first game shows the limit's message and keeps what was typed", async () => {
     const api = anaWith(gamesOfAna(20));
     await openForm(api);
     await userEvent.fill(field("Name"), "Friday battle");
@@ -193,7 +193,7 @@ describe("the New game form", () => {
     expect(api.games).toHaveLength(1);
   });
 
-  it("hints Ana's game in the empty Name, and keeps the browser from offering the account's password", async () => {
+  it("[lobby.name] hints Ana's game in the empty Name, and keeps the browser from offering the account's password", async () => {
     await openForm(anaWith());
     await expect.element(field("Name")).toHaveAttribute("placeholder", "Ana's game");
 

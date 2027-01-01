@@ -82,7 +82,7 @@ describe("joining a game", () => {
     expect(joinButton().elements()).toHaveLength(0);
   });
 
-  it("changes to This game is full without a reload when the last seat has gone first", async () => {
+  it("[lobby.join] changes to This game is full without a reload when the last seat has gone first", async () => {
     const api = boVisits(DUEL);
     await openPage(api, DUEL_PATH);
     await expect.element(joinButton()).toBeVisible();
@@ -125,7 +125,7 @@ describe("joining a private game", () => {
     await expect.element(passwordField()).toHaveAccessibleDescription(WRONG_PASSWORD);
   });
 
-  it("shows Too many attempts. Try again later. after five wrong passwords", async () => {
+  it("[lobby.guesses] shows Too many attempts. Try again later. after five wrong passwords", async () => {
     const api = boVisits(PRIVATE_DUEL);
     await openPage(api, DUEL_PATH);
     for (const guess of ["one1", "two2", "three", "four", "five"]) {
@@ -167,7 +167,7 @@ describe("joining through an invite link", () => {
 });
 
 describe("a Join that adds nobody", () => {
-  it("shows the limit of 20 games", async () => {
+  it("[lobby.limit] shows the limit of 20 games", async () => {
     const mine = Array.from({ length: 20 }, (_, index) => ({
       id: `mine-${index}`,
       game: "generic" as const,
@@ -188,7 +188,7 @@ describe("a Join that adds nobody", () => {
     expect(api.games[0]?.players).toEqual(["Ana"]);
   });
 
-  it("changes to Game not found when the game was deleted before Join", async () => {
+  it("[lobby.game-page] changes to Game not found when the game was deleted before Join", async () => {
     const api = boVisits(DUEL);
     await openPage(api, DUEL_PATH);
     await expect.element(joinButton()).toBeVisible();
