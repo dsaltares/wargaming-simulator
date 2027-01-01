@@ -8,6 +8,7 @@ import { openDatabase } from "./db/client.ts";
 import { migrateToLatest } from "./db/migrator.ts";
 import { createSendEmail, missingEmailSettings } from "./email/send-email.ts";
 import { startCleanUp } from "./lobby/clean-up.ts";
+import { createPasswordGuesses } from "./lobby/guesses.ts";
 
 // req: server.port
 const result = readConfig();
@@ -64,7 +65,16 @@ const auth = createAuth({
   warn: console.warn,
 });
 
-const app = createApp({ staticDir, db, auth, publicUrl: authSettings.publicUrl, emailLimits });
+// req: lobby.guesses
+const passwordGuesses = createPasswordGuesses(limitSettings.enabled);
+const app = createApp({
+  staticDir,
+  db,
+  auth,
+  publicUrl: authSettings.publicUrl,
+  emailLimits,
+  passwordGuesses,
+});
 const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Listening on http://localhost:${info.port}`);
 });

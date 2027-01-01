@@ -148,7 +148,7 @@ describe("joining a game", () => {
     expect(await joinResult(bo, { id: "nope" })).toBe("not-found");
   });
 
-  it("lets a player into a private game only with its invite", async () => {
+  it("lets a player into a private game with its invite, and no password", async () => {
     const { ana, bo, cy } = await startWithPlayers();
     const id = await createdGame(ana, { game: "generic", seats: 3, password: "swordfish" });
     const invite = await inviteOf(ana, id);
@@ -156,11 +156,10 @@ describe("joining a game", () => {
     const refused = [
       await joinResult(bo, { id }),
       await joinResult(bo, { id, invite: `${invite}x` }),
-      await joinResult(bo, { id, password: "swordfish" }),
     ];
     const invited = await joinResult(cy, { id, invite });
 
-    expect(refused).toEqual(["wrong-password", "wrong-password", "wrong-password"]);
+    expect(refused).toEqual(["wrong-password", "wrong-password"]);
     expect(invited).toBe("joined");
     expect(await playersOf(ana, id)).toEqual(["Ana", "Cyd"]);
   });

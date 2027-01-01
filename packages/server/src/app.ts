@@ -9,6 +9,7 @@ import { authRequest } from "./auth/auth-request.ts";
 import type { EmailLimits } from "./auth/limits.ts";
 import type { Database } from "./db/schema.ts";
 import { jsonResponse } from "./json-response.ts";
+import type { PasswordGuesses } from "./lobby/admission.ts";
 import { handleTrpc, TRPC_BASE_PATH } from "./trpc/handler.ts";
 
 export type AppOptions = {
@@ -19,13 +20,21 @@ export type AppOptions = {
   /** The address the app is served at; requests from pages of any other origin can't change an account. */
   publicUrl: string;
   emailLimits: EmailLimits;
+  passwordGuesses: PasswordGuesses;
 };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const NO_CACHE = "no-cache";
 
 /** The server's routes: the API under `/api/`, then the built app's files, then the SPA fallback. */
-export function createApp({ staticDir, db, auth, publicUrl, emailLimits }: AppOptions): Hono {
+export function createApp({
+  staticDir,
+  db,
+  auth,
+  publicUrl,
+  emailLimits,
+  passwordGuesses,
+}: AppOptions): Hono {
   const app = new Hono();
 
   // req: server.origin
@@ -52,7 +61,10 @@ export function createApp({ staticDir, db, auth, publicUrl, emailLimits }: AppOp
 
   // req: account.username-choose
   // req: account.delete
-  app.on(["GET", "POST"], `${TRPC_BASE_PATH}/*`, (c) => handleTrpc(c.req.raw, { db, auth }));
+  // req: lobby.guesses
+  app.on(["GET", "POST"], `${TRPC_BASE_PATH}/*`, (c) =>
+    handleTrpc(c.req.raw, { db, auth, passwordGuesses }),
+  );
 
   // req: server.health
   app.get("/api/health", (c) => jsonResponse(c, HealthSchema, { status: "ok" }, 200));

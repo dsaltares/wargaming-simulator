@@ -14,6 +14,7 @@ import {
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { Database } from "#/db/schema.ts";
+import { type PasswordGuesses, refusalOf, type VerifyPassword } from "#/lobby/admission.ts";
 import {
   createGame,
   joinGame,
@@ -28,12 +29,14 @@ import {
 /** A slow, salted hash of a game's password. */
 export type HashPassword = (password: string) => Promise<string>;
 
-/** What each request knows: the database, who is signed in, how to sign this browser out, and how to hash. */
+/** What each request knows: the database, who is signed in, how to sign this browser out, and games' passwords. */
 export type TrpcContext = {
   db: Kysely<Database>;
   userId: string | null;
   endSession: () => Promise<void>;
   hashPassword: HashPassword;
+  verifyPassword: VerifyPassword;
+  passwordGuesses: PasswordGuesses;
 };
 
 const t = initTRPC.context<TrpcContext>().create();
@@ -163,11 +166,16 @@ const createProcedure = playerProcedure
   });
 
 // req: lobby.join
+// req: lobby.join-private
+// req: lobby.guesses
+// req: lobby.invite
 // req: lobby.limit
 /** Answers with what happened, not an error: the page shows a message for each (design §2). */
-const join = playerProcedure.input(JoinInputSchema).mutation(async ({ ctx, input }) => ({
-  result: await joinGame(ctx.db, ctx.userId, { id: input.id, invite: input.invite }),
-}));
+const join = playerProcedure.input(JoinInputSchema).mutation(async ({ ctx, input }) => {
+  const checks = { verifyPassword: ctx.verifyPassword, guesses: ctx.passwordGuesses };
+  const refusal = await refusalOf(ctx.db, ctx.userId, input, checks);
+  return { result: refusal ?? (await joinGame(ctx.db, ctx.userId, input.id)) };
+});
 
 // req: lobby.leave
 const leave = playerProcedure.input(LeaveInputSchema).mutation(async ({ ctx, input }) => {

@@ -8,6 +8,7 @@ import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { migrateToLatest } from "#/db/migrator.ts";
 import type { Database } from "#/db/schema.ts";
 import type { Email, SendEmail } from "#/email/email.ts";
+import { createPasswordGuesses } from "#/lobby/guesses.ts";
 import { collectEmails } from "./emails.ts";
 import { type Fetch, listen } from "./listen.ts";
 
@@ -34,6 +35,8 @@ export type TestAppOptions = {
   sendEmail?: SendEmail;
   /** The limits a production server has; off by default, as outside production. */
   limits?: LimitSettings;
+  /** Limits guesses at games' passwords, as a production server does; off by default. */
+  passwordGuesses?: boolean;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -59,7 +62,15 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     limits: emailLimits,
     warn: (message) => warnings.push(message),
   });
-  fetchApp = createApp({ staticDir: STATIC_DIR, db, auth, publicUrl, emailLimits }).fetch;
+  const passwordGuesses = createPasswordGuesses(options.passwordGuesses ?? false);
+  fetchApp = createApp({
+    staticDir: STATIC_DIR,
+    db,
+    auth,
+    publicUrl,
+    emailLimits,
+    passwordGuesses,
+  }).fetch;
   return {
     url: running.url,
     publicUrl,
