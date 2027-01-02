@@ -75,7 +75,8 @@ isn't in the game. The page follows the others as `lobby.refresh` says.
 ### Requirement: [room.reveal] Both are ready
 When both players are ready, the game SHALL leave its room: the page of each shows both armies and "Open table", and nobody is
 taken to the table. An army reads "<username> (far edge)" or "<username> (near edge)", its faction or "No faction",
-"Invasion <n>, Maneuver <n>, Home <topographies>", and "<list name>: <n> stands, <points>" or "No list".
+"Invasion <n>, Maneuver <n>, Home <topographies>", and "<list name>: <n> stands, <points>" or "No list". A player who took over
+a battle (`room.take-over`) chose no army in the room, so the page shows none for them.
 
 #### Scenario: [room.reveal#both] The armies
 - **GIVEN** `Ana`, who created the game, is ready with the sample list, and `Bo` has chosen no faction, 3, 1 and "Steppe"
@@ -116,8 +117,8 @@ table", and the server sends and accepts nothing about the table. Finishing, con
 - **THEN** it refuses both, and the game has no steps
 
 ### Requirement: [room.unready] Changing an army after the reveal
-Until the first roll of the setup, and not after "Start again" (`prep.restart`), the page of a game that has left its room
-SHALL have "Not ready". It asks "Change your army? The
+While the table has a setup (`prep.state`) without a roll, and not after "Start again" (`prep.restart`), the page of a game
+that has left its room SHALL have "Not ready". It asks "Change your army? The
 table closes until you are both ready again, and then starts anew.", with "Not ready" and "Cancel". Confirmed, it puts the
 game back in its room, with the other player still ready, and open tables go to `/games/<id>`.
 
@@ -136,6 +137,11 @@ game back in its room, with the other player still ready, and open tables go to 
 #### Scenario: [room.unready#again] After starting the setup again
 - **GIVEN** `Ana` and `Bo` in their deployment, with units on the table
 - **WHEN** `Bo` chooses "Set up battle…" and "Start again", and `Ana` opens the game's page
+- **THEN** it has no "Not ready"
+
+#### Scenario: [room.unready#ended] After ending the setup without a roll
+- **GIVEN** `Ana` and `Bo` at the table of their new game, before any roll
+- **WHEN** `Bo` clicks "End setup", and `Ana` opens the game's page
 - **THEN** it has no "Not ready"
 
 #### Scenario: [room.unready#stale] A table that was away
@@ -173,7 +179,7 @@ name. The colour, the faction and everything on the table stay.
 - **GIVEN** `Ana` and `Bo`, whose deployment is at `army`, with units of both on the table
 - **WHEN** `Bo` leaves and `Cy` joins
 - **THEN** the table never closed for `Ana`, its players are "Ana" and "Cy", and the units that were "Bo"'s are "Cy"'s
-- **AND** `Cy`'s page shows "Open table" and no "Your army"
+- **AND** the page of each shows "Open table", no "Your army", and `Ana`'s army as the only one
 
 ### Requirement: [room.server] What the room's server accepts
 The server SHALL take an army and "Ready" or "Not ready" only from a signed-in player of the game, and only for themselves. It

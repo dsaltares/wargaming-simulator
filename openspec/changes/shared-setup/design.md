@@ -36,6 +36,8 @@ and `finished-games`. What shapes this one:
   command itself, so solo play needs none. A refusal is `setup-changed`. The store shows the message of `prep.race` unless the
   hash of the game's setup equals that of the refused one. Several quick changes of one player fit each other, as each
   `replaces` is taken from the state with the pending ones applied.
+- `battle.set` fails with `setup-in-progress` while there is a setup, so a late "Done" can't give a state both. It is taken back
+  without a message, whether by the server's answer or by the other player's step: the panel already shows what happened.
 - *Alternatives:* **one command per choice** (rejected: some twelve commands, and every rule of the terrain in `core`, for
   two people who mostly take turns); **state on the server beside the game** (rejected: undo, saving, replays and catching up
   would have to be built again); **sharing the dialog's local state as a preview**, as `live-moves` does (rejected: lost
@@ -114,9 +116,10 @@ each other player is ready, and both armies only once `inRoom` is 0. `listGames`
 - **A table that was away** may reconnect with the same `seq` as the new base. `table.follow` therefore also takes the hash of the
   state the table has at that `seq`, and sends the whole game when it isn't the base's (`room.unready#stale`). Older pages
   leave it out and are then corrected by `online.hash` at the next step.
-- "Until the first roll" means a setup at `topography` without rolls, and no `setup.roll` among the commands that count in the
+- "Not ready" needs a setup at `topography` without rolls, and no `setup.roll` among the commands that count in the
   history. So a roll that was undone doesn't count, and "Start again" in a battle, which nobody could undo after going back
-  to the room, doesn't bring "Not ready" back.
+  to the room, doesn't bring "Not ready" back. Neither does a game without a setup have it, as after "End setup": going back
+  would wipe what was placed by hand.
 
 ### 8. Joining a battle (`room.take-over`)
 
@@ -142,7 +145,8 @@ on the server, then its page. Until the room is complete, no game is created wit
   render the panel.
 - End to end, on the production build with two browser contexts: both get ready, roll, place the terrain and reach the first
   camp.
-- `yarn seed` and the test helpers that create online Triumph! games get an option that makes both players ready.
+- The test helpers that create online Triumph! games get an option that makes both players ready. `yarn seed` creates only
+  accounts, so it stays as it is.
 
 ## Risks / Trade-offs
 
