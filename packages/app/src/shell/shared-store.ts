@@ -2,6 +2,7 @@ import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { CannotChange, StoreResult } from "@wargaming/core/game-store.ts";
 import type { History } from "@wargaming/core/history.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Change, ChangeId } from "@wargaming/core/shared/change.ts";
@@ -14,6 +15,7 @@ import type { PlayersSave } from "#/logic/players-form.ts";
 import { type Presence, presenceLost } from "#/logic/players-list.ts";
 import {
   type Connection,
+  canChangeGame,
   changesToSend,
   connectionBack,
   connectionLost,
@@ -23,6 +25,7 @@ import {
   openSharedGame,
   playersChange,
   receiveAnswer,
+  receiveResult,
   receiveStep,
   redoChange,
   rerollRequest,
@@ -45,6 +48,7 @@ import {
   gameOf,
   listen,
   newTable,
+  type ResultChange,
   type SharedStoreOptions,
   setGame,
   type Table,
@@ -53,11 +57,21 @@ import {
   took,
 } from "./shared-table.ts";
 
-export { BROWSER_TIMERS, CANNOT_CHANGE_MESSAGE, type SharedStoreOptions, type Timers };
+export {
+  BROWSER_TIMERS,
+  CANNOT_CHANGE_MESSAGE,
+  type ResultChange,
+  type SharedStoreOptions,
+  type Timers,
+};
 
 /** The game store of a shared table: the app's store, plus what the page shows about the table. */
 export type SharedStore = AppStore & {
   getConnection(): Connection;
+  /** The game's result, or null while it is unfinished. */
+  getResult(): GameResult | null;
+  /** Calls `listener` with each result the server sends. */
+  onResult(listener: (change: ResultChange) => void): () => void;
   /** The game's players, as the server last sent them. */
   getPresence(): Presence;
   /** Calls `listener` with each message to show. */
@@ -152,8 +166,15 @@ function received(table: Table, event: TableEvent): void {
       tell(table.changed);
       break;
     case "result":
+      receivedResult(table, event);
       break;
   }
+}
+
+// req: result.live
+function receivedResult(table: Table, { result, by }: ResultChange): void {
+  took(table, receiveResult(gameOf(table), result), { live: true });
+  tell(table.results, { result, by });
 }
 
 // req: online.hash
@@ -208,7 +229,7 @@ function followAgainIfWanted(table: Table): void {
 /** One send in flight, with every change the server hasn't answered, in order, with the same IDs. */
 function send(table: Table): void {
   const game = table.game;
-  if (table.sending || game?.connection !== "connected") {
+  if (table.sending || game === undefined || !canChangeGame(game)) {
     return;
   }
   const changes = changesToSend(game);
@@ -258,9 +279,10 @@ const CANNOT_CHANGE: CannotChange = {
 
 // req: online.own
 // req: online.disconnected
+// req: result.table
 function dispatch(table: Table, command: Command): StoreResult {
   const game = table.game;
-  if (game?.connection !== "connected") {
+  if (game === undefined || !canChangeGame(game)) {
     tell(table.messages, CANNOT_CHANGE_MESSAGE);
     return CANNOT_CHANGE;
   }
@@ -287,9 +309,10 @@ function commandChangeOf(table: Table, command: Command, shown: GameState): Chan
 
 // req: online.players
 // req: online.disconnected
+// req: result.table
 function savePlayers(table: Table, save: PlayersSave): void {
   const game = table.game;
-  if (game?.connection !== "connected") {
+  if (game === undefined || !canChangeGame(game)) {
     tell(table.messages, CANNOT_CHANGE_MESSAGE);
     return;
   }
@@ -303,12 +326,13 @@ function savePlayers(table: Table, save: PlayersSave): void {
 
 // req: online.roll-wait
 // req: online.disconnected
+// req: result.table
 function roll(table: Table, ask: RollAsk, onRolled: RolledListener | undefined): void {
   const game = table.game;
   if (game !== undefined && isRolling(game)) {
     return;
   }
-  if (game?.connection !== "connected") {
+  if (game === undefined || !canChangeGame(game)) {
     tell(table.messages, CANNOT_CHANGE_MESSAGE);
     return;
   }
@@ -333,9 +357,10 @@ function rollRequestOf(game: SharedGame, id: ChangeId, ask: RollAsk): ChangeRequ
 
 // req: online.undo
 // req: online.roll-wait
+// req: result.table
 function moveInHistory(table: Table, changeOf: typeof undoChange): boolean {
   const game = table.game;
-  const canMove = game?.connection === "connected" && !isRolling(game);
+  const canMove = game !== undefined && canChangeGame(game) && !isRolling(game);
   const change = canMove ? changeOf(game, table.newId()) : undefined;
   const made = game !== undefined && change !== undefined ? makeChange(game, change) : undefined;
   if (!made?.ok) {
@@ -361,7 +386,7 @@ function storeOf(table: Table): SharedStore {
     dispatch: (command) => dispatch(table, command),
     undo: () => moveInHistory(table, undoChange),
     redo: () => moveInHistory(table, redoChange),
-    canChange: () => table.game?.connection === "connected",
+    canChange: () => table.game !== undefined && canChangeGame(table.game),
     savePlayers: (save) => savePlayers(table, save),
     roll: (ask, onRolled) => roll(table, ask, onRolled),
     isRolling: () => table.game !== undefined && isRolling(table.game),
@@ -376,6 +401,8 @@ function storeOf(table: Table): SharedStore {
     subscribe: (listener) => listen(table.changed, listener),
     onApplied: (listener) => listen(table.applied, listener),
     getConnection: () => gameOf(table).connection,
+    getResult: () => gameOf(table).result,
+    onResult: (listener) => listen(table.results, listener),
     getPresence: () => table.presence,
     onMessage: (listener) => listen(table.messages, listener),
     onOthersChanged: (listener) => listen(table.othersChanged, listener),

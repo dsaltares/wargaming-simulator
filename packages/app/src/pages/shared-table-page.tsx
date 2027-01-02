@@ -90,6 +90,8 @@ function SharedTable({ gameId, open }: { gameId: string; open: OpenTable }) {
         subscribe: store.subscribe,
         getPresence: store.getPresence,
         getConnection: store.getConnection,
+        getResult: store.getResult,
+        onResult: store.onResult,
         me,
         onGamePage: () => void navigate(gamePathOf(gameId)),
       }}
