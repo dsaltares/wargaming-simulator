@@ -340,11 +340,11 @@ keeps its earlier steps, new ones go on from the last number, and the server pri
 
 ### Requirement: [online.menu] The Game menu at a shared table
 At a shared table the "Game" menu SHALL have no "New game" or "Load game…", Ctrl+O (Cmd+O) changes nothing, and "Game
-page" comes before "Home" and opens `/games/<id>`. "Save game" downloads a copy (`file.save`), which `/play` can load.
-Leaving the table asks nothing.
+page" comes before "Home" and opens `/games/<id>`. `result.menu` adds items for finishing the game. "Save game"
+downloads a copy (`file.save`), which `/play` can load. Leaving the table asks nothing.
 
 #### Scenario: [online.menu#items] Its items
-- **GIVEN** `Ana` at the table of a Generic game
+- **GIVEN** `Ana` at the table of a Generic game that nobody else has joined
 - **WHEN** the "Game" menu is opened
 - **THEN** it reads "Save game", "Players…", "Table", "Units", "Theme", "Game page" and "Home"
 
