@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import type { TableStore } from "#/table/table-store.ts";
 import type { TableSendAnswer } from "#/trpc/router.ts";
 import type { Browser } from "#test/support/browser.ts";
 import {
@@ -81,19 +82,45 @@ function lastResultOf(following: Following) {
   return results.at(-1);
 }
 
+/** Runs once, while the live games store a step or read a result, then is cleared. */
+const hooks: { whileStoring: (() => void) | null; whileReading: (() => void) | null } = {
+  whileStoring: null,
+  whileReading: null,
+};
+
+function hookedStore(store: TableStore): TableStore {
+  const once = (name: keyof typeof hooks) => {
+    hooks[name]?.();
+    hooks[name] = null;
+  };
+  return {
+    ...store,
+    storeStep: (id, step) => {
+      once("whileStoring");
+      return store.storeStep(id, step);
+    },
+    resultOf: (id) => {
+      once("whileReading");
+      return store.resultOf(id);
+    },
+  };
+}
+
+/** Starts `second` while `hook` runs inside the game's queue for `first`, so that `first` is sure to come first. */
+function during<T, U>(
+  hook: keyof typeof hooks,
+  first: () => Promise<T>,
+  second: () => Promise<U>,
+): [Promise<T>, Promise<U>] {
+  const started = new Promise<U>((resolve) => {
+    hooks[hook] = () => resolve(second());
+  });
+  return [first(), started];
+}
+
 describe("a move at the same time as the result", () => {
   it("[result.live#order] keeps every step before the result, and tells every table in the same order", async () => {
-    let whileStoring: (() => void) | null = null;
-    const { running, ana, bo, gameId } = await startWithTable({
-      tableStore: (store) => ({
-        ...store,
-        storeStep: (id, step) => {
-          whileStoring?.();
-          whileStoring = null;
-          return store.storeStep(id, step);
-        },
-      }),
-    });
+    const { running, ana, bo, gameId } = await startWithTable({ tableStore: hookedStore });
     const anaTable = follow(clientOf(running, ana), gameId);
     const boClient = clientOf(running, bo);
     const boTable = follow(boClient, gameId);
@@ -103,24 +130,21 @@ describe("a move at the same time as the result", () => {
     }
     await expect.poll(() => resultCount(boTable), EVENT_WAIT).toBe(1);
     const expected = ["open by null", "step 1", "step 2", "step 3"];
+    const outcomes: string[] = [];
 
     for (let round = 0; round < ROUNDS; round += 1) {
-      // Every other result is sent while the move is being stored, so that the move is sure to come first.
-      const result =
-        round % 2 === 0
-          ? finished(ana, gameId)
-          : new Promise<string>((resolve) => {
-              whileStoring = () => resolve(finished(ana, gameId));
-            });
-      const [answers] = await Promise.all([
-        boClient.send(gameId, [moveStand(standId, 100 + round)]),
-        result,
-      ]);
-      expect(await result).toBe("finished");
+      const move = () => boClient.send(gameId, [moveStand(standId, 100 + round)]);
+      const finish = () => finished(ana, gameId);
+      const { answer, result } = await together(round, move, finish);
+      expect(result).toBe("finished");
+      outcomes.push(outcomeOf(answer));
+      expected.push(...stepOf(answer), "finished by Ana", "open by Bob");
       expect(await reopened(bo, gameId)).toBe("reopened");
-      expected.push(...roundOf(answers[0]));
     }
 
+    expect(outcomes).toEqual(
+      Array.from({ length: ROUNDS }, (_, round) => (round % 2 === 1 ? "accepted" : "finished")),
+    );
     for (const table of [anaTable, boTable]) {
       await expect.poll(() => resultCount(table), EVENT_WAIT).toBe(1 + 2 * ROUNDS);
       expect(timeline(table)).toEqual(expected);
@@ -128,14 +152,30 @@ describe("a move at the same time as the result", () => {
   });
 });
 
-/** What a round is to send: the move's step if it was accepted, then the result and the reopening. */
-function roundOf(answer: TableSendAnswer | undefined): string[] {
-  const rest = ["finished by Ana", "open by Bob"];
-  if (answer?.type === "accepted") {
-    return [`step ${answer.seq}`, ...rest];
-  }
-  expect(answer).toEqual({ type: "refused", refusal: "finished" });
-  return rest;
+/** On odd rounds the result is sent while the move is stored, and otherwise the move while the result is read. */
+async function together(
+  round: number,
+  move: () => Promise<TableSendAnswer[]>,
+  finish: () => Promise<string>,
+) {
+  const [answers, result] =
+    round % 2 === 1
+      ? during("whileStoring", move, finish)
+      : swapped(during("whileReading", finish, move));
+  return { answer: (await answers)[0], result: await result };
+}
+
+function swapped<T, U>([first, second]: [T, U]): [U, T] {
+  return [second, first];
+}
+
+function outcomeOf(answer: TableSendAnswer | undefined): string {
+  return answer?.type === "refused" ? answer.refusal : "accepted";
+}
+
+/** The step an accepted move is to be sent as. */
+function stepOf(answer: TableSendAnswer | undefined): string[] {
+  return answer?.type === "accepted" ? [`step ${answer.seq}`] : [];
 }
 
 describe("the result at a table's start", () => {

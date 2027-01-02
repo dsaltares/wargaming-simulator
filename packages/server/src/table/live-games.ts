@@ -306,9 +306,9 @@ async function sendResult(
     if (text === game.result) {
       return;
     }
-    game.result = text;
     const username = by === null ? null : await store.usernameOf(gameId, by);
     await reseat(game, await store.playersOf(gameId), "unseated-only");
+    game.result = text;
     for (const follower of game.followers) {
       follower.onResult(result, username);
     }
