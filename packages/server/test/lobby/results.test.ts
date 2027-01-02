@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Browser } from "#test/support/browser.ts";
 import { advanceMinutes, DAY_0, fakeDate } from "#test/support/clock.ts";
-import { createdGame, dataOf, insertGame, insertUser, joinResult } from "#test/support/lobby.ts";
+import {
+  createdGame,
+  dataOf,
+  insertDraw,
+  insertGame,
+  insertUser,
+  joinResult,
+  LobbySchema,
+} from "#test/support/lobby.ts";
 import { playerBrowser } from "#test/support/players.ts";
 import { startTestApp, type TestApp } from "#test/support/test-app.ts";
 
@@ -87,6 +95,15 @@ async function userIdOf(running: TestApp, username: string): Promise<string> {
     .where("username", "=", username)
     .executeTakeFirstOrThrow();
   return user.id;
+}
+
+async function playerIdsOf(running: TestApp, gameId: string): Promise<string[]> {
+  const rows = await running.db
+    .selectFrom("gamePlayers")
+    .select("userId")
+    .where("gameId", "=", gameId)
+    .execute();
+  return rows.map(({ userId }) => userId);
 }
 
 /** Puts `username` in `count` unfinished games of someone else's, written straight into the database. */
@@ -213,17 +230,38 @@ describe("finishing a game", () => {
     ]);
   });
 
-  it("counts only unfinished games toward a player's limit", async () => {
-    const { running, ana, bo } = await startWithPlayers();
-    const id = await gameOf(ana, [bo]);
-    await fillGames(running, "Bob", 19);
-    await finishResult(ana, { id, players: ["Ana", "Bob"], result: DRAW });
+  it("[lobby.limit#finished] lets Ana, in 20 unfinished games and 3 finished ones, create one game once one of the 20 is finished", async () => {
+    const { running, ana } = await startWithPlayers();
+    const [first = "", ...rest] = await fillGames(running, "Ana", 23);
+    for (const id of rest.slice(0, 3)) {
+      await insertDraw(running.db, id, await playerIdsOf(running, id), DAY_0.toISOString());
+    }
+    const refusedAtTwenty = await ana.createGame({ game: "generic", seats: 2 });
+    await finishResult(ana, { id: first, players: ["OtherAna", "Ana"], result: DRAW });
 
-    const created = await bo.createGame({ game: "generic", seats: 2 });
+    const created = await ana.createGame({ game: "generic", seats: 2 });
+    const refused = await ana.createGame({ game: "generic", seats: 2 });
 
+    expect(refusedAtTwenty.status).toBe(409);
     expect(created.status).toBe(200);
-    const refused = await bo.createGame({ game: "generic", seats: 2 });
+    expect(refused.status).toBe(409);
     expect(await refused.text()).toContain(GAME_LIMIT_MESSAGE);
+  });
+
+  it("[lobby.my-games#finished] leaves a finished game out of My games and out of Open games", async () => {
+    const { ana, bo, cy } = await startWithPlayers();
+    const duel = await createdGame(ana, { game: "generic", name: "Duel", seats: 3 });
+    const skirmish = await createdGame(ana, { game: "generic", name: "Skirmish", seats: 3 });
+    await joinResult(bo, { id: duel });
+    await joinResult(bo, { id: skirmish });
+
+    await finishResult(bo, { id: duel, players: ["Ana", "Bob"], result: DRAW });
+    const anas = await dataOf(await ana.listGames(), LobbySchema);
+    const cys = await dataOf(await cy.listGames(), LobbySchema);
+
+    expect(anas.myGames.map(({ name }) => name)).toEqual(["Skirmish"]);
+    expect(anas.openGames).toEqual([]);
+    expect(cys.openGames.map(({ id }) => id)).toEqual([skirmish]);
   });
 });
 

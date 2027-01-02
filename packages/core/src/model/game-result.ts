@@ -110,3 +110,12 @@ export function choiceOutcome(choice: FinishChoice): GameResult["outcome"] {
 
 // req: result.reopen
 export const ReopenInputSchema = z.strictObject({ id: z.string() });
+
+// req: past.list
+/** Where a page of past games goes on from: the last row's `finishedAt` and ID. */
+export const PastCursorSchema = z.strictObject({ finishedAt: z.iso.datetime(), id: z.string() });
+
+export type PastCursor = z.output<typeof PastCursorSchema>;
+
+// req: past.list
+export const PastInputSchema = z.strictObject({ cursor: PastCursorSchema.nullish() });

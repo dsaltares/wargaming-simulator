@@ -1,6 +1,6 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import { gameName, MAX_GAMES_PER_PLAYER } from "@wargaming/core/model/lobby.ts";
-import { type Kysely, sql, type Transaction } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import type { Database } from "#/db/schema.ts";
 
@@ -201,7 +201,7 @@ export async function isInTooManyGames(
 export async function listGames(db: Kysely<Database>, userId: string): Promise<Lobby> {
   const mine = await myGameRows(db, userId);
   const open = await openGameRows(db, userId);
-  const players = await playersOf(
+  const players = await playersOfGames(
     db,
     [...mine, ...open].map(({ id }) => id),
   );
@@ -225,7 +225,7 @@ export async function showGame(
   if (row === undefined) {
     return null;
   }
-  const players = (await playersOf(db, [id])).get(id) ?? [];
+  const players = (await playersOfGames(db, [id])).get(id) ?? [];
   const summary = summaryOf(row, players);
   if (players.some((player) => player.userId === userId)) {
     return { role: "player", ...summary, inviteToken: row.inviteToken };
@@ -237,12 +237,18 @@ export async function showGame(
   };
 }
 
+// req: lobby.my-games
+// req: lobby.open-games
+const finishedGameIds = (eb: ExpressionBuilder<Database, "games">) =>
+  eb.selectFrom("gameResults").select("gameResults.gameId");
+
 function myGameRows(db: Kysely<Database>, userId: string): Promise<SummaryRow[]> {
   return db
     .selectFrom("games")
     .innerJoin("gamePlayers", "gamePlayers.gameId", "games.id")
     .select([...SUMMARY_COLUMNS, isPrivate])
     .where("gamePlayers.userId", "=", userId)
+    .where("games.id", "not in", finishedGameIds)
     .orderBy("gamePlayers.joinedAt", "desc")
     .orderBy(gamePlayersRowid, "desc")
     .execute();
@@ -267,13 +273,18 @@ function openGameRows(db: Kysely<Database>, userId: string): Promise<SummaryRow[
       "<",
       (eb) => eb.ref("games.seats"),
     )
+    .where("games.id", "not in", finishedGameIds)
     .orderBy("games.createdAt", "desc")
     .orderBy(gamesRowid, "desc")
     .limit(OPEN_GAMES_LIMIT)
     .execute();
 }
 
-async function playersOf(db: Kysely<Database>, gameIds: string[]): Promise<Map<string, Player[]>> {
+/** The players of each game now, in the order they joined, in one query. */
+export async function playersOfGames(
+  db: Kysely<Database>,
+  gameIds: string[],
+): Promise<Map<string, Player[]>> {
   const byGame = new Map<string, Player[]>();
   if (gameIds.length === 0) {
     return byGame;

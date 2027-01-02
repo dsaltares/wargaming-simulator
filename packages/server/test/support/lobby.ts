@@ -134,3 +134,45 @@ export async function inviteOf(browser: Browser, id: string): Promise<string> {
 export async function gameCount(db: Kysely<Database>): Promise<number> {
   return (await db.selectFrom("games").select("id").execute()).length;
 }
+
+const ResultPlayerSchema = z.strictObject({
+  username: z.string().nullable(),
+  won: z.boolean(),
+  conceded: z.boolean(),
+});
+
+export const PastGamesSchema = z.strictObject({
+  games: z.array(
+    z.strictObject({
+      id: z.string(),
+      game: z.enum(GAME_IDS),
+      name: z.string(),
+      result: z.strictObject({
+        outcome: z.enum(["won", "drawn", "none", "abandoned"]),
+        players: z.array(ResultPlayerSchema),
+        finishedBy: z.string().nullable(),
+        finishedAt: z.string(),
+      }),
+    }),
+  ),
+  nextCursor: z.strictObject({ finishedAt: z.string(), id: z.string() }).nullable(),
+});
+
+/** A draw of `playerIds`, in that order, finished at `finishedAt` by the first, written straight into the database. */
+export async function insertDraw(
+  db: Kysely<Database>,
+  gameId: string,
+  playerIds: string[],
+  finishedAt: string,
+): Promise<void> {
+  await db
+    .insertInto("gameResults")
+    .values({ gameId, outcome: "drawn", finishedAt, finishedBy: playerIds[0] ?? null })
+    .execute();
+  await db
+    .insertInto("gameResultPlayers")
+    .values(
+      playerIds.map((userId, position) => ({ gameId, position, userId, won: 0, conceded: 0 })),
+    )
+    .execute();
+}
