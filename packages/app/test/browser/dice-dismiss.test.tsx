@@ -39,8 +39,8 @@ describe("dismissing the dice panel", () => {
 
   async function showNewGame(): Promise<string> {
     await resetTheme();
-    store = createAppStore(createNewGame());
-    await render(<App store={store} random={() => 0} />);
+    store = createAppStore(createNewGame(), () => 0);
+    await render(<App store={store} />);
     view = await mountedCamera();
     const id = store.getState().stands[0]?.id ?? "";
     await expect.poll(() => getScene()?.getObjectByName(`stand:${id}`)).toBeTruthy();

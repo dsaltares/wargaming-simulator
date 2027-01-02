@@ -13,6 +13,8 @@ import { DicePanel } from "./dice-panel.tsx";
 import { useEditMenu } from "./edit-menu-wiring.ts";
 import { GameDialogs, useGameMenu } from "./game-menu-wiring.tsx";
 import { PlayersList } from "./players-list.tsx";
+import { useRollingStore } from "./rolling-status.tsx";
+import type { RollingStore } from "./rolling-store.ts";
 import { TokensPanel } from "./tokens-panel.tsx";
 import { Toolbar } from "./toolbar.tsx";
 import { ArmiesPanel } from "./triumph/armies-panel.tsx";
@@ -35,8 +37,8 @@ function ViewLandmark({ dice, children }: { dice: DiceStore; children: ReactNode
 
 // req: dice.panel, token.panel, army.panel
 /** The Tokens or Armies panel, then the dice panel, each when open. */
-function SidePanels({ stores }: { stores: AppStores }) {
-  const { store, selection, tokens, armies, dice, camera, random } = stores;
+function SidePanels({ stores, rolling }: { stores: AppStores; rolling?: RollingStore }) {
+  const { store, selection, tokens, armies, dice, camera } = stores;
   const tokensOpen = useTokensOpen(tokens);
   const armiesOpen = useArmiesOpen(armies);
   const diceOpen = useDiceOpen(dice);
@@ -48,7 +50,7 @@ function SidePanels({ stores }: { stores: AppStores }) {
       {armiesOpen ? (
         <ArmiesPanel store={store} camera={camera} selection={selection} armies={armies} />
       ) : null}
-      {diceOpen ? <DicePanel store={store} dice={dice} camera={camera} random={random} /> : null}
+      {diceOpen ? <DicePanel store={store} dice={dice} camera={camera} rolling={rolling} /> : null}
     </div>
   );
 }
@@ -58,7 +60,7 @@ function SidePanels({ stores }: { stores: AppStores }) {
  * Over the 3D view: the side panels at the right, and left of them, at the bottom, the message
  * about a shared table's connection above its list of players.
  */
-function OverView({ stores }: { stores: AppStores }) {
+function OverView({ stores, rolling }: { stores: AppStores; rolling?: RollingStore }) {
   return (
     <div className="pointer-events-none absolute inset-0 flex">
       <div className="relative min-w-0 flex-1">
@@ -69,7 +71,7 @@ function OverView({ stores }: { stores: AppStores }) {
           </div>
         ) : null}
       </div>
-      <SidePanels stores={stores} />
+      <SidePanels stores={stores} rolling={rolling} />
     </div>
   );
 }
@@ -80,6 +82,7 @@ export function Workspace({ stores }: { stores: AppStores }) {
   const { store } = stores;
   const gameMenu = useGameMenu(stores);
   const edit = useEditMenu(stores);
+  const rolling = useRollingStore(stores);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <Toolbar stores={stores} game={gameMenu.game} add={useAddMenu(stores)} edit={edit} />
@@ -95,7 +98,7 @@ export function Workspace({ stores }: { stores: AppStores }) {
           />
         </ViewLandmark>
         <DeploymentCard store={store} addUnit={stores.addUnit} armies={stores.armies} />
-        <OverView stores={stores} />
+        <OverView stores={stores} rolling={rolling} />
       </div>
       {stores.online ? null : <GameDialogs gameMenu={gameMenu} store={store} />}
       <Toaster />

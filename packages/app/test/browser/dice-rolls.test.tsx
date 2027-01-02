@@ -26,10 +26,8 @@ async function showPanel(
   random: RandomSource = () => 0,
   dice = createDiceStore(),
 ): Promise<AppStore> {
-  const store = createAppStore(createNewGame());
-  await render(
-    <DicePanel store={store} dice={dice} camera={createCameraStore()} random={random} />,
-  );
+  const store = createAppStore(createNewGame(), random);
+  await render(<DicePanel store={store} dice={dice} camera={createCameraStore()} />);
   await expect.element(panel()).toBeVisible();
   return store;
 }

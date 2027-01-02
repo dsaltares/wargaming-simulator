@@ -1,5 +1,3 @@
-import { drawReroll, drawRoll, type RandomSource } from "@wargaming/core/dice-draw.ts";
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import {
   DICE,
   type DieKind,
@@ -21,17 +19,20 @@ import {
   type Target,
 } from "#/logic/dice-controls.ts";
 import { faceCounts, logLine } from "#/logic/dice-summary.ts";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { type DiceStore, useDiceControls } from "#/renderer/dice-store.ts";
-import { useRolls } from "#/renderer/game-store-hooks.ts";
+import { useIsRolling, useRolls } from "#/renderer/game-store-hooks.ts";
 import { usePack } from "#/renderer/pack-hooks.ts";
+import { RollingStatus } from "./rolling-status.tsx";
+import type { RollingStore } from "./rolling-store.ts";
 
 type DicePanelProps = {
-  store: GameStore;
+  store: AppliedStore;
   dice: DiceStore;
   camera: CameraStore;
-  /** Where results are drawn from: unsigned 32-bit integers. */
-  random: RandomSource;
+  /** Set at a shared table, where a roll can be slow to arrive. */
+  rolling?: RollingStore;
 };
 
 const NO_TARGET = "none";
@@ -145,40 +146,30 @@ const REROLLS: readonly { which: RerollWhich; label: string }[] = [
   { which: "successes", label: "Reroll successes" },
 ];
 
-// req: dice.rerolls
+// req: dice.rerolls, online.roll-wait
 function RerollButtons({
   store,
   latest,
-  random,
-}: Pick<DicePanelProps, "store" | "random"> & { latest?: Roll }) {
-  const rollAgain = (roll: Roll) =>
-    store.dispatch({
-      type: "dice.roll",
-      args: drawRoll(
-        roll.dice.map((die) => die.kind),
-        roll.target,
-        random,
-      ),
-    });
+  rollingNow,
+}: Pick<DicePanelProps, "store"> & { latest?: Roll; rollingNow: boolean }) {
   return (
     <div className="grid gap-2">
       {REROLLS.map(({ which, label }) => (
         <Button
           key={which}
           variant="outline"
-          disabled={latest === undefined || rerollIndices(latest, which).length === 0}
-          onClick={() =>
-            latest &&
-            store.dispatch({ type: "dice.reroll", args: drawReroll(latest, which, random) })
-          }
+          disabled={rollingNow || latest === undefined || rerollIndices(latest, which).length === 0}
+          onClick={() => store.roll({ which })}
         >
           {label}
         </Button>
       ))}
       <Button
         variant="outline"
-        disabled={latest === undefined}
-        onClick={() => latest && rollAgain(latest)}
+        disabled={rollingNow || latest === undefined}
+        onClick={() =>
+          latest && store.roll({ dice: latest.dice.map((die) => die.kind), target: latest.target })
+        }
       >
         Roll again
       </Button>
@@ -200,17 +191,14 @@ function RollLog({ rolls }: { rolls: readonly Roll[] }) {
   );
 }
 
-// req: dice.panel, dice.controls, dice.look, pack.dice
+// req: dice.panel, dice.controls, dice.look, pack.dice, online.roll-wait
 /** The right-hand panel: the roll controls, the latest roll with its rerolls, and the roll log. */
-export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
+export function DicePanel({ store, dice, camera, rolling }: DicePanelProps) {
   const controls = useDiceControls(dice);
   const rolls = useRolls(store);
+  const rollingNow = useIsRolling(store);
   const { dice: packKinds } = usePack(store);
-  const roll = () =>
-    store.dispatch({
-      type: "dice.roll",
-      args: drawRoll(controlsDice(controls), controls.target, random),
-    });
+  const roll = () => store.roll({ dice: controlsDice(controls), target: controls.target });
   return (
     <aside
       aria-label="Dice"
@@ -222,14 +210,15 @@ export function DicePanel({ store, dice, camera, random }: DicePanelProps) {
         ))}
       </div>
       <TargetChoice controls={controls} dice={dice} />
-      <Button disabled={!canRoll(controls)} onClick={roll}>
+      <Button disabled={rollingNow || !canRoll(controls)} onClick={roll}>
         Roll
       </Button>
+      {rolling ? <RollingStatus rolling={rolling} /> : null}
       <Button variant="outline" onClick={camera.requestLookAtTray}>
         Look at dice
       </Button>
       <LatestRoll rolls={rolls} />
-      <RerollButtons store={store} latest={rolls.at(-1)} random={random} />
+      <RerollButtons store={store} latest={rolls.at(-1)} rollingNow={rollingNow} />
       <RollLog rolls={rolls} />
     </aside>
   );

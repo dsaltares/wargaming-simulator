@@ -20,8 +20,8 @@ const triumphGame = () => newGameFor("triumph", nanoid);
 
 async function show(game: GameState): Promise<AppStore> {
   await resetTheme();
-  const store = createAppStore(game);
-  await render(<App store={store} random={() => 2} platform="Windows" />);
+  const store = createAppStore(game, () => 2);
+  await render(<App store={store} platform="Windows" />);
   await userEvent.click(toolbarButton("Dice"));
   await expect.element(panel()).toBeVisible();
   return store;
