@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ArmiesSchema, type Army } from "#/triumph/army.ts";
 import { BattleSchema } from "#/triumph/battle.ts";
 import { CampSchema } from "#/triumph/camp.ts";
+import { SetupSchema } from "#/triumph/setup.ts";
 import { TroopSchema } from "#/triumph/troop.ts";
 import { BaseSchema, FacingSchema } from "./base.ts";
 import { type Deployment, DeploymentSchema } from "./deployment.ts";
@@ -45,6 +46,7 @@ export const GameStateSchema = z
     looseTokens: LooseTokensSchema.optional(), // req: loose.state
     deployment: DeploymentSchema.optional(), // req: deploy.state
     players: StatePlayersSchema.optional(), // req: player.state
+    setup: SetupSchema.optional(), // req: prep.state
     battle: BattleSchema.optional(), // req: battle.state
     armies: ArmiesSchema.optional(), // req: army.state
     game: z.literal("triumph").optional(), // req: pack.state
@@ -58,6 +60,7 @@ export const GameStateSchema = z
       ...seatIssues(units, players),
       ...armySeatIssues(armies, players),
       ...garrisonIssues(armies, stands, units),
+      ...setupIssues(state),
     ];
     for (const issue of issues) {
       ctx.addIssue({ code: "custom", ...issue });
@@ -181,6 +184,13 @@ function closeOrderIssues(stands: readonly Stand[], units: readonly Unit[]): Iss
     const path = ["stands", indexById.get(standId) ?? 0, field];
     return [{ path, message: `Stand ${standId} is not at its slot's ${field}` }];
   });
+}
+
+// req: prep.state
+function setupIssues({ setup, battle }: GameState): Issue[] {
+  return setup !== undefined && battle !== undefined
+    ? [{ path: ["setup"], message: "A game can't have both a setup and a battle" }]
+    : [];
 }
 
 // req: player.unit

@@ -24,6 +24,8 @@ const BATTLE_GAME_JSON = DEFAULT_GAME_JSON.replace(
   /\}$/,
   `,"battle":${BATTLE_JSON},"game":"triumph"}`,
 );
+const ARMIES_JSON =
+  '"armies":{"a":{"invasion":3,"maneuver":1,"topographies":["steppe"]},"b":{"invasion":1,"maneuver":2,"topographies":["dry"]}},';
 const BATTLE_SET_JSON =
   '{"type":"battle.set","args":{"battle":{"advantage":"a","flankMarches":[],"lateCamps":["b"],"step":"second-camp"}}}';
 const TRIUMPH_TABLE = { width: 960, depth: 640, mat: "grass" } as const;
@@ -62,6 +64,29 @@ describe("battle.state", () => {
     }
     expect(decoded.value.battle?.step).toBe("first-camp");
     expect(encodeJson(GameStateSchema, decoded.value)).toBe(BATTLE_GAME_JSON);
+    expect(Object.keys(decoded.value.battle ?? {})).not.toContain("armies");
+  });
+
+  it("[battle.state#json] decodes a deployment with its armies and encodes it back to the same text", () => {
+    const text = withBattleField('"advantage":"b",', `"advantage":"b",${ARMIES_JSON}`);
+    const decoded = decodeJson(GameStateSchema, text);
+    if (!decoded.ok) {
+      throw new Error(decoded.error.message);
+    }
+    expect(decoded.value.battle?.armies?.b).toEqual({
+      invasion: 1,
+      maneuver: 2,
+      topographies: ["dry"],
+    });
+    expect(encodeJson(GameStateSchema, decoded.value)).toBe(text);
+  });
+
+  it("[battle.state#invalid] rejects armies with an unanswered field at battle.armies", () => {
+    const text = withBattleField(
+      '"advantage":"b",',
+      `"advantage":"b",${ARMIES_JSON.replace('"maneuver":1,', "")}`,
+    );
+    expect(failure(text)).toEqual({ code: "invalid-shape", path: "battle.armies.a.maneuver" });
   });
 
   it.each([

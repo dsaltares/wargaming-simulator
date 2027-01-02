@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AnsweredArmiesSchema } from "#/triumph/setup.ts";
 
 // req: battle.state
 export const SIDES = ["a", "b"] as const;
@@ -30,6 +31,7 @@ export type BattleStep = z.infer<typeof BattleStepSchema>;
 export const BattleSchema = z
   .strictObject({
     advantage: SideSchema,
+    armies: AnsweredArmiesSchema.optional(),
     flankMarches: SideListSchema,
     lateCamps: SideListSchema,
     step: BattleStepSchema,

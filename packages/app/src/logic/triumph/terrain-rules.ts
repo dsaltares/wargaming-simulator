@@ -1,5 +1,6 @@
 import { drawInteger, drawItem, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import { itemAt } from "@wargaming/core/lists.ts";
+import { LOWEST_SCORE } from "@wargaming/core/triumph/setup.ts";
 import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 
 export const TOPOGRAPHIES = [
@@ -41,9 +42,6 @@ export const TOPOGRAPHY_TYPES: Record<Topography, TopographyTypes> = {
   marsh: { compulsory: "marsh", optional: ["wood", "river", "coast"] },
   delta: { compulsory: "coast", optional: ["marsh", "dunes", "village"] },
 };
-
-export const LOWEST_SCORE = 2;
-export const HIGHEST_SCORE = 12;
 
 // req: tgen.table
 const PIECE_COUNTS: Record<Topography, readonly number[]> = {

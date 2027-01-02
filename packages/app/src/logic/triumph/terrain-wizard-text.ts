@@ -1,6 +1,7 @@
 import { SIDES } from "@wargaming/core/triumph/battle.ts";
+import type { Contest } from "@wargaming/core/triumph/setup.ts";
 import type { SideNames } from "#/logic/triumph/battle-edges.ts";
-import { advantage, type Contest, flankMarches, type WizardState } from "./terrain-wizard-state.ts";
+import { advantage, flankMarches, type WizardState } from "./terrain-wizard-state.ts";
 
 // req: tgen.topography, tgen.advantage
 /** Each player's die and score in a roll. */

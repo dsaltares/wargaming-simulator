@@ -1,12 +1,12 @@
 import { type Player, playersOf } from "@wargaming/core/model/players.ts";
 import { newGameFor } from "@wargaming/core/new-game.ts";
+import type { Dice } from "@wargaming/core/triumph/setup.ts";
 import { describe, expect, it } from "vitest";
 import { armyFields, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import { withSideFactions } from "#/logic/triumph/battle-edges.ts";
 import { canGoNext, canRoll, startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
 import {
   battlefieldOptions,
-  type Dice,
   invaded,
   type WizardAction,
   type WizardState,

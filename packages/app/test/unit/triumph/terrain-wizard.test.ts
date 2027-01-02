@@ -1,3 +1,4 @@
+import type { Dice } from "@wargaming/core/triumph/setup.ts";
 import { describe, expect, it } from "vitest";
 import { type Army, chosenArmy } from "#/logic/triumph/army-fields.ts";
 import type { TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
@@ -21,7 +22,6 @@ import {
 } from "#/logic/triumph/terrain-wizard.ts";
 import {
   battlefieldOptions,
-  type Dice,
   invaded,
   type Layout,
   piecesStep,
