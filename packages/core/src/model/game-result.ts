@@ -107,3 +107,6 @@ export function resultPlayers(
 export function choiceOutcome(choice: FinishChoice): GameResult["outcome"] {
   return choice.type === "conceded" ? "won" : choice.type;
 }
+
+// req: result.reopen
+export const ReopenInputSchema = z.strictObject({ id: z.string() });

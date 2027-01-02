@@ -12,6 +12,7 @@ import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { type Kysely, sql } from "kysely";
 import type { Database, GameTablesTable } from "#/db/schema.ts";
+import { isFinished } from "#/lobby/results.ts";
 import { insertNewTable } from "./new-table.ts";
 
 /** The database as the live games use it; `createLiveGames` takes it so that tests can slow or fail one part. */
@@ -24,6 +25,8 @@ export type TableStore = {
   usernameOf: (gameId: string, userId: string) => Promise<string | null>;
   /** The game's step with this change, or null if it has none. */
   acceptedStep: (gameId: string, changeId: ChangeId) => Promise<LoggedStep | null>;
+  /** Whether the game has a result, read from the database each time. */
+  isFinished: (gameId: string) => Promise<boolean>;
   /** Stores the step and the state it led to, all or nothing. */
   storeStep: (gameId: string, accepted: AcceptedStep) => Promise<void>;
   /** The game's steps after `after` up to `upTo`, or null if a table can't go on from `after`. */
@@ -51,6 +54,7 @@ export function createTableStore(db: Kysely<Database>, { log }: TableStoreOption
     playersOf: (gameId) => playersOf(db, gameId),
     usernameOf: (gameId, userId) => usernameOf(db, gameId, userId),
     acceptedStep: (gameId, changeId) => acceptedStep(db, gameId, changeId),
+    isFinished: (gameId) => isFinished(db, gameId),
     storeStep: (gameId, accepted) => storeStep(db, gameId, accepted),
     stepsBetween: (gameId, after, upTo) => stepsBetween(db, gameId, after, upTo),
   };

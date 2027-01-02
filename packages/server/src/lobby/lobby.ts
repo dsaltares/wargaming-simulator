@@ -170,7 +170,7 @@ export async function leaveAllGamesIn(
   return rows.map(({ gameId }) => gameId);
 }
 
-async function playerIdsOf(trx: Transaction<Database>, gameId: string): Promise<string[]> {
+export async function playerIdsOf(trx: Transaction<Database>, gameId: string): Promise<string[]> {
   const rows = await trx
     .selectFrom("gamePlayers")
     .select("userId")
@@ -179,11 +179,18 @@ async function playerIdsOf(trx: Transaction<Database>, gameId: string): Promise<
   return rows.map(({ userId }) => userId);
 }
 
-async function isInTooManyGames(trx: Transaction<Database>, userId: string): Promise<boolean> {
+// req: lobby.limit
+// req: result.reopen
+/** Only unfinished games count. */
+export async function isInTooManyGames(
+  trx: Transaction<Database>,
+  userId: string,
+): Promise<boolean> {
   const { count } = await trx
     .selectFrom("gamePlayers")
     .select((eb) => eb.fn.countAll<number>().as("count"))
     .where("userId", "=", userId)
+    .where("gameId", "not in", (eb) => eb.selectFrom("gameResults").select("gameResults.gameId"))
     .executeTakeFirstOrThrow();
   return count >= MAX_GAMES_PER_PLAYER;
 }

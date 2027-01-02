@@ -11,10 +11,9 @@ export type TableEvent =
   | { type: "step"; step: Step; missed: boolean }
   | { type: "players"; players: readonly TablePlayer[] };
 
-/** The server's answer to one change: `no-access` and `invalid` are its own refusals. */
+/** The server's answer to one change: `no-access`, `invalid` and `finished` are its own refusals. */
 export type SendAnswer =
-  | { type: "accepted"; seq: number }
-  | { type: "refused"; refusal: Refusal | "no-access" | "invalid" };
+  { type: "accepted"; seq: number } | { type: "refused"; refusal: Refusal | ServersOwn };
 
 export type FollowListener = {
   /** The server took the follow: the table is connected. */
@@ -42,6 +41,7 @@ export function retryDelay(failed: number): number {
 }
 
 // req: online.own
+// req: result.table
 /** A refusal of the server's own takes the change back like one that no longer fits. */
 export function answerOf(sent: SendAnswer): Answer {
   if (sent.type === "accepted") {
@@ -50,6 +50,12 @@ export function answerOf(sent: SendAnswer): Answer {
   const { refusal } = sent;
   return {
     accepted: false,
-    refusal: refusal === "no-access" || refusal === "invalid" ? "not-current" : refusal,
+    refusal: isServersOwn(refusal) ? "not-current" : refusal,
   };
+}
+
+type ServersOwn = "no-access" | "invalid" | "finished";
+
+function isServersOwn(refusal: Refusal | ServersOwn): refusal is ServersOwn {
+  return refusal === "no-access" || refusal === "invalid" || refusal === "finished";
 }

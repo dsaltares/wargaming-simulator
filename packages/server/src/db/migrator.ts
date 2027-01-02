@@ -4,6 +4,7 @@ import * as accounts from "./migrations/001-accounts.ts";
 import * as games from "./migrations/002-games.ts";
 import * as gameTables from "./migrations/003-game-tables.ts";
 import * as googleAccounts from "./migrations/004-google-accounts.ts";
+import * as gameResults from "./migrations/005-game-results.ts";
 
 type Step = (db: Kysely<unknown>) => Promise<void>;
 
@@ -22,6 +23,7 @@ export const MIGRATIONS: NamedMigration[] = [
   { name: "002-games", up: games.up, down: games.down },
   { name: "003-game-tables", up: gameTables.up, down: gameTables.down },
   { name: "004-google-accounts", up: googleAccounts.up, down: googleAccounts.down },
+  { name: "005-game-results", up: gameResults.up, down: gameResults.down },
 ];
 
 // req: server.migrate

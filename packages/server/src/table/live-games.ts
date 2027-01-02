@@ -32,11 +32,11 @@ export type Follower = {
 
 /**
  * `command`: what an accepted `roll` or `reroll` drew. `no-access`: there is no such game, or the user isn't one of its
- * players with a username.
+ * players with a username. `finished`: the game has a result.
  */
 export type SendAnswer =
   | { type: "accepted"; seq: number; command?: Command }
-  | { type: "refused"; refusal: Refusal | "no-access" };
+  | { type: "refused"; refusal: Refusal | "no-access" | "finished" };
 
 /** `missed`: the steps after the `after` given to `follow`, or null if the table can't go on from it. */
 export type FollowAnswer =
@@ -47,6 +47,8 @@ export type LiveGames = {
   /** Sends the follower the game's steps and players, from the history it returns on, until `stop`. */
   follow: (gameId: string, follower: Follower, after?: number) => Promise<FollowAnswer>;
   send: (gameId: string, userId: string, request: ChangeRequest) => Promise<SendAnswer>;
+  /** Runs `run`, which finishes or reopens the game, in its queue, without loading its table. */
+  changeResult: <T>(gameId: string, run: () => Promise<T>) => Promise<T>;
   /** Someone joined or left the game, or it was deleted: reads its players again. Never rejects. */
   playersChanged: (gameId: string) => Promise<void>;
   /** Checks the session, the username and the seat of every follower. Never rejects. */
@@ -77,6 +79,7 @@ type LiveGame = {
 };
 
 const NO_ACCESS = "no-access";
+const FINISHED = "finished";
 const RECHECK_MS = 60_000;
 
 type Dependencies = Pick<LiveGamesOptions, "store" | "logError" | "random">;
@@ -120,6 +123,9 @@ export function createLiveGames({
       }),
     send: (gameId, userId, request) =>
       inQueue(gameId, (game) => applyIn(deps, { gameId, game }, userId, request)),
+    // req: result.server
+    // req: result.table
+    changeResult: (gameId, run) => inQueue(gameId, run),
     playersChanged,
     recheck,
     isLoaded: (gameId) => games.has(gameId),
@@ -202,7 +208,11 @@ async function loaded(
 // req: online.access
 // req: online.draw
 // req: online.reroll
-/** Draws only once the seat and the `id` are checked, so that a resend is never drawn again. */
+// req: result.table
+/**
+ * Checks the seat, then the `id`, then whether the game is finished, and only then draws: a resend is answered as
+ * before and never drawn again.
+ */
 async function applyIn(
   deps: Dependencies,
   queued: Queued,
@@ -218,6 +228,9 @@ async function applyIn(
   const earlier = await store.acceptedStep(gameId, request.id);
   if (earlier !== null) {
     return accepted(request, earlier.seq, earlier.change);
+  }
+  if (await store.isFinished(gameId)) {
+    return refused(FINISHED);
   }
   const history = await loaded(deps, gameId, game);
   const change = changeOf(sharedState(history), request, random);
@@ -368,7 +381,7 @@ function accepted(request: ChangeRequest, seq: number, change: Change | null): S
     : { type: "accepted", seq };
 }
 
-function refused(refusal: Refusal | typeof NO_ACCESS): SendAnswer {
+function refused(refusal: Refusal | typeof NO_ACCESS | typeof FINISHED): SendAnswer {
   return { type: "refused", refusal };
 }
 
