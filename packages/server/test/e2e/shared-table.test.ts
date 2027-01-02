@@ -50,6 +50,11 @@ const heading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
+const FINISHED_BO_WON =
+  "This game is finished (Bo won). You can look around, but not change the table.";
+const CONCEDED_TEXT = "Ana won, Bo conceded";
+// Where Bo drags the stand once the game is reopened.
+const REOPENED_MOVE: Point = { x: 200, y: -100 };
 const pathOf = (page: Page) => new URL(page.url()).pathname;
 
 function dataFolderContents(): string[] {
@@ -114,6 +119,35 @@ async function stateText(page: Page): Promise<string> {
     throw new Error("The page has no window.__wargaming test bridge");
   }
   return encodeJson(GameStateSchema, state);
+}
+
+/** Chooses `item` in the table's "Game" menu. */
+async function chooseFromGameMenu(page: Page, item: string): Promise<void> {
+  await button(page, "Game").click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${item}`) }).click();
+}
+
+/** Drags the stand of a table that can't be changed, and checks that nothing moved or was added. */
+async function expectStandStays(page: Page, to: Point): Promise<void> {
+  const from = await standPosition(page);
+  if (from === undefined) {
+    throw new Error("The table has no stand");
+  }
+  const { step } = await readHistory(page);
+  await dragStand(page, from, to);
+  expect((await readHistory(page)).step).toBe(step);
+  expect(near(await standPosition(page), from)).toBe(true);
+  expect(await button(page, "Undo").isEnabled()).toBe(false);
+}
+
+/** Reopens the finished game on the page showing it, and waits for the page of an unfinished game. */
+async function reopen(page: Page): Promise<void> {
+  await button(page, "Reopen game").click();
+  await page
+    .getByRole("dialog", { name: "Reopen this game?" })
+    .getByRole("button", { name: "Reopen", exact: true })
+    .click();
+  await button(page, "Finish game…").waitFor();
 }
 
 async function leave(page: Page): Promise<void> {
@@ -294,6 +328,91 @@ describe("a shared table from the game's page to leaving it, on the production b
       expect(await stateText(bo.page)).toBe(await stateText(ana.page));
       forgetRefusals(ana, logged.ana);
       forgetRefusals(bo, logged.bo);
+    },
+    STEP_TIMEOUT_MS,
+  );
+
+  it(
+    '[result.menu#items] Ana chooses Game, Finish game…, Bo won and Finish: Ana\'s table stays open, within 1 second Bo reads "Ana finished the game: Bo won", and neither table can move the stand',
+    async () => {
+      await chooseFromGameMenu(ana.page, "Finish game…");
+      const dialog = ana.page.getByRole("dialog", { name: "Finish game" });
+      await dialog.getByRole("radio", { name: "Bo won", exact: true }).click();
+      await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+      const finished = performance.now();
+
+      await bo.page.getByText("Ana finished the game: Bo won", { exact: true }).waitFor();
+      expect(performance.now() - finished).toBeLessThan(SHOWN_WITHIN_MS);
+      for (const player of [ana, bo]) {
+        await player.page.getByText(FINISHED_BO_WON, { exact: true }).waitFor();
+        await expectStandStays(player.page, REOPENED_MOVE);
+      }
+      expect(pathOf(ana.page)).toBe(`${gamePath}/table`);
+      await button(ana.page, "Game").click();
+      expect(await ana.page.getByRole("menuitem", { name: /^Finish game…/ }).count()).toBe(0);
+      await ana.page.keyboard.press("Escape");
+    },
+    STEP_TIMEOUT_MS,
+  );
+
+  it(
+    '[result.live#finish] Ana reopens the game on its page: Bo reads "Ana reopened the game" and moves the stand, which Ana\'s table shows after Back',
+    async () => {
+      await chooseFromGameMenu(ana.page, "Game page");
+      await heading(ana.page, "E2E shared table").waitFor();
+      await reopen(ana.page);
+
+      await bo.page.getByText("Ana reopened the game", { exact: true }).waitFor();
+      await moveStand(bo.page, REOPENED_MOVE);
+      await ana.page.goBack();
+      await tableFramed(ana.page);
+      await expect.poll(async () => near(await standPosition(ana.page), REOPENED_MOVE)).toBe(true);
+    },
+    STEP_TIMEOUT_MS,
+  );
+
+  it(
+    '[result.concede#two] Bo chooses Game, Concede… and confirms "Concede this game? Ana wins.": both tables read that the game is finished with "Ana won, Bo conceded"',
+    async () => {
+      await chooseFromGameMenu(bo.page, "Concede…");
+      await bo.page
+        .getByRole("dialog", { name: "Concede this game? Ana wins." })
+        .getByRole("button", { name: "Concede", exact: true })
+        .click();
+
+      await ana.page.getByText(`Bo finished the game: ${CONCEDED_TEXT}`, { exact: true }).waitFor();
+      for (const player of [ana, bo]) {
+        await player.page
+          .getByText(
+            `This game is finished (${CONCEDED_TEXT}). You can look around, but not change the table.`,
+            { exact: true },
+          )
+          .waitFor();
+      }
+    },
+    STEP_TIMEOUT_MS,
+  );
+
+  it(
+    "[page.addresses#past-games] Ana opens /games/past and the finished game's page directly: each shows itself with the title and no console errors; Ana then reopens the game and its table",
+    async () => {
+      await ana.page.goto(`${baseUrl}/games/past`);
+      await heading(ana.page, "Past games").waitFor();
+      const row = ana.page.getByRole("list", { name: "Past games" }).getByRole("listitem");
+      await expect.poll(() => row.count()).toBe(1);
+      expect(await row.textContent()).toContain("E2E shared table");
+      expect(await row.textContent()).toContain(CONCEDED_TEXT);
+      expect(await ana.page.title()).toBe(TITLE);
+
+      await ana.page.goto(`${baseUrl}${gamePath}`);
+      await heading(ana.page, "E2E shared table").waitFor();
+      await ana.page.getByText(CONCEDED_TEXT, { exact: true }).waitFor();
+      expect(await ana.page.title()).toBe(TITLE);
+      expect(ana.errors).toEqual([]);
+
+      await reopen(ana.page);
+      await bo.page.getByText(/^This game is finished/).waitFor({ state: "detached" });
+      await openTable(ana.page, baseUrl, gamePath);
     },
     STEP_TIMEOUT_MS,
   );
