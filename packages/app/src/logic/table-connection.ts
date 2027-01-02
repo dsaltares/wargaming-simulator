@@ -1,4 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import type { Refusal } from "@wargaming/core/shared/shared-history.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
@@ -6,11 +7,12 @@ import type { Answer, WholeGame } from "./shared-game.ts";
 
 export type TablePlayer = { username: string; connected: boolean };
 
-/** What following a table receives; `missed` marks a step it catches up on. */
+/** What following a table receives; `missed` marks a step it catches up on, and `by` who changed the result. */
 export type TableEvent =
   | ({ type: "game" } & WholeGame)
   | { type: "step"; step: Step; missed: boolean }
-  | { type: "players"; players: readonly TablePlayer[] };
+  | { type: "players"; players: readonly TablePlayer[] }
+  | { type: "result"; result: GameResult | null; by: string | null };
 
 /**
  * The server's answer to one change: `no-access`, `invalid` and `finished` are its own refusals;

@@ -132,6 +132,27 @@ export async function isFinished(db: Kysely<Database>, gameId: string): Promise<
   return row !== undefined;
 }
 
+// req: result.live
+/** The game's result as browsers are sent it, or null while it is unfinished. A deleted account has no username. */
+export async function resultOf(db: Kysely<Database>, gameId: string): Promise<GameResult | null> {
+  const row = await db
+    .selectFrom("gameResults")
+    .leftJoin("users", "users.id", "gameResults.finishedBy")
+    .select(["outcome", "finishedAt", "users.username"])
+    .where("gameResults.gameId", "=", gameId)
+    .executeTakeFirst();
+  if (row === undefined) {
+    return null;
+  }
+  const players = await resultPlayersOf(db, [gameId]);
+  return {
+    outcome: row.outcome,
+    players: players.get(gameId) ?? [],
+    finishedBy: row.username ?? null,
+    finishedAt: row.finishedAt,
+  };
+}
+
 /** The players now, in the order they joined, as `lobby.game` shows them. */
 async function playersOf(trx: Transaction<Database>, gameId: string): Promise<Player[]> {
   const rows = await trx

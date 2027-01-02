@@ -151,6 +151,8 @@ function received(table: Table, event: TableEvent): void {
       table.presence = { players: event.players, fresh: true };
       tell(table.changed);
       break;
+    case "result":
+      break;
   }
 }
 

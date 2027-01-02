@@ -14,7 +14,7 @@ import type { Email, SendEmail } from "#/email/email.ts";
 import { createPasswordGuesses } from "#/lobby/guesses.ts";
 import { createLiveGames, type LiveGames } from "#/table/live-games.ts";
 import { attachLiveSocket, type KeepAlive } from "#/table/live-socket.ts";
-import { createTableStore } from "#/table/table-store.ts";
+import { createTableStore, type TableStore } from "#/table/table-store.ts";
 import { collectEmails } from "./emails.ts";
 import { type Fetch, listen } from "./listen.ts";
 
@@ -56,6 +56,8 @@ export type TestAppOptions = {
   google?: GoogleSettings;
   /** Where the server draws dice from; `node:crypto` by default, as in production. */
   random?: RandomSource;
+  /** Wraps the live tables' store, to act while a part of it runs. */
+  tableStore?: (store: TableStore) => TableStore;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -88,8 +90,9 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   const passwordGuesses = createPasswordGuesses(options.passwordGuesses ?? false);
   const errors: string[] = [];
   const logs: string[] = [];
+  const store = createTableStore(db, { log: (message) => logs.push(message) });
   const liveGames = createLiveGames({
-    store: createTableStore(db, { log: (message) => logs.push(message) }),
+    store: options.tableStore?.(store) ?? store,
     logError: (message) => errors.push(message),
     random: options.random ?? (() => randomInt(2 ** 32)),
     recheckMs: options.recheckMs,
