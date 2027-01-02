@@ -1,5 +1,5 @@
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { Change } from "@wargaming/core/shared/change.ts";
+import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import type { WholeGame } from "#/logic/shared-game.ts";
 import type {
@@ -66,7 +66,7 @@ export type FakeConnection = TableConnection & {
   /** The `lastSeq` of each follow, in order. */
   follows: (number | undefined)[];
   /** The changes of each send, in order. */
-  sends: Change[][];
+  sends: ChangeRequest[][];
   closed: boolean;
   /** Cuts the connection: its follow ends and a send in flight fails, whether or not it was applied. */
   drop: () => void;
@@ -84,7 +84,7 @@ export type TableServer = {
   clock: FakeClock;
   answerDelay: number;
   /** Every change received, resends included. */
-  received: Change[];
+  received: ChangeRequest[];
   /** The game's usernames, in the order they joined; the players are sent, as the server does, only when set. */
   players?: readonly string[];
   connect: (username: string) => FakeConnection;
@@ -230,7 +230,7 @@ function catchUp(
 function receiveAll(
   table: TableServer,
   followers: Set<Follower>,
-  { changes, username }: { changes: readonly Change[]; username: string },
+  { changes, username }: { changes: readonly ChangeRequest[]; username: string },
 ): SendAnswer[] {
   return changes.map((change) => {
     table.received.push(change);
