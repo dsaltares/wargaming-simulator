@@ -47,12 +47,14 @@ Designs: accounts, google-sign-in.
 
 ## Shared tables
 
-Designs: shared-table, game-lobby.
+Designs: shared-table, game-lobby, finished-games.
 
 - One process holds the live games, so the server can't run as several copies.
 - Each game has a queue: check the seat, look up the change's ID, apply, store, and only then send.
 - Whatever changes who plays in a game calls `playersChanged` after its transaction, which closes
   the connections of whoever left.
+- Whatever changes a game's result runs inside `changeResult`, in the game's queue. Otherwise a move
+  could land after the finish, and open tables wouldn't hear of it.
 - Opening a game replays its log and compares the hash. If that fails, the kept state becomes the
   new start and the undo steps are lost, so `GameStateSchema` has to keep reading old states.
 - A dropped socket makes a `send` fail even if the server applied it. The change's ID makes sending

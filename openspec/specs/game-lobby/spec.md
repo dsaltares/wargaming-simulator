@@ -87,17 +87,17 @@ to be slow to guess.
 - **THEN** each shows "Use 4 to 64 characters", and no game is created
 
 ### Requirement: [lobby.open-games] The list of open games
-"Open games" on `/games` SHALL list the games that have a free seat and that the player isn't in, newest first, at most
-100. Each row shows the game's name, its pack's name, its players' usernames in the order they joined and how
-many of its seats are taken, with a lock labelled "Private" if it is, and links to the game's page. With none, it
-reads "No open games. Create one and invite a friend."
+"Open games" on `/games` SHALL list the unfinished games that have a free seat and that the player isn't in, newest
+first, at most 100. Each row shows the game's name, its pack's name, its players' usernames in the order they joined
+and how many of its seats are taken, with a lock labelled "Private" if it is, and links to the game's page. With none,
+it reads "No open games. Create one and invite a friend."
 
 #### Scenario: [lobby.open-games#rows] What is listed
 - **GIVEN** `Ana` created, in this order, a public Generic game for 3 called "Skirmish", which `Bo` joined, a private
   Triumph! game called "Duel", and a Triumph! game called "Full", which `Bo` joined
 - **WHEN** `Cy` opens `/games`
-- **THEN** "Open games" holds two rows: "Duel" with "Triumph!", `Ana`, "1 of 2 players" and the lock, and then "Skirmish"
-  with "Generic", `Ana`, `Bo`, "2 of 3 players" and no lock
+- **THEN** "Open games" holds two rows: "Duel" with "Triumph!", `Ana`, "1 of 2 players" and the lock, and then
+  "Skirmish" with "Generic", `Ana`, `Bo`, "2 of 3 players" and no lock
 
 #### Scenario: [lobby.open-games#reopened] A seat comes free
 - **GIVEN** the full game "Full" of `Ana` and `Bo`
@@ -115,8 +115,9 @@ reads "No open games. Create one and invite a friend."
 - **THEN** "Open games" holds 100 rows, and the oldest game isn't one of them
 
 ### Requirement: [lobby.my-games] My games
-"My games" on `/games`, above "Open games", SHALL list every game the player is in, full or not, the one they joined
-last first, with the same details and link. With none, it reads "You aren't in any games yet."
+"My games" on `/games`, above "Open games", SHALL list every unfinished game the player is in, full or not, the one
+they joined last first, with the same details and link. Finished ones are in `past.list`. With none, it reads "You
+aren't in any games yet."
 
 #### Scenario: [lobby.my-games#order] Created and joined
 - **GIVEN** `Ana` created "Duel", and then joined `Bo`'s game "Skirmish", which is now full
@@ -127,10 +128,16 @@ last first, with the same details and link. With none, it reads "You aren't in a
 - **WHEN** a player who is in no game opens `/games`
 - **THEN** "My games" reads "You aren't in any games yet."
 
+#### Scenario: [lobby.my-games#finished] A finished game
+- **GIVEN** `Ana` and `Bo` are in "Duel" and "Skirmish"
+- **WHEN** `Bo` finishes "Duel", and `Ana` opens `/games`
+- **THEN** "My games" lists only "Skirmish", and "Duel" isn't under "Open games"
+
 ### Requirement: [lobby.game-page] A game's page
-`/games/<id>` SHALL show the game's name, its pack's name, "Public" or "Private", how many of its seats are taken, and
-its players' usernames in the order they joined. To its players it also shows "Open table" (`online.open`), "Leave", and
-"Copy invite link" while a seat is free. Without such a game it reads "Game not found", with a link to `/games`.
+`/games/<id>` SHALL show an unfinished game's name, its pack's name, "Public" or "Private", how many of its seats are
+taken, and its players' usernames in the order they joined. To its players it also shows "Open table" (`online.open`),
+"Leave", and "Copy invite link" while a seat is free. Without such a game it reads "Game not found", with a link to
+`/games`. For a finished one see `result.page`.
 
 #### Scenario: [lobby.game-page#player] For a player in it
 - **GIVEN** `Ana`'s Triumph! game, with a free seat
@@ -197,8 +204,8 @@ or wrong, with "Too many attempts. Try again later." Other players, other games 
 
 ### Requirement: [lobby.invite] Invite links
 "Copy invite link" SHALL copy the game's one invite link, `/games/<id>?invite=<secret>` at the app's address, and read
-"Copied". Every player of the game gets the same link, and it works while the game has a free seat. Through it a
-private game's page asks for no password. With a wrong secret, the page is as without one.
+"Copied". Every player of the game gets the same link, and it works while the game is unfinished and has a free seat.
+Through it a private game's page asks for no password. With a wrong secret, the page is as without one.
 
 #### Scenario: [lobby.invite#private] Into a private game
 - **GIVEN** the link that `Ana` copied from their private game
@@ -239,14 +246,19 @@ deleted." No player can remove another.
 - **THEN** the game's page is shown and `Ana` is still in the game
 
 ### Requirement: [lobby.limit] Twenty games at once
-A player SHALL be in at most 20 games at once, created and joined together. Creating or joining another shows "You can
-be in 20 games at once. Leave one first." and does nothing else.
+A player SHALL be in at most 20 unfinished games at once, created and joined together. Creating or joining another
+shows "You can be in 20 games at once. Finish or leave one first." and does nothing else.
 
 #### Scenario: [lobby.limit#reached] The twenty-first
 - **GIVEN** `Ana` is in 19 games
 - **WHEN** they create a game, then try to create another and to join `Bo`'s, and then leave one and join `Bo`'s
 - **THEN** the first is created, the next two show the message and change nothing, and the last puts them in
   `Bo`'s game
+
+#### Scenario: [lobby.limit#finished] Finished games don't count
+- **GIVEN** `Ana` is in 20 unfinished games and 3 finished ones
+- **WHEN** one of the 20 is finished, and they create a game and then try another
+- **THEN** the first is created, and the second shows the message
 
 ### Requirement: [lobby.refresh] Pages keep up with the others
 While `/games` or a game's page is visible, it SHALL show what other players change within 6 seconds, without a reload.
@@ -269,9 +281,10 @@ answer, the page keeps what it showed, with "Can't reach the server. Trying agai
 - **THEN** the row stays, the message shows after the first failure, and it goes after the first success
 
 ### Requirement: [lobby.clean-up] Games nobody joins are deleted
-At the start of every hour (UTC) the server SHALL delete each game that has had a single player for 7 days or more,
-or for 90 days or more if its table has ever been changed, counted from when it was created or, if later, when its
-last other player left. Its table goes with it. A clean-up that fails is logged, and the next one runs as usual.
+At the start of every hour (UTC) the server SHALL delete each unfinished game that has had a single player for 7 days
+or more, or for 90 days or more if its table has ever been changed, counted from when it was created or, if later,
+when its last other player left or it was reopened (`result.reopen`). Its table goes with it. A clean-up that fails is
+logged, and the next one runs as usual.
 
 #### Scenario: [lobby.clean-up#alone] Seven days alone
 - **GIVEN** a game that `Ana` created on 1 January at 10:30 UTC and nobody joined
@@ -297,6 +310,12 @@ last other player left. Its table goes with it. A clean-up that fails is logged,
 - **GIVEN** a game with one step on its table, which `Bo` left on 10 January at 10:30 UTC, leaving `Ana` alone
 - **WHEN** the clean-ups run every hour
 - **THEN** the game exists on 10 April at 10:15 UTC, and it, its table and its log are gone at 11:15
+
+#### Scenario: [lobby.clean-up#reopened] Reopened long after
+- **GIVEN** a finished game with steps, which `Bo` removed from their games on 1 January and `Ana` reopened on 1 May at
+  10:30 UTC
+- **WHEN** the clean-ups run every hour
+- **THEN** the game exists on 30 July at 10:15 UTC, and is gone at 11:15
 
 ### Requirement: [lobby.delete-account] Deleting an account leaves its games
 Deleting an account (`account.delete`) SHALL first take the player out of every game, exactly as leaving each one
