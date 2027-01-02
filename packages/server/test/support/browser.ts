@@ -140,6 +140,16 @@ export class Browser {
     return this.post("/api/trpc/lobby.join", input);
   }
 
+  /** `lobby.finish` through tRPC, as "Finish" and "Concede" send it. */
+  finishGame(input: z.input<typeof BodySchema>): Promise<Response> {
+    return this.post("/api/trpc/lobby.finish", input);
+  }
+
+  /** `lobby.reopen` through tRPC, as "Reopen" sends it once confirmed. */
+  reopenGame(id: string): Promise<Response> {
+    return this.post("/api/trpc/lobby.reopen", { id });
+  }
+
   /** `lobby.leave` through tRPC, as "Leave" sends it once confirmed. */
   leaveGame(id: string): Promise<Response> {
     return this.post("/api/trpc/lobby.leave", { id });

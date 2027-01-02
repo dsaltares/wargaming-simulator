@@ -19,4 +19,11 @@ describe("the table's connection", () => {
       refusal: "not-current",
     });
   });
+
+  it("[result.table#server] takes a change back that the server refused because the game is finished", () => {
+    expect(answerOf({ type: "refused", refusal: "finished" })).toEqual({
+      accepted: false,
+      refusal: "not-current",
+    });
+  });
 });

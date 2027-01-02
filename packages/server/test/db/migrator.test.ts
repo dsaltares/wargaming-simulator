@@ -98,7 +98,7 @@ describe("migrations", () => {
 
     expect(result).toEqual({
       ok: true,
-      applied: ["002-games", "003-game-tables", "004-google-accounts"],
+      applied: ["002-games", "003-game-tables", "004-google-accounts", "005-game-results"],
     });
     expect(await db.selectFrom("users").select("username").execute()).toEqual([
       { username: "Ana" },
@@ -151,6 +151,35 @@ describe("undoing migrations", () => {
       applied: MIGRATIONS.map(({ name }) => name),
     });
     expect(await schema()).toEqual(latest);
+  });
+
+  it("keeps the games when 005-game-results is undone, and when it is applied again", async () => {
+    await migrateToLatest(db, MIGRATIONS.slice(0, 4));
+    await insertAna();
+    await insertGame(db, { id: "game-1", createdAt: new Date().toISOString() }, ["ana"]);
+    expect(await migrateToLatest(db)).toEqual({ ok: true, applied: ["005-game-results"] });
+    await db
+      .insertInto("gameResults")
+      .values({
+        gameId: "game-1",
+        outcome: "none",
+        finishedAt: "2027-01-02T10:00:00.000Z",
+        finishedBy: "ana",
+      })
+      .execute();
+
+    expect(await migrateDown(db)).toEqual({ ok: true, undone: "005-game-results" });
+    const games = await db.selectFrom("games").select("id").execute();
+    expect(await migrateToLatest(db)).toEqual({ ok: true, applied: ["005-game-results"] });
+
+    expect(games).toEqual([{ id: "game-1" }]);
+    expect(await db.selectFrom("games").select(["id", "reopenedAt"]).execute()).toEqual([
+      { id: "game-1", reopenedAt: null },
+    ]);
+    expect(await db.selectFrom("gamePlayers").select("userId").execute()).toEqual([
+      { userId: "ana" },
+    ]);
+    expect(await db.selectFrom("gameResults").select("gameId").execute()).toEqual([]);
   });
 
   it("keeps the games when 003-game-tables is undone", async () => {

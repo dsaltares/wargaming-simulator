@@ -1,4 +1,5 @@
 import type { GameId } from "@wargaming/core/model/game-id.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 
 // req: server.database
 /** Better Auth's four tables under our names, with its own camelCase columns. Dates are ISO strings. */
@@ -61,6 +62,8 @@ export type GamesTable = {
   createdAt: string;
   /** When it was left with a single player; null while it has two or more. */
   aloneSince: string | null;
+  /** When it was last reopened; null if never. */
+  reopenedAt: string | null;
 };
 
 export type GamePlayersTable = {
@@ -92,6 +95,25 @@ export type GameStepsTable = {
   hash: string;
 };
 
+// req: result.server
+/** A game is finished while it has one; `finishedBy` is null for an abandoned game and once its account is deleted. */
+export type GameResultsTable = {
+  gameId: string;
+  outcome: GameResult["outcome"];
+  finishedAt: string;
+  finishedBy: string | null;
+};
+
+// req: result.server
+/** The players a game had when it finished, in the order they joined; `won` and `conceded` are 0 or 1. */
+export type GameResultPlayersTable = {
+  gameId: string;
+  position: number;
+  userId: string | null;
+  won: number;
+  conceded: number;
+};
+
 export type Database = {
   users: UsersTable;
   sessions: SessionsTable;
@@ -101,4 +123,6 @@ export type Database = {
   gamePlayers: GamePlayersTable;
   gameTables: GameTablesTable;
   gameSteps: GameStepsTable;
+  gameResults: GameResultsTable;
+  gameResultPlayers: GameResultPlayersTable;
 };

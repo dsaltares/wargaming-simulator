@@ -134,7 +134,7 @@ describe("an older database", () => {
     await insertGame(db, { id: GAME, game: "triumph", createdAt: new Date().toISOString() }, [ana]);
     expect(await migrateToLatest(db)).toEqual({
       ok: true,
-      applied: ["003-game-tables", "004-google-accounts"],
+      applied: ["003-game-tables", "004-google-accounts", "005-game-results"],
     });
 
     const { history } = await follower(liveGames(), GAME, ana);

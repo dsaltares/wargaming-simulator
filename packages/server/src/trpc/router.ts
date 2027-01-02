@@ -1,4 +1,5 @@
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
+import { FinishInputSchema, ReopenInputSchema } from "@wargaming/core/model/game-result.ts";
 import {
   CreateGameInputSchema,
   GAME_LIMIT_MESSAGE,
@@ -29,6 +30,7 @@ import {
   listGames,
   showGame,
 } from "#/lobby/lobby.ts";
+import { finishGame, reopenGame } from "#/lobby/results.ts";
 import { createFeed, type Feed } from "#/table/feed.ts";
 import type {
   CloseReason,
@@ -243,6 +245,24 @@ const leave = playerProcedure.input(LeaveInputSchema).mutation(async ({ ctx, inp
   return { left: true };
 });
 
+// req: result.server
+/** In the game's queue, so that no step is stored after the result; answers with what happened (design §4). */
+const finish = playerProcedure.input(FinishInputSchema).mutation(async ({ ctx, input }) => {
+  const result = await ctx.liveGames.changeResult(input.id, () =>
+    finishGame(ctx.db, ctx.userId, input),
+  );
+  return { result };
+});
+
+// req: result.server
+// req: result.reopen
+const reopen = playerProcedure.input(ReopenInputSchema).mutation(async ({ ctx, input }) => {
+  const result = await ctx.liveGames.changeResult(input.id, () =>
+    reopenGame(ctx.db, ctx.userId, input.id),
+  );
+  return { result };
+});
+
 // req: lobby.open-games
 // req: lobby.my-games
 const list = playerProcedure.query(({ ctx }) => listGames(ctx.db, ctx.userId));
@@ -404,7 +424,7 @@ export const appRouter = t.router({
     signInMethods,
     disconnectGoogle: disconnectGoogleProcedure,
   }),
-  lobby: t.router({ create: createProcedure, list, game, join, leave }),
+  lobby: t.router({ create: createProcedure, list, game, join, leave, finish, reopen }),
   table: t.router({ follow, send }),
 });
 
