@@ -21,6 +21,7 @@ const linkClass = "underline underline-offset-4";
 // req: page.privacy
 // req: page.privacy-games
 // req: page.privacy-google
+// req: page.privacy-results
 export function PrivacyPage() {
   return (
     <PageLayout>
@@ -79,7 +80,7 @@ export function PrivacyPage() {
             <li>The online games you are in, and when you joined each one.</li>
             <li>
               For each game: the pack it uses, its number of seats, the name it was given, when it
-              was created, and its invite link.
+              was created and last reopened, and its invite link.
             </li>
             <li>A hash of a private game's password, never the password itself.</li>
             <li>
@@ -88,8 +89,25 @@ export function PrivacyPage() {
             </li>
           </ul>
           <p>
-            Other signed-in players see the names of games and the usernames of their players, never
-            your email address.
+            Other signed-in players see the names of games and the usernames of their players while
+            a game is unfinished, never your email address.
+          </p>
+        </Section>
+        <Section title="Finished games">
+          <ul className="list-disc pl-6">
+            <li>
+              When a game is finished: its result (who won, a draw, no result, or abandoned after 90
+              days without play), who finished it, and when.
+            </li>
+            <li>
+              A copy of who played it, in the order they joined, and whether each won or conceded.
+            </li>
+          </ul>
+          <p>
+            Only its players see these. Anyone else who opens a finished game learns only that it is
+            finished. A finished game is kept, with its table and log, until each of its players has
+            removed it from their games or deleted their account. Removing it doesn't take your name
+            out of it for the players who kept it.
           </p>
         </Section>
         <Section title="Deleting your account">
@@ -100,8 +118,9 @@ export function PrivacyPage() {
             </Link>
             . You leave every online game you are in, and a game with nobody left is deleted. What
             you did on a game's table stays in that game, without your account: no one can tell it
-            was yours. Everything else stored about the account is deleted at once. Backups can keep
-            deleted data for up to 7 months, until they are replaced.
+            was yours. In the finished games others kept, you are named "Deleted player" instead.
+            Everything else stored about the account is deleted at once. Backups can keep deleted
+            data for up to 7 months, until they are replaced.
           </p>
         </Section>
         <Section title="Questions">

@@ -2,6 +2,7 @@ import { GAME_CATALOGUE, type GameId } from "@wargaming/core/model/game-id.ts";
 import { FAILED_MESSAGE, type RequestFailure, UNREACHABLE_MESSAGE } from "./form.ts";
 
 export const GAME_NOT_FOUND = "Game not found";
+export const GAME_FINISHED = "This game is finished";
 export const COPIED = "Copied";
 export const COPY_REFUSED = "Your browser didn't allow copying. Copy this link instead:";
 export const GAME_FULL = "This game is full";
@@ -18,6 +19,13 @@ export type ShownGame = {
   players: string[];
   isPrivate: boolean;
 };
+
+// req: result.private
+export function isFinishedToVisitor<T extends object>(
+  view: T,
+): view is Extract<T, { finished: true }> {
+  return "finished" in view && view.finished === true;
+}
 
 /** What a game's page shows of it to anyone. */
 export type GameDetails = { name: string; details: string; players: string[] };

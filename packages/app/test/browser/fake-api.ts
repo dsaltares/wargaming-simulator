@@ -51,6 +51,8 @@ export type FakeGame = {
   /** Set for a private game. */
   password?: string;
   inviteToken?: string;
+  /** Set for a game with a result: only its players see it, and it leaves the lists and the limit. */
+  finished?: boolean;
 };
 
 /** An email the fake server sent, to whom and about what. */
@@ -173,7 +175,7 @@ function summaryOf(game: FakeGame): GameSummary {
 
 // The real server orders "My games" by when the player joined; the fake takes the newest game first for both.
 function lobbyOf(games: FakeGame[], username: string): Lobby {
-  const newestFirst = [...games].reverse();
+  const newestFirst = games.filter((game) => !game.finished).reverse();
   const isIn = (game: FakeGame) => game.players.includes(username);
   return {
     myGames: newestFirst.filter(isIn).map(summaryOf),
@@ -193,6 +195,10 @@ function gameViewOf(game: FakeGame, username: string, invite: string | undefined
   const inviteToken = inviteTokenOf(game);
   if (game.players.includes(username)) {
     return { role: "player", ...summary, inviteToken };
+  }
+  // req: result.private
+  if (game.finished) {
+    return { role: "visitor", finished: true };
   }
   return {
     role: "visitor",
@@ -215,7 +221,8 @@ function leaveFakeGame(games: FakeGame[], id: string, username: string): void {
 
 // req: lobby.limit
 function isInTooManyGames(games: FakeGame[], username: string): boolean {
-  return games.filter((game) => game.players.includes(username)).length >= MAX_GAMES_PER_PLAYER;
+  const unfinished = games.filter((game) => !game.finished && game.players.includes(username));
+  return unfinished.length >= MAX_GAMES_PER_PLAYER;
 }
 
 /** Creates the game with its creator as its only player, unless they are in too many games. */
@@ -290,6 +297,10 @@ function joinFakeGame(
   const game = games.find((candidate) => candidate.id === attempt.id);
   if (game === undefined) {
     return { result: "not-found" };
+  }
+  // req: result.private
+  if (game.finished) {
+    return { result: "finished" };
   }
   if (game.players.includes(username)) {
     return { result: "joined" };

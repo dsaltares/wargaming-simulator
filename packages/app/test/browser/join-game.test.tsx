@@ -2,7 +2,7 @@ import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { TOO_MANY_MESSAGE, UNREACHABLE_MESSAGE } from "#/logic/form.ts";
-import { GAME_FULL, GAME_NOT_FOUND, WRONG_PASSWORD } from "#/logic/game-page.ts";
+import { GAME_FINISHED, GAME_FULL, GAME_NOT_FOUND, WRONG_PASSWORD } from "#/logic/game-page.ts";
 import { createFakeApi, type FakeAccount, type FakeApi, type FakeGame } from "./fake-api.ts";
 import { ANA, expectLocation, openPage, submitSignIn } from "./pages-helpers.tsx";
 
@@ -137,6 +137,62 @@ describe("joining a private game", () => {
 
     await expect.element(formMessage()).toHaveTextContent(TOO_MANY_MESSAGE);
     expect(api.games[0]?.players).toEqual(["Ana"]);
+  });
+});
+
+describe("a finished game", () => {
+  const Skirmish: FakeGame = {
+    id: "duel",
+    game: "generic",
+    name: "Skirmish",
+    seats: 3,
+    players: ["Ana", "Bo"],
+    inviteToken: "secret-token",
+  };
+
+  function cyVisits(game: FakeGame): FakeApi {
+    return createFakeApi({ accounts: [ANA, BO, CY], signedInAs: CY.email, games: [game] });
+  }
+
+  async function expectFinishedPage(): Promise<void> {
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(GAME_FINISHED);
+    await expect
+      .element(page.getByRole("link", { name: "Go to the online games" }))
+      .toHaveAttribute("href", "/games");
+    expect(joinButton().elements()).toHaveLength(0);
+    const text = page.getByRole("main").element().textContent;
+    for (const hidden of ["Skirmish", "Ana", "Bo"]) {
+      expect(text).not.toContain(hidden);
+    }
+  }
+
+  it("[result.private#visitor] Cy doesn't find Skirmish under Open games, and its page and invite link read This game is finished, without Join", async () => {
+    const api = cyVisits({ ...Skirmish, finished: true });
+    await openPage(api, "/games");
+    await expect
+      .element(page.getByRole("region", { name: "Open games", exact: true }))
+      .toBeVisible();
+    expect(page.getByRole("main").element().textContent).not.toContain("Skirmish");
+
+    await openPage(api, DUEL_PATH);
+    await expectFinishedPage();
+    await openPage(api, INVITE_PATH);
+    await expectFinishedPage();
+  });
+
+  it("[result.private#join] Cy clicks Join right after Ana finished the game: Cy isn't in it, and the page reads This game is finished", async () => {
+    const api = cyVisits(Skirmish);
+    await openPage(api, DUEL_PATH);
+    await expect.element(joinButton()).toBeVisible();
+    const skirmish = api.games[0];
+    if (skirmish) {
+      skirmish.finished = true;
+    }
+
+    await userEvent.click(joinButton());
+
+    await expectFinishedPage();
+    expect(api.games[0]?.players).toEqual(["Ana", "Bo"]);
   });
 });
 

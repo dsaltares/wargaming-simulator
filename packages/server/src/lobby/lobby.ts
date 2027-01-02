@@ -22,7 +22,10 @@ export type GameSummary = {
 // req: lobby.access
 export type PlayerView = GameSummary & { role: "player"; inviteToken: string };
 export type VisitorView = GameSummary & { role: "visitor"; needsPassword: boolean };
-export type GameView = PlayerView | VisitorView;
+// req: result.private
+/** All that someone who isn't in a finished game learns of it. */
+export type FinishedVisitorView = { role: "visitor"; finished: true };
+export type GameView = PlayerView | VisitorView | FinishedVisitorView;
 
 export type Lobby = { myGames: GameSummary[]; openGames: GameSummary[] };
 
@@ -50,8 +53,15 @@ const gamesRowid = sql`${sql.ref("games")}.rowid`;
 
 // req: lobby.join
 // req: lobby.limit
+// req: result.private
 export type JoinResult =
-  "joined" | "full" | "wrong-password" | "too-many-games" | "too-many-attempts" | "not-found";
+  | "joined"
+  | "full"
+  | "wrong-password"
+  | "too-many-games"
+  | "too-many-attempts"
+  | "not-found"
+  | "finished";
 
 // req: lobby.create
 // req: lobby.private
@@ -109,6 +119,10 @@ async function answerWithoutJoining(
     .executeTakeFirst();
   if (game === undefined) {
     return "not-found";
+  }
+  // req: result.private
+  if (await isFinished(trx, id)) {
+    return "finished";
   }
   const players = await playerIdsOf(trx, id);
   if (players.includes(userId)) {
@@ -210,6 +224,7 @@ export async function listGames(db: Kysely<Database>, userId: string): Promise<L
 }
 
 // req: lobby.access
+// req: result.private
 /** A game as its player or as a visitor sees it; null if there is no such game. */
 export async function showGame(
   db: Kysely<Database>,
@@ -230,11 +245,24 @@ export async function showGame(
   if (players.some((player) => player.userId === userId)) {
     return { role: "player", ...summary, inviteToken: row.inviteToken };
   }
+  if (await isFinished(db, id)) {
+    return { role: "visitor", finished: true };
+  }
   return {
     role: "visitor",
     ...summary,
     needsPassword: summary.isPrivate && invite !== row.inviteToken,
   };
+}
+
+// req: result.server
+export async function isFinished(db: Kysely<Database>, gameId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("gameResults")
+    .select("gameId")
+    .where("gameId", "=", gameId)
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 // req: lobby.my-games
