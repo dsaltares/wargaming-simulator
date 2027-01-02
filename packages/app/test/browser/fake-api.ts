@@ -1,6 +1,11 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import {
+  type GameResult,
+  type PastCursor,
+  PastInputSchema,
+} from "@wargaming/core/model/game-result.ts";
+import {
   CreateGameInputSchema,
   GAME_LIMIT_MESSAGE,
   GameInputSchema,
@@ -52,7 +57,7 @@ export type FakeGame = {
   password?: string;
   inviteToken?: string;
   /** Set for a game with a result: only its players see it, and it leaves the lists and the limit. */
-  finished?: boolean;
+  result?: GameResult;
 };
 
 /** An email the fake server sent, to whom and about what. */
@@ -99,6 +104,8 @@ export type FakeApi = {
   /** The addresses at other sites the page left for, in order. */
   opened: string[];
   release: () => void;
+  /** From now on these requests get no answer until `release()`. */
+  hold: (requests: string[]) => void;
   /** From now on every request fails as if the server couldn't be reached. */
   goDown: () => void;
   /** How many requests are still waiting for an answer. */
@@ -175,14 +182,58 @@ function summaryOf(game: FakeGame): GameSummary {
 
 // The real server orders "My games" by when the player joined; the fake takes the newest game first for both.
 function lobbyOf(games: FakeGame[], username: string): Lobby {
-  const newestFirst = games.filter((game) => !game.finished).reverse();
+  const unfinished = games.filter((game) => game.result === undefined).reverse();
   const isIn = (game: FakeGame) => game.players.includes(username);
   return {
-    myGames: newestFirst.filter(isIn).map(summaryOf),
-    openGames: newestFirst
+    myGames: unfinished.filter(isIn).map(summaryOf),
+    openGames: unfinished
       .filter((game) => !isIn(game) && game.players.length < game.seats)
       .slice(0, OPEN_GAMES_LIMIT)
       .map(summaryOf),
+  };
+}
+
+const PAST_GAMES_PAGE = 50;
+
+type FinishedGame = FakeGame & { result: GameResult };
+
+const keyOf = (game: FinishedGame): PastCursor => ({
+  finishedAt: game.result.finishedAt,
+  id: game.id,
+});
+
+/** Negative when `a` comes first: the one finished later, and then the greater ID, as the server orders them. */
+function latestFirst(a: PastCursor, b: PastCursor): number {
+  if (a.finishedAt !== b.finishedAt) {
+    return a.finishedAt > b.finishedAt ? -1 : 1;
+  }
+  if (a.id === b.id) {
+    return 0;
+  }
+  return a.id > b.id ? -1 : 1;
+}
+
+// req: past.list
+/** The player's finished games, 50 at a time after `cursor`, as the server's `past` answers. */
+function pastOf(games: FakeGame[], username: string, cursor: PastCursor | null) {
+  const finished = games
+    .filter((game): game is FinishedGame => game.result !== undefined)
+    .filter((game) => game.players.includes(username))
+    .filter((game) => cursor === null || latestFirst(keyOf(game), cursor) > 0)
+    .sort((a, b) => latestFirst(keyOf(a), keyOf(b)));
+  const page = finished.slice(0, PAST_GAMES_PAGE);
+  const last = page.at(-1);
+  return {
+    games: page.map((game) => ({
+      id: game.id,
+      game: game.game,
+      name: gameName(game.name, game.players[0] ?? ""),
+      result: game.result,
+    })),
+    nextCursor:
+      finished.length > PAST_GAMES_PAGE && last
+        ? { finishedAt: last.result.finishedAt, id: last.id }
+        : null,
   };
 }
 
@@ -197,7 +248,7 @@ function gameViewOf(game: FakeGame, username: string, invite: string | undefined
     return { role: "player", ...summary, inviteToken };
   }
   // req: result.private
-  if (game.finished) {
+  if (game.result !== undefined) {
     return { role: "visitor", finished: true };
   }
   return {
@@ -221,7 +272,9 @@ function leaveFakeGame(games: FakeGame[], id: string, username: string): void {
 
 // req: lobby.limit
 function isInTooManyGames(games: FakeGame[], username: string): boolean {
-  const unfinished = games.filter((game) => !game.finished && game.players.includes(username));
+  const unfinished = games.filter(
+    (game) => game.result === undefined && game.players.includes(username),
+  );
   return unfinished.length >= MAX_GAMES_PER_PLAYER;
 }
 
@@ -299,7 +352,7 @@ function joinFakeGame(
     return { result: "not-found" };
   }
   // req: result.private
-  if (game.finished) {
+  if (game.result !== undefined) {
     return { result: "finished" };
   }
   if (game.players.includes(username)) {
@@ -344,13 +397,13 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
   let down = options.down ?? false;
   const isDown = (request: string) => (Array.isArray(down) ? down.includes(request) : down);
   let release = () => {};
-  const isHeld = (request: string) =>
-    Array.isArray(options.held) ? options.held.includes(request) : options.held === true;
-  const gate = options.held
-    ? new Promise<void>((resolve) => {
-        release = resolve;
-      })
-    : Promise.resolve();
+  let held = options.held ?? false;
+  const isHeld = (request: string) => (Array.isArray(held) ? held.includes(request) : held);
+  const closedGate = () =>
+    new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  let gate = held ? closedGate() : Promise.resolve();
 
   const guesses = createGuesses();
   const findAccount = (match: (account: FakeAccount) => boolean) => accounts.find(match);
@@ -503,6 +556,13 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
       return json(200, { result: { data: { deleted: true } } });
     },
     "GET /api/trpc/lobby.list": () => asPlayer((username) => lobbyOf(games, username)),
+    "GET /api/trpc/lobby.past": (_body, url) => {
+      const input = PastInputSchema.safeParse(queryInput(url));
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      return asPlayer((username) => pastOf(games, username, input.data.cursor ?? null));
+    },
     "GET /api/trpc/lobby.game": (_body, url) => {
       const input = GameInputSchema.safeParse(queryInput(url));
       if (!input.success) {
@@ -593,6 +653,10 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
     games,
     opened,
     release: () => release(),
+    hold: (toHold) => {
+      held = toHold;
+      gate = closedGate();
+    },
     goDown: () => {
       down = true;
     },

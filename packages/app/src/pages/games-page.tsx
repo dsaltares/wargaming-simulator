@@ -57,6 +57,7 @@ function GameListSection({ list }: { list: GameList }) {
 // req: lobby.open-games
 // req: lobby.create
 // req: lobby.refresh
+// req: past.list
 export function GamesPage() {
   const { data, error } = useQuery(
     useTrpc().lobby.list.queryOptions(undefined, LOBBY_QUERY_OPTIONS),
@@ -65,9 +66,14 @@ export function GamesPage() {
     <PageLayout>
       <h1 className="text-2xl font-semibold">Online games</h1>
       <LobbyQueryStatus error={error} />
-      <Button asChild>
-        <Link to="/games/new">New game</Link>
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button asChild>
+          <Link to="/games/new">New game</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/games/past">Past games</Link>
+        </Button>
+      </div>
       <div className="grid w-full max-w-xl gap-8 text-left">
         {gameListsOf(data).map((list) => (
           <GameListSection key={list.title} list={list} />
