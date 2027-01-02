@@ -42,7 +42,7 @@ function createGame(stores: GameActionStores, showDeployment: ShowDeploymentStor
 }
 
 // req: file.menu, file.save, file.load, file.new-game, file.unsaved, pack.new-dialog, pack.new-dialog-setup
-// req: online.menu
+// req: online.menu, result.menu
 /**
  * What the "Game" menu, Ctrl+S and Ctrl+O do, and the discard and "New game" dialogs they may open;
  * "Create" opens the "Set up battle" wizard on the new game when asked to.
@@ -67,6 +67,9 @@ export function useGameMenu(stores: AppStores): GameMenuWiring {
       // req: page.leave
       onHome: stores.onHome,
       onGamePage: stores.online?.onGamePage,
+      // req: result.menu
+      onFinish: stores.online?.onFinish,
+      onConcede: stores.online?.onConcede,
       mac: isMac(platform),
     },
     newGameOpen,

@@ -36,6 +36,10 @@ export type GameMenuActions = {
   onHome: () => void;
   /** What "Game page" does; set only at a shared table, whose menu has no "New game" or "Load game…". */
   onGamePage?: () => void;
+  /** What "Finish game…" does; set only at a shared table whose game can be finished. */
+  onFinish?: () => void;
+  /** What "Concede…" does; set only at a shared table whose game can be conceded. */
+  onConcede?: () => void;
   /** Whether the platform is macOS, which reads Cmd for Ctrl. */
   mac: boolean;
 };
@@ -114,6 +118,7 @@ function itemOf(item: GameMenuItem, props: ItemsProps): ReactNode {
   }
 }
 
+// req: result.menu
 function selectOf(item: GameMenuItem, props: ItemsProps): () => void {
   switch (item) {
     case "New game":
@@ -122,6 +127,10 @@ function selectOf(item: GameMenuItem, props: ItemsProps): () => void {
       return props.openPlayers;
     case "Armies…":
       return () => props.armies.show();
+    case "Finish game…":
+      return props.onFinish ?? (() => undefined);
+    case "Concede…":
+      return props.onConcede ?? (() => undefined);
     case "Game page":
       return props.onGamePage ?? (() => undefined);
     default:
@@ -130,18 +139,20 @@ function selectOf(item: GameMenuItem, props: ItemsProps): () => void {
 }
 
 // req: file.menu, mat.menu, measure.units, theme.choice, setup.dialog, pack.hidden, shell.toolbar-menus, player.dialog
-// req: army.panel, page.leave, online.menu
+// req: army.panel, page.leave, online.menu, result.menu
 /**
- * The "Game" toolbar menu: "New game", "Save game", "Load game…", "Players…" and, in Triumph!,
- * "Armies…", then the "Table", "Units" and "Theme" submenus, then "Home"; "Units" is left out
- * where the pack fixes the units. At a shared table "Game page" comes before "Home", and there is
- * no "New game" or "Load game…".
+ * The "Game" toolbar menu, with the items `gameMenuItems` lists: the "Table", "Units" and "Theme"
+ * submenus, and at a shared table "Finish game…" and "Concede…" while the game can be finished.
  */
 export function GameMenu(props: GameMenuProps) {
   const table = useTableMenu(props);
   const pack = usePack(props.store);
   const [playersOpen, setPlayersOpen] = useState(false);
-  const items = gameMenuItems(pack, { online: props.onGamePage !== undefined });
+  const items = gameMenuItems(pack, {
+    online: props.onGamePage !== undefined,
+    finish: props.onFinish !== undefined,
+    concede: props.onConcede !== undefined,
+  });
   const itemsProps = { ...props, table: table.items, openPlayers: () => setPlayersOpen(true) };
   return (
     <>

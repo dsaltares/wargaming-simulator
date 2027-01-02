@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MatTexturesProvider } from "#/renderer/mat-texture-context.tsx";
 import { createMatTextures } from "#/renderer/mat-textures.ts";
 import { createModelCache } from "#/renderer/terrain/model-cache.ts";
@@ -35,12 +35,15 @@ export function App(props: AppProps) {
   useStoreLinks(stores);
   useAutosave(stores.store, props);
   useOnlineMessages(props.online);
+  // req: result.menu
+  // The stores are made once, but a shared table's items follow its players and result.
+  const current = useMemo(() => ({ ...stores, online: props.online }), [stores, props.online]);
   return (
     <MatTexturesProvider matTextures={matTextures}>
       <TroopTexturesProvider troopTextures={troopTextures}>
         <TerrainModelsProvider terrainModels={terrainModels}>
           <title>Wargaming Simulator</title>
-          {webgl ? <Workspace stores={stores} /> : <WebglMissing />}
+          {webgl ? <Workspace stores={current} /> : <WebglMissing />}
         </TerrainModelsProvider>
       </TroopTexturesProvider>
     </MatTexturesProvider>
