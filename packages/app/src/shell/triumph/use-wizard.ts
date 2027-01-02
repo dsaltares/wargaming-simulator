@@ -36,10 +36,13 @@ import { drawCard, rollTwoD6, type UntilCancelled, untilCancelled } from "./terr
 import type { TerrainWizardDialogProps } from "./terrain-wizard-dialog.tsx";
 import type { SideArmy } from "./topography-step.tsx";
 
+// Replaced when the wizard mounts, before anything can roll.
+const BEFORE_MOUNT: UntilCancelled = untilCancelled();
+
 // req: online.dialog-rolls
 /** The wizard's rolls' callbacks, which do nothing once it is closed. */
 function useUntilClosed(): RefObject<UntilCancelled> {
-  const guard = useRef(untilCancelled());
+  const guard = useRef(BEFORE_MOUNT);
   useEffect(() => {
     const opened = untilCancelled();
     guard.current = opened;
