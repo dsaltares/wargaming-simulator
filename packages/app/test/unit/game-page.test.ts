@@ -8,6 +8,7 @@ import {
   isFinishedToVisitor,
   LAST_PLAYER_WARNING,
   leaveWarningOf,
+  SEAT_FREED,
   type ShownGame,
 } from "#/logic/game-page.ts";
 
@@ -51,7 +52,19 @@ describe("a game's page", () => {
 
   it("warns the last player that the game will be deleted, and nobody else", () => {
     expect(leaveWarningOf(DUEL)).toBe(LAST_PLAYER_WARNING);
-    expect(leaveWarningOf(SKIRMISH)).toBeNull();
+    expect(leaveWarningOf(SKIRMISH)).not.toContain(LAST_PLAYER_WARNING);
+  });
+
+  it("[result.leave-hint#two] with two players Leave points to Concede; alone it doesn't", () => {
+    const pair = { ...DUEL, players: ["Ana", "Bo"] };
+    expect(leaveWarningOf(pair)).toBe(
+      `${SEAT_FREED} Leaving records no result. To give up, use Concede.`,
+    );
+    expect(leaveWarningOf(DUEL)).not.toContain("Leaving records no result.");
+  });
+
+  it("[result.leave-hint] with three players Leave records no result, without naming Concede", () => {
+    expect(leaveWarningOf(SKIRMISH)).toBe(`${SEAT_FREED} Leaving records no result.`);
   });
 
   it("[result.private] tells the answer about a finished game apart from a game it shows", () => {

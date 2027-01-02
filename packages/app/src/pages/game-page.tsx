@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
+import { canOfferConcede } from "#/logic/concede.ts";
 import { canOfferFinish } from "#/logic/finish-game.ts";
 import { type FinishedGame, isFinishedToPlayer } from "#/logic/finished-game.ts";
 import {
@@ -16,6 +17,7 @@ import {
   type ShownGame,
 } from "#/logic/game-page.ts";
 import { tablePathOf } from "#/logic/table-access.ts";
+import { ConcedeDialog } from "./concede-dialog.tsx";
 import { FinishGameDialog } from "./finish-game-dialog.tsx";
 import { type FinishedDialog, FinishedGameShown } from "./finished-game.tsx";
 import { JoinGameForm } from "./join-game-form.tsx";
@@ -57,25 +59,31 @@ function CopyInviteLink({ game, inviteToken }: { game: ShownGame; inviteToken: s
   );
 }
 
-type PlayerActionsProps = {
-  game: ShownGame;
-  inviteToken: string;
-  /** Opens "Finish game" with the players shown now. */
-  onFinish: (players: readonly string[]) => void;
-};
+/** The game's result dialogs, each opened with the players shown then. */
+type ResultDialog = "finish" | "concede";
+
+type OpenResultDialog = (dialog: ResultDialog, players: readonly string[]) => void;
+
+type PlayerActionsProps = { game: ShownGame; inviteToken: string; onOpen: OpenResultDialog };
 
 // req: lobby.game-page
 // req: online.open
 // req: result.finish
-function PlayerActions({ game, inviteToken, onFinish }: PlayerActionsProps) {
+// req: result.concede
+function PlayerActions({ game, inviteToken, onOpen }: PlayerActionsProps) {
   return (
     <div className="flex flex-wrap items-start justify-center gap-3">
       <Button asChild>
         <Link to={tablePathOf(game.id)}>Open table</Link>
       </Button>
       {canOfferFinish(game.players) && (
-        <Button variant="outline" onClick={() => onFinish(game.players)}>
+        <Button variant="outline" onClick={() => onOpen("finish", game.players)}>
           Finish game…
+        </Button>
+      )}
+      {canOfferConcede(game.players) && (
+        <Button variant="outline" onClick={() => onOpen("concede", game.players)}>
+          Concede…
         </Button>
       )}
       <LeaveGameDialog game={game} />
@@ -90,10 +98,10 @@ type GameShownProps = {
   game: Exclude<GameView, { finished: true } | FinishedGame>;
   status: ReactNode;
   invite: string | undefined;
-  onFinish: (players: readonly string[]) => void;
+  onOpen: OpenResultDialog;
 };
 
-function GameShown({ game, status, invite, onFinish }: GameShownProps) {
+function GameShown({ game, status, invite, onOpen }: GameShownProps) {
   const { name, details, players } = gameDetailsOf(game);
   return (
     <>
@@ -106,7 +114,7 @@ function GameShown({ game, status, invite, onFinish }: GameShownProps) {
         ))}
       </ul>
       {game.role === "player" && (
-        <PlayerActions game={game} inviteToken={game.inviteToken} onFinish={onFinish} />
+        <PlayerActions game={game} inviteToken={game.inviteToken} onOpen={onOpen} />
       )}
       {game.role === "visitor" && (
         <JoinGameForm game={game} needsPassword={game.needsPassword} invite={invite} />
@@ -144,23 +152,30 @@ function useHeldWhileDialogOpen(data: GameView | null | undefined) {
 }
 
 // req: result.finish
+// req: result.concede
 // req: result.server
 /**
- * "Finish game" keeps the players it opened with, and stays open while the page behind it is asked again every 5
- * seconds, even if that shows other players or the game finished by someone else.
+ * "Finish game" and "Concede" keep the players they opened with, and stay open while the page behind is asked again
+ * every 5 seconds, even if that shows other players or the game finished by someone else.
  */
-function useFinishing() {
-  const [players, setPlayers] = useState<readonly string[] | null>(null);
-  return {
-    players: players ?? [],
-    open: players !== null,
-    start: (shown: readonly string[]) => setPlayers([...shown]),
+function useResultDialog() {
+  const [opened, setOpened] = useState<ResultDialog | null>(null);
+  // Kept after closing, so the dialog doesn't change while it fades out.
+  const [players, setPlayers] = useState<readonly string[]>([]);
+  const propsOf = (dialog: ResultDialog) => ({
+    players,
+    open: opened === dialog,
     onOpenChange: (open: boolean) => {
       if (!open) {
-        setPlayers(null);
+        setOpened(null);
       }
     },
+  });
+  const start: OpenResultDialog = (dialog, shown) => {
+    setPlayers([...shown]);
+    setOpened(dialog);
   };
+  return { start, propsOf };
 }
 
 // req: lobby.game-page
@@ -169,6 +184,7 @@ function useFinishing() {
 // req: result.private
 // req: result.page
 // req: result.finish
+// req: result.concede
 export function GamePage() {
   const id = useParams().id ?? "";
   const invite = useSearchParams()[0].get("invite") ?? undefined;
@@ -176,7 +192,7 @@ export function GamePage() {
     useTrpc().lobby.game.queryOptions({ id, invite }, LOBBY_QUERY_OPTIONS),
   );
   const { shown, dialog, changeDialog } = useHeldWhileDialogOpen(data);
-  const finishing = useFinishing();
+  const results = useResultDialog();
   const status = <LobbyQueryStatus error={error} />;
   return (
     <PageLayout>
@@ -194,14 +210,10 @@ export function GamePage() {
         />
       )}
       {shown && !isFinishedToVisitor(shown) && !isFinishedToPlayer(shown) && (
-        <GameShown game={shown} status={status} invite={invite} onFinish={finishing.start} />
+        <GameShown game={shown} status={status} invite={invite} onOpen={results.start} />
       )}
-      <FinishGameDialog
-        id={id}
-        players={finishing.players}
-        open={finishing.open}
-        onOpenChange={finishing.onOpenChange}
-      />
+      <FinishGameDialog id={id} {...results.propsOf("finish")} />
+      <ConcedeDialog id={id} {...results.propsOf("concede")} />
     </PageLayout>
   );
 }
