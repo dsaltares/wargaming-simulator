@@ -95,6 +95,11 @@ username. To play a game together with `yarn seed`'s accounts:
 3. Add and move units in one window, roll dice, and undo from the other. Both show the same.
 4. Stop `yarn dev` and start it again: both tables say they are reconnecting, and then go on where
    they were. Under `yarn dev` the page also reloads once Vite is back.
+5. As Ana, choose "Game", "Finish game…", "Bo won" and "Finish". Bo's table says so at once, and
+   neither table can be changed.
+6. Choose "Game page" and "Reopen game": the game goes on where it was. As Bo, choose "Game" and
+   "Concede…": Ana wins.
+7. Choose "Play online" and "Past games": the game is there, with "Ana won, Bo conceded".
 
 A game is public, listed under "Open games" for anyone to join, or private, joined with its password
 or its invite link. Each page of the online games refreshes every 5 seconds while it is shown. A
@@ -108,6 +113,14 @@ buttons, "Undo" and "Redo" off, and reads "Rolling…" after a second. Anyone at
 and redo anyone's step. Selections,
 measurements and the camera stay each player's own. While the connection is down, a table can be
 looked at but not changed, and it catches up once it is back. Leaving the game closes its table.
+
+Any player of a game with two or more players can finish it, on its page or in its table's "Game"
+menu: one or several winners, a draw, or no result. With exactly two, "Concede…" makes the other
+one the winner. A finished game's table can be looked at but not changed, and "Reopen game" on its
+page clears the result. A game with two or more players and no change for 90 days is finished as
+"Abandoned". Finished games are listed at `/games/past`, the latest first, and don't count towards
+the 20 games a player can be in. Only their players see them, until each has removed the game from
+their games or deleted their account.
 
 ### Google sign-in
 
@@ -195,12 +208,13 @@ never auto-merged: you merge them.
 | `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands), and the games' names, player limits and new games the server reads |
 | `packages/core/src/shared/` | The shared history of an online table: changes, steps, their order, undo and redo, and the state's hash |
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
-| `packages/app/src/pages/` | The pages: home, accounts (Google sign-in in `google-sign-in.tsx` and `ways-to-sign-in.tsx`), privacy, the online games (`games-page.tsx`, `new-game-page.tsx`, `game-page.tsx`) and a game's shared table (`shared-table-page.tsx`, which opens the WebSocket) |
+| `packages/app/src/pages/` | The pages: home, accounts (Google sign-in in `google-sign-in.tsx` and `ways-to-sign-in.tsx`), privacy, the online games (`games-page.tsx`, `new-game-page.tsx`, `game-page.tsx`, `past-games-page.tsx`), finishing a game (`finish-game-dialog.tsx`, `concede-dialog.tsx`, `reopen-game-dialog.tsx`, `finished-game.tsx`) and a game's shared table (`shared-table-page.tsx`, which opens the WebSocket) |
 | `packages/app/src/logic/shared-game.ts`, `packages/app/src/shell/shared-store.ts` | A shared table's game store: one's own changes shown at once, others' steps as they arrive |
 | `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` (accounts, online games and their tables, email, database) |
 | `packages/server/src/auth/` | Better Auth's set-up: sessions, limits, and Google sign-in with the defaults it switches off (`google.ts`) |
 | `packages/server/src/account/` | An account's ways to sign in (password, Google), for the `account` procedures in `src/trpc/router.ts` |
-| `packages/server/src/lobby/` | The online games: create, join, leave, the limit on password guesses and the hourly clean-up |
+| `packages/core/src/model/game-result.ts`, `packages/app/src/logic/result-text.ts` | A finished game's result: what a browser sends, what the server answers, and how it reads |
+| `packages/server/src/lobby/` | The online games: create, join, leave, finish, reopen and list past ones (`results.ts`), the limit on password guesses and the hourly clean-up, which also finishes abandoned games |
 | `packages/server/src/table/` | The games' tables: the WebSocket at `/api/live`, the live games in memory, and their steps in the database |
 | `packages/server/src/db/migrations/` | The database's migrations, applied in order when the server starts |
 | `packages/server/scripts/` | `yarn dev`, `yarn start` and `yarn seed` |
