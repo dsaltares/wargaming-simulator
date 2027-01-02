@@ -8,8 +8,6 @@ import { type Kysely, sql, type Transaction } from "kysely";
 import type { Database } from "#/db/schema.ts";
 import { isInTooManyGames, playerIdsOf } from "./lobby.ts";
 
-// The router imports this file, so it must import nothing from Node either (design §3).
-
 // req: result.server
 export type FinishResult =
   "finished" | "players-changed" | "already-finished" | "invalid" | "not-a-player";
