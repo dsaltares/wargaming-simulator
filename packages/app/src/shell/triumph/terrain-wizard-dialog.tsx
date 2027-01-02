@@ -1,12 +1,10 @@
 import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
-import { type Player, playersOf } from "@wargaming/core/model/players.ts";
-import type { Seat } from "@wargaming/core/model/seat.ts";
+import { playersOf } from "@wargaming/core/model/players.ts";
 import { armyOf } from "@wargaming/core/triumph/army.ts";
 import type { Side } from "@wargaming/core/triumph/battle.ts";
-import { nanoid } from "nanoid";
-import { type Dispatch, useId, useReducer, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
@@ -18,44 +16,36 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
-import { type SideNames, sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
+import { sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { replacesText } from "#/logic/triumph/import-list.ts";
-import { type CurrentCard, cardOf } from "#/logic/triumph/terrain-cards.ts";
-import { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
+import type { layOut as layOutCard } from "#/logic/triumph/terrain-layout.ts";
 import { TOPOGRAPHY_NAMES, type Topography } from "#/logic/triumph/terrain-rules.ts";
-import {
-  canGoNext,
-  layoutPieces,
-  placeable,
-  startingBattle,
-  startWizard,
-  wizardImportCommands,
-  wizardReducer,
-} from "#/logic/triumph/terrain-wizard.ts";
+import { canGoNext, placeable } from "#/logic/triumph/terrain-wizard.ts";
 import {
   advantage,
-  armiesFixed,
-  type Layout,
-  type SideFactions,
   STEP_NAMES,
   scoreOptions,
   scoreSummary,
   terrainScore,
   WIZARD_STEPS,
-  type WizardAction,
   type WizardState,
-  wizardFactions,
 } from "#/logic/triumph/terrain-wizard-state.ts";
 import { advantageLines } from "#/logic/triumph/terrain-wizard-text.ts";
 import type { AppliedStore } from "#/renderer/applied-store.ts";
-import { useTerrainIds } from "#/renderer/game-store-hooks.ts";
+import { useIsRolling, useTerrainIds } from "#/renderer/game-store-hooks.ts";
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
-import { placeTerrain } from "./place-terrain.ts";
-import { saveFactions } from "./save-factions.ts";
+import { RollingStatus } from "#/shell/rolling-status.tsx";
+import type { RollingStore } from "#/shell/rolling-store.ts";
 import { TerrainCardStep } from "./terrain-card-step.tsx";
 import { PiecesStep } from "./terrain-pieces-step.tsx";
-import { drawCard, rollTwoD6 } from "./terrain-rolls.ts";
 import { type SideArmy, TopographyStep } from "./topography-step.tsx";
+import {
+  useFocusWhileRolling,
+  useWizard,
+  type WizardControls,
+  type WizardOpening,
+  type WizardProps,
+} from "./use-wizard.ts";
 import { NumberSelect, RollButton, RollResult, type StepProps } from "./wizard-controls.tsx";
 
 export type TerrainWizardDialogProps = {
@@ -63,7 +53,7 @@ export type TerrainWizardDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The game whose dice log the rolls go to, and whose terrain "Place terrain" replaces. */
   store: AppliedStore;
-  /** Where the rolls' dice, and the layout's choices, are drawn from. */
+  /** Where the layout's choices are drawn from; the rolls' dice are the store's. */
   random: RandomSource;
   /** The current card of the "Terrain card" dialog, which the card drawn becomes. */
   cards: TerrainCardStore;
@@ -72,6 +62,8 @@ export type TerrainWizardDialogProps = {
   /** Lays the pieces out on a card; a test may make it fail. */
   layOut?: typeof layOutCard;
   newId?: () => EntityId;
+  /** Set at a shared table, where a roll can be slow to arrive. */
+  rolling?: RollingStore;
 };
 
 // req: tgen.open
@@ -96,90 +88,6 @@ export function TerrainWizardDialog(props: TerrainWizardDialogProps) {
     </Dialog>
   );
 }
-
-type Wizard = {
-  state: WizardState;
-  dispatch: Dispatch<WizardAction>;
-  roll: () => void;
-  draw: () => void;
-  turn: () => void;
-  layOutAgain: () => void;
-  next: () => void;
-  place: () => void;
-};
-
-type WizardProps = TerrainWizardDialogProps & { opening: WizardOpening };
-
-// req: tgen.save-factions, army.wizard
-/** The first roll saves the factions chosen, then imports the lists; rolling again after a tie applies nothing more. */
-function saveBeforeFirstRoll(props: WizardProps, state: WizardState): void {
-  const { store, opening, newId = nanoid } = props;
-  if (state.step !== "topography" || armiesFixed(state)) {
-    return;
-  }
-  saveFactions(
-    store,
-    opening.players,
-    wizardFactions(state),
-    wizardImportCommands(state, opening.seats, newId),
-  );
-}
-
-// req: tgen.card, tgen.place, tgen.deploy, tgen.layout, tgen.save-factions, online.disconnected
-function useWizard(props: WizardProps): Wizard {
-  const { store, random, cards, layOut = layOutCard } = props;
-  const [state, dispatch] = useReducer(wizardReducer, props.opening, ({ names, factions }) =>
-    startWizard(names, factions),
-  );
-  const lay = (current: CurrentCard): Layout =>
-    state.pieces === null ? null : layOut(cardOf(current), layoutPieces(state.pieces), random);
-  const show = (current: CurrentCard) => {
-    cards.setCard(current);
-    dispatch({ type: "card", card: { current, layout: lay(current) } });
-  };
-  const drawn = state.card?.current;
-  return {
-    state,
-    dispatch,
-    roll: () => {
-      saveBeforeFirstRoll(props, state);
-      const dice = rollTwoD6(store, random);
-      if (dice !== null) {
-        dispatch({ type: "roll", dice });
-      }
-    },
-    draw: () => {
-      const drawnCard = drawCard(store, random);
-      if (drawnCard !== null) {
-        show(drawnCard);
-      }
-    },
-    turn: () => drawn !== undefined && show({ ...drawn, turned: !drawn.turned }),
-    layOutAgain: () => drawn !== undefined && dispatch({ type: "layout", layout: lay(drawn) }),
-    next: () => {
-      dispatch({ type: "next" });
-      if (state.step === "pieces" && drawn !== undefined && canGoNext(state)) {
-        dispatch({ type: "layout", layout: lay(drawn) });
-      }
-    },
-    place: () => {
-      const layout = placeable(state);
-      const battle = startingBattle(state);
-      const placement = layout === null || battle === null ? null : { battle, layout };
-      if (placement !== null && placeTerrain({ ...props.modes, store }, placement, props.newId)) {
-        props.onOpenChange(false);
-      }
-    },
-  };
-}
-
-type WizardOpening = {
-  players: readonly Player[];
-  names: SideNames;
-  factions: SideFactions;
-  seats: Record<Side, Seat>;
-  armies: Record<Side, SideArmy>;
-};
 
 function openingOf(store: GameStore): WizardOpening | null {
   const game = store.getState();
@@ -209,20 +117,26 @@ function Wizard(props: TerrainWizardDialogProps) {
   return opening === null ? null : <WizardSteps {...props} opening={opening} />;
 }
 
+// req: online.dialog-rolls
 function WizardSteps(props: WizardProps) {
   const wizard = useWizard(props);
   const { state } = wizard;
+  const rolling = useIsRolling(props.store);
+  const content = useFocusWhileRolling(rolling);
   return (
     <>
       <div className="-mx-1 grid min-h-0 gap-6 overflow-y-auto px-1 sm:grid-cols-[10rem_1fr]">
-        <StepList current={state.step} />
-        <CurrentStep
-          wizard={wizard}
-          store={props.store}
-          random={props.random}
-          armies={props.opening.armies}
-        />
+        <fieldset ref={content} disabled={rolling} className="contents">
+          <StepList current={state.step} />
+          <CurrentStep
+            wizard={wizard}
+            store={props.store}
+            random={props.random}
+            armies={props.opening.armies}
+          />
+        </fieldset>
       </div>
+      {props.rolling ? <RollingStatus rolling={props.rolling} /> : null}
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
@@ -234,16 +148,21 @@ function WizardSteps(props: WizardProps) {
             <Button
               type="button"
               variant="outline"
+              disabled={rolling}
               onClick={() => wizard.dispatch({ type: "back" })}
             >
               Back
             </Button>
-            <Button type="button" disabled={placeable(state) === null} onClick={wizard.place}>
+            <Button
+              type="button"
+              disabled={rolling || placeable(state) === null}
+              onClick={wizard.place}
+            >
               Place terrain
             </Button>
           </>
         ) : (
-          <Button type="button" disabled={!canGoNext(state)} onClick={wizard.next}>
+          <Button type="button" disabled={rolling || !canGoNext(state)} onClick={wizard.next}>
             Next
           </Button>
         )}
@@ -276,7 +195,7 @@ function StepList({ current }: { current: WizardState["step"] }) {
 }
 
 type CurrentStepProps = {
-  wizard: Wizard;
+  wizard: WizardControls;
   store: GameStore;
   random: RandomSource;
   armies: Record<Side, SideArmy>;

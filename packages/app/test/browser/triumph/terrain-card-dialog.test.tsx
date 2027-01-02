@@ -31,7 +31,7 @@ describe('the "Terrain card" dialog', () => {
 
   async function show(game: GameState, random = scripted([1, 1], [2, 5])) {
     await resetTheme();
-    store = createAppStore(game);
+    store = createAppStore(game, random);
     await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
     await mountedCamera();
   }

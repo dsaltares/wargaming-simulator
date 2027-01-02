@@ -23,6 +23,7 @@ import type { BattleWizardStore } from "#/renderer/triumph/battle-wizard-store.t
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { PlayersDialog } from "./players-dialog.tsx";
+import type { RollingStore } from "./rolling-store.ts";
 import { useTableMenu } from "./table-menu.tsx";
 import { ThemeRadioGroup } from "./theme-menu.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
@@ -50,8 +51,10 @@ export type GameMenuProps = GameMenuActions & {
   onResetView: () => void;
   /** The current terrain card, which the "Table" submenu's "Terrain card…" shows and sets. */
   terrainCard: TerrainCardStore;
-  /** Where the "Terrain card" dialog's dice are drawn from. */
+  /** Where the "Set up battle" wizard's layouts are drawn from. */
   random: RandomSource;
+  /** Set at a shared table, where the dialogs' rolls can be slow to arrive. */
+  rolling?: RollingStore;
   /** The stores the "Set up battle" wizard turns terrain mode on in. */
   terrainModes: TerrainModeStores;
   /** Whether the "Set up battle" wizard is open. */

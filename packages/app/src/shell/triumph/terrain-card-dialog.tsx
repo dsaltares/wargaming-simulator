@@ -1,5 +1,3 @@
-import type { RandomSource } from "@wargaming/core/dice-draw.ts";
-import type { GameStore } from "@wargaming/core/game-store.ts";
 import { useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -13,26 +11,31 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import type { AppliedStore } from "#/renderer/applied-store.ts";
+import { useIsRolling } from "#/renderer/game-store-hooks.ts";
 import { type TerrainCardStore, useTerrainCard } from "#/renderer/triumph/terrain-card-store.ts";
+import { RollingStatus } from "#/shell/rolling-status.tsx";
+import type { RollingStore } from "#/shell/rolling-store.ts";
 import { TerrainCardSvg } from "./terrain-card-svg.tsx";
-import { drawCard } from "./terrain-rolls.ts";
+import { drawCurrentCard } from "./terrain-rolls.ts";
 
 export type TerrainCardDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The game whose dice log the draw's roll goes to. */
-  store: GameStore;
+  store: AppliedStore;
   /** The current card, and whether it is shown on the table. */
   cards: TerrainCardStore;
-  /** Where the draw's dice are drawn from. */
-  random: RandomSource;
+  /** Set at a shared table, where the draw's dice can be slow to arrive. */
+  rolling?: RollingStore;
 };
 
-// req: card.dialog, online.disconnected
+// req: card.dialog, online.disconnected, online.dialog-rolls
 /** The "Terrain card" dialog: the current card, "Draw a card", "Turn the card" and "Show on the table". */
 export function TerrainCardDialog(props: TerrainCardDialogProps) {
-  const { open, onOpenChange, store, cards, random } = props;
+  const { open, onOpenChange, store, cards, rolling } = props;
   const { card, shown } = useTerrainCard(cards);
+  const rollingNow = useIsRolling(store);
   const showId = useId();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -50,12 +53,8 @@ export function TerrainCardDialog(props: TerrainCardDialogProps) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              const drawn = drawCard(store, random);
-              if (drawn !== null) {
-                cards.setCard(drawn);
-              }
-            }}
+            disabled={rollingNow}
+            onClick={() => drawCurrentCard(store, cards)}
           >
             Draw a card
           </Button>
@@ -77,6 +76,7 @@ export function TerrainCardDialog(props: TerrainCardDialogProps) {
             <Label htmlFor={showId}>Show on the table</Label>
           </div>
         </div>
+        {rolling ? <RollingStatus rolling={rolling} /> : null}
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button">Close</Button>

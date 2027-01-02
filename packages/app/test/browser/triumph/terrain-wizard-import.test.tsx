@@ -39,7 +39,7 @@ describe('"Import list…" in the "Set up battle" wizard', () => {
   let unsubscribe: () => void = () => undefined;
 
   async function openWizard(game: GameState = newTriumphGame(), random = scripted()) {
-    store = createAppStore(game);
+    store = createAppStore(game, random);
     applied = [];
     unsubscribe = store.onApplied((command) => applied.push(command));
     await renderWizard(store, random);

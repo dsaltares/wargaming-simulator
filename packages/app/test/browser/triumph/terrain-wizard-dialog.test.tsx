@@ -85,13 +85,13 @@ describe('the "Set up battle" wizard', () => {
 
   async function show(game: GameState, random = scripted()) {
     await resetTheme();
-    store = createAppStore(game);
+    store = createAppStore(game, random);
     await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
     await mountedCamera();
   }
 
   async function showWizard(random = scripted()) {
-    store = createAppStore(newTriumphGame());
+    store = createAppStore(newTriumphGame(), random);
     await renderWizard(store, random);
   }
 

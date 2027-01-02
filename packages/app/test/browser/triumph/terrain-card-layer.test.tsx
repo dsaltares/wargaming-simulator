@@ -86,8 +86,9 @@ describe("a terrain card on the table", () => {
 
   async function showCardOne() {
     await resetTheme();
-    store = createAppStore(newTriumphGame());
-    await render(<App store={store} random={oneAndOne()} prefersReducedMotion={() => true} />);
+    const random = oneAndOne();
+    store = createAppStore(newTriumphGame(), random);
+    await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
     await mountedCamera();
     await chooseToolbarItem(page, "Game", "Table", "Terrain card…");
     await userEvent.click(dialogButton("Draw a card"));

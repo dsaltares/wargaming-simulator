@@ -1,14 +1,11 @@
 import type { Roll } from "@wargaming/core/model/dice.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import { moveCommand, STAND_A, threeStands } from "@wargaming/core/test/shared-fixtures.ts";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
-import { App } from "#/shell/app.tsx";
 import { ROLLING_MESSAGE } from "#/shell/rolling-store.ts";
-import { openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
-import { settle, type TableServer, tableServer } from "#test/fixtures/table-server.ts";
-import { resetTheme } from "./theme-helpers.tsx";
+import type { SharedStore } from "#/shell/shared-store.ts";
+import { type ShownTable, showSharedTable } from "./shared-table-helpers.tsx";
 
 const LATEST: Roll = {
   dice: [
@@ -44,50 +41,12 @@ const buttonRects = () =>
     return { name, top, left, width, height };
   });
 
-let opened: SharedStore | undefined;
-
-afterEach(() => {
-  opened?.dispose();
-  opened = undefined;
-});
-
-/**
- * Ana's shared table with the Dice panel open. The server answers on a fake clock, so nothing it
- * sends arrives until `arrive`.
- */
-async function showTable(
-  base: GameState,
-): Promise<{ table: TableServer; store: SharedStore; arrive: () => Promise<void> }> {
-  await resetTheme();
-  const table = tableServer(base);
-  const opening = openSharedStore({ connection: table.connect("Ana") });
-  const arrive = async () => {
-    await settle();
-    table.clock.advance(0);
-    await settle();
-  };
-  await arrive();
-  const store = await opening;
-  opened = store;
-  await render(
-    <App
-      store={store}
-      platform="Windows"
-      online={{
-        onMessage: store.onMessage,
-        subscribe: store.subscribe,
-        getPresence: store.getPresence,
-        getConnection: store.getConnection,
-        getResult: store.getResult,
-        onResult: store.onResult,
-        me: "Ana",
-        onGamePage: () => undefined,
-      }}
-    />,
-  );
+/** Ana's shared table with the Dice panel open. */
+async function showTable(base: GameState): Promise<ShownTable> {
+  const shown = await showSharedTable(base);
   await userEvent.click(toolbarButton("Dice"));
   await expect.element(panel()).toBeVisible();
-  return { table, store, arrive };
+  return shown;
 }
 
 const standA = (store: SharedStore) =>
