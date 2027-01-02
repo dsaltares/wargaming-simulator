@@ -1,10 +1,15 @@
 import { decodeJson, encodeJson } from "@wargaming/core/codec.ts";
 import type { GameId } from "@wargaming/core/model/game-id.ts";
 import {
+  choiceOutcome,
+  type FinishInput,
+  FinishInputSchema,
   type GameResult,
   type PastCursor,
   PastInputSchema,
   ReopenInputSchema,
+  resultError,
+  resultPlayers,
 } from "@wargaming/core/model/game-result.ts";
 import {
   CreateGameInputSchema,
@@ -263,6 +268,38 @@ function gameViewOf(game: FakeGame, username: string, invite: string | undefined
     ...summary,
     needsPassword: summary.isPrivate && invite !== inviteToken,
   };
+}
+
+type FinishAnswer = {
+  result: "finished" | "players-changed" | "already-finished" | "invalid" | "not-a-player";
+};
+
+// req: result.server
+/** Records the result if the players are still those the dialog showed, as the server's `finish` does. */
+function finishFakeGame(games: FakeGame[], input: FinishInput, username: string): FinishAnswer {
+  const game = games.find((candidate) => candidate.id === input.id);
+  if (game === undefined || !game.players.includes(username)) {
+    return { result: "not-a-player" };
+  }
+  if (game.result !== undefined) {
+    return { result: "already-finished" };
+  }
+  const same =
+    game.players.length === input.players.length &&
+    game.players.every((player, index) => player === input.players[index]);
+  if (!same) {
+    return { result: "players-changed" };
+  }
+  if (resultError(game.players, input.result) !== null) {
+    return { result: "invalid" };
+  }
+  game.result = {
+    outcome: choiceOutcome(input.result),
+    players: resultPlayers(game.players, input.result, username),
+    finishedBy: username,
+    finishedAt: new Date().toISOString(),
+  };
+  return { result: "finished" };
 }
 
 type ReopenAnswer = { result: "reopened" | "too-many-games" | "not-finished" | "not-a-player" };
@@ -627,6 +664,15 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
         leaveFakeGame(games, input.data.id, username);
         return { left: true };
       });
+    },
+    // req: result.server
+    "POST /api/trpc/lobby.finish": (body) => {
+      const sent = decodeJson(AnySchema, body);
+      const input = FinishInputSchema.safeParse(sent.ok ? sent.value : undefined);
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      return asPlayer((username) => finishFakeGame(games, input.data, username));
     },
     // req: result.reopen
     "POST /api/trpc/lobby.reopen": (body) => {

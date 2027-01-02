@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
+import { canOfferFinish } from "#/logic/finish-game.ts";
 import { type FinishedGame, isFinishedToPlayer } from "#/logic/finished-game.ts";
 import {
   COPIED,
@@ -15,6 +16,7 @@ import {
   type ShownGame,
 } from "#/logic/game-page.ts";
 import { tablePathOf } from "#/logic/table-access.ts";
+import { FinishGameDialog } from "./finish-game-dialog.tsx";
 import { type FinishedDialog, FinishedGameShown } from "./finished-game.tsx";
 import { JoinGameForm } from "./join-game-form.tsx";
 import { LeaveGameDialog } from "./leave-game-dialog.tsx";
@@ -55,14 +57,27 @@ function CopyInviteLink({ game, inviteToken }: { game: ShownGame; inviteToken: s
   );
 }
 
+type PlayerActionsProps = {
+  game: ShownGame;
+  inviteToken: string;
+  /** Opens "Finish game" with the players shown now. */
+  onFinish: (players: readonly string[]) => void;
+};
+
 // req: lobby.game-page
 // req: online.open
-function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: string }) {
+// req: result.finish
+function PlayerActions({ game, inviteToken, onFinish }: PlayerActionsProps) {
   return (
     <div className="flex flex-wrap items-start justify-center gap-3">
       <Button asChild>
         <Link to={tablePathOf(game.id)}>Open table</Link>
       </Button>
+      {canOfferFinish(game.players) && (
+        <Button variant="outline" onClick={() => onFinish(game.players)}>
+          Finish game…
+        </Button>
+      )}
       <LeaveGameDialog game={game} />
       {hasFreeSeat(game) && <CopyInviteLink game={game} inviteToken={inviteToken} />}
     </div>
@@ -75,9 +90,10 @@ type GameShownProps = {
   game: Exclude<GameView, { finished: true } | FinishedGame>;
   status: ReactNode;
   invite: string | undefined;
+  onFinish: (players: readonly string[]) => void;
 };
 
-function GameShown({ game, status, invite }: GameShownProps) {
+function GameShown({ game, status, invite, onFinish }: GameShownProps) {
   const { name, details, players } = gameDetailsOf(game);
   return (
     <>
@@ -89,7 +105,9 @@ function GameShown({ game, status, invite }: GameShownProps) {
           <li key={player}>{player}</li>
         ))}
       </ul>
-      {game.role === "player" && <PlayerActions game={game} inviteToken={game.inviteToken} />}
+      {game.role === "player" && (
+        <PlayerActions game={game} inviteToken={game.inviteToken} onFinish={onFinish} />
+      )}
       {game.role === "visitor" && (
         <JoinGameForm game={game} needsPassword={game.needsPassword} invite={invite} />
       )}
@@ -125,11 +143,32 @@ function useHeldWhileDialogOpen(data: GameView | null | undefined) {
   return { shown: held?.game ?? data, dialog: held?.dialog ?? null, changeDialog };
 }
 
+// req: result.finish
+// req: result.server
+/**
+ * "Finish game" keeps the players it opened with, and stays open while the page behind it is asked again every 5
+ * seconds, even if that shows other players or the game finished by someone else.
+ */
+function useFinishing() {
+  const [players, setPlayers] = useState<readonly string[] | null>(null);
+  return {
+    players: players ?? [],
+    open: players !== null,
+    start: (shown: readonly string[]) => setPlayers([...shown]),
+    onOpenChange: (open: boolean) => {
+      if (!open) {
+        setPlayers(null);
+      }
+    },
+  };
+}
+
 // req: lobby.game-page
 // req: lobby.access
 // req: lobby.refresh
 // req: result.private
 // req: result.page
+// req: result.finish
 export function GamePage() {
   const id = useParams().id ?? "";
   const invite = useSearchParams()[0].get("invite") ?? undefined;
@@ -137,6 +176,7 @@ export function GamePage() {
     useTrpc().lobby.game.queryOptions({ id, invite }, LOBBY_QUERY_OPTIONS),
   );
   const { shown, dialog, changeDialog } = useHeldWhileDialogOpen(data);
+  const finishing = useFinishing();
   const status = <LobbyQueryStatus error={error} />;
   return (
     <PageLayout>
@@ -154,8 +194,14 @@ export function GamePage() {
         />
       )}
       {shown && !isFinishedToVisitor(shown) && !isFinishedToPlayer(shown) && (
-        <GameShown game={shown} status={status} invite={invite} />
+        <GameShown game={shown} status={status} invite={invite} onFinish={finishing.start} />
       )}
+      <FinishGameDialog
+        id={id}
+        players={finishing.players}
+        open={finishing.open}
+        onOpenChange={finishing.onOpenChange}
+      />
     </PageLayout>
   );
 }
