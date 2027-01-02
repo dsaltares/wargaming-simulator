@@ -129,15 +129,14 @@ last first, with the same details and link. With none, it reads "You aren't in a
 
 ### Requirement: [lobby.game-page] A game's page
 `/games/<id>` SHALL show the game's name, its pack's name, "Public" or "Private", how many of its seats are taken, and
-its players' usernames in the order they joined. To its players it also shows "Leave", "Copy invite link" while a
-seat is free, and "Playing together isn't available yet." Without such a game it reads "Game not found", with a link to
-`/games`.
+its players' usernames in the order they joined. To its players it also shows "Open table" (`online.open`), "Leave", and
+"Copy invite link" while a seat is free. Without such a game it reads "Game not found", with a link to `/games`.
 
 #### Scenario: [lobby.game-page#player] For a player in it
 - **GIVEN** `Ana`'s Triumph! game, with a free seat
 - **WHEN** `Ana` opens its page, and `Bo` then joins and `Ana` reloads it
-- **THEN** it first showed "Leave", "Copy invite link" and "Playing together isn't available yet.", and then `Ana`, `Bo`,
-  "2 of 2 players" and "Leave", without "Copy invite link"
+- **THEN** it first showed "Leave", "Copy invite link" and "Open table", and then `Ana`, `Bo`,
+  "2 of 2 players", "Open table" and "Leave", without "Copy invite link"
 
 #### Scenario: [lobby.game-page#missing] No such game
 - **WHEN** a signed-in player opens `/games/nope` and clicks the link
@@ -271,8 +270,8 @@ answer, the page keeps what it showed, with "Can't reach the server. Trying agai
 
 ### Requirement: [lobby.clean-up] Games nobody joins are deleted
 At the start of every hour (UTC) the server SHALL delete each game that has had a single player for 7 days or more,
-counted from when it was created or, if later, when its last other player left. A clean-up that fails is logged,
-and the next one runs as usual.
+or for 90 days or more if its table has ever been changed, counted from when it was created or, if later, when its
+last other player left. Its table goes with it. A clean-up that fails is logged, and the next one runs as usual.
 
 #### Scenario: [lobby.clean-up#alone] Seven days alone
 - **GIVEN** a game that `Ana` created on 1 January at 10:30 UTC and nobody joined
@@ -293,6 +292,11 @@ and the next one runs as usual.
 - **GIVEN** a game that is due, and a database that refuses the clean-up of 11:00
 - **WHEN** 11:00 and 12:00 pass, with the database working again before 12:00
 - **THEN** the server logged the failure and kept answering, and the game is gone after 12:00
+
+#### Scenario: [lobby.clean-up#played] A game that was played
+- **GIVEN** a game with one step on its table, which `Bo` left on 10 January at 10:30 UTC, leaving `Ana` alone
+- **WHEN** the clean-ups run every hour
+- **THEN** the game exists on 10 April at 10:15 UTC, and it, its table and its log are gone at 11:15
 
 ### Requirement: [lobby.delete-account] Deleting an account leaves its games
 Deleting an account (`account.delete`) SHALL first take the player out of every game, exactly as leaving each one
