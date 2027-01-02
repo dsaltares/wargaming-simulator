@@ -1,3 +1,4 @@
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
@@ -97,7 +98,11 @@ export type TableServer = {
   received: ChangeRequest[];
   /** The game's usernames, in the order they joined; the players are sent, as the server does, only when set. */
   players?: readonly string[];
+  /** The game's result, sent at each follow's start once set, and refusing every new change while not null. */
+  result?: GameResult | null;
   connect: (username: string) => FakeConnection;
+  /** Sets the result, as `by` finishing or reopening the game, and tells every follower. */
+  changeResult: (result: GameResult | null, by: string | null) => void;
 };
 
 /** `clock`: browser tests pass one that runs by itself. */
@@ -108,6 +113,14 @@ export function tableServer(base: GameState, clock: FakeClock = fakeClock()): Ta
     answerDelay: 0,
     received: [],
     connect: (username) => fakeConnection(table, followers, username),
+    changeResult(result, by) {
+      table.result = result;
+      for (const { listener, live } of [...followers]) {
+        if (live) {
+          listener.event({ type: "result", result, by });
+        }
+      }
+    },
   };
   const followers = new Set<Follower>();
   return table;
@@ -209,6 +222,9 @@ function startFollow(
   for (const event of catchUp(table, connection, lastSeq)) {
     follower.listener.event(event);
   }
+  if (table.result !== undefined) {
+    follower.listener.event({ type: "result", result: table.result, by: null });
+  }
   announce(table, followers, follower);
 }
 
@@ -254,6 +270,9 @@ function receiveAll(
 ): SendAnswer[] {
   return changes.map((change) => {
     table.received.push(change);
+    if (table.result && !table.server.answers.has(change.id)) {
+      return { type: "refused", refusal: "finished" };
+    }
     const before = table.server.log.length;
     const answer = serverReceives(table.server, change, username);
     for (const step of table.server.log.slice(before)) {

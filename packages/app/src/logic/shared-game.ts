@@ -1,6 +1,7 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { PlayersSet } from "@wargaming/core/commands/players-set.ts";
 import type { RerollWhich } from "@wargaming/core/model/dice.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Player } from "@wargaming/core/model/players.ts";
 import type { Change, ChangeId, CommandChange } from "@wargaming/core/shared/change.ts";
@@ -21,6 +22,7 @@ import {
 import { hashPlayers, hashRolls, hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import type { PlayersSave } from "./players-form.ts";
+import { resultText } from "./result-text.ts";
 
 export const TAKEN_BACK_MESSAGE =
   "Someone else changed the table first. Your last change was taken back.";
@@ -46,13 +48,14 @@ export type Answer =
 
 /**
  * `confirmed` is the server's history as far as the steps received; `wantsWholeGame` once a step
- * didn't fit it, until the whole game is loaded again.
+ * didn't fit it, until the whole game is loaded again. `result` while the game is finished.
  */
 export type SharedGame = {
   confirmed: SharedHistory;
   pending: readonly Pending[];
   connection: Connection;
   wantsWholeGame: boolean;
+  result: GameResult | null;
 };
 
 /** The dice command drawn for one's own roll or reroll `id`. */
@@ -74,6 +77,7 @@ export function openSharedGame(whole: WholeGame): SharedGame {
     pending: [],
     connection: "connected",
     wantsWholeGame: loaded === undefined,
+    result: null,
   };
 }
 
@@ -314,6 +318,42 @@ function othersMessages({ change, by }: Step): string[] {
     return [`${by} undid a change`];
   }
   return change.type === "redo" ? [`${by} redid a change`] : [];
+}
+
+// req: online.disconnected
+// req: result.table
+/** Whether the table can be changed now: connected, and the game not finished. */
+export function canChangeGame({ connection, result }: SharedGame): boolean {
+  return connection === "connected" && result === null;
+}
+
+// req: result.live
+/**
+ * The game's result as the server sent it. Finishing takes back the changes not yet numbered, with
+ * the message of `online.own` once; numbered ones are steps already.
+ */
+export function receiveResult(game: SharedGame, result: GameResult | null): SharedUpdate {
+  if (result === null) {
+    return { game: { ...game, result }, messages: [] };
+  }
+  const pending = game.pending.filter(({ seq }) => seq !== undefined);
+  const messages = pending.length < game.pending.length ? [TAKEN_BACK_MESSAGE] : [];
+  return { game: { ...game, result, pending }, messages };
+}
+
+// req: result.live
+/** What the other players see when `by` finishes or reopens the game; nothing for `me` or the server. */
+export function resultMessage(
+  result: GameResult | null,
+  by: string | null,
+  me: string,
+): string | undefined {
+  if (by === null || by === me) {
+    return undefined;
+  }
+  return result === null
+    ? `${by} reopened the game`
+    : `${by} finished the game: ${resultText(result)}`;
 }
 
 export function connectionLost(game: SharedGame): SharedGame {

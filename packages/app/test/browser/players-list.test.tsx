@@ -52,6 +52,8 @@ async function showTable(): Promise<SharedStore[]> {
         subscribe: ana.subscribe,
         getPresence: ana.getPresence,
         getConnection: ana.getConnection,
+        getResult: ana.getResult,
+        onResult: ana.onResult,
         me: "Ana",
         onGamePage: () => undefined,
       }}

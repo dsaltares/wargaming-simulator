@@ -2,6 +2,7 @@ import { encodeJson } from "@wargaming/core/codec.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import { encodeAutosave } from "@wargaming/core/game-file.ts";
 import { record, startHistory } from "@wargaming/core/history.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
@@ -749,5 +750,93 @@ describe("a shared table without its connection", () => {
     } finally {
       await page.viewport(1280, 800);
     }
+  });
+});
+
+const FINISHED_AT = "2027-01-02T10:00:00.000Z";
+
+function resultOf(outcome: GameResult["outcome"], winners: string[] = []): GameResult {
+  return {
+    outcome,
+    players: ["Ana", "Bo"].map((username) => ({
+      username,
+      won: winners.includes(username),
+      conceded: false,
+    })),
+    finishedBy: "Ana",
+    finishedAt: FINISHED_AT,
+  };
+}
+
+const lineOf = (result: string) =>
+  `This game is finished (${result}). You can look around, but not change the table.`;
+
+describe("a finished game's table", () => {
+  it("[result.table#view-only] Ana can pan and measure, but drags, Delete, Undo and Redo change nothing, and it reads that Bo won", async () => {
+    const tables = fakeTables("Ana");
+    const bo = await sit(tables, "Bo");
+    dispatched(bo, { type: "units.move", args: { unitIds: [UNIT_ID], by: { x: 100, y: 0 } } });
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    tables.table.changeResult(resultOf("won", ["Bo"]), "Ana");
+    await openPage(apiFor(ANA, tables), TABLE_PATH);
+    const view = await tableShown();
+    await expect.element(connectionStatus().getByText(lineOf("Bo won"))).toBeVisible();
+    expect(standAt()).toEqual({ x: 100, y: 0 });
+
+    await pressStand(view, { x: 100, y: 0 });
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    await userEvent.click(canvasElement(), { position: pixelOf(view, { x: 100, y: 0 }) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    await userEvent.keyboard("{Delete}");
+    const focus = bridge().getCamera().focus;
+    const centre = pixelOf(view, { x: 0, y: -300 });
+    await userEvent.pointer([
+      { target: canvasElement(), coords: centre, keys: "[MouseMiddle>]" },
+      { target: canvasElement(), coords: { x: centre.x + 100, y: centre.y } },
+      { keys: "[/MouseMiddle]" },
+    ]);
+    await userEvent.keyboard("{KeyM}");
+    const from = pixelOf(view, { x: -300, y: -300 });
+    await userEvent.pointer([
+      { target: canvasElement(), coords: from, keys: "[MouseLeft>]" },
+      { target: canvasElement(), coords: { x: from.x + 100, y: from.y } },
+      { keys: "[/MouseLeft]" },
+    ]);
+
+    await expect.element(connectionStatus().getByText(lineOf("Bo won"))).toBeVisible();
+    expect(standAt()).toEqual({ x: 100, y: 0 });
+    await expect.element(toolbarButton("Undo")).toBeDisabled();
+    await expect.element(toolbarButton("Redo")).toBeDisabled();
+    expect(bridge().getCamera().focus).not.toEqual(focus);
+    expect(bridge().getMeasurement()?.ruler).not.toBeNull();
+    expect(tables.table.received).toHaveLength(1);
+    expect(toasts()).not.toContain("Ana finished the game: Bo won");
+  });
+
+  it("[result.live#finish] Bo's drag ends with nothing applied when Ana finishes the game, he hears of it, and can drag again once she reopens it", async () => {
+    const tables = fakeTables("Bo");
+    await openPage(apiFor(BO, tables), TABLE_PATH);
+    const view = await tableShown();
+    const finished = "Ana finished the game: Draw";
+
+    await pressStand(view);
+    tables.table.changeResult(resultOf("drawn"), "Ana");
+    await expect.poll(toasts).toEqual([finished]);
+    await userEvent.pointer({ keys: "[/MouseLeft]" });
+    expect(standAt()).toEqual({ x: 0, y: 0 });
+    await expect.element(connectionStatus().getByText(lineOf("Draw"))).toBeVisible();
+    await userEvent.click(canvasElement(), { position: pixelOf(view, { x: 0, y: 0 }) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    expect(tables.table.received).toEqual([]);
+
+    tables.table.changeResult(null, "Ana");
+    await expect.poll(toasts).toContain("Ana reopened the game");
+    await expect.poll(() => connectionStatus().element().textContent).toBe("");
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    tables.table.changeResult(resultOf("drawn"), "Ana");
+    await expect
+      .poll(() => toasts().filter((shown) => shown === finished))
+      .toEqual([finished, finished]);
   });
 });

@@ -1,6 +1,7 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { GameStoreListener } from "@wargaming/core/game-store.ts";
 import type { History } from "@wargaming/core/history.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { ChangeId } from "@wargaming/core/shared/change.ts";
 import type { SharedHistory } from "@wargaming/core/shared/shared-history.ts";
@@ -29,6 +30,9 @@ export type SharedStoreOptions = {
   signal?: AbortSignal;
 };
 
+/** A change of the game's result: `by` who made it, or null at the start and for the server's own. */
+export type ResultChange = { result: GameResult | null; by: string | null };
+
 export type Listeners<T> = Set<{ call: T }>;
 
 /** A shared table while it follows the server; `game` is undefined until the whole game arrives. */
@@ -52,6 +56,7 @@ export type Table = {
   changed: Listeners<GameStoreListener>;
   applied: Listeners<CommandListener>;
   messages: Listeners<(message: string) => void>;
+  results: Listeners<(change: ResultChange) => void>;
   othersChanged: Listeners<(changed: ChangedEntities) => void>;
 };
 
@@ -140,6 +145,7 @@ export function newTable(options: SharedStoreOptions, opened: Table["opened"]): 
     changed: new Set(),
     applied: new Set(),
     messages: new Set(),
+    results: new Set(),
     othersChanged: new Set(),
   };
 }

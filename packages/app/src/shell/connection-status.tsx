@@ -1,6 +1,6 @@
 import { Button } from "#/components/ui/button.tsx";
 import { connectionMessage } from "#/logic/connection-message.ts";
-import { type OnlineTable, useConnection } from "./online-table.ts";
+import { type OnlineTable, useConnection, useResult } from "./online-table.ts";
 
 type ConnectionStatusProps = {
   online: OnlineTable;
@@ -10,12 +10,13 @@ type ConnectionStatusProps = {
 
 // req: online.disconnected
 // req: online.hash
+// req: result.table
 /**
- * The message about the connection. The live region stays mounted while connected, so that a
- * screen reader hears each message as it arrives.
+ * The message about the connection, or that the game is finished. The live region stays mounted
+ * while connected, so that a screen reader hears each message as it arrives.
  */
 export function ConnectionStatus({ online, onReload }: ConnectionStatusProps) {
-  const message = connectionMessage(useConnection(online));
+  const message = connectionMessage(useConnection(online), useResult(online));
   return (
     <div
       role="status"
