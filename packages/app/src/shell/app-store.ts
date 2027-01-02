@@ -10,6 +10,7 @@ import type {
   RollAsk,
 } from "#/renderer/applied-store.ts";
 import { cryptoRandom } from "./random.ts";
+import { noPreviews } from "./shared-previews.ts";
 
 /** The app's game store: core's store, plus what the test bridge needs to watch and seed it. */
 export type AppStore = AppliedStore & {
@@ -92,6 +93,8 @@ export function createAppStore(
     canChange: () => true,
     // req: online.interrupt
     onOthersChanged: () => () => undefined,
+    // req: live.end
+    othersPreviews: noPreviews(),
     // req: online.roll-wait
     roll(ask, onRolled) {
       const command = drawnCommand(game.getState(), ask, random);

@@ -43,6 +43,7 @@ import {
 } from "#/logic/table-connection.ts";
 import type { RollAsk, RolledListener } from "#/renderer/applied-store.ts";
 import type { AppStore } from "./app-store.ts";
+import { dropPreviews, receivePreview } from "./shared-previews.ts";
 import {
   BROWSER_TIMERS,
   gameOf,
@@ -135,9 +136,11 @@ function started(table: Table): void {
 // req: online.disconnected
 // req: online.reconnect
 // req: online.presence
+// req: live.end
 function ended(table: Table): void {
   table.stopFollow = undefined;
   table.presence = presenceLost(table.presence);
+  dropPreviews(table.previews);
   if (table.game !== undefined) {
     setGame(table, connectionLost(table.game));
   }
@@ -170,23 +173,30 @@ function received(table: Table, event: TableEvent): void {
       receivedResult(table, event);
       break;
     case "preview":
+      receivePreview(table.previews, event);
       break;
   }
 }
 
 // req: result.live
+// req: live.end
 function receivedResult(table: Table, { result, by }: ResultChange): void {
+  if (result !== null) {
+    dropPreviews(table.previews);
+  }
   took(table, receiveResult(gameOf(table), result), { live: true });
   tell(table.results, { result, by });
 }
 
 // req: online.hash
+// req: live.end
 function receivedWholeGame(table: Table, whole: WholeGame): void {
   if (table.game === undefined) {
     const game = openSharedGame(whole);
     table.game = game;
     table.opened(game);
   } else {
+    dropPreviews(table.previews);
     took(table, loadWholeGame(table.game, whole), { live: false });
   }
   followAgainIfWanted(table);
@@ -418,6 +428,7 @@ function storeOf(table: Table): SharedStore {
     getPresence: () => table.presence,
     onMessage: (listener) => listen(table.messages, listener),
     onOthersChanged: (listener) => listen(table.othersChanged, listener),
+    othersPreviews: table.previews,
     dispose: () => dispose(table),
   };
 }

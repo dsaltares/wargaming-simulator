@@ -4,7 +4,9 @@ import type { DiceRoll } from "@wargaming/core/commands/dice-roll.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { RerollRequest, RollRequest } from "@wargaming/core/shared/change-request.ts";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
+import type { OthersPreviews } from "#/logic/others-previews.ts";
 import type { PlayersSave } from "#/logic/players-form.ts";
+import type { ReadableStore } from "./view-store.ts";
 
 export type CommandListener = (command: Command) => void;
 
@@ -24,6 +26,8 @@ export type AppliedStore = GameStore & {
    * never at a solo table. Returns the unsubscribe function.
    */
   onOthersChanged(listener: (changed: ChangedEntities) => void): () => void;
+  /** The drags of the other tables, in the order they began; always none at a solo table. */
+  othersPreviews: ReadableStore<OthersPreviews>;
   /** Whether the game can be changed now; always at a solo table. */
   canChange(): boolean;
   /**
