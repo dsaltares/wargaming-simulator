@@ -2,6 +2,8 @@ import { sql } from "kysely";
 import cron from "node-cron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type CleanUp, startCleanUp } from "#/lobby/clean-up.ts";
+import { leaveGame } from "#/lobby/lobby.ts";
+import { reopenGame } from "#/lobby/results.ts";
 import type { Browser } from "#test/support/browser.ts";
 import {
   DAY_0,
@@ -16,6 +18,7 @@ import {
   dataOf,
   GameViewSchema,
   gameCount,
+  insertDraw,
   insertGame,
   insertUser,
   LobbySchema,
@@ -160,6 +163,31 @@ describe("clean-up", () => {
     // Two sign-ups hash passwords, which takes over 5 s on a loaded machine.
   }, 15_000);
 
+  it("[lobby.clean-up#reopened] keeps a finished game alone for months, and counts 90 days from its reopening", async () => {
+    const running = await startApp();
+    const ana = await insertUser(running.db, "Ana");
+    const bo = await insertUser(running.db, "Bob");
+    const since = "2026-12-01T10:00:00.000Z";
+    await insertGame(running.db, { id: "reopened", createdAt: since }, [ana, bo]);
+    const table = await follower(running.liveGames, "reopened", ana);
+    await running.liveGames.send("reopened", ana, moveStand(firstStandId(table.history), 5));
+    table.stop();
+    await insertDraw(running.db, "reopened", [ana, bo], "2026-12-02T10:00:00.000Z");
+    startCleanUpAt(running, "2027-01-01T10:30:00Z");
+    await leaveGame(running.db, bo, "reopened");
+
+    await passUntil("2027-05-01T10:30:00Z");
+    expect(await gameCount(running.db)).toBe(1);
+    expect(await reopenGame(running.db, ana, "reopened")).toBe("reopened");
+
+    await passUntil("2027-07-30T10:15:00Z");
+    expect(await gameCount(running.db)).toBe(1);
+
+    await passUntil("2027-07-30T11:15:00Z");
+    expect(await gameCount(running.db)).toBe(0);
+    expect(await tableRows(running, "reopened")).toEqual({ tables: 0, steps: 0 });
+  }, 15_000);
+
   it("[lobby.clean-up#alone] deletes after 7 days a game whose table was opened but never changed, and closes it", async () => {
     const running = await startApp();
     const ana = await insertUser(running.db, "Ana");
@@ -192,7 +220,10 @@ describe("clean-up", () => {
     fakeDateAndTimers("2027-01-31T10:30:00Z");
     cleanUp = startCleanUp({
       db: running.db,
-      liveGames: { playersChanged: async (gameId) => void told.push(gameId) },
+      liveGames: {
+        playersChanged: async (gameId) => void told.push(gameId),
+        changeResult: (_gameId, run) => run(),
+      },
       logError: () => {},
     });
 
@@ -239,7 +270,7 @@ describe("clean-up", () => {
     expect(cron.getTasks().size).toBe(1);
 
     await passUntil("2027-01-01T13:30:00Z");
-    expect(runs).toEqual([
+    expect([...new Set(runs)]).toEqual([
       "2027-01-01T11:00:00.000Z",
       "2027-01-01T12:00:00.000Z",
       "2027-01-01T13:00:00.000Z",

@@ -9,7 +9,7 @@ import {
   resultPlayers,
 } from "@wargaming/core/model/game-result.ts";
 import { gameName } from "@wargaming/core/model/lobby.ts";
-import { type Kysely, sql, type Transaction } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql, type Transaction } from "kysely";
 import type { Database } from "#/db/schema.ts";
 import { isInTooManyGames, playerIdsOf, playersOfGames } from "./lobby.ts";
 
@@ -168,6 +168,80 @@ async function playersOf(trx: Transaction<Database>, gameId: string): Promise<Pl
 
 function sameUsernames(now: readonly string[], shown: readonly string[]): boolean {
   return now.length === shown.length && now.every((username, index) => username === shown[index]);
+}
+
+const ABANDONED_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// req: result.abandoned
+/**
+ * The unfinished games with two or more players whose last step, or creation, last join or reopening if later, is 90
+ * days old. Reads one step per game, through the log's primary key, never a whole log.
+ */
+export function dueToAbandon(db: Kysely<Database>) {
+  const cutoff = new Date(Date.now() - ABANDONED_DAYS * DAY_MS).toISOString();
+  return db
+    .selectFrom("games")
+    .select("games.id")
+    .where("games.id", "not in", (eb) => eb.selectFrom("gameResults").select("gameResults.gameId"))
+    .where((eb) =>
+      eb(
+        eb
+          .selectFrom("gamePlayers")
+          .select((inner) => inner.fn.countAll<number>().as("count"))
+          .whereRef("gamePlayers.gameId", "=", "games.id"),
+        ">=",
+        2,
+      ),
+    )
+    .where(lastActive, "<=", cutoff);
+}
+
+const lastActive = (eb: ExpressionBuilder<Database, "games">) => {
+  const lastJoined = eb
+    .selectFrom("gamePlayers")
+    .select((inner) => inner.fn.max("gamePlayers.joinedAt").as("joinedAt"))
+    .whereRef("gamePlayers.gameId", "=", "games.id");
+  const lastStep = eb
+    .selectFrom("gameSteps")
+    .select("gameSteps.acceptedAt")
+    .whereRef("gameSteps.gameId", "=", "games.id")
+    .orderBy("gameSteps.seq", "desc")
+    .limit(1);
+  return sql<string>`max(${eb.ref("games.createdAt")}, coalesce(${eb.ref("games.reopenedAt")}, ''), coalesce((${lastJoined}), ''), coalesce((${lastStep}), ''))`;
+};
+
+// req: result.abandoned
+/**
+ * Finishes the game as "Abandoned" if it is still due, checked again in the same transaction: a step accepted since
+ * it was selected keeps it unfinished. Names nobody: no one finished it and no one won.
+ */
+export function abandonGame(db: Kysely<Database>, id: string): Promise<boolean> {
+  return db.transaction().execute(async (trx) => {
+    const due = await dueToAbandon(trx).where("games.id", "=", id).executeTakeFirst();
+    if (due === undefined) {
+      return false;
+    }
+    const players = await playersOf(trx, id);
+    await trx
+      .insertInto("gameResults")
+      .values({
+        gameId: id,
+        outcome: "abandoned",
+        finishedAt: new Date().toISOString(),
+        finishedBy: null,
+      })
+      .execute();
+    const copies = players.map(({ userId }, position) => ({
+      gameId: id,
+      position,
+      userId,
+      won: 0,
+      conceded: 0,
+    }));
+    await trx.insertInto("gameResultPlayers").values(copies).execute();
+    return true;
+  });
 }
 
 // req: past.list
