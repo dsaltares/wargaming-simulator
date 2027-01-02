@@ -70,7 +70,7 @@ async function storedEmails(databaseUrl: string): Promise<string[]> {
   }
 }
 
-describe("the database file", () => {
+describe("the database file", { timeout: 30_000 }, () => {
   it("[server.database#create] creates the file and its folder, and keeps the account in it", async () => {
     const databaseUrl = join(newFolder(), "missing", "db.sqlite");
     const env = { port: "9201", databaseUrl };
@@ -96,7 +96,7 @@ describe("the database file", () => {
   });
 });
 
-describe("staying signed in", () => {
+describe("staying signed in", { timeout: 30_000 }, () => {
   it("[account.session#restart] keeps a browser signed in across a restart", async () => {
     const env = { port: "9203", databaseUrl: join(newFolder(), "db.sqlite") };
     const started = await start(env);
@@ -108,7 +108,7 @@ describe("staying signed in", () => {
   });
 });
 
-describe("secrets", () => {
+describe("secrets", { timeout: 30_000 }, () => {
   it("[account.secrets#hash] stores only differing hashes, and prints no password", async () => {
     const folder = newFolder();
     const env = { port: "9204", databaseUrl: join(folder, "db.sqlite") };

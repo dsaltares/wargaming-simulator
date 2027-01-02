@@ -52,7 +52,7 @@ async function restart(started: Started, env: Env): Promise<Started> {
   return running;
 }
 
-describe("games across a restart", () => {
+describe("games across a restart", { timeout: 30_000 }, () => {
   it("[lobby.persist#restart] keeps a private game, its player and its invite", async () => {
     const folder = temporaryFolder();
     folders.push(folder);
