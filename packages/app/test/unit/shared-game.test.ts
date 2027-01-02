@@ -35,6 +35,7 @@ import {
   TAKEN_BACK_MESSAGE,
   undoChange,
 } from "#/logic/shared-game.ts";
+import { answerOf } from "#/logic/table-connection.ts";
 import {
   openTable,
   type SimulatedServer,
@@ -535,5 +536,26 @@ describe("a shared game's connection", () => {
     expect(connectionLost(lost)).toBe(lost);
     expect(connectionBack(lost).connection).toBe("connected");
     expect(connectionBack(game)).toBe(game);
+  });
+});
+
+describe("a move at the same time as the result", () => {
+  it("[result.live#order] takes Bo's move back, with the message, when the server refuses it as finished", () => {
+    const game = openSharedGame(wholeGameOf(serverWith()));
+    const move = moveChange(changeId("bo", 1), STAND_A, 0, 300);
+    const made = makeChange(game, move);
+    if (!made.ok) {
+      throw new Error(made.refusal);
+    }
+
+    const refused = receiveAnswer(
+      made.game,
+      move.id,
+      answerOf({ type: "refused", refusal: "finished" }),
+    );
+
+    expect(refused.game.pending).toEqual([]);
+    expect(text(shownState(refused.game))).toBe(text(shownState(game)));
+    expect(refused.messages).toEqual([TAKEN_BACK_MESSAGE]);
   });
 });

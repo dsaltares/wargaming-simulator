@@ -1,4 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { Change, ChangeId } from "@wargaming/core/shared/change.ts";
 import type { SharedHistory } from "@wargaming/core/shared/shared-history.ts";
 import { sharedState } from "@wargaming/core/shared/shared-history.ts";
@@ -31,6 +32,7 @@ export function redo(target: ChangeId): Change {
 export type Collecting = Follower & {
   steps: Step[];
   players: PlayerPresence[][];
+  results: { result: GameResult | null; by: string | null }[];
   closed: CloseReason[];
   /** Whether `isSignedIn` answers yes; tests set it to end the session. */
   signedIn: boolean;
@@ -44,9 +46,11 @@ export function collecting(userId: string): Collecting {
     isSignedIn: async () => collected.signedIn,
     steps: [],
     players: [],
+    results: [],
     closed: [],
     onStep: (step) => collected.steps.push(step),
     onPlayers: (players) => collected.players.push(players),
+    onResult: (result, by) => collected.results.push({ result, by }),
     onClose: (reason) => collected.closed.push(reason),
   };
   return collected;

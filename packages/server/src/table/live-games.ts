@@ -1,5 +1,7 @@
+import { encodeJson } from "@wargaming/core/codec.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { RandomSource } from "@wargaming/core/dice-draw.ts";
+import { type GameResult, GameResultSchema } from "@wargaming/core/model/game-result.ts";
 import type { Change } from "@wargaming/core/shared/change.ts";
 import { type ChangeRequest, changeOf } from "@wargaming/core/shared/change-request.ts";
 import {
@@ -26,6 +28,8 @@ export type Follower = {
   isSignedIn: () => Promise<boolean>;
   onStep: (step: Step) => void;
   onPlayers: (players: PlayerPresence[]) => void;
+  /** The game's result: at the start, and after each change. `by` is who changed it, or null. */
+  onResult: (result: GameResult | null, by: string | null) => void;
   /** The follower was dropped: nothing more is sent to it. */
   onClose: (reason: CloseReason) => void;
 };
@@ -44,11 +48,14 @@ export type FollowAnswer =
   | { ok: false; refusal: "no-access" };
 
 export type LiveGames = {
-  /** Sends the follower the game's steps and players, from the history it returns on, until `stop`. */
+  /** Sends the follower the game's steps, players and result, from the history it returns on, until `stop`. */
   follow: (gameId: string, follower: Follower, after?: number) => Promise<FollowAnswer>;
   send: (gameId: string, userId: string, request: ChangeRequest) => Promise<SendAnswer>;
-  /** Runs `run`, which finishes or reopens the game, in its queue, without loading its table. */
-  changeResult: <T>(gameId: string, run: () => Promise<T>) => Promise<T>;
+  /**
+   * Runs `run`, which finishes or reopens the game, in its queue, without loading its table, and then sends the
+   * followers the result if it changed. `by` is the user who changes it, or null for the server.
+   */
+  changeResult: <T>(gameId: string, run: () => Promise<T>, by: string | null) => Promise<T>;
   /** Someone joined or left the game, or it was deleted: reads its players again. Never rejects. */
   playersChanged: (gameId: string) => Promise<void>;
   /** Checks the session, the username and the seat of every follower. Never rejects. */
@@ -74,6 +81,8 @@ type LiveGame = {
   followers: Set<Follower>;
   /** The players last sent, as text, to tell a change. */
   presence: string;
+  /** The result last sent, as text, to tell a change; undefined before the first follower. */
+  result: string | undefined;
   queue: Promise<void>;
   waiting: number;
 };
@@ -125,7 +134,12 @@ export function createLiveGames({
       inQueue(gameId, (game) => applyIn(deps, { gameId, game }, userId, request)),
     // req: result.server
     // req: result.table
-    changeResult: (gameId, run) => inQueue(gameId, run),
+    changeResult: (gameId, run, by) =>
+      inQueue(gameId, async (game) => {
+        const outcome = await run();
+        await sendResult(deps, { gameId, game }, by);
+        return outcome;
+      }),
     playersChanged,
     recheck,
     isLoaded: (gameId) => games.has(gameId),
@@ -273,10 +287,45 @@ async function stored(
   return step.seq;
 }
 
+// req: result.live
+/**
+ * Reads the result only if someone follows the game, and sends it only if it changed. Whoever left before then is
+ * dropped first. A failure is logged: the change itself was made.
+ */
+async function sendResult(
+  { store, logError }: Dependencies,
+  { gameId, game }: Queued,
+  by: string | null,
+) {
+  if (game.followers.size === 0) {
+    return;
+  }
+  try {
+    const result = await store.resultOf(gameId);
+    const text = resultText(result);
+    if (text === game.result) {
+      return;
+    }
+    const username = by === null ? null : await store.usernameOf(gameId, by);
+    await reseat(game, await store.playersOf(gameId), "unseated-only");
+    game.result = text;
+    for (const follower of game.followers) {
+      follower.onResult(result, username);
+    }
+  } catch (error) {
+    logError(`The result of game ${gameId} can't be sent: ${errorMessage(error)}`);
+  }
+}
+
+function resultText(result: GameResult | null): string {
+  return encodeJson(GameResultSchema.nullable(), result);
+}
+
 type Followed = Queued & { stop: () => void };
 
 // req: online.reconnect
 // req: online.presence
+// req: result.live
 async function followIn(
   deps: Dependencies,
   { gameId, game, stop }: Followed,
@@ -289,8 +338,11 @@ async function followIn(
   }
   const history = await loaded(deps, gameId, game);
   const missed = after === undefined ? null : await store.stepsBetween(gameId, after, history.seq);
+  const result = await store.resultOf(gameId);
+  game.result = resultText(result);
   game.followers.add(follower);
   announce(game, follower);
+  follower.onResult(result, null);
   const unfollow = () => {
     if (game.followers.delete(follower)) {
       announce(game);
@@ -367,6 +419,7 @@ function newLiveGame(): LiveGame {
     players: [],
     followers: new Set(),
     presence: "",
+    result: undefined,
     queue: Promise.resolve(),
     waiting: 0,
   };

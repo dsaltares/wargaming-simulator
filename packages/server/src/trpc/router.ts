@@ -1,6 +1,7 @@
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import {
   FinishInputSchema,
+  type GameResult,
   PastInputSchema,
   ReopenInputSchema,
 } from "@wargaming/core/model/game-result.ts";
@@ -252,8 +253,10 @@ const leave = playerProcedure.input(LeaveInputSchema).mutation(async ({ ctx, inp
 // req: result.server
 /** In the game's queue, so that no step is stored after the result; answers with what happened (design §4). */
 const finish = playerProcedure.input(FinishInputSchema).mutation(async ({ ctx, input }) => {
-  const result = await ctx.liveGames.changeResult(input.id, () =>
-    finishGame(ctx.db, ctx.userId, input),
+  const result = await ctx.liveGames.changeResult(
+    input.id,
+    () => finishGame(ctx.db, ctx.userId, input),
+    ctx.userId,
   );
   return { result };
 });
@@ -261,8 +264,10 @@ const finish = playerProcedure.input(FinishInputSchema).mutation(async ({ ctx, i
 // req: result.server
 // req: result.reopen
 const reopen = playerProcedure.input(ReopenInputSchema).mutation(async ({ ctx, input }) => {
-  const result = await ctx.liveGames.changeResult(input.id, () =>
-    reopenGame(ctx.db, ctx.userId, input.id),
+  const result = await ctx.liveGames.changeResult(
+    input.id,
+    () => reopenGame(ctx.db, ctx.userId, input.id),
+    ctx.userId,
   );
   return { result };
 });
@@ -311,10 +316,15 @@ export type WholeGame = ReturnType<typeof wholeGame>;
 export type StepEvent = { type: "step"; step: Step; missed: boolean };
 /** The players, in the order they joined, at the start and after each change. */
 export type PlayersEvent = { type: "players"; players: PlayerPresence[] };
-export type TableEvent = WholeGame | StepEvent | PlayersEvent;
+/** The game's result, at the start and after each change; `by` is who finished or reopened it, or null. */
+export type ResultEvent = { type: "result"; result: GameResult | null; by: string | null };
+export type TableEvent = WholeGame | StepEvent | PlayersEvent | ResultEvent;
 
 type FeedItem =
-  { type: "step"; step: Step } | PlayersEvent | { type: "closed"; reason: CloseReason };
+  | { type: "step"; step: Step }
+  | PlayersEvent
+  | ResultEvent
+  | { type: "closed"; reason: CloseReason };
 
 // req: online.access
 /** Where the table goes: the game's page after leaving it, `/sign-in` without a session or an account. */
@@ -350,6 +360,7 @@ function feedFollower(feed: Feed<FeedItem>, userId: string, live: LiveTables): F
     isSignedIn: async () => (await live.currentUserId()) === userId,
     onStep: (step) => feed.push({ type: "step", step }),
     onPlayers: (players) => feed.push({ type: "players", players }),
+    onResult: (result, by) => feed.push({ type: "result", result, by }),
     onClose: (reason) => feed.push({ type: "closed", reason }),
   };
 }
@@ -363,10 +374,11 @@ function lastSeqOf(lastEventId: string | null | undefined): number | undefined {
 // req: online.share
 // req: online.reconnect
 // req: online.presence
+// req: result.live
 /**
  * Starts listening before it reads the game, so that no step falls between the two: the whole game, or the steps
- * after `lastEventId`, then each step as it is accepted and the players whenever they change, until the player may
- * no longer see the table. Each event is tracked with the `seq` of the last step sent.
+ * after `lastEventId`, then each step as it is accepted and the players and the result whenever they change, until
+ * the player may no longer see the table. Each event is tracked with the `seq` of the last step sent.
  */
 const follow = tableProcedure.input(FollowInputSchema).subscription(async function* ({
   ctx,
