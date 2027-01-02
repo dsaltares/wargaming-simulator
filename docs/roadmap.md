@@ -74,9 +74,9 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
    them in the command. Specced.
 6. **Live moves** (`live-moves`). Drags, turns and wheels show on the other screens while they happen,
    with who is moving and how far. Specced.
-7. **Shared setup** (`shared-setup`). A room, still HTML, where each player picks a faction, imports
-   their own list and says they are ready. Then the table opens and both follow the same Triumph! wizard:
-   its state is in one player's dialog today, and has to be shared, with a player for each step.
+7. **Shared setup** (`shared-setup`). In Triumph!, a room on the game's page where each player picks a faction or
+   imports a list, unseen by the other, and says they are ready. Then the table opens with the setup in a
+   panel that both follow, with a player for each step. Specced.
 8. **Finished games** (`finished-games`). Conceding, results, abandoned games and the list of past ones.
    Specced.
 9. **Turns** (`turns`). Turn tracking per game, from the pack: rounds and player turns (The Old World,
@@ -110,10 +110,6 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
   WebSocket for the live game, whose subscription feeds the existing game store. Better Auth and
   `/api/health` keep plain routes. `app` imports only the router's type from `server`. Stored logs and
   game files still go through core's codec.
-
-### To settle in `/intent`
-
-- `shared-setup`: which player owns each step of the wizard.
 
 ## Later
 
