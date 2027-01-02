@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
+import { type FinishedGame, isFinishedToPlayer } from "#/logic/finished-game.ts";
 import {
   COPIED,
   COPY_REFUSED,
@@ -14,6 +15,7 @@ import {
   type ShownGame,
 } from "#/logic/game-page.ts";
 import { tablePathOf } from "#/logic/table-access.ts";
+import { type FinishedDialog, FinishedGameShown } from "./finished-game.tsx";
 import { JoinGameForm } from "./join-game-form.tsx";
 import { LeaveGameDialog } from "./leave-game-dialog.tsx";
 import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
@@ -70,7 +72,7 @@ function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: st
 // req: lobby.game-page
 // req: lobby.join
 type GameShownProps = {
-  game: Exclude<GameView, { finished: true }>;
+  game: Exclude<GameView, { finished: true } | FinishedGame>;
   status: ReactNode;
   invite: string | undefined;
 };
@@ -109,24 +111,50 @@ function GameNotShown({ title, status }: { title: string; status: ReactNode }) {
   );
 }
 
+// req: result.page
+// req: result.reopen
+// req: result.remove
+/**
+ * While one of a finished game's dialogs is open, the page keeps showing the game as it was when the dialog opened,
+ * though it is asked again every 5 seconds: another player reopening it doesn't take the dialog away.
+ */
+function useHeldWhileDialogOpen(data: GameView | null | undefined) {
+  const [held, setHeld] = useState<{ game: FinishedGame; dialog: FinishedDialog } | null>(null);
+  const changeDialog = (game: FinishedGame, dialog: FinishedDialog) =>
+    setHeld(dialog === null ? null : { game, dialog });
+  return { shown: held?.game ?? data, dialog: held?.dialog ?? null, changeDialog };
+}
+
 // req: lobby.game-page
 // req: lobby.access
 // req: lobby.refresh
 // req: result.private
+// req: result.page
 export function GamePage() {
   const id = useParams().id ?? "";
   const invite = useSearchParams()[0].get("invite") ?? undefined;
   const { data, error } = useQuery(
     useTrpc().lobby.game.queryOptions({ id, invite }, LOBBY_QUERY_OPTIONS),
   );
+  const { shown, dialog, changeDialog } = useHeldWhileDialogOpen(data);
   const status = <LobbyQueryStatus error={error} />;
   return (
     <PageLayout>
-      {data === undefined && status}
-      {data === null && <GameNotShown title={GAME_NOT_FOUND} status={status} />}
-      {data && isFinishedToVisitor(data) && <GameNotShown title={GAME_FINISHED} status={status} />}
-      {data && !isFinishedToVisitor(data) && (
-        <GameShown game={data} status={status} invite={invite} />
+      {shown === undefined && status}
+      {shown === null && <GameNotShown title={GAME_NOT_FOUND} status={status} />}
+      {shown && isFinishedToVisitor(shown) && (
+        <GameNotShown title={GAME_FINISHED} status={status} />
+      )}
+      {shown && isFinishedToPlayer(shown) && (
+        <FinishedGameShown
+          game={shown}
+          status={status}
+          dialog={dialog}
+          onDialogChange={(next) => changeDialog(shown, next)}
+        />
+      )}
+      {shown && !isFinishedToVisitor(shown) && !isFinishedToPlayer(shown) && (
+        <GameShown game={shown} status={status} invite={invite} />
       )}
     </PageLayout>
   );

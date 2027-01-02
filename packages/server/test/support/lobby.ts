@@ -26,9 +26,33 @@ export const GameViewSchema = z
   ])
   .nullable();
 
+const ResultPlayerSchema = z.strictObject({
+  username: z.string().nullable(),
+  won: z.boolean(),
+  conceded: z.boolean(),
+});
+
+const GameResultSchema = z.strictObject({
+  outcome: z.enum(["won", "drawn", "none", "abandoned"]),
+  players: z.array(ResultPlayerSchema),
+  finishedBy: z.string().nullable(),
+  finishedAt: z.string(),
+});
+
+/** What a finished game's player is sent. */
+export const FinishedPlayerViewSchema = z.strictObject({
+  role: z.literal("player"),
+  id: z.string(),
+  game: z.enum(GAME_IDS),
+  name: z.string(),
+  result: GameResultSchema,
+  keptByOthers: z.boolean(),
+});
+
 /** `lobby.game`'s answer, which can also be all that someone who isn't in a finished game is sent. */
 export const AnyGameViewSchema = z.union([
   z.strictObject({ role: z.literal("visitor"), finished: z.literal(true) }),
+  FinishedPlayerViewSchema,
   GameViewSchema,
 ]);
 
@@ -142,24 +166,13 @@ export async function gameCount(db: Kysely<Database>): Promise<number> {
   return (await db.selectFrom("games").select("id").execute()).length;
 }
 
-const ResultPlayerSchema = z.strictObject({
-  username: z.string().nullable(),
-  won: z.boolean(),
-  conceded: z.boolean(),
-});
-
 export const PastGamesSchema = z.strictObject({
   games: z.array(
     z.strictObject({
       id: z.string(),
       game: z.enum(GAME_IDS),
       name: z.string(),
-      result: z.strictObject({
-        outcome: z.enum(["won", "drawn", "none", "abandoned"]),
-        players: z.array(ResultPlayerSchema),
-        finishedBy: z.string().nullable(),
-        finishedAt: z.string(),
-      }),
+      result: GameResultSchema,
     }),
   ),
   nextCursor: z.strictObject({ finishedAt: z.string(), id: z.string() }).nullable(),
