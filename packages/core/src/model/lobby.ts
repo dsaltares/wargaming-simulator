@@ -4,7 +4,7 @@ import { GAME_CATALOGUE, GAME_IDS, type GameId } from "./game-id.ts";
 export const GAME_NAME_MESSAGE = "Use at most 40 characters";
 export const GAME_PASSWORD_MESSAGE = "Use 4 to 64 characters";
 export const GAME_SEATS_MESSAGE = "This game can't have that many players";
-export const GAME_LIMIT_MESSAGE = "You can be in 20 games at once. Leave one first.";
+export const GAME_LIMIT_MESSAGE = "You can be in 20 games at once. Finish or leave one first.";
 
 export const MAX_GAME_NAME_LENGTH = 40;
 export const MIN_ONLINE_SEATS = 2;

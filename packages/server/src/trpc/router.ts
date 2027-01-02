@@ -1,5 +1,9 @@
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
-import { FinishInputSchema, ReopenInputSchema } from "@wargaming/core/model/game-result.ts";
+import {
+  FinishInputSchema,
+  PastInputSchema,
+  ReopenInputSchema,
+} from "@wargaming/core/model/game-result.ts";
 import {
   CreateGameInputSchema,
   GAME_LIMIT_MESSAGE,
@@ -30,7 +34,7 @@ import {
   listGames,
   showGame,
 } from "#/lobby/lobby.ts";
-import { finishGame, reopenGame } from "#/lobby/results.ts";
+import { finishGame, listPastGames, reopenGame } from "#/lobby/results.ts";
 import { createFeed, type Feed } from "#/table/feed.ts";
 import type {
   CloseReason,
@@ -267,6 +271,12 @@ const reopen = playerProcedure.input(ReopenInputSchema).mutation(async ({ ctx, i
 // req: lobby.my-games
 const list = playerProcedure.query(({ ctx }) => listGames(ctx.db, ctx.userId));
 
+// req: past.list
+/** 50 rows and the next cursor; an altered cursor that isn't one is refused by its schema (design §4). */
+const past = playerProcedure
+  .input(PastInputSchema)
+  .query(({ ctx, input }) => listPastGames(ctx.db, ctx.userId, input.cursor ?? null));
+
 // req: lobby.access
 const game = playerProcedure
   .input(GameInputSchema)
@@ -424,7 +434,7 @@ export const appRouter = t.router({
     signInMethods,
     disconnectGoogle: disconnectGoogleProcedure,
   }),
-  lobby: t.router({ create: createProcedure, list, game, join, leave, finish, reopen }),
+  lobby: t.router({ create: createProcedure, list, past, game, join, leave, finish, reopen }),
   table: t.router({ follow, send }),
 });
 

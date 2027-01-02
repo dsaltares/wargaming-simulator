@@ -1,12 +1,21 @@
+import type { GameId } from "@wargaming/core/model/game-id.ts";
 import {
   choiceOutcome,
   type FinishInput,
+  type GameResult,
+  type PastCursor,
+  type ResultPlayer,
   resultError,
   resultPlayers,
 } from "@wargaming/core/model/game-result.ts";
+import { gameName } from "@wargaming/core/model/lobby.ts";
 import { type Kysely, sql, type Transaction } from "kysely";
 import type { Database } from "#/db/schema.ts";
-import { isInTooManyGames, playerIdsOf } from "./lobby.ts";
+import { isInTooManyGames, playerIdsOf, playersOfGames } from "./lobby.ts";
+
+// The router imports this file, so it must import nothing from Node either (design §3).
+
+export const PAST_GAMES_PAGE = 50;
 
 // req: result.server
 export type FinishResult =
@@ -138,4 +147,114 @@ async function playersOf(trx: Transaction<Database>, gameId: string): Promise<Pl
 
 function sameUsernames(now: readonly string[], shown: readonly string[]): boolean {
   return now.length === shown.length && now.every((username, index) => username === shown[index]);
+}
+
+// req: past.list
+export type PastGame = { id: string; game: GameId; name: string; result: GameResult };
+
+// req: past.list
+/** `nextCursor` is null on the last page. */
+export type PastGames = { games: PastGame[]; nextCursor: PastCursor | null };
+
+type PastRow = {
+  id: string;
+  game: GameId;
+  name: string | null;
+  outcome: GameResult["outcome"];
+  finishedAt: string;
+  finishedBy: string | null;
+};
+
+// req: past.list
+/**
+ * The finished games the player is in, the one finished last first, 50 at a time after `cursor`. Ordered by
+ * `finishedAt` and then ID, so games finished in the same millisecond, or in between two pages, are each listed once.
+ */
+export async function listPastGames(
+  db: Kysely<Database>,
+  userId: string,
+  cursor: PastCursor | null,
+): Promise<PastGames> {
+  const rows = await pastRows(db, userId, cursor);
+  const page = rows.slice(0, PAST_GAMES_PAGE);
+  const ids = page.map(({ id }) => id);
+  const copies = await resultPlayersOf(db, ids);
+  const players = await playersOfGames(db, ids);
+  const last = page.at(-1);
+  return {
+    games: page.map((row) => ({
+      id: row.id,
+      game: row.game,
+      name: gameName(row.name, players.get(row.id)?.[0]?.username ?? ""),
+      result: {
+        outcome: row.outcome,
+        players: copies.get(row.id) ?? [],
+        finishedBy: row.finishedBy,
+        finishedAt: row.finishedAt,
+      },
+    })),
+    nextCursor:
+      rows.length > PAST_GAMES_PAGE && last ? { finishedAt: last.finishedAt, id: last.id } : null,
+  };
+}
+
+/** One row more than a page, to tell whether there is a next one. */
+function pastRows(
+  db: Kysely<Database>,
+  userId: string,
+  cursor: PastCursor | null,
+): Promise<PastRow[]> {
+  let query = db
+    .selectFrom("gameResults")
+    .innerJoin("games", "games.id", "gameResults.gameId")
+    .innerJoin("gamePlayers", "gamePlayers.gameId", "gameResults.gameId")
+    .leftJoin("users", "users.id", "gameResults.finishedBy")
+    .select([
+      "games.id",
+      "games.game",
+      "games.name",
+      "gameResults.outcome",
+      "gameResults.finishedAt",
+      "users.username as finishedBy",
+    ])
+    .where("gamePlayers.userId", "=", userId);
+  if (cursor !== null) {
+    query = query.where((eb) =>
+      eb(
+        eb.refTuple("gameResults.finishedAt", "gameResults.gameId"),
+        "<",
+        eb.tuple(cursor.finishedAt, cursor.id),
+      ),
+    );
+  }
+  return query
+    .orderBy("gameResults.finishedAt", "desc")
+    .orderBy("gameResults.gameId", "desc")
+    .limit(PAST_GAMES_PAGE + 1)
+    .execute();
+}
+
+/** The copy of each game's players made when it finished, in one query. */
+async function resultPlayersOf(
+  db: Kysely<Database>,
+  gameIds: string[],
+): Promise<Map<string, ResultPlayer[]>> {
+  const byGame = new Map<string, ResultPlayer[]>();
+  if (gameIds.length === 0) {
+    return byGame;
+  }
+  const rows = await db
+    .selectFrom("gameResultPlayers")
+    .leftJoin("users", "users.id", "gameResultPlayers.userId")
+    .select(["gameResultPlayers.gameId", "users.username", "won", "conceded"])
+    .where("gameResultPlayers.gameId", "in", gameIds)
+    .orderBy("gameResultPlayers.gameId")
+    .orderBy("gameResultPlayers.position")
+    .execute();
+  for (const { gameId, username, won, conceded } of rows) {
+    const players = byGame.get(gameId) ?? [];
+    players.push({ username: username ?? null, won: won === 1, conceded: conceded === 1 });
+    byGame.set(gameId, players);
+  }
+  return byGame;
 }

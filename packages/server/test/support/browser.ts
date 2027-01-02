@@ -129,6 +129,12 @@ export class Browser {
     return this.fetch("/api/trpc/lobby.list");
   }
 
+  /** `lobby.past` through tRPC, as `/games/past` asks for it; `cursor` is sent as given. */
+  pastGames(cursor?: unknown): Promise<Response> {
+    const input = encodeJson(BodySchema, cursor === undefined ? {} : { cursor });
+    return this.fetch(`/api/trpc/lobby.past?input=${encodeURIComponent(input)}`);
+  }
+
   /** `lobby.game` through tRPC, as a game's page asks for it. */
   showGame(id: string, invite?: string): Promise<Response> {
     const input = encodeJson(BodySchema, invite === undefined ? { id } : { id, invite });
