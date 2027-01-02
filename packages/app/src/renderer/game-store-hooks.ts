@@ -88,18 +88,24 @@ export function usePlayerColour(store: GameStore, standId: EntityId): string {
 
 export type HistoryControls = { canUndo: boolean; canRedo: boolean };
 
-// req: history.controls, online.disconnected
-/** Whether the game has a step to undo and one to redo, and can be changed now. */
+// req: history.controls, online.disconnected, online.roll-wait
+/** Whether the game has a step to undo and one to redo, and can be changed now, with no roll on its way. */
 export function useHistory(store: AppliedStore): HistoryControls {
   const canUndo = useSyncExternalStore(
     store.subscribe,
-    () => store.canChange() && historyCanUndo(store.getHistory()),
+    () => store.canChange() && !store.isRolling() && historyCanUndo(store.getHistory()),
   );
   const canRedo = useSyncExternalStore(
     store.subscribe,
-    () => store.canChange() && historyCanRedo(store.getHistory()),
+    () => store.canChange() && !store.isRolling() && historyCanRedo(store.getHistory()),
   );
   return { canUndo, canRedo };
+}
+
+// req: online.roll-wait
+/** Whether one's own roll is on its way. */
+export function useIsRolling(store: AppliedStore): boolean {
+  return useSyncExternalStore(store.subscribe, store.isRolling);
 }
 
 // req: player.menu

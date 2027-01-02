@@ -34,8 +34,8 @@ const viewSize = () => {
 
 async function show(random: RandomSource = () => 0): Promise<AppStore> {
   await resetTheme();
-  const store = createAppStore(createNewGame());
-  await render(<App store={store} random={random} />);
+  const store = createAppStore(createNewGame(), random);
+  await render(<App store={store} />);
   return store;
 }
 
@@ -123,9 +123,7 @@ describe("the dice panel", () => {
       dice.dispatch({ type: "more", kind: "d6" });
     }
     const store = createAppStore(createNewGame());
-    await render(
-      <DicePanel store={store} dice={dice} camera={createCameraStore()} random={() => 0} />,
-    );
+    await render(<DicePanel store={store} dice={dice} camera={createCameraStore()} />);
     await expect.element(panel().getByRole("status", { name: "D6" })).toHaveTextContent("49");
     expect(moreDisabled()).toEqual([false, false, false, false]);
 
