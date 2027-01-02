@@ -70,6 +70,8 @@ function artSpan(id: string) {
   if (mesh === undefined) {
     return null;
   }
+  // The art can be there before the first frame places its group.
+  mesh.updateWorldMatrix(true, false);
   const box = new Box3().setFromObject(mesh);
   return {
     x: [round(box.min.x), round(box.max.x)],
