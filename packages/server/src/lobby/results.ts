@@ -11,7 +11,14 @@ import {
 import { gameName } from "@wargaming/core/model/lobby.ts";
 import { type ExpressionBuilder, type Kysely, sql, type Transaction } from "kysely";
 import type { Database } from "#/db/schema.ts";
-import { isFinished, isInTooManyGames, playerIdsOf, playersOfGames } from "./lobby.ts";
+import {
+  type GameView,
+  isFinished,
+  isInTooManyGames,
+  playerIdsOf,
+  playersOfGames,
+  showGame,
+} from "./lobby.ts";
 
 // The router imports this file, so it must import nothing from Node either (design §3).
 
@@ -140,6 +147,49 @@ export async function resultOf(db: Kysely<Database>, gameId: string): Promise<Ga
     players: players.get(gameId) ?? [],
     finishedBy: row.username ?? null,
     finishedAt: row.finishedAt,
+  };
+}
+
+// req: result.page
+// req: result.remove
+/**
+ * What a finished game's player is sent: its result, with the players it had when it finished, and whether anyone
+ * else still has it, for the dialog that removes it. Nothing about seats or its invite.
+ */
+export type FinishedPlayerView = {
+  role: "player";
+  id: string;
+  game: GameId;
+  name: string;
+  result: GameResult;
+  keptByOthers: boolean;
+};
+
+// req: lobby.access
+// req: result.page
+// req: result.private
+/** A game's page as `userId` sees it: a finished one's player is sent its result instead of its summary. */
+export async function showGameOrResult(
+  db: Kysely<Database>,
+  userId: string,
+  id: string,
+  invite: string | undefined,
+): Promise<GameView | FinishedPlayerView | null> {
+  const view = await showGame(db, userId, id, invite);
+  if (view?.role !== "player") {
+    return view;
+  }
+  const result = await resultOf(db, id);
+  if (result === null) {
+    return view;
+  }
+  return {
+    role: "player",
+    id: view.id,
+    game: view.game,
+    name: view.name,
+    result,
+    keptByOthers: view.players.length > 1,
   };
 }
 

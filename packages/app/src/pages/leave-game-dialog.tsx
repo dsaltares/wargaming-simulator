@@ -17,7 +17,10 @@ import { FormMessage } from "./form-field.tsx";
 import { useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
 
-function useLeaveGame(id: string) {
+// req: lobby.leave
+// req: result.remove
+/** Leaves the game, then opens `then`: removing a past game is leaving it. */
+export function useLeaveGame(id: string, then: string) {
   const trpc = useTrpc();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -30,7 +33,7 @@ function useLeaveGame(id: string) {
     const failure = await run(() => trpcRequest(() => leave.mutateAsync({ id })));
     if (failure === null) {
       // Away first, so the page doesn't refetch a game its player has just left.
-      await navigate("/games");
+      await navigate(then);
       void queryClient.invalidateQueries({ queryKey: trpc.lobby.pathKey() });
     } else if (failure !== "busy") {
       setMessage(gameRequestFailureMessage(failure));
@@ -41,7 +44,7 @@ function useLeaveGame(id: string) {
 
 // req: lobby.leave
 export function LeaveGameDialog({ game }: { game: ShownGame }) {
-  const { pending, message, confirm, clearMessage } = useLeaveGame(game.id);
+  const { pending, message, confirm, clearMessage } = useLeaveGame(game.id, "/games");
   const warning = leaveWarningOf(game);
   return (
     <Dialog onOpenChange={clearMessage}>

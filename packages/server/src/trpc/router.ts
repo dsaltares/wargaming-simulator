@@ -26,15 +26,8 @@ import { z } from "zod";
 import { disconnectGoogle, signInMethodsOf } from "#/account/sign-in-methods.ts";
 import type { Database } from "#/db/schema.ts";
 import { type PasswordGuesses, refusalOf, type VerifyPassword } from "#/lobby/admission.ts";
-import {
-  createGame,
-  joinGame,
-  leaveAllGamesIn,
-  leaveGame,
-  listGames,
-  showGame,
-} from "#/lobby/lobby.ts";
-import { finishGame, listPastGames, reopenGame } from "#/lobby/results.ts";
+import { createGame, joinGame, leaveAllGamesIn, leaveGame, listGames } from "#/lobby/lobby.ts";
+import { finishGame, listPastGames, reopenGame, showGameOrResult } from "#/lobby/results.ts";
 import { createFeed, type Feed } from "#/table/feed.ts";
 import type {
   CloseReason,
@@ -282,9 +275,10 @@ const past = playerProcedure
   .query(({ ctx, input }) => listPastGames(ctx.db, ctx.userId, input.cursor ?? null));
 
 // req: lobby.access
+// req: result.page
 const game = playerProcedure
   .input(GameInputSchema)
-  .query(({ ctx, input }) => showGame(ctx.db, ctx.userId, input.id, input.invite));
+  .query(({ ctx, input }) => showGameOrResult(ctx.db, ctx.userId, input.id, input.invite));
 
 // req: online.access
 /** On a WebSocket only, with a session that still holds; the HTTP adapter refuses it. */

@@ -4,6 +4,7 @@ import {
   type GameResult,
   type PastCursor,
   PastInputSchema,
+  ReopenInputSchema,
 } from "@wargaming/core/model/game-result.ts";
 import {
   CreateGameInputSchema,
@@ -244,6 +245,12 @@ function inviteTokenOf(game: FakeGame): string {
 function gameViewOf(game: FakeGame, username: string, invite: string | undefined): GameView {
   const summary = summaryOf(game);
   const inviteToken = inviteTokenOf(game);
+  // req: result.page
+  if (game.players.includes(username) && game.result !== undefined) {
+    const { id, name } = summary;
+    const keptByOthers = game.players.length > 1;
+    return { role: "player", id, game: game.game, name, result: game.result, keptByOthers };
+  }
   if (game.players.includes(username)) {
     return { role: "player", ...summary, inviteToken };
   }
@@ -256,6 +263,25 @@ function gameViewOf(game: FakeGame, username: string, invite: string | undefined
     ...summary,
     needsPassword: summary.isPrivate && invite !== inviteToken,
   };
+}
+
+type ReopenAnswer = { result: "reopened" | "too-many-games" | "not-finished" | "not-a-player" };
+
+// req: result.reopen
+/** Clears the result unless one of its players is in too many games, as the server's `reopen` does. */
+function reopenFakeGame(games: FakeGame[], id: string, username: string): ReopenAnswer {
+  const game = games.find((candidate) => candidate.id === id);
+  if (game === undefined || !game.players.includes(username)) {
+    return { result: "not-a-player" };
+  }
+  if (game.result === undefined) {
+    return { result: "not-finished" };
+  }
+  if (game.players.some((player) => isInTooManyGames(games, player))) {
+    return { result: "too-many-games" };
+  }
+  delete game.result;
+  return { result: "reopened" };
 }
 
 /** Frees the player's seat; a game with nobody left is deleted, as on the server. */
@@ -601,6 +627,15 @@ export function createFakeApi(options: FakeApiOptions = {}): FakeApi {
         leaveFakeGame(games, input.data.id, username);
         return { left: true };
       });
+    },
+    // req: result.reopen
+    "POST /api/trpc/lobby.reopen": (body) => {
+      const sent = decodeJson(AnySchema, body);
+      const input = ReopenInputSchema.safeParse(sent.ok ? sent.value : undefined);
+      if (!input.success) {
+        return trpcError(400, "BAD_REQUEST", "BAD_REQUEST");
+      }
+      return asPlayer((username) => reopenFakeGame(games, input.data.id, username));
     },
     "POST /api/auth/sign-out": () => {
       signedInAs = null;
