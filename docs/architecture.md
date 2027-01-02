@@ -60,7 +60,7 @@ packages/factory   the `yarn factory` gates; independent of the product
 At a shared table only the store differs, so `renderer/` and `shell/` are the same as at `/play`:
 
 1. The store applies the change at once, as pending, and sends it with an ID that recognises a
-   resend.
+   resend. Only a roll isn't shown yet: the browser asks for it, and the server draws the dice.
 2. The server runs each game's changes one at a time: it checks the seat, applies the change with
    the same `core` functions, stores it in the game's log, and only then sends it to every player.
 3. Each browser applies the steps in the server's order, puts its own pending changes back on top,

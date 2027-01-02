@@ -150,8 +150,8 @@ changes nothing, with `no-roll` when there are no rolls, `no-target` when the ta
   `{ which: "failed", indices: [0] }`
 
 ### Requirement: [dice.draw] Results are drawn fairly
-The app SHALL draw results from the browser's cryptographic random source as unsigned 32-bit
-integers `u`: for each die in order, a face, then a heading for a Scatter die; then the seed. A
+Results SHALL be drawn from a cryptographic random source, the browser's or, at a shared table,
+the server's (`online.draw`), as unsigned 32-bit integers `u`: for each die in order, a face, then a heading for a Scatter die; then the seed. A
 face is 1 + (`u` mod 6), drawing again while `u` ≥ 4294967292. A heading is `u` mod 3600,
 drawing again while `u` ≥ 4294965600. The seed is `u`. So every face and every heading is
 equally likely. A reroll draws faces only for the dice it picks.
