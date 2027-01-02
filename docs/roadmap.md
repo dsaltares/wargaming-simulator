@@ -72,8 +72,8 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
    a server restart loses nothing, so a game can go on another day. Specced.
 5. **Server dice** (`server-dice`). The server draws the faces. Today the browser draws them and sends
    them in the command. Specced.
-6. **Live moves** (`live-moves`). Drags and wheels show on the other screens while they happen. Each
-   player's camera starts behind their own edge, and a ping says "look here".
+6. **Live moves** (`live-moves`). Drags, turns and wheels show on the other screens while they happen,
+   with who is moving and how far. Specced.
 7. **Shared setup** (`shared-setup`). A room, still HTML, where each player picks a faction, imports
    their own list and says they are ready. Then the table opens and both follow the same Triumph! wizard:
    its state is in one player's dialog today, and has to be shared, with a player for each step.
