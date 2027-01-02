@@ -1,8 +1,15 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import { drawReroll, drawRoll, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import { createGameStore, type GameStoreListener } from "@wargaming/core/game-store.ts";
 import { startHistory } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { AppliedStore, CommandListener } from "#/renderer/applied-store.ts";
+import type {
+  AppliedStore,
+  CommandListener,
+  DiceCommand,
+  RollAsk,
+} from "#/renderer/applied-store.ts";
+import { cryptoRandom } from "./random.ts";
 
 /** The app's game store: core's store, plus what the test bridge needs to watch and seed it. */
 export type AppStore = AppliedStore & {
@@ -18,7 +25,25 @@ function addListener<T>(listeners: Set<{ call: T }>, call: T): () => void {
   };
 }
 
-export function createAppStore(initial: GameState): AppStore {
+// req: dice.draw
+/** The dice command `ask` draws from `random`: what the Dice panel rolled before rolls were asked for. */
+function drawnCommand(
+  { rolls }: GameState,
+  ask: RollAsk,
+  random: RandomSource,
+): DiceCommand | undefined {
+  if ("which" in ask) {
+    const latest = rolls.at(-1);
+    return latest && { type: "dice.reroll", args: drawReroll(latest, ask.which, random) };
+  }
+  return { type: "dice.roll", args: drawRoll(ask.dice, ask.target, random) };
+}
+
+/** `random`: where rolls are drawn from; the browser's cryptographic source when omitted. */
+export function createAppStore(
+  initial: GameState,
+  random: RandomSource = cryptoRandom(),
+): AppStore {
   const game = createGameStore(initial);
   const changed = new Set<{ call: GameStoreListener }>();
   const applied = new Set<{ call: CommandListener }>();
@@ -67,6 +92,14 @@ export function createAppStore(initial: GameState): AppStore {
     canChange: () => true,
     // req: online.interrupt
     onOthersChanged: () => () => undefined,
+    // req: online.roll-wait
+    roll(ask, onRolled) {
+      const command = drawnCommand(game.getState(), ask, random);
+      if (command !== undefined && dispatch(command).ok) {
+        onRolled?.(command);
+      }
+    },
+    isRolling: () => false,
     // req: player.dialog-save
     savePlayers({ players, imports }) {
       if (players !== null) {

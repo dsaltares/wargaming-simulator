@@ -1,3 +1,4 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
 import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import type { Refusal } from "@wargaming/core/shared/shared-history.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
@@ -11,9 +12,13 @@ export type TableEvent =
   | { type: "step"; step: Step; missed: boolean }
   | { type: "players"; players: readonly TablePlayer[] };
 
-/** The server's answer to one change: `no-access`, `invalid` and `finished` are its own refusals. */
+/**
+ * The server's answer to one change: `no-access`, `invalid` and `finished` are its own refusals;
+ * `command` is what it drew for a roll or reroll.
+ */
 export type SendAnswer =
-  { type: "accepted"; seq: number } | { type: "refused"; refusal: Refusal | ServersOwn };
+  | { type: "accepted"; seq: number; command?: Command }
+  | { type: "refused"; refusal: Refusal | ServersOwn };
 
 export type FollowListener = {
   /** The server took the follow: the table is connected. */
@@ -42,10 +47,12 @@ export function retryDelay(failed: number): number {
 
 // req: online.own
 // req: result.table
+// req: online.roll-wait
 /** A refusal of the server's own takes the change back like one that no longer fits. */
 export function answerOf(sent: SendAnswer): Answer {
   if (sent.type === "accepted") {
-    return { accepted: true, seq: sent.seq };
+    const { seq, command } = sent;
+    return command === undefined ? { accepted: true, seq } : { accepted: true, seq, command };
   }
   const { refusal } = sent;
   return {

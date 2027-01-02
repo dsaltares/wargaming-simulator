@@ -1,4 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import { drawReroll, drawRoll } from "@wargaming/core/dice-draw.ts";
 import { readGameFile } from "@wargaming/core/game-file.ts";
 import { canRedo, canUndo } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
@@ -17,15 +18,16 @@ import {
 import { describe, expect, it } from "vitest";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
 import { connectionMessage, OUT_OF_DATE_MESSAGE } from "#/logic/connection-message.ts";
-import { PLAYERS_CHANGED_MESSAGE } from "#/logic/shared-game.ts";
+import { PLAYERS_CHANGED_MESSAGE, ROLLS_CHANGED_MESSAGE } from "#/logic/shared-game.ts";
 import type { TableEvent } from "#/logic/table-connection.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
+import type { DiceCommand, RollAsk } from "#/renderer/applied-store.ts";
 import { createAppStore } from "#/shell/app-store.ts";
 import type { GameFiles } from "#/shell/file-io.ts";
 import { saveGame } from "#/shell/game-actions.ts";
 import { CANNOT_CHANGE_MESSAGE, openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
 import { saveFactions } from "#/shell/triumph/save-factions.ts";
-import { wholeGameOf } from "#test/fixtures/shared-server.ts";
+import { fixedSource, wholeGameOf } from "#test/fixtures/shared-server.ts";
 import {
   type FakeConnection,
   settle,
@@ -709,5 +711,227 @@ describe("the players saved at a shared table", () => {
       expect(armies(player)).toBe(before);
     }
     expect(bo.messages).toEqual([PLAYERS_CHANGED_MESSAGE]);
+  });
+});
+
+const TWO_D6: RollAsk = { dice: ["d6", "d6"], target: 4 };
+const THREE_D6: RollAsk = { dice: ["d6", "d6", "d6"], target: 4 };
+
+/** Asks for a roll, and gives what its `onRolled` was called with. */
+function rolls({ store }: Player, ask: RollAsk): DiceCommand[] {
+  const rolled: DiceCommand[] = [];
+  store.roll(ask, (command) => rolled.push(command));
+  return rolled;
+}
+
+function latestRoll({ store }: Player) {
+  return store.getState().rolls.at(-1);
+}
+
+function diceRolls(commands: readonly Command[]): Command[] {
+  return commands.filter(({ type }) => type === "dice.roll" || type === "dice.reroll");
+}
+
+describe("rolling at a shared table", () => {
+  it("[online.roll-wait#move] shows a move made while the first roll is on its way, and the roll is step 1 and the move step 2", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    table.answerDelay = 2000;
+    const heard: boolean[] = [];
+    ana.store.subscribe(() => heard.push(ana.store.isRolling()));
+
+    ana.store.roll(TWO_D6);
+    expect(ana.store.isRolling()).toBe(true);
+    dispatched(ana, moveCommand(STAND_A, 300));
+    expect(at(ana, STAND_A)).toEqual({ x: 300, y: 0 });
+    await pass(table, 2000);
+    await pass(table, 2000);
+
+    expect(table.server.log.map(({ change }) => change.id)).toEqual([
+      changeId("ana", 1),
+      changeId("ana", 2),
+    ]);
+    for (const player of [ana, bo]) {
+      expect(at(player, STAND_A)).toEqual({ x: 300, y: 0 });
+      expect(player.store.getState().rolls).toHaveLength(1);
+    }
+    expect(ana.store.isRolling()).toBe(false);
+    expect([heard[0], heard.at(-1)]).toEqual([true, false]);
+  });
+
+  it("[online.roll-wait#other-roll] shows Bo's three dice while Ana's roll waits, then Ana's two", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    table.answerDelay = 1000;
+    const anaRolled = rolls(ana, TWO_D6);
+    table.answerDelay = 0;
+    bo.store.roll(THREE_D6);
+
+    await pass(table);
+    expect(latestRoll(ana)?.dice).toHaveLength(3);
+    expect(ana.store.isRolling()).toBe(true);
+    expect(anaRolled).toEqual([]);
+
+    await pass(table, 1000);
+    expect(latestRoll(ana)?.dice).toHaveLength(2);
+    expect(ana.store.isRolling()).toBe(false);
+    expect(anaRolled.map(({ type }) => type)).toEqual(["dice.roll"]);
+    expect(anaRolled[0]?.type === "dice.roll" && anaRolled[0].args.dice).toHaveLength(2);
+    expect(diceRolls(ana.applied).map(({ type }) => type)).toEqual(["dice.roll", "dice.roll"]);
+  });
+
+  it("[online.roll-wait#dropped] sends a roll lost with the connection again once it is back, as one step", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    table.answerDelay = 100;
+    const anaRolled = rolls(ana, TWO_D6);
+    ana.connection.reachable = false;
+    ana.connection.drop();
+
+    await pass(table, 100);
+    expect(table.received).toEqual([]);
+    expect(ana.store.isRolling()).toBe(true);
+    ana.connection.reachable = true;
+    await pass(table, 450);
+    expect(ana.store.isRolling()).toBe(true);
+    await pass(table, 100);
+
+    expect(ana.connection.sends.flat().map(({ id }) => id)).toEqual([
+      changeId("ana", 1),
+      changeId("ana", 1),
+    ]);
+    expect(table.server.log).toHaveLength(1);
+    expect(latestRoll(ana)).toEqual(latestRoll(bo));
+    expect(ana.store.isRolling()).toBe(false);
+    expect(anaRolled).toHaveLength(1);
+    expect(diceRolls(ana.applied)).toHaveLength(1);
+  });
+
+  it("[online.roll-wait#dropped] a roll applied before the drop arrives at rest with the catch-up, and gives its faces once", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    ana.connection.dropAfterApplying = true;
+    const anaRolled = rolls(ana, TWO_D6);
+
+    await pass(table);
+    expect(ana.store.isRolling()).toBe(true);
+    await pass(table, 500);
+
+    expect(table.server.log).toHaveLength(1);
+    expect(table.received.map(({ id }) => id)).toEqual([changeId("ana", 1), changeId("ana", 1)]);
+    expect(ana.store.isRolling()).toBe(false);
+    expect(anaRolled).toHaveLength(1);
+    expect(diceRolls(ana.applied)).toEqual([]);
+    expect(latestRoll(ana)?.dice).toHaveLength(2);
+  });
+
+  it("tumbles one's own roll once and gives its faces once when its answer comes before its step", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    ana.connection.holdingSteps = true;
+    const anaRolled = rolls(ana, TWO_D6);
+
+    await pass(table);
+    expect(ana.store.isRolling()).toBe(false);
+    expect(latestRoll(ana)?.dice).toHaveLength(2);
+    expect(anaRolled).toHaveLength(1);
+    expect(diceRolls(ana.applied)).toHaveLength(1);
+
+    ana.connection.releaseSteps();
+    expect(anaRolled).toHaveLength(1);
+    expect(diceRolls(ana.applied)).toHaveLength(1);
+    expect(hashState(ana.store.getState())).toBe(wholeGameOf(table.server).hash);
+  });
+
+  it("does nothing on roll, undo or redo while a roll is on its way, and undoes the roll once it arrived", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    dispatched(ana, moveCommand(STAND_A, 300));
+    await pass(table);
+    table.answerDelay = 1000;
+    ana.store.roll(TWO_D6);
+
+    expect([ana.store.undo(), ana.store.redo()]).toEqual([false, false]);
+    ana.store.roll(THREE_D6);
+    await pass(table, 1000);
+    expect(table.received.map(({ type }) => type)).toEqual(["command", "roll"]);
+
+    expect(ana.store.undo()).toBe(true);
+    await pass(table, 1000);
+    expect(table.received.at(-1)).toMatchObject({ type: "undo", target: changeId("ana", 2) });
+    expect(ana.store.getState().rolls).toEqual([]);
+    expect(at(ana, STAND_A)).toEqual({ x: 300, y: 0 });
+  });
+
+  it("undoes the roll before a refused reroll, with the message once", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    const bo = await sit(table, "Bo");
+    ana.store.roll(THREE_D6);
+    await pass(table);
+
+    const boRolled = rolls(bo, { which: "failed" });
+    ana.store.roll({ which: "failed" });
+    table.answerDelay = 0;
+    await pass(table);
+    expect(table.server.log.map(({ change }) => change.id)).toEqual([
+      changeId("ana", 1),
+      changeId("bo", 1),
+    ]);
+    expect(ana.messages).toEqual([ROLLS_CHANGED_MESSAGE]);
+    expect(ana.store.isRolling()).toBe(false);
+    expect(boRolled).toHaveLength(1);
+
+    expect(ana.store.undo()).toBe(true);
+    await pass(table);
+    expect(table.received.at(-1)).toMatchObject({ type: "undo", target: changeId("bo", 1) });
+    expect(bo.messages).toEqual(["Ana undid a change"]);
+  });
+
+  it("never calls onRolled once disposed", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    table.answerDelay = 100;
+    const anaRolled = rolls(ana, TWO_D6);
+
+    ana.store.dispose();
+    await pass(table, 100);
+
+    expect(anaRolled).toEqual([]);
+  });
+
+  it("asks for no roll while disconnected, and says why", async () => {
+    const table = tableServer(threeStands());
+    const ana = await sit(table, "Ana");
+    ana.connection.reachable = false;
+    ana.connection.drop();
+
+    const anaRolled = rolls(ana, TWO_D6);
+
+    expect(ana.messages).toEqual([CANNOT_CHANGE_MESSAGE]);
+    expect(ana.store.isRolling()).toBe(false);
+    expect(anaRolled).toEqual([]);
+  });
+});
+
+describe("rolling at a solo table", () => {
+  it("draws, applies and gives the commands the Dice panel drew, before it returns", () => {
+    const store = createAppStore(threeStands(), fixedSource(7, 123, 4000, 9));
+    const drawn = fixedSource(7, 123, 4000, 9);
+    const rolled: DiceCommand[] = [];
+
+    store.roll(THREE_D6, (command) => rolled.push(command));
+    const first = store.getState().rolls.at(-1);
+    store.roll({ which: "failed" }, (command) => rolled.push(command));
+
+    const roll = { type: "dice.roll", args: drawRoll(["d6", "d6", "d6"], 4, drawn) };
+    expect(rolled[0]).toEqual(roll);
+    const reroll = first && { type: "dice.reroll", args: drawReroll(first, "failed", drawn) };
+    expect(rolled[1]).toEqual(reroll);
+    expect(store.getHistory().commands).toEqual([roll, reroll]);
+    expect(store.isRolling()).toBe(false);
   });
 });

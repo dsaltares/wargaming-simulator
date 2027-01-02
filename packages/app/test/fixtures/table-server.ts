@@ -59,7 +59,12 @@ export async function settle(): Promise<void> {
   }
 }
 
-type Follower = { listener: FollowListener; live: boolean; username: string };
+type Follower = {
+  listener: FollowListener;
+  live: boolean;
+  username: string;
+  connection: FakeConnection;
+};
 
 /** One browser's connection to a `TableServer`, and what a test does to it. */
 export type FakeConnection = TableConnection & {
@@ -76,6 +81,11 @@ export type FakeConnection = TableConnection & {
   dropAfterApplying: boolean;
   /** The next whole game this connection is sent, instead of the server's. */
   wholeGameOverride?: WholeGame;
+  /** Whether live steps wait, so that answers arrive before them, until `releaseSteps`. */
+  holdingSteps: boolean;
+  heldSteps: Step[];
+  /** Stops holding steps, and delivers the ones held. */
+  releaseSteps: () => void;
 };
 
 /** A server that answers after `answerDelay` ms of the fake clock and sends each step to every follower. */
@@ -116,9 +126,19 @@ function fakeConnection(
     closed: false,
     reachable: true,
     dropAfterApplying: false,
+    holdingSteps: false,
+    heldSteps: [],
+    releaseSteps() {
+      connection.holdingSteps = false;
+      for (const step of connection.heldSteps.splice(0)) {
+        if (current?.live) {
+          current.listener.event({ type: "step", step, missed: false });
+        }
+      }
+    },
     follow(lastSeq, listener) {
       connection.follows.push(lastSeq);
-      const follower: Follower = { listener, live: true, username };
+      const follower: Follower = { listener, live: true, username, connection };
       current = follower;
       table.clock.after(0, () => startFollow(table, { connection, follower, followers }, lastSeq));
       return () => {
@@ -239,15 +259,19 @@ function receiveAll(
     for (const step of table.server.log.slice(before)) {
       broadcast(followers, step);
     }
-    return answer.accepted
-      ? { type: "accepted", seq: answer.seq }
-      : { type: "refused", refusal: answer.refusal };
+    if (!answer.accepted) {
+      return { type: "refused", refusal: answer.refusal };
+    }
+    const { seq, command } = answer;
+    return command === undefined ? { type: "accepted", seq } : { type: "accepted", seq, command };
   });
 }
 
 function broadcast(followers: Set<Follower>, step: Step): void {
-  for (const { listener, live } of [...followers]) {
-    if (live) {
+  for (const { listener, live, connection } of [...followers]) {
+    if (live && connection.holdingSteps) {
+      connection.heldSteps.push(step);
+    } else if (live) {
       listener.event({ type: "step", step, missed: false });
     }
   }

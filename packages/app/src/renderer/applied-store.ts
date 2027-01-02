@@ -1,9 +1,19 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { DiceReroll } from "@wargaming/core/commands/dice-reroll.ts";
+import type { DiceRoll } from "@wargaming/core/commands/dice-roll.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
+import type { RerollRequest, RollRequest } from "@wargaming/core/shared/change-request.ts";
 import type { ChangedEntities } from "#/logic/changed-entities.ts";
 import type { PlayersSave } from "#/logic/players-form.ts";
 
 export type CommandListener = (command: Command) => void;
+
+/** What a roll asks for: new dice with their target, or a reroll of the latest roll. */
+export type RollAsk = Pick<RollRequest, "dice" | "target"> | Pick<RerollRequest, "which">;
+
+export type DiceCommand = DiceRoll | DiceReroll;
+
+export type RolledListener = (command: DiceCommand) => void;
 
 /** The game store as the view needs it: core's store, plus the commands it applies. */
 export type AppliedStore = GameStore & {
@@ -21,4 +31,11 @@ export type AppliedStore = GameStore & {
    * longer the ones shown, or when the server refuses its `players.set`.
    */
   savePlayers(save: PlayersSave): void;
+  /**
+   * Asks for a roll, calling `onRolled` with its drawn command once it is applied; nothing while
+   * one's own roll is on its way.
+   */
+  roll(ask: RollAsk, onRolled?: RolledListener): void;
+  /** Whether one's own roll is on its way; never at a solo table. Subscribers hear it change. */
+  isRolling(): boolean;
 };
