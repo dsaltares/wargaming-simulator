@@ -6,6 +6,7 @@ import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import type { Change } from "@wargaming/core/shared/change.ts";
+import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { nanoid } from "nanoid";
@@ -225,7 +226,8 @@ function receivedWholeGame(table: Table, whole: WholeGame): void {
     table.game = game;
     table.opened(game);
   } else {
-    setGame(table, loadWholeGame(table.game, whole));
+    const loaded = loadWholeGame(table.game, whole);
+    setGame(table, loaded.game, loaded.messages);
   }
   followAgainIfWanted(table);
 }
@@ -284,7 +286,11 @@ function send(table: Table): void {
   );
 }
 
-function answered(table: Table, changes: readonly Change[], answers: readonly SendAnswer[]): void {
+function answered(
+  table: Table,
+  changes: readonly ChangeRequest[],
+  answers: readonly SendAnswer[],
+): void {
   table.sending = false;
   table.failedSends = 0;
   if (table.disposed || table.game === undefined) {

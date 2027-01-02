@@ -1,8 +1,14 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
 import type { PlayersSet } from "@wargaming/core/commands/players-set.ts";
+import type { RerollWhich } from "@wargaming/core/model/dice.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { Player } from "@wargaming/core/model/players.ts";
 import type { Change, ChangeId, CommandChange } from "@wargaming/core/shared/change.ts";
+import type {
+  ChangeRequest,
+  RerollRequest,
+  RollRequest,
+} from "@wargaming/core/shared/change-request.ts";
 import {
   applyChange,
   type HistoryFrom,
@@ -12,23 +18,31 @@ import {
   sharedState,
   startSharedHistory,
 } from "@wargaming/core/shared/shared-history.ts";
-import { hashPlayers, hashState } from "@wargaming/core/shared/state-hash.ts";
+import { hashPlayers, hashRolls, hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import type { PlayersSave } from "./players-form.ts";
 
 export const TAKEN_BACK_MESSAGE =
   "Someone else changed the table first. Your last change was taken back.";
 export const PLAYERS_CHANGED_MESSAGE = "Someone else changed the players. Open the dialog again.";
+export const ROLLS_CHANGED_MESSAGE = "Someone else rolled first. Nothing was rerolled.";
 
 export type Connection = "connected" | "disconnected" | "out-of-date";
 
-/** A change not yet confirmed by a step; `seq` once numbered, `after` the players.set it waits for. */
-export type Pending = { change: Change; seq?: number; after?: ChangeId };
+/**
+ * A change not yet confirmed by a step; `seq` once numbered, `after` the players.set it waits for.
+ * A roll or reroll stays a request until its dice arrive.
+ */
+export type Pending = { change: ChangeRequest; seq?: number; after?: ChangeId };
+
+type DiceRequest = RollRequest | RerollRequest;
 
 /** What the server sends when a table follows a game from the start. */
 export type WholeGame = HistoryFrom & { hash: string };
 
-export type Answer = { accepted: true; seq: number } | { accepted: false; refusal: Refusal };
+/** `command` is what the server drew for a roll or reroll. */
+export type Answer =
+  { accepted: true; seq: number; command?: Command } | { accepted: false; refusal: Refusal };
 
 /**
  * `confirmed` is the server's history as far as the steps received; `wantsWholeGame` once a step
@@ -41,7 +55,11 @@ export type SharedGame = {
   wantsWholeGame: boolean;
 };
 
-export type SharedUpdate = { game: SharedGame; messages: string[] };
+/** The dice command drawn for one's own roll or reroll `id`. */
+export type Rolled = { id: ChangeId; command: Command };
+
+/** `rolled` once for each of one's own rolls, when it is over. */
+export type SharedUpdate = { game: SharedGame; messages: string[]; rolled?: Rolled };
 
 /** A save of the players as shown: the commands applied, in order, and its message. */
 export type SavedPlayers = SharedUpdate & { applied: Command[] };
@@ -60,14 +78,27 @@ export function openSharedGame(whole: WholeGame): SharedGame {
 }
 
 // req: online.hash
-/** Keeps the pending changes that the server hasn't numbered within the whole game. */
-export function loadWholeGame(game: SharedGame, whole: WholeGame): SharedGame {
+// req: online.roll-wait
+/**
+ * Keeps the pending changes that the server hasn't numbered within the whole game; a roll it
+ * holds is over.
+ */
+export function loadWholeGame(game: SharedGame, whole: WholeGame): SharedUpdate {
   const loaded = matchingHistory(whole);
   if (loaded === undefined) {
-    return game.wantsWholeGame ? outOfDate(game) : { ...game, wantsWholeGame: true };
+    const next = game.wantsWholeGame ? outOfDate(game) : { ...game, wantsWholeGame: true };
+    return { game: next, messages: [] };
   }
-  const pending = game.pending.filter(({ seq }) => seq === undefined || seq > whole.seq);
-  return { ...game, confirmed: loaded, pending, wantsWholeGame: false };
+  const held = new Map(whole.entries.map((entry) => [entry.id, entry.command]));
+  const isHeld = ({ change, seq }: Pending) =>
+    (seq !== undefined && seq <= whole.seq) || (isDiceRequest(change) && held.has(change.id));
+  const pending = game.pending.filter((item) => !isHeld(item));
+  const rolled = game.pending
+    .filter((item) => isHeld(item) && isDiceRequest(item.change))
+    .map(({ change }) => rolledOf(change.id, held.get(change.id)))
+    .find((item) => item !== undefined);
+  const next = { ...game, confirmed: loaded, pending, wantsWholeGame: false };
+  return withRolled({ game: next, messages: [] }, rolled);
 }
 
 function matchingHistory(whole: WholeGame): SharedHistory | undefined {
@@ -88,6 +119,9 @@ function outOfDate(game: SharedGame): SharedGame {
 export function shownHistory({ confirmed, pending }: SharedGame): SharedHistory {
   const skipped = new Set<ChangeId>();
   return pending.reduce((history, { change, after }) => {
+    if (isDiceRequest(change)) {
+      return history;
+    }
     const result =
       after !== undefined && skipped.has(after) ? undefined : applyChange(history, change);
     if (result?.ok) {
@@ -109,16 +143,28 @@ export function shownState(game: SharedGame): GameState {
  * Applies a change of this browser to what is shown; a resent one changes nothing. `after` is the
  * `players.set` it comes with.
  */
-export function makeChange(game: SharedGame, change: Change, after?: ChangeId): MadeChange {
+export function makeChange(game: SharedGame, change: ChangeRequest, after?: ChangeId): MadeChange {
   if (isPending(game, change.id)) {
     return { ok: true, game };
   }
-  const result = applyChange(shownHistory(game), change);
-  if (!result.ok) {
+  const result = isDiceRequest(change) ? undefined : applyChange(shownHistory(game), change);
+  if (result !== undefined && !result.ok) {
     return result;
   }
   const made: Pending = after === undefined ? { change } : { change, after };
   return { ok: true, game: { ...game, pending: [...game.pending, made] } };
+}
+
+// req: online.reroll
+/** A reroll of the rolls shown when it is asked for. */
+export function rerollRequest(game: SharedGame, id: ChangeId, which: RerollWhich): RerollRequest {
+  return { id, type: "reroll", which, replaces: hashRolls(shownState(game).rolls) };
+}
+
+// req: online.roll-wait
+/** Whether one's own roll or reroll is on its way. */
+export function isRolling({ pending }: SharedGame): boolean {
+  return pending.some(({ change }) => isDiceRequest(change));
 }
 
 // req: online.players
@@ -167,7 +213,7 @@ export function savedPlayers(
 // req: online.once
 // req: online.players
 /** The changes to send, in order, up to the first that waits for the answer to its `players.set`. */
-export function changesToSend({ pending }: SharedGame): Change[] {
+export function changesToSend({ pending }: SharedGame): ChangeRequest[] {
   const unanswered = new Set(
     pending.filter(({ seq }) => seq === undefined).map(({ change }) => change.id),
   );
@@ -196,32 +242,44 @@ export function redoChange(game: SharedGame, id: ChangeId): Change | undefined {
 
 // req: online.own
 // req: online.players
-/** The server's answer to a change: a refusal takes it back, with its message once. */
+// req: online.roll-wait
+/**
+ * The server's answer to a change: a refusal takes it back, with its message once. A roll's answer
+ * with its dice ends it, and shows it until its step arrives.
+ */
 export function receiveAnswer(game: SharedGame, id: ChangeId, answer: Answer): SharedUpdate {
-  if (!isPending(game, id)) {
+  const item = game.pending.find(({ change }) => change.id === id);
+  if (item === undefined) {
     return { game, messages: [] };
   }
-  if (answer.accepted && answer.seq <= game.confirmed.seq) {
-    return { game: withoutPending(game, id), messages: [] };
+  if (!answer.accepted) {
+    const message = refusalMessage(answer.refusal);
+    return { game: withoutRefused(game, id), messages: message === undefined ? [] : [message] };
   }
-  if (answer.accepted) {
-    const pending = game.pending.map((item) =>
-      item.change.id === id ? { ...item, seq: answer.seq } : item,
-    );
-    return { game: { ...game, pending }, messages: [] };
+  const rolled = isDiceRequest(item.change) ? rolledOf(id, answer.command) : undefined;
+  if (answer.seq <= game.confirmed.seq) {
+    return withRolled({ game: withoutPending(game, id), messages: [] }, rolled);
   }
-  const message = refusalMessage(answer.refusal);
-  return {
-    game: withoutRefused(game, id),
-    messages: message === undefined ? [] : [message],
-  };
+  const numbered: Pending =
+    rolled === undefined
+      ? { ...item, seq: answer.seq }
+      : { change: { id, type: "command", command: rolled.command }, seq: answer.seq };
+  const pending = game.pending.map((other) => (other === item ? numbered : other));
+  return withRolled({ game: { ...game, pending }, messages: [] }, rolled);
 }
 
+// req: online.reroll
 function refusalMessage(refusal: Refusal): string | undefined {
-  if (refusal === "already-done") {
-    return undefined;
+  switch (refusal) {
+    case "already-done":
+      return undefined;
+    case "players-changed":
+      return PLAYERS_CHANGED_MESSAGE;
+    case "rolls-changed":
+      return ROLLS_CHANGED_MESSAGE;
+    default:
+      return TAKEN_BACK_MESSAGE;
   }
-  return refusal === "players-changed" ? PLAYERS_CHANGED_MESSAGE : TAKEN_BACK_MESSAGE;
 }
 
 // req: online.own
@@ -236,11 +294,18 @@ export function receiveStep(game: SharedGame, step: Step): SharedUpdate {
   if (!result?.ok || hashState(sharedState(result.history)) !== step.hash) {
     return { game: { ...game, wantsWholeGame: true }, messages: [] };
   }
-  const own = isPending(game, step.change.id);
-  return {
-    game: { ...withoutPending(game, step.change.id), confirmed: result.history },
-    messages: own ? [] : othersMessages(step),
-  };
+  const own = game.pending.find(({ change }) => change.id === step.change.id);
+  const rolled =
+    own !== undefined && isDiceRequest(own.change) && step.change.type === "command"
+      ? rolledOf(step.change.id, step.change.command)
+      : undefined;
+  return withRolled(
+    {
+      game: { ...withoutPending(game, step.change.id), confirmed: result.history },
+      messages: own === undefined ? othersMessages(step) : [],
+    },
+    rolled,
+  );
 }
 
 // req: online.undo
@@ -257,6 +322,18 @@ export function connectionLost(game: SharedGame): SharedGame {
 
 export function connectionBack(game: SharedGame): SharedGame {
   return game.connection === "disconnected" ? { ...game, connection: "connected" } : game;
+}
+
+function isDiceRequest(change: ChangeRequest): change is DiceRequest {
+  return change.type === "roll" || change.type === "reroll";
+}
+
+function rolledOf(id: ChangeId, command: Command | undefined): Rolled | undefined {
+  return command === undefined ? undefined : { id, command };
+}
+
+function withRolled(update: SharedUpdate, rolled: Rolled | undefined): SharedUpdate {
+  return rolled === undefined ? update : { ...update, rolled };
 }
 
 function isPending({ pending }: SharedGame, id: ChangeId): boolean {

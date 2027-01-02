@@ -439,7 +439,7 @@ describe("a shared game's hash and whole game", () => {
     expect(differs.confirmed.seq).toBe(0);
     expect(receiveStep(differs, step).game).toBe(differs);
 
-    const loaded = loadWholeGame(differs, wholeGameOf(server));
+    const loaded = loadWholeGame(differs, wholeGameOf(server)).game;
     expect(loaded.wantsWholeGame).toBe(false);
     expect(loaded.connection).toBe("connected");
     expect(positionOf(sharedState(loaded.confirmed), STAND_A)).toEqual({ x: 100, y: 0 });
@@ -467,7 +467,7 @@ describe("a shared game's hash and whole game", () => {
     expect(first.wantsWholeGame).toBe(true);
     expect(first.connection).toBe("connected");
 
-    const second = loadWholeGame(first, wrong);
+    const second = loadWholeGame(first, wrong).game;
     expect(second.connection).toBe("out-of-date");
     expect(second.wantsWholeGame).toBe(false);
     expect(connectionBack(connectionLost(second)).connection).toBe("out-of-date");
@@ -481,7 +481,10 @@ describe("a shared game's hash and whole game", () => {
     const game = openSharedGame(wholeGameOf(serverWith()));
     const broken = { ...wholeGameOf(serverWith()), step: 3 };
 
-    expect(loadWholeGame(game, broken)).toEqual({ ...game, wantsWholeGame: true });
+    expect(loadWholeGame(game, broken)).toEqual({
+      game: { ...game, wantsWholeGame: true },
+      messages: [],
+    });
   });
 
   it("keeps the pending changes that the server hasn't numbered when loading the whole game", () => {
@@ -498,7 +501,7 @@ describe("a shared game's hash and whole game", () => {
     const laterAnswer = serverReceives(server, later, "Ana");
     ana.game = receiveAnswer(ana.game, later.id, laterAnswer).game;
 
-    const loaded = loadWholeGame({ ...ana.game, wantsWholeGame: true }, whole);
+    const loaded = loadWholeGame({ ...ana.game, wantsWholeGame: true }, whole).game;
 
     expect(loaded.pending.map(({ change }) => change.id)).toEqual([unsent.id, later.id]);
     expect(loaded.confirmed.seq).toBe(1);
@@ -513,7 +516,7 @@ describe("a shared game's hash and whole game", () => {
     tableMakes(ana, move);
     const answer = serverReceives(server, move, "Ana");
 
-    const loaded = loadWholeGame({ ...ana.game, wantsWholeGame: true }, wholeGameOf(server));
+    const loaded = loadWholeGame({ ...ana.game, wantsWholeGame: true }, wholeGameOf(server)).game;
     const answered = receiveAnswer(loaded, move.id, answer);
 
     expect(answered.game.pending).toEqual([]);

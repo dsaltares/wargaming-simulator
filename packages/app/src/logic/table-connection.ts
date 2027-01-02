@@ -1,4 +1,4 @@
-import type { Change } from "@wargaming/core/shared/change.ts";
+import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import type { Refusal } from "@wargaming/core/shared/shared-history.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import type { Answer, WholeGame } from "./shared-game.ts";
@@ -29,7 +29,7 @@ export type TableConnection = {
   /** Follows the game after step `lastSeq`, or from the whole game without it, until the returned stop. */
   follow: (lastSeq: number | undefined, listener: FollowListener) => () => void;
   /** Rejects when it fails, which says nothing about whether the changes were applied. */
-  send: (changes: readonly Change[]) => Promise<readonly SendAnswer[]>;
+  send: (changes: readonly ChangeRequest[]) => Promise<readonly SendAnswer[]>;
   close: () => void;
 };
 
