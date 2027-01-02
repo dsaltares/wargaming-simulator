@@ -132,7 +132,7 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
 
   async function show(game: GameState, random: () => number) {
     await resetTheme();
-    store = createAppStore(game);
+    store = createAppStore(game, random);
     await render(<App store={store} random={random} prefersReducedMotion={() => true} />);
     await mountedCamera();
     await chooseToolbarItem(page, "Game", "Table", "Set up battle…");
@@ -140,8 +140,9 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   }
 
   it("[tgen.card#turn] Draw a card with 1 and 1 lays 1, 2 and 3 out in NW, NE and S, then in SE, SW and N after turning and laying out again", async () => {
-    store = createAppStore(newTriumphGame());
-    await renderWizard(store, scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
+    const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
+    store = createAppStore(newTriumphGame(), random);
+    await renderWizard(store, random);
     await forestToCard();
     await expect.element(button("Place terrain")).toBeDisabled();
     expect(text(REPLACES_TEXT).elements()).toEqual([]);
@@ -187,8 +188,9 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   });
 
   it("[tgen.card#turn] Back keeps the card, and Next lays the changed pieces out on it", async () => {
-    store = createAppStore(newTriumphGame());
-    await renderWizard(store, scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]));
+    const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
+    store = createAppStore(newTriumphGame(), random);
+    await renderWizard(store, random);
     await forestToCard();
     await userEvent.click(button("Draw a card"));
     const rolls = store.getState().rolls.length;
@@ -272,7 +274,7 @@ describe('the "Set up battle" wizard\'s step "Card"', () => {
   it("[tgen.place#one-step] a failed layout reads its message and can't be placed; Lay out again and Turn the card still work", async () => {
     let fails = true;
     const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
-    await renderWizard(createAppStore(newTriumphGame()), random, {
+    await renderWizard(createAppStore(newTriumphGame(), random), random, {
       layOut: (card, pieces, source) => (fails ? null : layOut(card, pieces, source)),
     });
     await forestToCard();

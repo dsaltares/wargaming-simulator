@@ -25,6 +25,7 @@ import {
 import type { TerrainCardStore } from "#/renderer/triumph/terrain-card-store.ts";
 import type { UnitsStore } from "#/renderer/units-store.ts";
 import { useUnits } from "#/renderer/units-store-hooks.ts";
+import type { RollingStore } from "./rolling-store.ts";
 import { TableSetupDialog } from "./table-setup-dialog.tsx";
 import { TerrainCardDialog } from "./triumph/terrain-card-dialog.tsx";
 import { TerrainWizardDialog } from "./triumph/terrain-wizard-dialog.tsx";
@@ -40,8 +41,10 @@ export type TableMenuProps = {
   onResetView: () => void;
   /** The current terrain card, which the "Terrain card" dialog shows and sets. */
   terrainCard: TerrainCardStore;
-  /** Where the "Terrain card" dialog's and the "Set up battle" wizard's dice are drawn from. */
+  /** Where the "Set up battle" wizard's layouts are drawn from. */
   random: RandomSource;
+  /** Set at a shared table, where the dialogs' rolls can be slow to arrive. */
+  rolling?: RollingStore;
   /** The stores the wizard's "Place terrain" turns terrain mode on in. */
   terrainModes: TerrainModeStores;
   /** Whether the "Set up battle" wizard is open, which "Set up battle…" opens. */
@@ -102,7 +105,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
           onOpenChange={setCardOpen}
           store={store}
           cards={props.terrainCard}
-          random={props.random}
+          rolling={props.rolling}
         />
         <TerrainWizardDialog
           open={wizardOpen}
@@ -111,6 +114,7 @@ export function useTableMenu(props: TableMenuProps): TableMenu {
           random={props.random}
           cards={props.terrainCard}
           modes={props.terrainModes}
+          rolling={props.rolling}
         />
       </>
     ),

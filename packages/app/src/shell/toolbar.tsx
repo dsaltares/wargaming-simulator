@@ -22,6 +22,7 @@ import { AddMenu, type AddMenuProps } from "./add-menu.tsx";
 import type { AppStores } from "./app-stores.ts";
 import { EditMenu, type EditMenuProps } from "./edit-menu.tsx";
 import { GameMenu, type GameMenuActions } from "./game-menu.tsx";
+import type { RollingStore } from "./rolling-store.ts";
 import { SnapToggle } from "./snap-toggle.tsx";
 import { ToolbarButton } from "./toolbar-button.tsx";
 
@@ -31,6 +32,8 @@ type ToolbarProps = {
   game: GameMenuActions;
   add: AddMenuProps;
   edit: EditMenuProps;
+  /** Set at a shared table, where a roll can be slow to arrive. */
+  rolling?: RollingStore;
 };
 
 type ButtonsProps = { stores: AppStores; mac: boolean };
@@ -56,7 +59,7 @@ function GroupSeparator() {
  * menus, the measure and terrain tools, the Dice and Tokens panels, the Snap toggle, and "Reset
  * view" at its right end.
  */
-export function Toolbar({ stores, game, add, edit }: ToolbarProps) {
+export function Toolbar({ stores, game, add, edit, rolling }: ToolbarProps) {
   const { camera } = stores;
   const { mac } = game;
   return (
@@ -66,7 +69,13 @@ export function Toolbar({ stores, game, add, edit }: ToolbarProps) {
         aria-label="App toolbar"
         className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b bg-background px-2"
       >
-        <GameMenu {...stores} {...game} onResetView={camera.requestReset} terrainModes={stores} />
+        <GameMenu
+          {...stores}
+          {...game}
+          onResetView={camera.requestReset}
+          terrainModes={stores}
+          rolling={rolling}
+        />
         <GroupSeparator />
         <HistoryButtons stores={stores} mac={mac} />
         <GroupSeparator />

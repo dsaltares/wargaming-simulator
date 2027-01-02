@@ -45,7 +45,7 @@ function currentStep(): string | undefined {
 async function show(game: GameState, random: () => number = scriptedThenCounting()) {
   await resetTheme();
   await render(
-    <App store={createAppStore(game)} random={random} prefersReducedMotion={() => true} />,
+    <App store={createAppStore(game, random)} random={random} prefersReducedMotion={() => true} />,
   );
   await mountedCamera();
 }
@@ -90,10 +90,8 @@ async function forestToCard(far: string, near: string, afterRoll?: () => void) {
 
 describe('the "Set up battle" wizard and the game\'s players', () => {
   it("[tgen.advantage#clear] every step names Ann and Bo", async () => {
-    await renderWizard(
-      createAppStore(triumphGame(ANN, BO)),
-      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
-    );
+    const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
+    await renderWizard(createAppStore(triumphGame(ANN, BO), random), random);
     await userEvent.click(player("Ann (far edge)").getByRole("checkbox", { name: "Forest" }));
     await userEvent.click(player("Bo (near edge)").getByRole("checkbox", { name: "Dry" }));
 
@@ -119,10 +117,8 @@ describe('the "Set up battle" wizard and the game\'s players', () => {
       { ...ANN, name: LONG_A },
       { ...BO, name: LONG_B },
     ];
-    await renderWizard(
-      createAppStore(triumphGame(...long)),
-      scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]),
-    );
+    const random = scriptedThenCounting([1, 6], [2, 1], [1, 2], [1, 1]);
+    await renderWizard(createAppStore(triumphGame(...long), random), random);
     await expect.element(player(`${LONG_A} (far edge)`)).toBeVisible();
     expect(fitsAcross()).toBe(true);
 

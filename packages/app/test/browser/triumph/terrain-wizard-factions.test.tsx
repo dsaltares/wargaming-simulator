@@ -63,7 +63,7 @@ describe('the factions in the "Set up battle" wizard', () => {
   let store: AppStore;
 
   async function openWizard(game: GameState, random = scripted()) {
-    store = createAppStore(game);
+    store = createAppStore(game, random);
     await renderWizard(store, random);
   }
 

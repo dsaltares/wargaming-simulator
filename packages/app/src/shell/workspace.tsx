@@ -85,7 +85,13 @@ export function Workspace({ stores }: { stores: AppStores }) {
   const rolling = useRollingStore(stores);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
-      <Toolbar stores={stores} game={gameMenu.game} add={useAddMenu(stores)} edit={edit} />
+      <Toolbar
+        stores={stores}
+        game={gameMenu.game}
+        add={useAddMenu(stores)}
+        edit={edit}
+        rolling={rolling}
+      />
       <div className="relative min-h-0 flex-1">
         <ViewLandmark dice={stores.dice}>
           <TableView
