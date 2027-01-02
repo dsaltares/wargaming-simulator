@@ -22,8 +22,8 @@ export type TableStore = {
   playersOf: (gameId: string) => Promise<SeatedPlayer[]>;
   /** The player's username, or null if they aren't in the game or have no username. */
   usernameOf: (gameId: string, userId: string) => Promise<string | null>;
-  /** The number of the game's step with this change, or null if it has none. */
-  acceptedSeq: (gameId: string, changeId: ChangeId) => Promise<number | null>;
+  /** The game's step with this change, or null if it has none. */
+  acceptedStep: (gameId: string, changeId: ChangeId) => Promise<LoggedStep | null>;
   /** Stores the step and the state it led to, all or nothing. */
   storeStep: (gameId: string, accepted: AcceptedStep) => Promise<void>;
   /** The game's steps after `after` up to `upTo`, or null if a table can't go on from `after`. */
@@ -31,6 +31,9 @@ export type TableStore = {
 };
 
 export type SeatedPlayer = { userId: string; username: string };
+
+/** A step of the log: its number, and its change, or null if the change can no longer be decoded. */
+export type LoggedStep = { seq: number; change: Change | null };
 
 export type AcceptedStep = { step: Step; userId: string; state: GameState };
 
@@ -47,7 +50,7 @@ export function createTableStore(db: Kysely<Database>, { log }: TableStoreOption
     openTable: (gameId) => openTable(db, log, gameId),
     playersOf: (gameId) => playersOf(db, gameId),
     usernameOf: (gameId, userId) => usernameOf(db, gameId, userId),
-    acceptedSeq: (gameId, changeId) => acceptedSeq(db, gameId, changeId),
+    acceptedStep: (gameId, changeId) => acceptedStep(db, gameId, changeId),
     storeStep: (gameId, accepted) => storeStep(db, gameId, accepted),
     stepsBetween: (gameId, after, upTo) => stepsBetween(db, gameId, after, upTo),
   };
@@ -185,18 +188,22 @@ async function usernameOf(
 }
 
 // req: online.once
-async function acceptedSeq(
+async function acceptedStep(
   db: Kysely<Database>,
   gameId: string,
   changeId: ChangeId,
-): Promise<number | null> {
+): Promise<LoggedStep | null> {
   const row = await db
     .selectFrom("gameSteps")
-    .select("seq")
+    .select(["seq", "change"])
     .where("gameId", "=", gameId)
     .where("changeId", "=", changeId)
     .executeTakeFirst();
-  return row?.seq ?? null;
+  if (row === undefined) {
+    return null;
+  }
+  const change = decodeJson(ChangeSchema, row.change);
+  return { seq: row.seq, change: change.ok ? change.value : null };
 }
 
 // req: online.persist

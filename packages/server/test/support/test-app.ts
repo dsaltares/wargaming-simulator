@@ -1,4 +1,6 @@
+import { randomInt } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { Kysely } from "kysely";
 import { createApp } from "#/app.ts";
 import { createAuth } from "#/auth/auth.ts";
@@ -52,6 +54,8 @@ export type TestAppOptions = {
   recheckMs?: number;
   /** Google's settings; without them, Google sign-in is off. */
   google?: GoogleSettings;
+  /** Where the server draws dice from; `node:crypto` by default, as in production. */
+  random?: RandomSource;
 };
 
 const NO_LIMITS: LimitSettings = { enabled: false, ipAddressHeaders: [] };
@@ -87,6 +91,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
   const liveGames = createLiveGames({
     store: createTableStore(db, { log: (message) => logs.push(message) }),
     logError: (message) => errors.push(message),
+    random: options.random ?? (() => randomInt(2 ** 32)),
     recheckMs: options.recheckMs,
   });
   fetchApp = createApp({

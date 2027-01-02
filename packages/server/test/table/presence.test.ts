@@ -38,7 +38,11 @@ function tableStore(): TableStore {
 }
 
 function liveGames(store: TableStore = tableStore()): LiveGames {
-  const live = createLiveGames({ store, logError: (message) => errors.push(message) });
+  const live = createLiveGames({
+    store,
+    logError: (message) => errors.push(message),
+    random: () => 0,
+  });
   opened.push(live);
   return live;
 }
@@ -166,7 +170,12 @@ describe("checking open connections again", () => {
   });
 
   it("checks every follower once in each period", async () => {
-    const live = createLiveGames({ store: tableStore(), logError: () => {}, recheckMs: 20 });
+    const live = createLiveGames({
+      store: tableStore(),
+      logError: () => {},
+      random: () => 0,
+      recheckMs: 20,
+    });
     opened.push(live);
     const boTable = await follower(live, GAME, bo);
 
