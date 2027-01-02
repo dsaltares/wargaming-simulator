@@ -11,6 +11,7 @@ import { NO_PRESENCE, type Presence } from "#/logic/players-list.ts";
 import type { Rolled, SharedGame, SharedUpdate } from "#/logic/shared-game.ts";
 import type { TableConnection } from "#/logic/table-connection.ts";
 import type { CommandListener, DiceCommand, RolledListener } from "#/renderer/applied-store.ts";
+import { newPreviewsStore, type PreviewsStore } from "./shared-previews.ts";
 
 /** Runs `run` after `ms` milliseconds; returns the cancel function. Tests pass a fake clock. */
 export type Timers = { after: (ms: number, run: () => void) => () => void };
@@ -43,6 +44,7 @@ export type Table = {
   game: SharedGame | undefined;
   shown: { game: SharedGame; history: SharedHistory; appHistory: History } | undefined;
   presence: Presence;
+  previews: PreviewsStore;
   saved: number | null;
   sending: boolean;
   failedFollows: number;
@@ -133,6 +135,7 @@ export function newTable(options: SharedStoreOptions, opened: Table["opened"]): 
     game: undefined,
     shown: undefined,
     presence: NO_PRESENCE,
+    previews: newPreviewsStore(),
     saved: null,
     sending: false,
     failedFollows: 0,

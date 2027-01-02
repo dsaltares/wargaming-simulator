@@ -1,6 +1,7 @@
 import type { GameResult } from "@wargaming/core/model/game-result.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
 import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
+import type { Preview } from "@wargaming/core/shared/preview.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import type { WholeGame } from "#/logic/shared-game.ts";
 import type {
@@ -65,7 +66,12 @@ type Follower = {
   live: boolean;
   username: string;
   connection: FakeConnection;
+  /** Tells followers apart in the previews the others are sent. */
+  id: string;
 };
+
+/** Each follower's latest preview, in the order the drags began. */
+type Previews = Map<Follower, Preview>;
 
 /** One browser's connection to a `TableServer`, and what a test does to it. */
 export type FakeConnection = TableConnection & {
@@ -87,6 +93,8 @@ export type FakeConnection = TableConnection & {
   heldSteps: Step[];
   /** Stops holding steps, and delivers the ones held. */
   releaseSteps: () => void;
+  /** Shares this connection's drag, or ends it with null, as `table.preview` does on the server. */
+  preview: (preview: Preview | null) => void;
 };
 
 /** A server that answers after `answerDelay` ms of the fake clock and sends each step to every follower. */
@@ -112,9 +120,12 @@ export function tableServer(base: GameState, clock: FakeClock = fakeClock()): Ta
     clock,
     answerDelay: 0,
     received: [],
-    connect: (username) => fakeConnection(table, followers, username),
+    connect: (username) => fakeConnection(table, { followers, previews }, username),
     changeResult(result, by) {
       table.result = result;
+      if (result !== null) {
+        endPreviews({ followers, previews });
+      }
       for (const { listener, live } of [...followers]) {
         if (live) {
           listener.event({ type: "result", result, by });
@@ -123,14 +134,20 @@ export function tableServer(base: GameState, clock: FakeClock = fakeClock()): Ta
     },
   };
   const followers = new Set<Follower>();
+  const previews: Previews = new Map();
   return table;
 }
 
+type Following = { followers: Set<Follower>; previews: Previews };
+
+let nextFollowerId = 0;
+
 function fakeConnection(
   table: TableServer,
-  followers: Set<Follower>,
+  following: Following,
   username: string,
 ): FakeConnection {
+  const { followers } = following;
   let current: Follower | undefined;
   let failSend: (() => void) | undefined;
   const connection: FakeConnection = {
@@ -151,15 +168,22 @@ function fakeConnection(
     },
     follow(lastSeq, listener) {
       connection.follows.push(lastSeq);
-      const follower: Follower = { listener, live: true, username, connection };
+      const id = `${username}-${++nextFollowerId}`;
+      const follower: Follower = { listener, live: true, username, connection, id };
       current = follower;
-      table.clock.after(0, () => startFollow(table, { connection, follower, followers }, lastSeq));
+      table.clock.after(0, () => startFollow(table, { connection, follower, following }, lastSeq));
       return () => {
         follower.live = false;
         if (followers.delete(follower)) {
+          dropPreview(following, follower);
           announce(table, followers);
         }
       };
+    },
+    preview(preview) {
+      if (current?.live && followers.has(current) && table.result == null) {
+        sharePreview(following, current, preview);
+      }
     },
     send(changes) {
       connection.sends.push([...changes]);
@@ -192,6 +216,7 @@ function fakeConnection(
       if (current?.live) {
         current.live = false;
         followers.delete(current);
+        dropPreview(following, current);
         current.listener.ended();
         announce(table, followers);
       }
@@ -205,10 +230,11 @@ function startFollow(
   {
     connection,
     follower,
-    followers,
-  }: { connection: FakeConnection; follower: Follower; followers: Set<Follower> },
+    following,
+  }: { connection: FakeConnection; follower: Follower; following: Following },
   lastSeq: number | undefined,
 ): void {
+  const { followers } = following;
   if (!follower.live) {
     return;
   }
@@ -226,6 +252,44 @@ function startFollow(
     follower.listener.event({ type: "result", result: table.result, by: null });
   }
   announce(table, followers, follower);
+  givePreviews(following, follower);
+}
+
+function sharePreview({ followers, previews }: Following, from: Follower, preview: Preview | null) {
+  if (preview === null) {
+    dropPreview({ followers, previews }, from);
+    return;
+  }
+  previews.set(from, preview);
+  tellOthers(followers, from, preview);
+}
+
+function givePreviews({ previews }: Following, newcomer: Follower): void {
+  for (const [from, preview] of previews) {
+    if (from.connection !== newcomer.connection) {
+      newcomer.listener.event({ type: "preview", from: from.id, by: from.username, preview });
+    }
+  }
+}
+
+function dropPreview({ followers, previews }: Following, from: Follower): void {
+  if (previews.delete(from)) {
+    tellOthers(followers, from, null);
+  }
+}
+
+function endPreviews(following: Following): void {
+  for (const from of [...following.previews.keys()]) {
+    dropPreview(following, from);
+  }
+}
+
+function tellOthers(followers: Set<Follower>, from: Follower, preview: Preview | null): void {
+  for (const { listener, live, connection } of [...followers]) {
+    if (live && connection !== from.connection) {
+      listener.event({ type: "preview", from: from.id, by: from.username, preview });
+    }
+  }
 }
 
 const lastPresence = new WeakMap<TableServer, string>();
