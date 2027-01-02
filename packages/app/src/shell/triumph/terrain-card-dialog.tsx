@@ -1,3 +1,4 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import { useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
@@ -12,7 +13,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { type TerrainCardStore, useTerrainCard } from "#/renderer/triumph/terrain-card-store.ts";
 import { TerrainCardSvg } from "./terrain-card-svg.tsx";
 import { drawCard } from "./terrain-rolls.ts";

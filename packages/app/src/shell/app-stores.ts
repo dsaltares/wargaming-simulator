@@ -1,6 +1,6 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { useEffect } from "react";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { switchTerrainMode } from "#/logic/terrain-mode.ts";
 import { type AddUnitStore, createAddUnitStore } from "#/renderer/add-unit-store.ts";
 import { type CameraStore, createCameraStore } from "#/renderer/camera-store.ts";

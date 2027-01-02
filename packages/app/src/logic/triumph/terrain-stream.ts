@@ -1,3 +1,4 @@
+import { drawInteger, drawItem, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import { closedRing, itemAt, lastOf } from "@wargaming/core/lists.ts";
 import type { PlanePoint, Point } from "@wargaming/core/model/geometry.ts";
 import {
@@ -7,7 +8,6 @@ import {
 } from "@wargaming/core/model/terrain-footprint.ts";
 import { cross, sub } from "@wargaming/core/model/vector.ts";
 import { boundsOf } from "#/logic/bounds.ts";
-import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { finishPathDraw, MAX_PATH_POINTS } from "#/logic/path-draw.ts";
 import { toWholeMm } from "#/logic/units.ts";
 import { TRIUMPH_TERRAIN } from "./terrain.ts";

@@ -1,3 +1,4 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { MatSchema } from "@wargaming/core/model/mat.ts";
 import { type ReactNode, useState } from "react";
 import {
@@ -8,7 +9,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "#/components/ui/dropdown-menu.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { MAT_ORDER, MATS } from "#/logic/mats.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { sidePlayers } from "#/logic/triumph/battle-edges.ts";

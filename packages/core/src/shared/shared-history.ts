@@ -22,7 +22,8 @@ export type SharedHistory = {
   seq: number;
 };
 
-export type Refusal = CommandErrorCode | "not-current" | "already-done" | "players-changed";
+export type Refusal =
+  CommandErrorCode | "not-current" | "already-done" | "players-changed" | "rolls-changed";
 export type ChangeResult = { ok: true; history: SharedHistory } | { ok: false; refusal: Refusal };
 
 export function startSharedHistory(base: GameState, seq = 0): SharedHistory {

@@ -1,3 +1,4 @@
+import { drawInteger, drawItem, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import { itemAt } from "@wargaming/core/lists.ts";
 import type { PlanePoint } from "@wargaming/core/model/geometry.ts";
 import type { AreaSize, TerrainPiece } from "@wargaming/core/model/terrain.ts";
@@ -10,7 +11,6 @@ import {
 } from "@wargaming/core/model/terrain-footprint.ts";
 import { categoryOf, type Outline } from "@wargaming/core/model/terrain-kinds.ts";
 import { type Bounds, boundsOf } from "#/logic/bounds.ts";
-import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { coastPlacement } from "#/logic/terrain-edge-place.ts";
 import { toWholeMm } from "#/logic/units.ts";
 import {

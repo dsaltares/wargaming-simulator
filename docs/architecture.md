@@ -644,7 +644,7 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     `pointerleave`), falling back to the focus. The system clipboard was rejected: reading it
     from a menu item prompts for permission.
  (DICE §4–§7)
-  - `logic/dice-draw.ts` (`drawRoll`, `drawReroll`) turns an injected source of unsigned
+  - `core/src/dice-draw.ts` (`drawRoll`, `drawReroll`), pure so the server can draw too, turns an injected source of unsigned
     32-bit integers into command args, with rejection sampling so there is no modulo bias.
     `drawInteger` and `drawItem` do the same for other random choices, such as a terrain layout.
     The real source is `shell/random.ts` (`cryptoRandom`, `crypto.getRandomValues`); `App`

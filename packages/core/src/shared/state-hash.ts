@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { encodeJson } from "#/codec.ts";
+import { type Roll, RollSchema } from "#/model/dice.ts";
 import { type GameState, GameStateSchema } from "#/model/game-state.ts";
 import { type Player, PlayersSchema } from "#/model/players.ts";
 
@@ -33,4 +34,9 @@ export function hashState(state: GameState): string {
 // req: online.hash
 export function hashPlayers(players: readonly Player[]): string {
   return cyrb53(encodeJson(PlayersSchema, [...players]));
+}
+
+// req: online.reroll
+export function hashRolls(rolls: readonly Roll[]): string {
+  return cyrb53(encodeJson(z.array(RollSchema), [...rolls]));
 }

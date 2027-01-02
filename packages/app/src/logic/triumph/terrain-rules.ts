@@ -1,5 +1,5 @@
+import { drawInteger, drawItem, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import { itemAt } from "@wargaming/core/lists.ts";
-import { drawInteger, drawItem, type RandomSource } from "#/logic/dice-draw.ts";
 import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 
 export const TOPOGRAPHIES = [

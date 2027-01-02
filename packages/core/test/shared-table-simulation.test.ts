@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "#/commands/command.ts";
+import { rerollIndices } from "#/model/dice.ts";
 import type { GameState } from "#/model/game-state.ts";
 import type { Change, ChangeId } from "#/shared/change.ts";
+import { type ChangeRequest, changeOf } from "#/shared/change-request.ts";
 import {
   applyChange,
   type Refusal,
@@ -9,7 +11,7 @@ import {
   sharedState,
   startSharedHistory,
 } from "#/shared/shared-history.ts";
-import { hashState } from "#/shared/state-hash.ts";
+import { hashRolls, hashState } from "#/shared/state-hash.ts";
 import type { Step } from "#/shared/step.ts";
 import { pick, seededRandom } from "./seeded-random.ts";
 import {
@@ -31,13 +33,15 @@ const DROP_RATE = 0.15;
 const MAX_DELAY_MS = 60;
 const RESEND_AFTER_MS = 60;
 const STANDS = [STAND_A, STAND_B, STAND_C];
+const CHOICES = 24;
+const FIRST_DICE_CHOICE = 20;
 
 type Answer = { accepted: true; seq: number } | { accepted: false; refusal: Refusal };
 
 type Browser = {
   name: string;
   confirmed: SharedHistory;
-  pending: Change[];
+  pending: ChangeRequest[];
   answered: Set<ChangeId>;
   sending: number | null;
   sends: number;
@@ -45,7 +49,12 @@ type Browser = {
   applied: ChangeId[];
 };
 
-type Server = { history: SharedHistory; log: Step[]; answers: Map<ChangeId, Answer> };
+type Server = {
+  history: SharedHistory;
+  log: Step[];
+  answers: Map<ChangeId, Answer>;
+  drawn: ChangeId[];
+};
 
 type Event = { at: number; order: number; run: () => void };
 
@@ -57,11 +66,13 @@ function simulation(seed: number) {
   let now = 0;
   let order = 0;
   let dropRate = DROP_RATE;
-  const counts = { resent: 0, refused: 0 };
+  const counts = { resent: 0 };
+  const refusals: Refusal[] = [];
   const server: Server = {
     history: startSharedHistory(threeStands()),
     log: [],
     answers: new Map(),
+    drawn: [],
   };
   const browsers: Browser[] = BROWSERS.map((name) => ({
     name,
@@ -79,6 +90,7 @@ function simulation(seed: number) {
   };
   const delay = () => 1 + pick(random, MAX_DELAY_MS);
   const dropped = () => random() < dropRate;
+  const serverRandom = () => pick(random, 2 ** 32);
 
   const broadcast = (step: Step) => {
     for (const browser of browsers) {
@@ -90,16 +102,28 @@ function simulation(seed: number) {
     }
   };
 
-  const serverReceives = (change: Change, by: string): Answer => {
-    const earlier = server.answers.get(change.id);
+  const refuse = (refusal: Refusal): Answer => {
+    refusals.push(refusal);
+    return { accepted: false, refusal };
+  };
+
+  const serverReceives = (request: ChangeRequest, by: string): Answer => {
+    const earlier = server.answers.get(request.id);
     if (earlier !== undefined) {
       counts.resent += 1;
       return earlier;
     }
+    const drawn = changeOf(sharedState(server.history), request, serverRandom);
+    if (!drawn.ok) {
+      return refuse(drawn.refusal);
+    }
+    if (isDiceRequest(request)) {
+      server.drawn.push(request.id);
+    }
+    const { change } = drawn;
     const result = applyChange(server.history, change);
     if (!result.ok) {
-      counts.refused += 1;
-      return { accepted: false, refusal: result.refusal };
+      return refuse(result.refusal);
     }
     server.history = result.history;
     const step = {
@@ -147,7 +171,12 @@ function simulation(seed: number) {
     }
   };
 
-  const receiveAnswers = (browser: Browser, send: number, changes: Change[], answers: Answer[]) => {
+  const receiveAnswers = (
+    browser: Browser,
+    send: number,
+    changes: ChangeRequest[],
+    answers: Answer[],
+  ) => {
     changes.forEach((change, index) => {
       browser.answered.add(change.id);
       if (answers[index]?.accepted === false) {
@@ -210,6 +239,7 @@ function simulation(seed: number) {
     browsers,
     problems,
     counts,
+    refusals,
     play() {
       for (const browser of browsers) {
         for (let index = 0; index < CHANGES_EACH; index++) {
@@ -227,15 +257,30 @@ function simulation(seed: number) {
   };
 }
 
+function isDiceRequest(request: ChangeRequest): boolean {
+  return request.type === "roll" || request.type === "reroll";
+}
+
+// A roll isn't shown before the server draws it.
 function shownHistory(browser: Browser): SharedHistory {
   return browser.pending.reduce((history, change) => {
+    if (change.type === "roll" || change.type === "reroll") {
+      return history;
+    }
     const result = applyChange(history, change);
     return result.ok ? result.history : history;
   }, browser.confirmed);
 }
 
-function changeFor(random: () => number, shown: SharedHistory, id: ChangeId): Change | undefined {
-  const choice = pick(random, 20);
+function changeFor(
+  random: () => number,
+  shown: SharedHistory,
+  id: ChangeId,
+): ChangeRequest | undefined {
+  const choice = pick(random, CHOICES);
+  if (choice >= FIRST_DICE_CHOICE) {
+    return diceRequest(random, sharedState(shown), id);
+  }
   if (choice < 3) {
     return undoOf(shown, id);
   }
@@ -259,6 +304,16 @@ function commandFor(random: () => number, choice: number): Command {
   return moveCommand(standId, pick(random, 1600) - 800, pick(random, 1000) - 500);
 }
 
+function diceRequest(random: () => number, shown: GameState, id: ChangeId): ChangeRequest {
+  const latest = shown.rolls.at(-1);
+  if (latest !== undefined && pick(random, 3) > 0) {
+    const which = rerollIndices(latest, "failed").length > 0 ? "failed" : "successes";
+    return { id, type: "reroll", which, replaces: hashRolls(shown.rolls) };
+  }
+  const dice = Array.from({ length: 1 + pick(random, 5) }, () => "d6" as const);
+  return { id, type: "roll", dice, target: 2 + pick(random, 5) };
+}
+
 function renamePlayers(random: () => number, shown: GameState, id: ChangeId): Change {
   const suffix = pick(random, 1000);
   return playersChange(id, shown, [
@@ -267,10 +322,12 @@ function renamePlayers(random: () => number, shown: GameState, id: ChangeId): Ch
   ]);
 }
 
-const SEEDS = [
-  ...Array.from({ length: 30 }, (_, index) => index + 1),
-  Math.floor(Math.random() * 2 ** 31),
-];
+function commandType(change: Change): string {
+  return change.type === "command" ? change.command.type : change.type;
+}
+
+const FIXED_SEEDS = Array.from({ length: 30 }, (_, index) => index + 1);
+const SEEDS = [...FIXED_SEEDS, Math.floor(Math.random() * 2 ** 31)];
 
 describe("the shared history over an unreliable network", () => {
   it.each(SEEDS)(
@@ -288,6 +345,7 @@ describe("the shared history over an unreliable network", () => {
         `seed ${seed}`,
       ).toEqual(logIds.map((_, index) => index + 1));
       expect(game.server.log.length, `seed ${seed}`).toBeGreaterThan(CHANGES_EACH / 2);
+      expect(new Set(game.server.drawn).size, `seed ${seed}`).toBe(game.server.drawn.length);
       for (const browser of game.browsers) {
         expect(hashState(sharedState(browser.confirmed)), `seed ${seed}, ${browser.name}`).toBe(
           serverHash,
@@ -296,7 +354,21 @@ describe("the shared history over an unreliable network", () => {
         expect(browser.pending, `seed ${seed}, ${browser.name}`).toEqual([]);
       }
       expect(game.counts.resent, `seed ${seed}`).toBeGreaterThan(0);
-      expect(game.counts.refused, `seed ${seed}`).toBeGreaterThan(0);
+      expect(game.refusals.length, `seed ${seed}`).toBeGreaterThan(0);
     },
   );
+
+  it("draws rolls and rerolls, and refuses rerolls of rolls that changed", () => {
+    const games = FIXED_SEEDS.map((seed) => {
+      const game = simulation(seed);
+      game.play();
+      return game;
+    });
+    const types = games.flatMap((game) => game.server.log.map(({ change }) => commandType(change)));
+    const refusals = games.flatMap((game) => game.refusals);
+
+    expect(types).toContain("dice.roll");
+    expect(types).toContain("dice.reroll");
+    expect(refusals).toContain("rolls-changed");
+  });
 });
