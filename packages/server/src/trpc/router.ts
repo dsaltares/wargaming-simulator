@@ -39,9 +39,10 @@ import type { PlayerPresence } from "#/table/presence.ts";
 /** A slow, salted hash of a game's password. */
 export type HashPassword = (password: string) => Promise<string>;
 
-/** On a WebSocket: who is signed in now, read again for each call. */
+/** On a WebSocket: who is signed in now, read again for each call, and whether the socket can't keep up. */
 export type LiveTables = {
   currentUserId: () => Promise<string | null>;
+  isBehind: () => boolean;
 };
 
 /** The ways to sign in this server offers besides a password. */
@@ -387,7 +388,11 @@ const follow = tableProcedure.input(FollowInputSchema).subscription(async functi
   input,
   signal,
 }) {
-  const feed = createFeed<FeedItem>();
+  // req: live.rate
+  const feed = createFeed<FeedItem>({
+    isBehind: ctx.live.isBehind,
+    latestOf: (item) => (item.type === "preview" ? item.from : undefined),
+  });
   const follower = feedFollower(feed, ctx.userId, ctx.live);
   const answer = await ctx.liveGames.follow(input.gameId, follower, lastSeqOf(input.lastEventId));
   if (!answer.ok) {

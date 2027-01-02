@@ -61,6 +61,8 @@ Designs: shared-table, game-lobby, finished-games, live-moves.
   it again safe.
 - Previews (`table.preview`) skip the queue and the database: being a follower is the check, and
   `LiveGame.result` says whether the game is finished. `ctx.live` identifies the connection.
+- tRPC sends to a socket without looking at its buffer. So each feed asks `ctx.live.isBehind()` and, while it is,
+  keeps only the latest preview of each `from`; nothing else ever waits.
 
 ## Releases
 
