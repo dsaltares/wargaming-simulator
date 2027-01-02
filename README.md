@@ -71,7 +71,7 @@ The server keeps its data in one SQLite file, `.data/db.sqlite` by default, and 
 migrations when it starts. Delete `.data/` to start over. Settings are listed in `.env.example`:
 copy it to `.env`, which `yarn dev` reads.
 Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, both or neither: without them
-everything else works, with no Google sign-in.
+everything else works, with no Google sign-in (see [Google sign-in](#google-sign-in)).
 
 `yarn seed` makes two confirmed accounts in that database, ready to sign in to, even while
 `yarn dev` runs. Running it again puts them back as they were, and touches no other account:
@@ -105,6 +105,24 @@ changes, stores each one before the others see it, and sends it to every open ta
 WebSocket at `/api/live`. Anyone at the table can undo and redo anyone's step. Selections,
 measurements and the camera stay each player's own. While the connection is down, a table can be
 looked at but not changed, and it catches up once it is back. Leaving the game closes its table.
+
+### Google sign-in
+
+"Continue with Google" on `/sign-in` and `/sign-up` makes an account from a Google account, or signs in to the
+account with the same address. The account page connects and disconnects Google; disconnecting needs a
+password first. The buttons show only when the server has both Google settings. To set it up for a local run:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth client of
+   type "Web application" whose authorized redirect URIs include
+   `http://localhost:5173/api/auth/callback/google` (`yarn dev`) and
+   `http://localhost:8080/api/auth/callback/google` (`yarn start`).
+2. Copy `.env.example` to `.env` and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the client's.
+3. Run `yarn dev`, open http://localhost:5173/sign-up, click "Continue with Google", and choose a username.
+4. On the account page "Disconnect Google" waits for a password: choose "Set a password", open the link the
+   server prints, sign in with it, then disconnect and connect Google.
+
+Until its consent screen is published, only the client's test users can sign in. Tests never reach
+Google: they answer its token address with a replaced `fetch` (`packages/server/test/support/fake-google.ts`).
 
 The server never undoes a migration, and refuses a database that a newer version migrated. To go
 back a version, stop the server and run `yarn migrate:down` from the newer version, once for each
@@ -174,14 +192,16 @@ never auto-merged: you merge them.
 | `packages/core/` | `@wargaming/core`: the pure game model (Zod schemas, commands), and the games' names, player limits and new games the server reads |
 | `packages/core/src/shared/` | The shared history of an online table: changes, steps, their order, undo and redo, and the state's hash |
 | `packages/app/` | `@wargaming/app`: the Vite + React app |
-| `packages/app/src/pages/` | The pages: home, accounts, privacy, the online games (`games-page.tsx`, `new-game-page.tsx`, `game-page.tsx`) and a game's shared table (`shared-table-page.tsx`, which opens the WebSocket) |
+| `packages/app/src/pages/` | The pages: home, accounts (Google sign-in in `google-sign-in.tsx` and `ways-to-sign-in.tsx`), privacy, the online games (`games-page.tsx`, `new-game-page.tsx`, `game-page.tsx`) and a game's shared table (`shared-table-page.tsx`, which opens the WebSocket) |
 | `packages/app/src/logic/shared-game.ts`, `packages/app/src/shell/shared-store.ts` | A shared table's game store: one's own changes shown at once, others' steps as they arrive |
 | `packages/server/` | `@wargaming/server`: the Hono server for the built app and `/api/` (accounts, online games and their tables, email, database) |
+| `packages/server/src/auth/` | Better Auth's set-up: sessions, limits, and Google sign-in with the defaults it switches off (`google.ts`) |
+| `packages/server/src/account/` | An account's ways to sign in (password, Google), for the `account` procedures in `src/trpc/router.ts` |
 | `packages/server/src/lobby/` | The online games: create, join, leave, the limit on password guesses and the hourly clean-up |
 | `packages/server/src/table/` | The games' tables: the WebSocket at `/api/live`, the live games in memory, and their steps in the database |
 | `packages/server/src/db/migrations/` | The database's migrations, applied in order when the server starts |
 | `packages/server/scripts/` | `yarn dev`, `yarn start` and `yarn seed` |
-| `packages/server/test/e2e/` | End-to-end tests: the built app and the server in Chromium, with `yarn seed`'s accounts |
+| `packages/server/test/e2e/` | End-to-end tests: the built app and the server in Chromium, with `yarn seed`'s accounts, and Google answered by the fake in `test/support/fake-google.ts` (loaded with `node --import`) and a page of links standing in for Google's (`google-page.ts`) |
 | `Dockerfile` | The production image: the server and the built app |
 | `.env.example` | The server's settings, for a local `.env` |
 | `.data/` | The local database, ignored by git |
