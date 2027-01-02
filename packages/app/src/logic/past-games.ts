@@ -46,10 +46,7 @@ export function pastListOf(pages: readonly PastPage[] | undefined, timeZone?: st
 }
 
 // req: past.list
-/**
- * Where the focus goes once "Show more" has loaded a page: the first row it added when the button is gone, so the
- * focus doesn't fall to the top of the page; otherwise it stays on the button (null).
- */
+/** After Show more: the first new row once the button is gone, so the focus doesn't fall to the top. */
 export function rowToFocusAfterMore(loaded: {
   rowsBefore: number;
   hasMore: boolean;

@@ -82,6 +82,7 @@ async function showMoreFailsThenLoads(api: FakeApi): Promise<void> {
   await expect.element(page.getByText(SERVER_UNREACHABLE_MESSAGE)).toBeVisible();
   expect(rows().elements()).toHaveLength(50);
   expect(document.activeElement).toBe(showMore().element());
+  expect(page.getByRole("button", { name: TRY_AGAIN }).elements()).toHaveLength(0);
 
   api.goUp();
   api.hold([PAST_REQUEST]);

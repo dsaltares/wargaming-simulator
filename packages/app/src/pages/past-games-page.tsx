@@ -96,8 +96,9 @@ function ShowMoreButton({ query, onClick }: { query: PastQuery; onClick: () => v
   );
 }
 
+/** Only for the first page: a later one is tried again with Show more. */
 function TryAgainButton({ query }: { query: PastQuery }) {
-  if (query.status !== "error") {
+  if (query.status !== "error" || query.data !== undefined) {
     return null;
   }
   const tryAgain = () => {
