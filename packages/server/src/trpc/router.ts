@@ -17,7 +17,6 @@ import {
   UsernameSchema,
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
-import { ChangeSchema } from "@wargaming/core/shared/change.ts";
 import { type ChangeRequest, ChangeRequestSchema } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
@@ -430,12 +429,7 @@ const send = tableProcedure.input(SendInputSchema).mutation(async ({ ctx, input 
 
 function requestOf(sent: unknown): ChangeRequest | null {
   const request = ChangeRequestSchema.safeParse(sent);
-  if (request.success) {
-    return request.data;
-  }
-  // Until the app asks for its rolls (design §6), the dice commands it draws itself are still accepted.
-  const diceCommand = ChangeSchema.safeParse(sent);
-  return diceCommand.success ? diceCommand.data : null;
+  return request.success ? request.data : null;
 }
 
 export const appRouter = t.router({

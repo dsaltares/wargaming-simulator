@@ -28,6 +28,7 @@ import {
   TAKEN_BACK_MESSAGE,
   undoChange,
 } from "#/logic/shared-game.ts";
+import { answerOf } from "#/logic/table-connection.ts";
 import {
   fixedSource,
   openTable,
@@ -321,5 +322,31 @@ describe("one's own roll on its way", () => {
       changeId("ana", 3),
       changeId("ana", 9),
     ]);
+  });
+});
+
+describe("a page from before the server drew the dice", () => {
+  it("[online.draw#chosen-faces] takes back its own faces with the message of online.own when the server refuses them, and keeps the server's rolls", () => {
+    const server = serverWithRolls([1]);
+    const old = openTable(server, "Ana");
+    const chosen = changeId("ana", 1);
+    tableMakes(old, commandChange(chosen, diceRoll([6])));
+    tableMakes(old, moveChange(changeId("ana", 2), STAND_A, 300));
+    expect(facesShown(old)).toEqual([[1], [6]]);
+
+    const refused = receiveAnswer(
+      old.game,
+      chosen,
+      answerOf({ type: "refused", refusal: "invalid" }),
+    );
+    old.game = refused.game;
+    tableSends(old, server);
+    tableHears(old, server);
+
+    expect(refused.messages).toEqual([TAKEN_BACK_MESSAGE]);
+    expect(facesShown(old)).toEqual([[1]]);
+    expect(positionOf(shownState(old.game), STAND_A)).toEqual({ x: 300, y: 0 });
+    expect(old.game.pending).toEqual([]);
+    expect(server.log).toHaveLength(2);
   });
 });

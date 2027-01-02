@@ -248,6 +248,8 @@ describe("a shared table from the game's page to leaving it, on the production b
         .getByRole("button", { name: "Roll", exact: true })
         .click();
       await expect.poll(async () => (await readState(ana.page))?.rolls.length).toBe(1);
+      await expect.poll(async () => (await readState(bo.page))?.rolls.length).toBe(1);
+      expect((await readState(bo.page))?.rolls).toEqual((await readState(ana.page))?.rolls);
 
       await moveStand(ana.page, FIRST_MOVE);
       const moved = performance.now();

@@ -1,4 +1,5 @@
 import type { Command } from "@wargaming/core/commands/command.ts";
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { Die } from "@wargaming/core/model/dice.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import {
@@ -11,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { animateDice, type DiceAnimation } from "#/logic/dice-animation.ts";
 import { type DiePose, restPose } from "#/logic/dice-tray.ts";
 import { TUMBLE_MS, tumblePose } from "#/logic/dice-tumble.ts";
-import { TAKEN_BACK_MESSAGE } from "#/logic/shared-game.ts";
+import { ROLLS_CHANGED_MESSAGE } from "#/logic/shared-game.ts";
 import { openSharedStore, type SharedStore } from "#/shell/shared-store.ts";
 import {
   type FakeConnection,
@@ -72,8 +73,29 @@ function d6s(faces: number[]): Die[] {
   return faces.map((face) => ({ kind: "d6", face }));
 }
 
-function roll(dice: Die[], seed = SEED, target: number | null = null): Command {
-  return { type: "dice.roll", args: { dice, target, seed } };
+const drawQueues = new WeakMap<TableServer, number[]>();
+
+/** A table whose server draws, in turn, the values each `rolled` queues, and 0 once they run out. */
+function diceTable(): TableServer {
+  const table = tableServer(threeStands());
+  const queued: number[] = [];
+  const random: RandomSource = () => queued.shift() ?? 0;
+  table.server.random = random;
+  drawQueues.set(table, queued);
+  return table;
+}
+
+/** Asks for D6s, queuing the draws that show `faces` with `seed`. */
+function rolled(
+  table: TableServer,
+  player: Player,
+  faces: number[],
+  seed = SEED,
+  target: number | null = null,
+): void {
+  drawQueues.get(table)?.push(...faces.map((face) => face - 1), seed);
+  player.store.roll({ dice: faces.map(() => "d6"), target });
+  expect(player.store.isRolling()).toBe(true);
 }
 
 /** Passes 16 ms frames on every table until `ms` have passed. */
@@ -127,18 +149,17 @@ function tumbling(player: Player, ms: number, seed = SEED): DiePose[] {
 
 describe("dice at a shared table", () => {
   it("[online.dice#both] three D6 that Ana rolls tumble once on each table and rest on the same faces", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
 
-    dispatched(ana, roll(d6s([2, 5, 3])));
-    frames([ana], 160);
+    rolled(table, ana, [2, 5, 3]);
     await pass(table);
 
-    expectPoses(poses(ana), tumbling(ana, 160));
+    expectPoses(poses(ana), tumbling(ana, 0));
     expectPoses(poses(bo), tumbling(bo, 0));
     frames([ana, bo], 480);
-    expectPoses(poses(ana), tumbling(ana, 640));
+    expectPoses(poses(ana), tumbling(ana, 480));
     expectPoses(poses(bo), tumbling(bo, 480));
     frames([ana, bo], TUMBLE_MS);
     for (const player of [ana, bo]) {
@@ -149,9 +170,9 @@ describe("dice at a shared table", () => {
   });
 
   it("[online.dice#late] Cy, opening the table after the roll, sees the three dice at rest from the first frame", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
-    dispatched(ana, roll(d6s([2, 5, 3])));
+    rolled(table, ana, [2, 5, 3]);
     await pass(table);
 
     const cy = await sit(table, "Cy");
@@ -161,13 +182,13 @@ describe("dice at a shared table", () => {
   });
 
   it("[online.dice#late] a roll caught up on after reconnecting is at rest at once", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
     bo.connection.reachable = false;
     bo.connection.drop();
 
-    dispatched(ana, roll(d6s([2, 5, 3])));
+    rolled(table, ana, [2, 5, 3]);
     await pass(table);
     bo.connection.reachable = true;
     await pass(table, 5000);
@@ -178,10 +199,10 @@ describe("dice at a shared table", () => {
   });
 
   it("[online.dice#meanwhile] Bo's move 300 ms into Ana's roll leaves her dice tumbling until 1200 ms", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
-    dispatched(ana, roll(d6s([2, 5, 3])));
+    rolled(table, ana, [2, 5, 3]);
     await pass(table);
     frames([ana], 304);
 
@@ -196,15 +217,15 @@ describe("dice at a shared table", () => {
     expectPoses(poses(ana), restingPoses(ana));
   });
 
-  it("[online.dice#meanwhile] a move that arrives before the roll is confirmed leaves it tumbling", async () => {
-    const table = tableServer(threeStands());
+  it("[online.dice#meanwhile] a move numbered before Ana's roll leaves her dice tumbling", async () => {
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
     dispatched(bo, moveCommand(STAND_B, 500));
-    dispatched(ana, roll(d6s([2, 5, 3])));
-    frames([ana], 304);
+    rolled(table, ana, [2, 5, 3]);
 
     await pass(table);
+    frames([ana], 304);
 
     expect(table.server.log.map(({ change }) => change.id)).toEqual([
       changeId("bo", 1),
@@ -214,11 +235,11 @@ describe("dice at a shared table", () => {
   });
 
   it("shows another player's roll at rest at once to a player who prefers reduced motion", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo", () => true);
 
-    dispatched(ana, roll(d6s([2, 5, 3])));
+    rolled(table, ana, [2, 5, 3]);
     await pass(table);
     frames([bo], FRAME_MS);
 
@@ -226,13 +247,12 @@ describe("dice at a shared table", () => {
   });
 
   it("ends with the same dice at rest on both tables when Ana and Bo roll at the same moment", async () => {
-    const table = tableServer(threeStands());
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
 
-    dispatched(ana, roll(d6s([1, 2]), 3));
-    dispatched(bo, roll(d6s([6, 6, 6]), 4));
-    frames([ana, bo], 160);
+    rolled(table, ana, [1, 2], 3);
+    rolled(table, bo, [6, 6, 6], 4);
     await pass(table);
 
     expect(table.server.log.map(({ change }) => change.id)).toEqual([
@@ -240,7 +260,7 @@ describe("dice at a shared table", () => {
       changeId("bo", 1),
     ]);
     expectPoses(poses(ana), tumbling(ana, 0, 4));
-    expectPoses(poses(bo), tumbling(bo, 160, 4));
+    expectPoses(poses(bo), tumbling(bo, 0, 4));
     frames([ana, bo], TUMBLE_MS);
 
     const shown = ana.store.getState().rolls;
@@ -252,15 +272,15 @@ describe("dice at a shared table", () => {
     expect(poses(ana)).toEqual(poses(bo));
   });
 
-  it("keeps Ana's own roll tumbling when Bo's, rolled just before, is confirmed beneath it", async () => {
-    const table = tableServer(threeStands());
+  it("tumbles Ana's own roll when it is numbered after Bo's, rolled just before", async () => {
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
 
-    dispatched(bo, roll(d6s([6, 6, 6]), 4));
-    dispatched(ana, roll(d6s([1, 2]), 3));
-    frames([ana], 160);
+    rolled(table, bo, [6, 6, 6], 4);
+    rolled(table, ana, [1, 2], 3);
     await pass(table);
+    frames([ana], 160);
 
     expect(table.server.log.map(({ change }) => change.id)).toEqual([
       changeId("bo", 1),
@@ -272,23 +292,39 @@ describe("dice at a shared table", () => {
     expectPoses(poses(ana), tumbling(ana, 640, 3));
   });
 
-  it("lets the dice of a reroll the server takes back go without an error", async () => {
-    const table = tableServer(threeStands());
+  it("leaves Bo's dice at rest when the server refuses Ana's reroll of the roll before", async () => {
+    const table = diceTable();
     const ana = await sit(table, "Ana");
     const bo = await sit(table, "Bo");
-    dispatched(ana, roll(d6s([1, 4, 2, 6]), SEED, 4));
+    rolled(table, ana, [1, 4, 2, 6], SEED, 4);
     await pass(table);
     frames([ana, bo], TUMBLE_MS + FRAME_MS);
 
-    dispatched(bo, roll(d6s([3]), 5));
-    dispatched(ana, { type: "dice.reroll", args: { which: "failed", faces: [3, 5], seed: 12 } });
-    frames([ana], 160);
+    rolled(table, bo, [3], SEED, 5);
+    ana.store.roll({ which: "failed" });
     await pass(table);
     frames([ana, bo], TUMBLE_MS);
 
-    expect(ana.messages).toEqual([TAKEN_BACK_MESSAGE]);
+    expect(ana.messages).toEqual([ROLLS_CHANGED_MESSAGE]);
+    expect(ana.store.isRolling()).toBe(false);
     expect(ana.store.getState().rolls.at(-1)?.dice).toEqual(d6s([3]));
     expect(ana.animation.pose(1)).toBeUndefined();
     expectPoses(poses(ana), restingPoses(ana));
+  });
+
+  it("refuses a dice command dispatched at a shared table, sending nothing", async () => {
+    const table = diceTable();
+    const ana = await sit(table, "Ana");
+    const roll: Command = { type: "dice.roll", args: { dice: d6s([6]), target: null, seed: 1 } };
+
+    expect(ana.store.dispatch(roll).ok).toBe(false);
+    expect(
+      ana.store.dispatch({ type: "dice.reroll", args: { which: "failed", faces: [6], seed: 1 } })
+        .ok,
+    ).toBe(false);
+    await pass(table);
+
+    expect(table.received).toEqual([]);
+    expect(ana.store.getState().rolls).toEqual([]);
   });
 });
