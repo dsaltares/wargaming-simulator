@@ -1,8 +1,8 @@
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import {
   FinishInputSchema,
-  PastInputSchema,
   type GameResult,
+  PastInputSchema,
   ReopenInputSchema,
 } from "@wargaming/core/model/game-result.ts";
 import {
