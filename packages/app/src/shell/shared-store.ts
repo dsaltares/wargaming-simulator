@@ -47,10 +47,10 @@ import {
   newTable,
   type SharedStoreOptions,
   setGame,
+  showUpdate,
   type Table,
   type Timers,
   tell,
-  took,
 } from "./shared-table.ts";
 
 export { BROWSER_TIMERS, CANNOT_CHANGE_MESSAGE, type SharedStoreOptions, type Timers };
@@ -161,7 +161,7 @@ function receivedWholeGame(table: Table, whole: WholeGame): void {
     table.game = game;
     table.opened(game);
   } else {
-    took(table, loadWholeGame(table.game, whole), { live: false });
+    showUpdate(table, loadWholeGame(table.game, whole), { live: false });
   }
   followAgainIfWanted(table);
 }
@@ -173,7 +173,7 @@ function receivedStep(table: Table, { step, missed }: { step: Step; missed: bool
   const before = gameOf(table);
   const own = before.pending.some(({ change }) => change.id === step.change.id);
   const update = receiveStep(before, step);
-  took(table, update, { live: !missed });
+  showUpdate(table, update, { live: !missed });
   if (!own && update.game.confirmed !== before.confirmed) {
     reportOthersChanges(table, { before: before.confirmed, after: update.game.confirmed });
     if (!missed && step.change.type === "command") {
@@ -235,7 +235,7 @@ function answered(
     const sent = answers[index];
     if (sent !== undefined) {
       const update = receiveAnswer(game, change.id, answerOf(sent));
-      took(table, update, { live: true });
+      showUpdate(table, update, { live: true });
       game = update.game;
     }
   }

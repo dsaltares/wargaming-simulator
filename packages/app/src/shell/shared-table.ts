@@ -92,7 +92,7 @@ export function setGame(table: Table, game: SharedGame, messages: readonly strin
  * Shows an update, and ends one's own roll that it holds: a live one tumbles, and its `onRolled`
  * runs once. A roll that was refused meanwhile forgets its `onRolled`.
  */
-export function took(table: Table, update: SharedUpdate, { live }: { live: boolean }): void {
+export function showUpdate(table: Table, update: SharedUpdate, { live }: { live: boolean }): void {
   setGame(table, update.game, update.messages);
   if (update.rolled !== undefined) {
     rolled(table, update.rolled, { live });
