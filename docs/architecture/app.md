@@ -81,10 +81,13 @@ Designs: toolbar-redesign, triumph-setup, triumph-list-import.
 
 ## Shared tables in the app
 
-Designs: shared-table.
+Designs: shared-table, server-dice.
 
 - `logic/shared-game.ts` shows the server's history with one's own pending changes on top. Hashes
   are compared with the server's history, never with what is shown.
 - An action that changes the game checks `canChange()` first, and a drag ends when
   `onOthersChanged` says another player changed what it holds.
-- `onApplied` also fires for other players' commands, but not for confirmations or catching up.
+- `onApplied` also fires for other players' commands, but not for catching up, nor for confirmations
+  other than those of one's own rolls.
+- Roll with the store's `roll()`, never `dispatch`. At a shared table its callback runs later, when
+  whoever asked may be gone, or never, if the roll is refused.
