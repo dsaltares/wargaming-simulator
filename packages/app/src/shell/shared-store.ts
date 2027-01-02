@@ -1,28 +1,23 @@
 import { applyCommand } from "@wargaming/core/apply-command.ts";
 import type { Command } from "@wargaming/core/commands/command.ts";
-import type { CannotChange, GameStoreListener, StoreResult } from "@wargaming/core/game-store.ts";
+import type { CannotChange, StoreResult } from "@wargaming/core/game-store.ts";
 import type { History } from "@wargaming/core/history.ts";
 import type { GameState } from "@wargaming/core/model/game-state.ts";
-import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
-import type { Change } from "@wargaming/core/shared/change.ts";
+import type { Change, ChangeId } from "@wargaming/core/shared/change.ts";
 import type { ChangeRequest } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
-import { nanoid } from "nanoid";
-import {
-  type ChangedEntities,
-  changedEntities,
-  isNothingChanged,
-} from "#/logic/changed-entities.ts";
+import { changedEntities, isNothingChanged } from "#/logic/changed-entities.ts";
 import { CANNOT_CHANGE_MESSAGE } from "#/logic/connection-message.ts";
 import type { PlayersSave } from "#/logic/players-form.ts";
-import { NO_PRESENCE, type Presence, presenceLost } from "#/logic/players-list.ts";
+import { type Presence, presenceLost } from "#/logic/players-list.ts";
 import {
   type Connection,
   changesToSend,
   connectionBack,
   connectionLost,
+  isRolling,
   loadWholeGame,
   makeChange,
   openSharedGame,
@@ -30,8 +25,8 @@ import {
   receiveAnswer,
   receiveStep,
   redoChange,
+  rerollRequest,
   type SharedGame,
-  type SharedUpdate,
   savedPlayers,
   shownHistory,
   undoChange,
@@ -41,23 +36,24 @@ import {
   answerOf,
   retryDelay,
   type SendAnswer,
-  type TableConnection,
   type TableEvent,
 } from "#/logic/table-connection.ts";
-import type { CommandListener } from "#/renderer/applied-store.ts";
+import type { RollAsk, RolledListener } from "#/renderer/applied-store.ts";
 import type { AppStore } from "./app-store.ts";
+import {
+  BROWSER_TIMERS,
+  gameOf,
+  listen,
+  newTable,
+  type SharedStoreOptions,
+  setGame,
+  type Table,
+  type Timers,
+  tell,
+  took,
+} from "./shared-table.ts";
 
-/** Runs `run` after `ms` milliseconds; returns the cancel function. Tests pass a fake clock. */
-export type Timers = { after: (ms: number, run: () => void) => () => void };
-
-export const BROWSER_TIMERS: Timers = {
-  after(ms, run) {
-    const handle = setTimeout(run, ms);
-    return () => clearTimeout(handle);
-  },
-};
-
-export { CANNOT_CHANGE_MESSAGE };
+export { BROWSER_TIMERS, CANNOT_CHANGE_MESSAGE, type SharedStoreOptions, type Timers };
 
 /** The game store of a shared table: the app's store, plus what the page shows about the table. */
 export type SharedStore = AppStore & {
@@ -69,67 +65,6 @@ export type SharedStore = AppStore & {
   /** Ends the connection and the timers. */
   dispose(): void;
 };
-
-export type SharedStoreOptions = {
-  connection: TableConnection;
-  timers?: Timers;
-  newId?: () => EntityId;
-  /** Gives up opening, ending the connection, when it aborts before the table arrives. */
-  signal?: AbortSignal;
-};
-
-type Listeners<T> = Set<{ call: T }>;
-
-/** A shared table while it follows the server; `game` is undefined until the whole game arrives. */
-type Table = {
-  connection: TableConnection;
-  timers: Timers;
-  newId: () => EntityId;
-  game: SharedGame | undefined;
-  shown: { game: SharedGame; history: SharedHistory; appHistory: History } | undefined;
-  presence: Presence;
-  saved: number | null;
-  sending: boolean;
-  failedFollows: number;
-  failedSends: number;
-  stopFollow: (() => void) | undefined;
-  cancelTimer: (() => void) | undefined;
-  disposed: boolean;
-  opened: (game: SharedGame) => void;
-  changed: Listeners<GameStoreListener>;
-  applied: Listeners<CommandListener>;
-  messages: Listeners<(message: string) => void>;
-  othersChanged: Listeners<(changed: ChangedEntities) => void>;
-};
-
-function listen<T>(listeners: Listeners<T>, call: T): () => void {
-  const entry = { call };
-  listeners.add(entry);
-  return () => {
-    listeners.delete(entry);
-  };
-}
-
-function tell<A extends unknown[]>(listeners: Listeners<(...args: A) => void>, ...args: A): void {
-  for (const { call } of [...listeners]) {
-    call(...args);
-  }
-}
-
-function gameOf(table: Table): SharedGame {
-  if (table.game === undefined) {
-    throw new Error("The table hasn't arrived");
-  }
-  return table.game;
-}
-
-function setGame(table: Table, game: SharedGame, messages: readonly string[] = []): void {
-  table.game = game;
-  tell(table.changed);
-  for (const message of messages) {
-    tell(table.messages, message);
-  }
-}
 
 // req: online.own
 function shownOf(table: Table): NonNullable<Table["shown"]> {
@@ -226,8 +161,7 @@ function receivedWholeGame(table: Table, whole: WholeGame): void {
     table.game = game;
     table.opened(game);
   } else {
-    const loaded = loadWholeGame(table.game, whole);
-    setGame(table, loaded.game, loaded.messages);
+    took(table, loadWholeGame(table.game, whole), { live: false });
   }
   followAgainIfWanted(table);
 }
@@ -239,7 +173,7 @@ function receivedStep(table: Table, { step, missed }: { step: Step; missed: bool
   const before = gameOf(table);
   const own = before.pending.some(({ change }) => change.id === step.change.id);
   const update = receiveStep(before, step);
-  setGame(table, update.game, update.messages);
+  took(table, update, { live: !missed });
   if (!own && update.game.confirmed !== before.confirmed) {
     reportOthersChanges(table, { before: before.confirmed, after: update.game.confirmed });
     if (!missed && step.change.type === "command") {
@@ -296,18 +230,15 @@ function answered(
   if (table.disposed || table.game === undefined) {
     return;
   }
-  const update = changes.reduce<SharedUpdate>(
-    ({ game, messages }, change, index) => {
-      const sent = answers[index];
-      if (sent === undefined) {
-        return { game, messages };
-      }
-      const next = receiveAnswer(game, change.id, answerOf(sent));
-      return { game: next.game, messages: [...messages, ...next.messages] };
-    },
-    { game: table.game, messages: [] },
-  );
-  setGame(table, update.game, update.messages);
+  let game = table.game;
+  for (const [index, change] of changes.entries()) {
+    const sent = answers[index];
+    if (sent !== undefined) {
+      const update = receiveAnswer(game, change.id, answerOf(sent));
+      took(table, update, { live: true });
+      game = update.game;
+    }
+  }
   send(table);
 }
 
@@ -368,10 +299,42 @@ function savePlayers(table: Table, save: PlayersSave): void {
   send(table);
 }
 
+// req: online.roll-wait
+// req: online.disconnected
+function roll(table: Table, ask: RollAsk, onRolled: RolledListener | undefined): void {
+  const game = table.game;
+  if (game !== undefined && isRolling(game)) {
+    return;
+  }
+  if (game?.connection !== "connected") {
+    tell(table.messages, CANNOT_CHANGE_MESSAGE);
+    return;
+  }
+  const id = table.newId();
+  const made = makeChange(game, rollRequestOf(game, id, ask));
+  if (!made.ok) {
+    return;
+  }
+  if (onRolled !== undefined) {
+    table.rolling.set(id, onRolled);
+  }
+  setGame(table, made.game);
+  send(table);
+}
+
+function rollRequestOf(game: SharedGame, id: ChangeId, ask: RollAsk): ChangeRequest {
+  if ("which" in ask) {
+    return rerollRequest(game, id, ask.which);
+  }
+  return { id, type: "roll", dice: [...ask.dice], target: ask.target };
+}
+
 // req: online.undo
+// req: online.roll-wait
 function moveInHistory(table: Table, changeOf: typeof undoChange): boolean {
   const game = table.game;
-  const change = game?.connection === "connected" ? changeOf(game, table.newId()) : undefined;
+  const canMove = game?.connection === "connected" && !isRolling(game);
+  const change = canMove ? changeOf(game, table.newId()) : undefined;
   const made = game !== undefined && change !== undefined ? makeChange(game, change) : undefined;
   if (!made?.ok) {
     return false;
@@ -383,6 +346,7 @@ function moveInHistory(table: Table, changeOf: typeof undoChange): boolean {
 
 function dispose(table: Table): void {
   table.disposed = true;
+  table.rolling.clear();
   table.stopFollow?.();
   table.cancelTimer?.();
   table.connection.close();
@@ -397,6 +361,8 @@ function storeOf(table: Table): SharedStore {
     redo: () => moveInHistory(table, redoChange),
     canChange: () => table.game?.connection === "connected",
     savePlayers: (save) => savePlayers(table, save),
+    roll: (ask, onRolled) => roll(table, ask, onRolled),
+    isRolling: () => table.game !== undefined && isRolling(table.game),
     getHistory: () => shownOf(table).appHistory,
     markSaved() {
       table.saved = shownOf(table).history.step;
@@ -412,30 +378,6 @@ function storeOf(table: Table): SharedStore {
     onMessage: (listener) => listen(table.messages, listener),
     onOthersChanged: (listener) => listen(table.othersChanged, listener),
     dispose: () => dispose(table),
-  };
-}
-
-function newTable(options: SharedStoreOptions, opened: Table["opened"]): Table {
-  const { connection, timers = BROWSER_TIMERS, newId = nanoid } = options;
-  return {
-    connection,
-    timers,
-    newId,
-    game: undefined,
-    shown: undefined,
-    presence: NO_PRESENCE,
-    saved: null,
-    sending: false,
-    failedFollows: 0,
-    failedSends: 0,
-    stopFollow: undefined,
-    cancelTimer: undefined,
-    disposed: false,
-    opened,
-    changed: new Set(),
-    applied: new Set(),
-    messages: new Set(),
-    othersChanged: new Set(),
   };
 }
 

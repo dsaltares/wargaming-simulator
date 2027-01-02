@@ -83,7 +83,8 @@ export type AppStores = {
 } & Pick<ViewProps, "enableAdvancedLighting" | "shadowMapSize" | "bouncedLight">;
 
 export function createAppStores(props: AppProps): AppStores {
-  const { store = createAppStore(createNewGame()) } = props;
+  const { random = cryptoRandom() } = props;
+  const { store = createAppStore(createNewGame(), random) } = props;
   const {
     camera = createCameraStore(),
     selection = createSelectionStore(),
@@ -95,7 +96,6 @@ export function createAppStores(props: AppProps): AppStores {
     clipboard = memoryStorage(),
     platform = browserPlatform(),
     files = BROWSER_FILES,
-    random = cryptoRandom(),
     prefersReducedMotion,
     enableAdvancedLighting,
     shadowMapSize,
