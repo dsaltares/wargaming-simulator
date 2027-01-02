@@ -30,7 +30,9 @@ Change: <change-id>
 ```
 
 Labelled `ready` once `yarn factory check tickets` passes. Closed by the archive PR, which also
-updates `docs/architecture.md` with what the change's design added or replaced.
+updates `docs/architecture.md` if the change altered the stack, the modules or a rule that holds
+across them, and a package's file in `docs/architecture/` if it brought or removed a constraint
+that the code doesn't show. Most changes do neither. The spec gate limits each file's length.
 
 **Ticket**: a sub-issue of the epic, labelled `ticket`. Body:
 

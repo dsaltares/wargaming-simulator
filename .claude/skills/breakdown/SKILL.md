@@ -16,8 +16,8 @@ git fetch origin && git switch --detach origin/main
 yarn openspec show <change-id> --type change
 ```
 
-Read `docs/architecture.md`, then `proposal.md`, `design.md` and every delta in
-`openspec/changes/<change-id>/`. The change
+Read `docs/architecture.md`, the files in `docs/architecture/` of the packages the change touches,
+then `proposal.md`, `design.md` and every delta in `openspec/changes/<change-id>/`. The change
 must be on `main` (merged). If any decision an implementer would need is missing from the
 design, or a scenario is ambiguous, do not guess:
 `yarn factory escalate <change PR or epic> "<what is unclear>"` and stop.

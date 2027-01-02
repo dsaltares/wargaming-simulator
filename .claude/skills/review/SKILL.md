@@ -32,8 +32,9 @@ they can't:
   THEN, or does it only carry the name?
 - **Test layer**: a browser test of a rule, message or number that a pure function could prove
   is `blocking:`, even when no unit test repeats it: move the logic out and unit test it.
-- **Design**: follows `design.md`'s decisions and the patterns in `docs/architecture.md`; no
-  new dependency or pattern either of them didn't choose.
+- **Design**: follows `design.md`'s decisions and the rules in `docs/architecture.md` and, for
+  each package the PR touches, its file in `docs/architecture/`; no new dependency or
+  pattern that none of them chose.
 - **Constitution**: the one-command run still works; no spec edits.
 - **Simplicity**: lint caps complexity at a hard limit; flag functions above ~10 cognitive
   complexity, needless abstraction, duplication, or dead code as `nit:`, or `blocking:` when
