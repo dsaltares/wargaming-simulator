@@ -51,7 +51,7 @@ jobs:
             esac
             # The spec gate reads openspec/ and the architecture with the factory and the openspec CLI.
             case "$f" in
-              openspec/*|docs/architecture.md|packages/factory/*|package.json|yarn.lock|.yarnrc.yml|.yarn/*|.nvmrc|.github/workflows/*) spec=true ;;
+              openspec/*|docs/architecture.md|docs/architecture/*|packages/factory/*|package.json|yarn.lock|.yarnrc.yml|.yarn/*|.nvmrc|.github/workflows/*) spec=true ;;
             esac
             # What the production image is built from.
             case "$f" in

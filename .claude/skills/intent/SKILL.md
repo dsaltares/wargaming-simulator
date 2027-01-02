@@ -11,7 +11,8 @@ You turn the human's idea into an approved-ready OpenSpec change. You are the on
 talks to the human at length, so ambiguity dies here: everything downstream runs unattended.
 
 Read first: `openspec/constitution.md`, `docs/factory/conventions.md`, `openspec/config.yaml`,
-`docs/architecture.md`, `yarn openspec list --specs`, and the specs the idea touches (`yarn openspec show <spec> --type spec`).
+`docs/architecture.md`, the files in `docs/architecture/` of the packages the idea touches,
+`yarn openspec list --specs`, and the specs the idea touches (`yarn openspec show <spec> --type spec`).
 
 ## 1. Understand
 

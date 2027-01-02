@@ -71,7 +71,9 @@ yarn factory check epic <epic> --run-tests --json
   `git switch -c archive/<change>`, `yarn openspec archive <change> --yes`, update
   `docs/architecture.md` only if the change added, replaced or removed a module, a dependency
   between modules, a part of the stack or a rule that holds across modules (most changes don't;
-  never describe a feature there), commit
+  never describe a feature there), and a package's file in `docs/architecture/` only if the
+  change brought or removed a constraint or trap that the code doesn't show and that lint or a
+  test can't enforce, commit
   `spec(<change>): archive`, push, `gh pr create` with body `Closes #<epic>` and the run command
   from the change's design. Then tell the human: the change is done, how to run it, and that
   the archive PR is theirs to merge. Their feedback goes to `/intent`.

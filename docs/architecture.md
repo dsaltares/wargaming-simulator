@@ -2,8 +2,10 @@
 
 The modules, how they interact, and the rules that hold across all of them. Behaviour is in
 `openspec/specs/`. Decisions, with the alternatives they rejected, are in each change's
-`design.md` under `openspec/changes/archive/`. Module details are in the code. How to run it is in
-the `README.md`.
+`design.md` under `openspec/changes/archive/`. How to run it is in the `README.md`.
+
+Each package's constraints and traps are in a file of its own. Read those of the packages you
+change: [core](architecture/core.md), [app](architecture/app.md), [server](architecture/server.md).
 
 ## Stack
 
