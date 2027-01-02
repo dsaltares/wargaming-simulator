@@ -78,9 +78,11 @@ friend once `shared-table` is done, with one player driving the Triumph! wizard.
    their own list and says they are ready. Then the table opens and both follow the same Triumph! wizard:
    its state is in one player's dialog today, and has to be shared, with a player for each step.
 8. **Finished games** (`finished-games`). Conceding, results, abandoned games and the list of past ones.
-9. **Replays** (`replays`). Rewatch a past game command by command.
-10. **Turns** (`turns`). Turn tracking per game, from the pack: rounds and player turns (The Old World,
-    Triumph!) or alternating activations (OPR). Replays can jump turn by turn.
+   Specced.
+9. **Turns** (`turns`). Turn tracking per game, from the pack: rounds and player turns (The Old World,
+   Triumph!) or alternating activations (OPR), with a "Next" button. After the last round it offers to
+   finish the game.
+10. **Replays** (`replays`). Rewatch a past game command by command, or jump turn by turn.
 11. **Battle reports** (`battle-reports`). A screenshot of the table at the end of each turn and, at the
     end, which units of each imported list were destroyed.
 
