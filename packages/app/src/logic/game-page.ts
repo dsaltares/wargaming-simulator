@@ -21,13 +21,9 @@ export type ShownGame = {
 };
 
 // req: result.private
-/** What someone who isn't in a finished game is sent of it. */
-export type FinishedToVisitor = { role: "visitor"; finished: true };
-
-// req: result.private
 export function isFinishedToVisitor<T extends object>(
-  view: T | FinishedToVisitor,
-): view is FinishedToVisitor {
+  view: T,
+): view is Extract<T, { finished: true }> {
   return "finished" in view && view.finished === true;
 }
 
