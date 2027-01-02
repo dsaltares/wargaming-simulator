@@ -3,6 +3,7 @@ import type { Command } from "@wargaming/core/commands/command.ts";
 import { encodeAutosave } from "@wargaming/core/game-file.ts";
 import { record, startHistory } from "@wargaming/core/history.ts";
 import type { GameResult } from "@wargaming/core/model/game-result.ts";
+import { PLAYERS_CHANGED_MESSAGE as FINISH_PLAYERS_CHANGED } from "@wargaming/core/model/game-result.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { playersOf } from "@wargaming/core/model/players.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
@@ -838,5 +839,70 @@ describe("a finished game's table", () => {
     await expect
       .poll(() => toasts().filter((shown) => shown === finished))
       .toEqual([finished, finished]);
+  });
+});
+
+describe("finishing a game from its table", () => {
+  const dialog = () => page.getByRole("dialog");
+  const inDialog = (name: string) => dialog().getByRole("button", { name, exact: true });
+  const mod = isMac(browserPlatform()) ? "Meta" : "Control";
+  // Straight from the DOM: an open dialog hides the rest of the page from roles.
+  const playerCount = () =>
+    [...document.querySelectorAll("section")]
+      .find((section) => section.querySelector("h2")?.textContent === PLAYERS_LIST_LABEL)
+      ?.querySelectorAll("li").length;
+  async function resultItems(): Promise<string[]> {
+    const labels = menuLabels(await openToolbarMenu(page, "Game"));
+    await userEvent.keyboard("{Escape}");
+    return labels.filter((label) => label === "Finish game…" || label === "Concede…");
+  }
+  async function choose(item: string): Promise<void> {
+    await userEvent.click(menuItem(await openToolbarMenu(page, "Game"), item));
+    await expect.element(dialog()).toBeVisible();
+  }
+
+  it("[result.menu] from the Game menu, as players join, and keys stay in the dialogs", async () => {
+    const tables = fakeTables("Ana");
+    tables.table.players = ["Ana", "Bo"];
+    const api = apiFor(ANA, tables);
+    await openPage(api, TABLE_PATH);
+    const view = await tableShown();
+    await dragStand(view);
+    await expect.poll(() => tables.table.server.log.length).toBe(1);
+    await userEvent.click(canvasElement(), { position: pixelOf(view, { x: 150, y: 50 }) });
+    await expect.poll(() => bridge().getSelection().ids).toEqual([UNIT_ID]);
+    await expect.poll(playerCount).toBe(2);
+    expect(await resultItems()).toEqual(["Finish game…", "Concede…"]);
+
+    await choose("Concede…");
+    await expect.element(dialog().getByText("Concede this game? Bo wins.")).toBeVisible();
+    await userEvent.keyboard(`{Delete}{${mod}>}z{/${mod}}`);
+    expect(standAt()).toEqual({ x: 150, y: 50 });
+    await userEvent.click(inDialog("Cancel"));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await userEvent.keyboard(`{${mod}>}z{/${mod}}`);
+    await expect.poll(() => standAt()).toEqual({ x: 0, y: 0 });
+
+    await choose("Finish game…");
+    tables.table.players = ["Ana", "Bo", "Cy"];
+    api.games[0]?.players.push("Cy");
+    await sit(tables, "Cy");
+    await expect.poll(playerCount).toBe(3);
+    await userEvent.click(dialog().getByRole("radio", { name: "Bo won" }));
+    await userEvent.click(inDialog("Finish"));
+    await expect.element(dialog().getByText(FINISH_PLAYERS_CHANGED)).toBeVisible();
+    await userEvent.click(inDialog("Cancel"));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(await resultItems()).toEqual(["Finish game…"]);
+
+    await choose("Finish game…");
+    await userEvent.click(dialog().getByRole("radio", { name: "Draw" }));
+    await userEvent.click(inDialog("Finish"));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(api.games[0]?.result?.outcome).toBe("drawn");
+    tables.table.changeResult(resultOf("drawn"), "Ana");
+
+    await expect.element(connectionStatus().getByText(lineOf("Draw"))).toBeVisible();
+    expect(await resultItems()).toEqual([]);
   });
 });

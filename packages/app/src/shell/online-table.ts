@@ -13,6 +13,10 @@ export type OnlineTable = Pick<
   me: string;
   /** What "Game page" in the "Game" menu does. */
   onGamePage: () => void;
+  /** Opens "Finish game"; absent while the "Game" menu has no "Finish game…". */
+  onFinish?: () => void;
+  /** Opens "Concede"; absent while the "Game" menu has no "Concede…". */
+  onConcede?: () => void;
 };
 
 // req: online.own

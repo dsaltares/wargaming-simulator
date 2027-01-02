@@ -25,6 +25,7 @@ import { LeaveGameDialog } from "./leave-game-dialog.tsx";
 import { LOBBY_QUERY_OPTIONS, LobbyQueryStatus } from "./lobby-query.tsx";
 import { PageLayout } from "./page-layout.tsx";
 import { type GameView, useTrpc } from "./trpc-client.ts";
+import { type OpenResultDialog, useResultDialog } from "./use-result-dialog.ts";
 
 type CopyState = "idle" | "copied" | "refused";
 
@@ -58,11 +59,6 @@ function CopyInviteLink({ game, inviteToken }: { game: ShownGame; inviteToken: s
     </div>
   );
 }
-
-/** The game's result dialogs, each opened with the players shown then. */
-type ResultDialog = "finish" | "concede";
-
-type OpenResultDialog = (dialog: ResultDialog, players: readonly string[]) => void;
 
 type PlayerActionsProps = { game: ShownGame; inviteToken: string; onOpen: OpenResultDialog };
 
@@ -149,33 +145,6 @@ function useHeldWhileDialogOpen(data: GameView | null | undefined) {
   const changeDialog = (game: FinishedGame, dialog: FinishedDialog) =>
     setHeld(dialog === null ? null : { game, dialog });
   return { shown: held?.game ?? data, dialog: held?.dialog ?? null, changeDialog };
-}
-
-// req: result.finish
-// req: result.concede
-// req: result.server
-/**
- * "Finish game" and "Concede" keep the players they opened with, and stay open while the page behind is asked again
- * every 5 seconds, even if that shows other players or the game finished by someone else.
- */
-function useResultDialog() {
-  const [opened, setOpened] = useState<ResultDialog | null>(null);
-  // Kept after closing, so the dialog doesn't change while it fades out.
-  const [players, setPlayers] = useState<readonly string[]>([]);
-  const propsOf = (dialog: ResultDialog) => ({
-    players,
-    open: opened === dialog,
-    onOpenChange: (open: boolean) => {
-      if (!open) {
-        setOpened(null);
-      }
-    },
-  });
-  const start: OpenResultDialog = (dialog, shown) => {
-    setPlayers([...shown]);
-    setOpened(dialog);
-  };
-  return { start, propsOf };
 }
 
 // req: lobby.game-page
