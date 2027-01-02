@@ -46,6 +46,7 @@ import type { AppStore } from "./app-store.ts";
 import {
   BROWSER_TIMERS,
   gameOf,
+  isDiceCommand,
   listen,
   newTable,
   type ResultChange,
@@ -277,10 +278,19 @@ const CANNOT_CHANGE: CannotChange = {
   error: { code: "cannot-change", message: CANNOT_CHANGE_MESSAGE },
 };
 
+const DRAWN_BY_SERVER: CannotChange = {
+  ok: false,
+  error: { code: "cannot-change", message: "The server draws the dice: roll through roll()" },
+};
+
 // req: online.own
+// req: online.draw
 // req: online.disconnected
 // req: result.table
 function dispatch(table: Table, command: Command): StoreResult {
+  if (isDiceCommand(command)) {
+    return DRAWN_BY_SERVER;
+  }
   const game = table.game;
   if (game === undefined || !canChangeGame(game)) {
     tell(table.messages, CANNOT_CHANGE_MESSAGE);

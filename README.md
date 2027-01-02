@@ -102,7 +102,10 @@ game left with one player for 7 days is deleted, or after 90 days if its table w
 
 A game's table is at `/games/<id>/table`, for its players only. The server orders everyone's
 changes, stores each one before the others see it, and sends it to every open table over a
-WebSocket at `/api/live`. Anyone at the table can undo and redo anyone's step. Selections,
+WebSocket at `/api/live`. The server draws every roll and reroll, of the Dice panel, the "Terrain
+card" dialog and the "Set up battle" wizard: a table asks for the dice, waits for them with its roll
+buttons, "Undo" and "Redo" off, and reads "Rolling…" after a second. Anyone at the table can undo
+and redo anyone's step. Selections,
 measurements and the camera stay each player's own. While the connection is down, a table can be
 looked at but not changed, and it catches up once it is back. Leaving the game closes its table.
 

@@ -120,7 +120,7 @@ function rolled(table: Table, { id, command }: Rolled, { live }: { live: boolean
   }
 }
 
-function isDiceCommand(command: Command): command is DiceCommand {
+export function isDiceCommand(command: Command): command is DiceCommand {
   return command.type === "dice.roll" || command.type === "dice.reroll";
 }
 

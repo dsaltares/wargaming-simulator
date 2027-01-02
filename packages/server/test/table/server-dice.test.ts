@@ -93,6 +93,14 @@ function stepCount(running: TestApp, gameId: string): Promise<number> {
 }
 
 const THREE_D6: DieKind[] = ["d6", "d6", "d6"];
+const D6_SHOWING_6 = commandChange({
+  type: "dice.roll",
+  args: { dice: [{ kind: "d6", face: 6 }], target: null, seed: 1 },
+});
+const FAILED_REROLLED_TO_6 = commandChange({
+  type: "dice.reroll",
+  args: { which: "failed", faces: [6], seed: 1 },
+});
 
 describe("the server draws the dice", () => {
   it("[online.draw#roll] draws three D6s and a Scatter die from a source that returns 2", async () => {
@@ -165,6 +173,32 @@ describe("the server draws the dice", () => {
     );
     expect(await stepCount(running, gameId)).toBe(0);
     expect(source.calls).toBe(0);
+  });
+
+  it("[online.draw#chosen-faces] refuses a browser's dice.roll and dice.reroll, and nobody hears of them", async () => {
+    const { running, ana, bo, gameId } = await startWithTable(sourceOf(0, 1, 2, 3).next);
+    const anaTable = await followed(running, ana, gameId);
+    const boTable = await followed(running, bo, gameId);
+    await anaTable.client.send(gameId, [rollRequest(["d6"], 4)]);
+    await expect.poll(() => stepsOf(boTable.table).length).toBe(1);
+    expect(sharedState(tableOf(boTable.table)).rolls.at(-1)?.dice).toEqual([
+      { kind: "d6", face: 1 },
+    ]);
+
+    const answers = [
+      ...(await anaTable.client.send(gameId, [D6_SHOWING_6])),
+      ...(await anaTable.client.send(gameId, [FAILED_REROLLED_TO_6])),
+    ];
+
+    expect(answers).toEqual([
+      { type: "refused", refusal: "invalid" },
+      { type: "refused", refusal: "invalid" },
+    ]);
+    expect(await stepCount(running, gameId)).toBe(1);
+    const [next] = await anaTable.client.send(gameId, [rollRequest(["d6"], null)]);
+    expect(next).toMatchObject({ type: "accepted", seq: 2 });
+    await expect.poll(() => stepsOf(boTable.table).map(({ seq }) => seq)).toEqual([1, 2]);
+    expect(commandsOf(boTable.table).map(({ type }) => type)).toEqual(["dice.roll", "dice.roll"]);
   });
 
   it("[online.draw#resent] gives every table one roll when a dropped connection asks again", async () => {
@@ -274,15 +308,17 @@ describe("what the server answers for dice", () => {
     expect(source.calls).toBe(0);
   });
 
-  it("still accepts the dice commands a browser draws", async () => {
-    const { running, ana, gameId } = await startWithTable(() => 0);
-    const roll = commandChange({
-      type: "dice.roll",
-      args: { dice: [{ kind: "d6", face: 6 }], target: null, seed: 1 },
-    });
+  it("refuses a dice command by itself, and accepts the other requests of the same send", async () => {
+    const { running, ana, gameId } = await startWithTable(sourceOf(0, 1).next);
 
-    expect(await clientOf(running, ana).send(gameId, [roll])).toEqual([
-      { type: "accepted", seq: 1 },
+    const answers = await clientOf(running, ana).send(gameId, [
+      D6_SHOWING_6,
+      rollRequest(["d6"], 4),
+    ]);
+
+    expect(answers).toEqual([
+      { type: "refused", refusal: "invalid" },
+      { type: "accepted", seq: 1, command: expect.objectContaining({ type: "dice.roll" }) },
     ]);
   });
 });
