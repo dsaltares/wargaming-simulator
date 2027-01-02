@@ -63,7 +63,7 @@ export async function abandonDueGames(
   const due = await dueToAbandon(db).execute();
   for (const { id } of due) {
     try {
-      await liveGames.changeResult(id, () => abandonGame(db, id));
+      await liveGames.changeResult(id, () => abandonGame(db, id), null);
     } catch (error) {
       logError(`Abandoning a game failed: ${errorMessage(error)}`);
     }

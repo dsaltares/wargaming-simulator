@@ -285,15 +285,34 @@ describe("abandoned games", () => {
     ]);
     startCleanUpAt(running, "2027-04-01T10:30:00Z", {
       playersChanged: running.liveGames.playersChanged,
-      changeResult: async (gameId, run) => {
+      changeResult: async (gameId, run, by) => {
         await insertStep(running, gameId, 2, new Date().toISOString());
-        return running.liveGames.changeResult(gameId, run);
+        return running.liveGames.changeResult(gameId, run, by);
       },
     });
 
     await passUntil("2027-04-01T11:00:00Z");
 
     expect(await outcomeOf(running, "played")).toBeNull();
+  });
+
+  it("[result.abandoned#steps] sends an open table the result without naming anyone, and refuses its changes", async () => {
+    const running = await startApp();
+    const players = await insertPlayers(running);
+    await insertGameOfTwo(running, players, "open");
+    const table = await follower(running.liveGames, "open", players.ana);
+    startCleanUpAt(running, "2027-04-01T10:30:00Z");
+
+    await passUntil("2027-04-01T11:00:00Z");
+
+    expect(table.results.at(-1)).toMatchObject({ result: { outcome: "abandoned" }, by: null });
+    const sent = await running.liveGames.send(
+      "open",
+      players.ana,
+      moveStand(firstStandId(table.history), 5),
+    );
+    expect(sent).toEqual({ type: "refused", refusal: "finished" });
+    table.stop();
   });
 
   it("[result.abandoned#steps] finds the due games without reading whole logs", async () => {
