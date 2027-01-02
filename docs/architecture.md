@@ -18,7 +18,7 @@ Decisions from: [walking skeleton] (WS), [stands on the table] (SOT), [measuring
 [players and factions] (PF), [Triumph! terrain wizard] (TTW), [Triumph! setup] (TSU),
 [Triumph! card edges] (TCE), [Triumph! list import] (TLI),
 [Triumph! casualties] (TCA), [better lighting] (BL), [homelab release] (HR),
-[accounts] (ACC), [game lobby] (LOB).
+[accounts] (ACC), [google sign-in] (GSI), [game lobby] (LOB).
 The factory
 itself is in [add-software-factory] and
 `docs/factory/conventions.md`.
@@ -58,6 +58,7 @@ itself is in [add-software-factory] and
 [better lighting]: ../openspec/changes/archive/2026-12-31-better-lighting/design.md
 [homelab release]: ../openspec/changes/archive/2026-12-31-homelab-release/design.md
 [accounts]: ../openspec/changes/archive/2026-12-31-accounts/design.md
+[google sign-in]: ../openspec/changes/archive/2027-01-01-google-sign-in/design.md
 [game lobby]: ../openspec/changes/archive/2027-01-01-game-lobby/design.md
 [add-software-factory]: ../openspec/changes/archive/2026-12-14-add-software-factory/design.md
 
@@ -439,7 +440,12 @@ packages/factory  the `yarn factory` CLI          gates (protected path)
     request to `/api/`: nothing under it may call `useSessionStatus`.
   - Every other page uses `page-layout.tsx`, with the header. The layout routes `UsernameRequired`, `SignedInOnly` and
     `SignedOutOnly` redirect by the session; the decisions are in `logic/page-access.ts`, and
-    `logic/next-path.ts` keeps `?next=` inside the app.
+    `logic/next-path.ts` keeps `?next=` inside the app. `/sign-in` and `/username` both carry `next`, so an invite link
+    survives signing up with Google. (GSI §4)
+  - `google-sign-in.tsx` holds the Google button and "Continue with Google"; `ways-to-sign-in.tsx` is the account page's
+    section, decided in `logic/ways-to-sign-in.ts`. No Google button shows until `signInOptions` says yes. A failure
+    comes back as `?error=`, which `logic/google-error.ts` turns into our message and the page drops from the address;
+    Google's own description is never shown. (GSI §3, §4)
   - Who is signed in comes from Better Auth's `useSession` (`auth-client.ts`), which also renews the cookie. If the
     server doesn't answer, the player counts as signed out. The username, deletion and the lobby go
     through tRPC (`trpc-client.ts`) and TanStack Query.
@@ -1139,7 +1145,8 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
 
 - **Settings.** `config.ts` is the only reader of `process.env`; `.env.example` lists every variable. A production
   server doesn't start without `BETTER_AUTH_URL` and a `BETTER_AUTH_SECRET` of 32 characters or more; elsewhere both
-  default. Our own routes answer through `jsonResponse` and the codec. (ACC §6)
+  default. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are optional: Google sign-in is on only with both, and
+  `main.ts` warns when one is missing. Our own routes answer through `jsonResponse` and the codec. (ACC §6; GSI §6)
 - **Database.** `db/client.ts` opens the SQLite file at `DATABASE_URL` (WAL, `foreign_keys`) with better-sqlite3 in
   Kysely, and `schema.ts` types the tables. `migrator.ts` lists the migrations (`migrations/001-accounts.ts`, …) by hand and
   runs each `up` and each `down` in its own transaction, since Kysely doesn't undo a failed one on SQLite. Shipped
@@ -1147,14 +1154,22 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   schema from before its `up`; only `yarn migrate:down` (`scripts/migrate-down.ts`) runs one, undoing the last applied
   migration, and the server never does. `main.ts` migrates, then listens. `users.username` is `COLLATE NOCASE UNIQUE`:
   the index, not a check beforehand, decides who gets a name. `games` and `gamePlayers` (`002-games.ts`) hold the
-  online games; a game without a name gets its first player's when it is read, so no username is copied. `node:sqlite`
-  and Postgres were rejected. (ACC §1; LOB §1)
+  online games; a game without a name gets its first player's when it is read, so no username is copied. A unique
+  index on `accounts (providerId, accountId)` (`004-google-accounts.ts`) keeps two answers at once from storing a Google
+  account twice. `node:sqlite` and Postgres were rejected. (ACC §1; LOB §1; GSI §2)
 - **Sign-in.** `auth/auth.ts` mounts Better Auth at `/api/auth/*` on our own tables: confirmed addresses only,
   400-day sessions renewed daily, and a password reset ends every session. `users.name` is always `""`; the
   username is our own column, set only through our API. Requests don't wait for their emails
   (`background-tasks.ts`), so their duration doesn't tell whether an address has an account. (ACC §2)
+- **Google sign-in.** `auth/google.ts` holds the options `auth.ts` spreads in when Google is configured, and switches
+  off every Better Auth default the specs don't allow. Google connects to the account with its address; if that
+  was never confirmed, a hook removes its password first. Addresses Google hasn't verified are refused for new
+  connections. Hooks on create and update blank the tokens and scopes, and no name or picture is kept. `/unlink-account`
+  is off, since it refuses sessions over a day old: `account/sign-in-methods.ts` disconnects instead, and refuses without a
+  password. Better Auth's generic OAuth plugin, One Tap and `freshAge: 0` were rejected. (GSI §1, §3)
 - **Limits.** `auth/limits.ts`, on in production only and in memory, so they restart with the server. Better Auth's
-  limiter does the per-IP rules through `customRules`, on a rate-limiter-flexible store of each server's own;
+  limiter does the per-IP rules through `customRules` (starting a Google sign-in has its own, GSI §5), on a
+  rate-limiter-flexible store of each server's own;
   rate-limiter-flexible counts requests per address and the daily total of confirmation emails.
   `auth/auth-request.ts` gives Better Auth the connection's address in a header of ours, unless
   `IP_ADDRESS_HEADERS` names the proxy's, and counts each request for emails against its address; over that limit a
@@ -1168,13 +1183,14 @@ devices' texture limit. (TRP §4) `triumph/camps/` holds one near-square WebP pe
   - `lobby/clean-up.ts` deletes, at the start of every hour (UTC, `node-cron`), the games whose `aloneSince` is 7 days
     old. `main.ts` starts it after migrating and stops it before closing. `setInterval` and a cron in the homelab
     were rejected.
-- **API.** `trpc/router.ts` has the `account` mutations (`setUsername`, `delete`) and the `lobby` router (`list`, `game`,
+- **API.** `trpc/router.ts` has the `account` router (`setUsername`, `delete`, `signInOptions`, `signInMethods`,
+  `disconnectGoogle`) and the `lobby` router (`list`, `game`,
   `create`, `join`, `leave`), whose `playerProcedure` needs a session and a username. A join answers with a result, not
   an error, and only a game's players are sent its invite. The router imports nothing from Node, since `app` imports
   its type; hashing and the guess limiter come in through `TrpcContext`. `trpc/handler.ts` reads the
   session with `disableRefresh`: it couldn't send the new cookie. The schemas that the forms and the server share are
   in `core/src/model/username.ts` and `lobby.ts`. A middleware on `/api/*` answers 403
-  to a request other than GET and HEAD from another origin. gRPC was rejected. (ACC §3; LOB §3)
+  to a request other than GET and HEAD from another origin. gRPC was rejected. (ACC §3; LOB §3; GSI §3)
 - **Email.** A `SendEmail` returns a result and never throws. With `RESEND_API_KEY` and `EMAIL_FROM` it posts to
   Resend over `fetch` (10-second timeout, no SDK); otherwise it prints each email. `templates.ts` builds the subject,
   HTML and text over one `layout`. React Email was rejected: Node can't run its JSX without a build. (ACC §4)
@@ -1222,6 +1238,9 @@ Every push to `main` that passes CI goes live at https://wargaming.saltares.dev.
 - Most `account.*` and `lobby.*` scenarios run against `createApp` with an in-memory database, collected emails and a
   fake clock (`server/test/support/`). Tests that start the server give it a temporary `DATABASE_URL`, never `.data/`.
   (ACC §7; LOB §7)
+- No test reaches Google. `server/test/support/fake-google.ts` replaces `fetch` for Google's token address; the e2e
+  server preloads it with `node --import`, and Playwright answers `accounts.google.com` with a page of links
+  (`server/test/e2e/google-page.ts`). (GSI §7)
 - Browser tests reach toolbar menu items through `app/test/browser/toolbar.ts`
   (`openToolbarMenu`, `chooseToolbarItem(screen, "Edit", "Group")`). (TBR)
 - Browser tests are far slower than unit tests. `factory check code` allows a
