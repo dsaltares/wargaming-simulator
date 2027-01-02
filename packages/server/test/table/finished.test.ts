@@ -1,8 +1,10 @@
 import { encodeJson } from "@wargaming/core/codec.ts";
 import type { FinishChoice } from "@wargaming/core/model/game-result.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
+import type { RollRequest } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { type Kysely, sql } from "kysely";
+import { nanoid } from "nanoid";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { migrateToLatest } from "#/db/migrator.ts";
@@ -18,16 +20,25 @@ const DRAW: FinishChoice = { type: "drawn" };
 
 let db: Kysely<Database>;
 let live: LiveGames;
+let draws: number;
 let ana: string;
 let bo: string;
 
 beforeEach(async () => {
+  draws = 0;
   db = openDatabase(IN_MEMORY);
   await migrateToLatest(db);
   ana = await insertUser(db, "Ana");
   bo = await insertUser(db, "Bo");
   await insertGame(db, { id: GAME, createdAt: new Date().toISOString() }, [ana, bo]);
-  live = createLiveGames({ store: createTableStore(db, { log: () => {} }), logError: () => {} });
+  live = createLiveGames({
+    store: createTableStore(db, { log: () => {} }),
+    logError: () => {},
+    random: () => {
+      draws += 1;
+      return 0;
+    },
+  });
 });
 
 afterEach(async () => {
@@ -86,6 +97,14 @@ describe("changing a finished game's table", () => {
       { type: "accepted", seq: 2 },
     ]);
     expect(await stepCount()).toBe(3);
+  });
+
+  it("refuses a roll without drawing its dice", async () => {
+    expect(await finish(ana)).toBe("finished");
+    const roll: RollRequest = { id: nanoid(), type: "roll", dice: ["d6"], target: null };
+
+    expect(await live.send(GAME, ana, roll)).toEqual({ type: "refused", refusal: "finished" });
+    expect(draws).toBe(0);
   });
 
   it("asks the database whether the game is finished, not a copy in memory", async () => {
