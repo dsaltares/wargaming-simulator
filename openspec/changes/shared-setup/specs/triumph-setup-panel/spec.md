@@ -270,7 +270,8 @@ step changes. Where nobody in the game is that player, everyone has the controls
 ### Requirement: [prep.race] Two changes of the setup at once
 At a shared table, a `setup.set` or a roll of the setup SHALL be refused when the setup isn't the one its sender saw. For a
 `setup.set` the sender sees "Someone else changed the setup first. Your last change was taken back.", unless the setup already is
-as they wanted it. For a roll they see no message: the other's roll is there. Changes outside the setup don't matter.
+as they wanted it. For a roll, and for a `battle.set` refused because of a setup (`battle.command`), they see no message.
+Changes outside the setup don't matter.
 
 #### Scenario: [prep.race#rolls] Both roll
 - **GIVEN** `Ana` and `Bo` at "Topography" with "Roll" enabled
@@ -291,3 +292,8 @@ as they wanted it. For a roll they see no message: the other's roll is there. Ch
 - **GIVEN** both at "Topography" with "Roll" enabled
 - **WHEN** `Bo` moves a token, and `Ana` clicks "Roll" before hearing of it
 - **THEN** both the move and the roll stay
+
+#### Scenario: [prep.race#deployment] "Done" and "Start again"
+- **GIVEN** `Ana` and `Bo` at the step `second-camp`, which is `Ana`'s
+- **WHEN** `Bo` clicks "Start again", and `Ana` clicks "Done" before hearing of it
+- **THEN** both tables show the panel at "Topography" and no "Deployment" card, and neither player sees a message

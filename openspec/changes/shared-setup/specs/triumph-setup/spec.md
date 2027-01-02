@@ -28,3 +28,26 @@ one). `armies` is as in `prep.fields`, every field answered. `flankMarches` and 
 - **WHEN** that text is decoded with `"step":"late-first-camp"`, and, separately, with
   `"lateCamps":["a"]` and its step left as `first-camp`
 - **THEN** both fail with the error code `invalid-shape` and the path `battle.step`
+
+### Requirement: [battle.command] The command that sets the progress
+The `battle.set` command `{ battle }`, with `battle` as in `battle.state`, SHALL replace the game's
+`battle`, or add it, and change nothing else. It fails only when the game has a `setup` (`prep.state`), with
+`setup-in-progress`, changing nothing. Other args fail to decode with `invalid-shape` at the offending path.
+
+#### Scenario: [battle.command#json] The command as JSON
+- **WHEN** `{"type":"battle.set","args":{"battle":{"advantage":"a","flankMarches":[],"lateCamps":["b"],"step":"second-camp"}}}`
+  is decoded as a command and encoded again; and `{"type":"battle.set","args":{}}` is decoded
+- **THEN** the first decodes successfully and encodes back to exactly the same text, and the second
+  fails with the error code `invalid-shape` and the path `args.battle`
+
+#### Scenario: [battle.command#undo] Setting and undoing
+- **GIVEN** a new Triumph! game
+- **WHEN** `battle.set` is applied with the step `first-camp`, then with the step `second-camp`, both
+  with `advantage` `a` and empty lists, and then two undos are done
+- **THEN** the step is `first-camp` after the first undo, and the state has no `battle` field after the
+  second
+
+#### Scenario: [battle.command#setup] While the battle is being set up
+- **GIVEN** a Triumph! game whose setup is at `topography`
+- **WHEN** `battle.set` is applied with the step `second-camp`, `advantage` `a` and empty lists
+- **THEN** it returns `setup-in-progress`, and the game still has that `setup` and no `battle`

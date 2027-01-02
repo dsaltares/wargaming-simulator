@@ -45,7 +45,7 @@ for each step.
 
 - `triumph-terrain-wizard`: the wizard is the panel; its choices and rolls are steps of the game's history.
 - `triumph-armies`: importing in the wizard moves to `triumph-setup-panel`.
-- `triumph-setup`: the deployment remembers the two armies, for starting the setup again.
+- `triumph-setup`: the deployment remembers the two armies, for starting the setup again, and can't change during a setup.
 - `shared-table`: when a table opens, how it starts, and the setup's rolls.
 - `game-lobby`: "Open table" on the page of a game in its room.
 - `game-results`: a game finished in its room has no table.
