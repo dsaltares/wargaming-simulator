@@ -18,10 +18,12 @@ import {
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { type ChangeRequest, ChangeRequestSchema } from "@wargaming/core/shared/change-request.ts";
+import { type Preview, PreviewSchema } from "@wargaming/core/shared/preview.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { type Kysely, sql } from "kysely";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import { disconnectGoogle, signInMethodsOf } from "#/account/sign-in-methods.ts";
 import type { Database } from "#/db/schema.ts";
@@ -29,13 +31,8 @@ import { type PasswordGuesses, refusalOf, type VerifyPassword } from "#/lobby/ad
 import { createGame, joinGame, leaveAllGamesIn, leaveGame, listGames } from "#/lobby/lobby.ts";
 import { finishGame, listPastGames, reopenGame, showGameOrResult } from "#/lobby/results.ts";
 import { createFeed, type Feed } from "#/table/feed.ts";
-import type {
-  CloseReason,
-  Follower,
-  LiveGames,
-  PlayerPresence,
-  SendAnswer,
-} from "#/table/live-games.ts";
+import type { CloseReason, Follower, LiveGames, SendAnswer } from "#/table/live-games.ts";
+import type { PlayerPresence } from "#/table/presence.ts";
 
 // The app imports this file's types, so it must import nothing from Node, directly or not (design §3).
 
@@ -281,16 +278,22 @@ const game = playerProcedure
   .query(({ ctx, input }) => showGameOrResult(ctx.db, ctx.userId, input.id, input.invite));
 
 // req: online.access
-/** On a WebSocket only, with a session that still holds; the HTTP adapter refuses it. */
-const tableProcedure = t.procedure.use(async ({ ctx, next }) => {
+/** On a WebSocket only; the HTTP adapter refuses it. */
+const liveProcedure = t.procedure.use(({ ctx, next }) => {
   if (ctx.live === null) {
     throw new TRPCError({ code: "NOT_FOUND" });
   }
+  return next({ ctx: { ...ctx, live: ctx.live } });
+});
+
+// req: online.access
+/** On a WebSocket only, with a session that still holds. */
+const tableProcedure = liveProcedure.use(async ({ ctx, next }) => {
   const userId = await ctx.live.currentUserId();
   if (userId === null) {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
-  return next({ ctx: { ...ctx, userId, live: ctx.live } });
+  return next({ ctx: { ...ctx, userId } });
 });
 
 const FollowInputSchema = z.strictObject({
@@ -311,12 +314,15 @@ export type StepEvent = { type: "step"; step: Step; missed: boolean };
 export type PlayersEvent = { type: "players"; players: PlayerPresence[] };
 /** The game's result, at the start and after each change; `by` is who finished or reopened it, or null. */
 export type ResultEvent = { type: "result"; result: GameResult | null; by: string | null };
-export type TableEvent = WholeGame | StepEvent | PlayersEvent | ResultEvent;
+/** Another follower's drag as it is drawn, or null once it ends; `from` tells followers apart, `by` is its username. */
+export type PreviewEvent = { type: "preview"; from: string; by: string; preview: Preview | null };
+export type TableEvent = WholeGame | StepEvent | PlayersEvent | ResultEvent | PreviewEvent;
 
 type FeedItem =
   | { type: "step"; step: Step }
   | PlayersEvent
   | ResultEvent
+  | PreviewEvent
   | { type: "closed"; reason: CloseReason };
 
 // req: online.access
@@ -350,10 +356,13 @@ async function* fed(feed: Feed<FeedItem>, seq: number, signal: AbortSignal) {
 function feedFollower(feed: Feed<FeedItem>, userId: string, live: LiveTables): Follower {
   return {
     userId,
+    connection: live,
+    id: nanoid(),
     isSignedIn: async () => (await live.currentUserId()) === userId,
     onStep: (step) => feed.push({ type: "step", step }),
     onPlayers: (players) => feed.push({ type: "players", players }),
     onResult: (result, by) => feed.push({ type: "result", result, by }),
+    onPreview: (from, by, preview) => feed.push({ type: "preview", from, by, preview }),
     onClose: (reason) => feed.push({ type: "closed", reason }),
   };
 }
@@ -426,6 +435,24 @@ function requestOf(sent: unknown): ChangeRequest | null {
   return request.success ? request.data : null;
 }
 
+const PreviewInputSchema = z.strictObject({
+  gameId: z.string(),
+  preview: z.unknown(),
+});
+
+// req: live.access
+// req: live.drag
+/**
+ * Passes a preview on to the game's other followers, reading nothing from the database: the connection's follower
+ * was checked (design §3). One that isn't valid is dropped.
+ */
+const previewProcedure = liveProcedure.input(PreviewInputSchema).mutation(({ ctx, input }) => {
+  const sent = PreviewSchema.nullable().safeParse(input.preview);
+  if (sent.success) {
+    ctx.liveGames.preview(input.gameId, ctx.live, sent.data);
+  }
+});
+
 export const appRouter = t.router({
   account: t.router({
     setUsername,
@@ -435,7 +462,7 @@ export const appRouter = t.router({
     disconnectGoogle: disconnectGoogleProcedure,
   }),
   lobby: t.router({ create: createProcedure, list, past, game, join, leave, finish, reopen }),
-  table: t.router({ follow, send }),
+  table: t.router({ follow, send, preview: previewProcedure }),
 });
 
 export type AppRouter = typeof appRouter;

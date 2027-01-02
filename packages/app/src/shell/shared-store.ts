@@ -169,6 +169,8 @@ function received(table: Table, event: TableEvent): void {
     case "result":
       receivedResult(table, event);
       break;
+    case "preview":
+      break;
   }
 }
 
