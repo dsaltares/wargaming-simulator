@@ -157,7 +157,8 @@ describe("clean-up", () => {
     await passUntil("2027-04-10T11:15:00Z");
     expect(await gameCount(running.db)).toBe(0);
     expect(await tableRows(running, id)).toEqual({ tables: 0, steps: 0 });
-  });
+    // Two sign-ups hash passwords, which takes over 5 s on a loaded machine.
+  }, 15_000);
 
   it("[lobby.clean-up#alone] deletes after 7 days a game whose table was opened but never changed, and closes it", async () => {
     const running = await startApp();

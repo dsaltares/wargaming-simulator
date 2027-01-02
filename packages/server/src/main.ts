@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
@@ -61,9 +62,11 @@ if (!migrated.ok) {
 }
 
 // req: online.access
+// req: online.draw
 const liveGames = createLiveGames({
   store: createTableStore(db, { log: console.log }),
   logError: console.error,
+  random: () => randomInt(2 ** 32),
 });
 
 // req: lobby.clean-up

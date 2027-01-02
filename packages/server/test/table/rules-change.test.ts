@@ -53,6 +53,7 @@ function liveGames(): LiveGames {
   return createLiveGames({
     store: createTableStore(db, { log: (message) => logs.push(message) }),
     logError: (message) => errors.push(message),
+    random: () => 0,
   });
 }
 

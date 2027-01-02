@@ -1,8 +1,11 @@
 import { encodeJson } from "@wargaming/core/codec.ts";
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { GameStateSchema } from "@wargaming/core/model/game-state.ts";
 import { ChangeSchema } from "@wargaming/core/shared/change.ts";
+import type { RollRequest } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { type Kysely, sql } from "kysely";
+import { nanoid } from "nanoid";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IN_MEMORY, openDatabase } from "#/db/client.ts";
 import { MIGRATIONS, migrateToLatest } from "#/db/migrator.ts";
@@ -48,8 +51,14 @@ function tableStore(): TableStore {
   return createTableStore(db, { log: (message) => logs.push(message) });
 }
 
-function liveGames(store: TableStore = tableStore()): LiveGames {
-  return createLiveGames({ store, logError: (message) => errors.push(message) });
+function liveGames(store: TableStore = tableStore(), random: RandomSource = () => 0): LiveGames {
+  return createLiveGames({ store, logError: (message) => errors.push(message), random });
+}
+
+/** A source that counts up from `from`. */
+function counting(from: number): RandomSource {
+  let next = from;
+  return () => next++;
 }
 
 function textOf(history: SharedHistory): string {
@@ -271,6 +280,53 @@ describe("storing a step", () => {
   beforeEach(async () => {
     await withPlayers();
     await insertGame(db, { id: GAME, createdAt: new Date().toISOString() }, [ana, bo]);
+  });
+
+  it("shows nobody the dice of a roll that fails to be stored", async () => {
+    const live = liveGames(tableStore(), counting(0));
+    const followed = await follower(live, GAME, bo);
+    await sql`create trigger no_space before update on gameTables when new.seq = 1
+      begin select raise(abort, 'database or disk is full'); end`.execute(db);
+    const roll: RollRequest = { id: nanoid(), type: "roll", dice: ["d6"], target: null };
+
+    await expect(live.send(GAME, ana, roll)).rejects.toThrow("disk is full");
+
+    expect(followed.steps).toEqual([]);
+    expect(await stepRows()).toEqual([]);
+    await sql`drop trigger no_space`.execute(db);
+    expect(await live.send(GAME, ana, { ...roll, id: nanoid() })).toEqual({
+      type: "accepted",
+      seq: 1,
+      command: {
+        type: "dice.roll",
+        args: { dice: [{ kind: "d6", face: 3 }], target: null, seed: 3 },
+      },
+    });
+  });
+
+  it("answers a roll resent after the server restarted with the seq and command of its step", async () => {
+    const roll: RollRequest = { id: nanoid(), type: "roll", dice: ["d6", "d6"], target: 4 };
+    const first = await liveGames(tableStore(), counting(0)).send(GAME, ana, roll);
+
+    const resent = await liveGames(tableStore(), counting(10)).send(GAME, ana, roll);
+
+    expect(first).toEqual({
+      type: "accepted",
+      seq: 1,
+      command: {
+        type: "dice.roll",
+        args: {
+          dice: [
+            { kind: "d6", face: 1 },
+            { kind: "d6", face: 2 },
+          ],
+          target: 4,
+          seed: 2,
+        },
+      },
+    });
+    expect(resent).toEqual(first);
+    expect(await stepRows()).toHaveLength(1);
   });
 
   it("tells nobody of a step whose transaction fails, and goes on from the state before it", async () => {

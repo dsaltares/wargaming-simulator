@@ -1,4 +1,7 @@
+import type { Command } from "@wargaming/core/commands/command.ts";
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { Change } from "@wargaming/core/shared/change.ts";
+import { type ChangeRequest, changeOf } from "@wargaming/core/shared/change-request.ts";
 import {
   applyChange,
   type Refusal,
@@ -27,9 +30,13 @@ export type Follower = {
   onClose: (reason: CloseReason) => void;
 };
 
-/** `no-access`: there is no such game, or the user isn't one of its players with a username. */
+/**
+ * `command`: what an accepted `roll` or `reroll` drew. `no-access`: there is no such game, or the user isn't one of its
+ * players with a username.
+ */
 export type SendAnswer =
-  { type: "accepted"; seq: number } | { type: "refused"; refusal: Refusal | "no-access" };
+  | { type: "accepted"; seq: number; command?: Command }
+  | { type: "refused"; refusal: Refusal | "no-access" };
 
 /** `missed`: the steps after the `after` given to `follow`, or null if the table can't go on from it. */
 export type FollowAnswer =
@@ -39,7 +46,7 @@ export type FollowAnswer =
 export type LiveGames = {
   /** Sends the follower the game's steps and players, from the history it returns on, until `stop`. */
   follow: (gameId: string, follower: Follower, after?: number) => Promise<FollowAnswer>;
-  send: (gameId: string, userId: string, change: Change) => Promise<SendAnswer>;
+  send: (gameId: string, userId: string, request: ChangeRequest) => Promise<SendAnswer>;
   /** Someone joined or left the game, or it was deleted: reads its players again. Never rejects. */
   playersChanged: (gameId: string) => Promise<void>;
   /** Checks the session, the username and the seat of every follower. Never rejects. */
@@ -53,6 +60,8 @@ export type LiveGames = {
 export type LiveGamesOptions = {
   store: TableStore;
   logError: (message: string) => void;
+  /** Where the dice of `roll` and `reroll` requests are drawn from. */
+  random: RandomSource;
   /** How often every follower is checked again; once a minute by default. */
   recheckMs?: number;
 };
@@ -70,7 +79,7 @@ type LiveGame = {
 const NO_ACCESS = "no-access";
 const RECHECK_MS = 60_000;
 
-type Dependencies = Pick<LiveGamesOptions, "store" | "logError">;
+type Dependencies = Pick<LiveGamesOptions, "store" | "logError" | "random">;
 
 // req: online.order
 // req: online.presence
@@ -78,9 +87,10 @@ type Dependencies = Pick<LiveGamesOptions, "store" | "logError">;
 export function createLiveGames({
   store,
   logError,
+  random,
   recheckMs = RECHECK_MS,
 }: LiveGamesOptions): LiveGames {
-  const deps = { store, logError };
+  const deps = { store, logError, random };
   const queues = createQueues(recheckMs, () => void recheck());
   const { games, inQueue } = queues;
 
@@ -108,8 +118,8 @@ export function createLiveGames({
         const stop = () => queues.dropIfIdle(gameId, game);
         return followIn(deps, { gameId, game, stop }, follower, after);
       }),
-    send: (gameId, userId, change) =>
-      inQueue(gameId, (game) => applyIn(deps, { gameId, game }, userId, change)),
+    send: (gameId, userId, request) =>
+      inQueue(gameId, (game) => applyIn(deps, { gameId, game }, userId, request)),
     playersChanged,
     recheck,
     isLoaded: (gameId) => games.has(gameId),
@@ -190,35 +200,64 @@ async function loaded(
 // req: online.once
 // req: online.persist
 // req: online.access
+// req: online.draw
+// req: online.reroll
+/** Draws only once the seat and the `id` are checked, so that a resend is never drawn again. */
 async function applyIn(
   deps: Dependencies,
-  { gameId, game }: Queued,
+  queued: Queued,
   userId: string,
-  change: Change,
+  request: ChangeRequest,
 ): Promise<SendAnswer> {
-  const { store } = deps;
+  const { store, random } = deps;
+  const { gameId, game } = queued;
   const by = await store.usernameOf(gameId, userId);
   if (by === null) {
     return refused(NO_ACCESS);
   }
-  const seq = await store.acceptedSeq(gameId, change.id);
-  if (seq !== null) {
-    return accepted(seq);
+  const earlier = await store.acceptedStep(gameId, request.id);
+  if (earlier !== null) {
+    return accepted(request, earlier.seq, earlier.change);
   }
-  const result = applyChange(await loaded(deps, gameId, game), change);
+  const history = await loaded(deps, gameId, game);
+  const change = changeOf(sharedState(history), request, random);
+  if (!change.ok) {
+    return refused(change.refusal);
+  }
+  const result = applyChange(history, change.change);
   if (!result.ok) {
     return refused(result.refusal);
   }
-  const state = sharedState(result.history);
-  const step: Step = { seq: result.history.seq, change, by, hash: hashState(state) };
+  const seq = await stored(deps, queued, {
+    by,
+    userId,
+    history: result.history,
+    change: change.change,
+  });
+  return accepted(request, seq, change.change);
+}
+
+/** A change that applied, the history it led to, and the player who sent it. */
+type Applied = { by: string; userId: string; history: SharedHistory; change: Change };
+
+// req: online.persist
+// req: online.draw
+/** Sends the step only once it is stored: if storing fails, nobody has seen its dice. */
+async function stored(
+  { store }: Dependencies,
+  { gameId, game }: Queued,
+  { by, userId, history, change }: Applied,
+): Promise<number> {
+  const state = sharedState(history);
+  const step: Step = { seq: history.seq, change, by, hash: hashState(state) };
   await store.storeStep(gameId, { step, userId, state });
-  game.history = result.history;
+  game.history = history;
   // The players are read after the step is stored: whoever left before then is dropped before it is sent.
   await reseat(game, await store.playersOf(gameId), "unseated-only");
   for (const follower of game.followers) {
     follower.onStep(step);
   }
-  return accepted(step.seq);
+  return step.seq;
 }
 
 type Followed = Queued & { stop: () => void };
@@ -320,8 +359,13 @@ function newLiveGame(): LiveGame {
   };
 }
 
-function accepted(seq: number): SendAnswer {
-  return { type: "accepted", seq };
+// req: online.draw
+/** A drawn request is answered with the command it made, a resend with the one stored. */
+function accepted(request: ChangeRequest, seq: number, change: Change | null): SendAnswer {
+  const drawn = request.type === "roll" || request.type === "reroll";
+  return drawn && change?.type === "command"
+    ? { type: "accepted", seq, command: change.command }
+    : { type: "accepted", seq };
 }
 
 function refused(refusal: Refusal | typeof NO_ACCESS): SendAnswer {

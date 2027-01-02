@@ -12,6 +12,7 @@ import {
   WRONG_USERNAME_MESSAGE,
 } from "@wargaming/core/model/username.ts";
 import { ChangeSchema } from "@wargaming/core/shared/change.ts";
+import { type ChangeRequest, ChangeRequestSchema } from "@wargaming/core/shared/change-request.ts";
 import { type SharedHistory, sharedState } from "@wargaming/core/shared/shared-history.ts";
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
@@ -370,19 +371,30 @@ export type TableSendAnswer = SendAnswer | { type: "refused"; refusal: "invalid"
 
 // req: online.order
 // req: online.access
-/** Answers for each change, in order: one that isn't valid is refused by itself, and the rest go on. */
+// req: online.draw
+/** Answers for each request, in order: one that isn't valid is refused by itself, and the rest go on. */
 const send = tableProcedure.input(SendInputSchema).mutation(async ({ ctx, input }) => {
   const answers: TableSendAnswer[] = [];
   for (const sent of input.changes) {
-    const change = ChangeSchema.safeParse(sent);
+    const request = requestOf(sent);
     answers.push(
-      change.success
-        ? await ctx.liveGames.send(input.gameId, ctx.userId, change.data)
-        : { type: "refused", refusal: "invalid" },
+      request === null
+        ? { type: "refused", refusal: "invalid" }
+        : await ctx.liveGames.send(input.gameId, ctx.userId, request),
     );
   }
   return answers;
 });
+
+function requestOf(sent: unknown): ChangeRequest | null {
+  const request = ChangeRequestSchema.safeParse(sent);
+  if (request.success) {
+    return request.data;
+  }
+  // Until the app asks for its rolls (design §6), the dice commands it draws itself are still accepted.
+  const diceCommand = ChangeSchema.safeParse(sent);
+  return diceCommand.success ? diceCommand.data : null;
+}
 
 export const appRouter = t.router({
   account: t.router({
