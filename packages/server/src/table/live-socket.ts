@@ -2,12 +2,13 @@ import { type IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import type { ServerType } from "@hono/node-server";
 import { applyWSSHandler } from "@trpc/server/adapters/ws";
-import { WebSocketServer } from "ws";
+import { type WebSocket, WebSocketServer } from "ws";
 import { contextOf, sessionUserId, type TrpcDependencies } from "#/trpc/handler.ts";
 import { appRouter } from "#/trpc/router.ts";
 
 export const LIVE_PATH = "/api/live";
 const MAX_PAYLOAD = 1024 * 1024;
+const BEHIND_BYTES = 64 * 1024;
 
 /** How often the server pings a connection, and how long it waits for the answer before giving it up. */
 export type KeepAlive = { pingMs: number; pongWaitMs: number };
@@ -41,7 +42,7 @@ export function attachLiveSocket(server: ServerType, options: LiveSocketOptions)
     wss,
     router: appRouter,
     keepAlive: { enabled: true, ...(options.keepAlive ?? KEEP_ALIVE) },
-    createContext: ({ req }) => liveContext(req, options),
+    createContext: ({ req, res }) => liveContext(req, res, options),
   });
   const ownOrigin = new URL(options.publicUrl).origin;
   server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -74,10 +75,17 @@ function refusalOf(request: IncomingMessage, ownOrigin: string): string | null {
 }
 
 // req: online.access
-/** Who is signed in is read on connecting, and again by each call to the table. */
-function liveContext(request: IncomingMessage, options: LiveSocketOptions) {
+// req: live.rate
+/**
+ * Who is signed in is read on connecting, and again by each call to the table. tRPC sends without looking at the
+ * socket's buffer, so the feed asks it (design §3).
+ */
+function liveContext(request: IncomingMessage, socket: WebSocket, options: LiveSocketOptions) {
   const headers = headersOf(request);
-  const live = { currentUserId: () => sessionUserId(options.auth, headers) };
+  const live = {
+    currentUserId: () => sessionUserId(options.auth, headers),
+    isBehind: () => socket.bufferedAmount > BEHIND_BYTES,
+  };
   return contextOf(headers, new Headers(), options, live);
 }
 
