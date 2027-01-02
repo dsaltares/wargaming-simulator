@@ -1,3 +1,4 @@
+import { type Contest, higher } from "@wargaming/core/triumph/setup.ts";
 import { type Dispatch, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Label } from "#/components/ui/label.tsx";
@@ -10,12 +11,7 @@ import {
 } from "#/components/ui/select.tsx";
 import type { SideNames } from "#/logic/triumph/battle-edges.ts";
 import { canRoll } from "#/logic/triumph/terrain-wizard.ts";
-import {
-  type Contest,
-  higher,
-  type WizardAction,
-  type WizardState,
-} from "#/logic/triumph/terrain-wizard-state.ts";
+import type { WizardAction, WizardState } from "#/logic/triumph/terrain-wizard-state.ts";
 import { contestLines, TIE_TEXT } from "#/logic/triumph/terrain-wizard-text.ts";
 
 export type StepProps = {

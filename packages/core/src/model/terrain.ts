@@ -25,24 +25,34 @@ export const TerrainSizeSchema = z.discriminatedUnion("type", [
   ModelSizeSchema,
 ]);
 
+const pieceFields = {
+  kind: TerrainKindSchema,
+  position: PointSchema,
+  facing: FacingSchema,
+  size: TerrainSizeSchema,
+};
+
+function checkSize(
+  { kind, size }: { kind: TerrainPiece["kind"]; size: TerrainSize },
+  ctx: z.RefinementCtx,
+): void {
+  for (const issue of sizeIssues(kind, size)) {
+    ctx.addIssue({ code: "custom", ...issue });
+  }
+}
+
 // req: terrain.piece
 export const TerrainPieceSchema = z
-  .strictObject({
-    id: EntityIdSchema,
-    kind: TerrainKindSchema,
-    position: PointSchema,
-    facing: FacingSchema,
-    size: TerrainSizeSchema,
-  })
-  .superRefine(({ kind, size }, ctx) => {
-    for (const issue of sizeIssues(kind, size)) {
-      ctx.addIssue({ code: "custom", ...issue });
-    }
-  });
+  .strictObject({ id: EntityIdSchema, ...pieceFields })
+  .superRefine(checkSize);
+
+// req: prep.fields
+export const LaidOutPieceSchema = z.strictObject(pieceFields).superRefine(checkSize);
 export type AreaSize = z.infer<typeof AreaSizeSchema>;
 export type PathSize = z.infer<typeof PathSizeSchema>;
 export type TerrainSize = z.infer<typeof TerrainSizeSchema>;
 export type TerrainPiece = z.infer<typeof TerrainPieceSchema>;
+export type LaidOutPiece = z.infer<typeof LaidOutPieceSchema>;
 
 type Issue = { path: (string | number)[]; message: string };
 

@@ -3,6 +3,7 @@ import type { EntityId } from "@wargaming/core/model/ids.ts";
 import type { Seat } from "@wargaming/core/model/seat.ts";
 import type { ArmyImport } from "@wargaming/core/triumph/army-import.ts";
 import { type Battle, SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
+import { type Contest, contest, type Dice, decided } from "@wargaming/core/triumph/setup.ts";
 import { type ArmyInput, startingInput, withEntry } from "#/logic/triumph/army-fields.ts";
 import type { SideNames } from "#/logic/triumph/battle-edges.ts";
 import { armyImportCommand } from "#/logic/triumph/import-list.ts";
@@ -19,11 +20,7 @@ import {
   advantage,
   armiesFixed,
   battlefieldOptions,
-  type Contest,
   chosenArmies,
-  contest,
-  type Dice,
-  decided,
   flankMarches,
   piecesStep,
   type SideFactions,

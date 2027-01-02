@@ -1,13 +1,13 @@
 import type { Face } from "@wargaming/core/model/dice.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { changeId, threeStands } from "@wargaming/core/test/shared-fixtures.ts";
+import type { Dice } from "@wargaming/core/triumph/setup.ts";
 import { describe, expect, it } from "vitest";
 import type { Army } from "#/logic/triumph/army-fields.ts";
 import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { Topography } from "#/logic/triumph/terrain-rules.ts";
 import { startWizard, wizardReducer } from "#/logic/triumph/terrain-wizard.ts";
 import {
-  type Dice,
   terrainScore,
   type WizardAction,
   type WizardState,

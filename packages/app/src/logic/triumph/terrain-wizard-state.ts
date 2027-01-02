@@ -1,7 +1,14 @@
 import { itemAt } from "@wargaming/core/lists.ts";
-import type { Face } from "@wargaming/core/model/dice.ts";
 import type { Faction } from "@wargaming/core/triumph/army-lists.ts";
 import { otherSide, SIDES, type Side } from "@wargaming/core/triumph/battle.ts";
+import {
+  type Contest,
+  type Dice,
+  decided,
+  HIGHEST_SCORE,
+  higher,
+  LOWEST_SCORE,
+} from "@wargaming/core/triumph/setup.ts";
 import {
   type Army,
   type ArmyFieldName,
@@ -16,8 +23,6 @@ import type { CurrentCard } from "#/logic/triumph/terrain-cards.ts";
 import type { LaidOutPiece } from "#/logic/triumph/terrain-layout.ts";
 import {
   coastAllowed,
-  HIGHEST_SCORE,
-  LOWEST_SCORE,
   type PiecesChoices,
   piecesFor,
   TOPOGRAPHIES,
@@ -35,12 +40,6 @@ export type SideFactions = Partial<Record<Side, Faction>>;
 
 /** The lists imported in the wizard, applied on the first "Roll". */
 export type SideImports = Partial<Record<Side, BuilderList>>;
-
-/** Two D6: the first the far player's, the second the near player's. */
-export type Dice = readonly [Face, Face];
-
-/** One roll of the two players' dice, each die plus a rating. */
-export type Contest = { dice: Dice; scores: Record<Side, number> };
 
 export const WIZARD_STEPS = ["topography", "advantage", "score", "pieces", "card"] as const;
 
@@ -93,26 +92,6 @@ export type WizardAction =
 /** The topographies in their listed order. */
 export function sortedTopographies(chosen: readonly Topography[]): Topography[] {
   return TOPOGRAPHIES.filter((topography) => chosen.includes(topography));
-}
-
-// req: tgen.topography, tgen.advantage
-export function contest(dice: Dice, ratings: Record<Side, number>): Contest {
-  return { dice, scores: { a: dice[0] + ratings.a, b: dice[1] + ratings.b } };
-}
-
-// req: tgen.topography, tgen.advantage
-/** The side with the higher score, or null for a tie. */
-export function higher(roll: Contest): Side | null {
-  if (roll.scores.a === roll.scores.b) {
-    return null;
-  }
-  return roll.scores.a > roll.scores.b ? "a" : "b";
-}
-
-/** The step's last roll when it wasn't a tie. */
-export function decided(rolls: readonly Contest[]): Contest | null {
-  const last = rolls.at(-1);
-  return last !== undefined && higher(last) !== null ? last : null;
 }
 
 // req: tgen.topography
