@@ -78,6 +78,8 @@ async function showTable(
         subscribe: store.subscribe,
         getPresence: store.getPresence,
         getConnection: store.getConnection,
+        getResult: store.getResult,
+        onResult: store.onResult,
         me: "Ana",
         onGamePage: () => undefined,
       }}
