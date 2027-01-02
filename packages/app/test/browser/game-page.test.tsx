@@ -130,11 +130,14 @@ describe("Copy invite link", () => {
 });
 
 describe("Leave", () => {
-  it("[lobby.leave#creator] Ana leaves the game Bo joined: /games shows it isn't in My games, and its page shows Bo alone", async () => {
+  it("[lobby.leave#creator] [result.leave-hint#two] Ana leaves the game Bo joined, told to use Concede: /games shows it isn't in My games, and its page shows Bo alone", async () => {
     const api = anaIn({ ...DUEL, players: ["Ana", "Bo"] });
     await openLeaveDialog(api);
 
     expect(dialog().element().textContent).not.toContain(LAST_PLAYER_WARNING);
+    await expect
+      .element(dialog().getByText(/Leaving records no result\. To give up, use Concede\.$/))
+      .toBeVisible();
     await userEvent.click(confirmLeave());
 
     await expectLocation("/games");
@@ -150,6 +153,7 @@ describe("Leave", () => {
     await openLeaveDialog(api);
 
     await expect.element(dialog().getByText(LAST_PLAYER_WARNING)).toBeVisible();
+    expect(dialog().element().textContent).not.toContain("Leaving records no result.");
     await userEvent.click(confirmLeave());
 
     await expectLocation("/games");
@@ -221,7 +225,7 @@ describe("Leave", () => {
     confirm.click();
     confirm.click();
     await expect.poll(() => api.requests).toContain(LEAVE_REQUEST);
-    await expect.element(confirmLeave()).toBeDisabled();
+    await expect.element(confirmLeave()).toHaveAttribute("aria-disabled", "true");
     api.release();
 
     await expectLocation("/games");

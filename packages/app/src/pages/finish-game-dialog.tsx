@@ -1,5 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -19,57 +18,15 @@ import {
   EMPTY_DRAFT,
   FINISH_EXPLAINED,
   FINISH_TITLE,
-  type FinishAnswer,
   type FinishDraft,
-  finishMessageOf,
   finishOptionsOf,
   RESULT_GROUP,
   showsWinners,
   tickWinner,
   WINNERS_GROUP,
 } from "#/logic/finish-game.ts";
-import { gameRequestFailureMessage } from "#/logic/game-page.ts";
 import { FormMessage } from "./form-field.tsx";
-import { useTrpc } from "./trpc-client.ts";
-import { trpcRequest, useSingleRequest } from "./use-request.ts";
-
-// req: result.finish
-// req: result.server
-function useFinishGame(id: string, players: readonly string[], close: () => void) {
-  const trpc = useTrpc();
-  const queryClient = useQueryClient();
-  const finish = useMutation(trpc.lobby.finish.mutationOptions());
-  const { pending, run } = useSingleRequest();
-  const [message, setMessage] = useState<string | null>(null);
-
-  const confirm = async (draft: FinishDraft) => {
-    const result = choiceOf(players, draft);
-    if (result === null) {
-      return;
-    }
-    setMessage(null);
-    const sent: { answer?: FinishAnswer } = {};
-    const failure = await run(() =>
-      trpcRequest(async () => {
-        sent.answer = (await finish.mutateAsync({ id, players: [...players], result })).result;
-        if (finishMessageOf(sent.answer) === null) {
-          // Before closing, so the page, "My games" and "Past games" show the result at once.
-          await queryClient.invalidateQueries({ queryKey: trpc.lobby.pathKey() });
-        }
-      }),
-    );
-    if (failure === "busy") {
-      return;
-    }
-    const shown =
-      failure === null ? finishMessageOf(sent.answer) : gameRequestFailureMessage(failure);
-    if (shown === null) {
-      close();
-    }
-    setMessage(shown);
-  };
-  return { pending, message, confirm };
-}
+import { useFinishGame, useReturnFocus } from "./use-finish-game.ts";
 
 type WinnersProps = {
   players: readonly string[];
@@ -149,7 +106,12 @@ function FinishGameForm({ id, players, close }: FormProps) {
           disabled={!canFinish(players, draft)}
           // Not disabled while sending: a focused button that is disabled drops the focus to the page.
           aria-disabled={pending}
-          onClick={() => void confirm(draft)}
+          onClick={() => {
+            const result = choiceOf(players, draft);
+            if (result !== null) {
+              void confirm(result);
+            }
+          }}
         >
           Finish
         </Button>
@@ -171,22 +133,10 @@ type FinishGameDialogProps = {
 // req: result.server
 /** Opened by the game's page or the table's menu; gives the focus back to whatever had it when it opened. */
 export function FinishGameDialog({ id, players, open, onOpenChange }: FinishGameDialogProps) {
-  const opener = useRef<HTMLElement | null>(null);
+  const focus = useReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-        onOpenAutoFocus={() => {
-          opener.current =
-            document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        }}
-        onCloseAutoFocus={(event) => {
-          if (opener.current?.isConnected) {
-            event.preventDefault();
-            opener.current.focus();
-          }
-        }}
-      >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" {...focus}>
         <DialogHeader>
           <DialogTitle>{FINISH_TITLE}</DialogTitle>
           <DialogDescription>{FINISH_EXPLAINED}</DialogDescription>

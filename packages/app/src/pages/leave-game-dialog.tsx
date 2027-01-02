@@ -4,16 +4,14 @@ import { useNavigate } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog.tsx";
 import { gameRequestFailureMessage, leaveWarningOf, type ShownGame } from "#/logic/game-page.ts";
-import { FormMessage } from "./form-field.tsx";
+import { ConfirmFooter } from "./confirm-footer.tsx";
 import { useTrpc } from "./trpc-client.ts";
 import { trpcRequest, useSingleRequest } from "./use-request.ts";
 
@@ -43,9 +41,9 @@ export function useLeaveGame(id: string, then: string) {
 }
 
 // req: lobby.leave
+// req: result.leave-hint
 export function LeaveGameDialog({ game }: { game: ShownGame }) {
   const { pending, message, confirm, clearMessage } = useLeaveGame(game.id, "/games");
-  const warning = leaveWarningOf(game);
   return (
     <Dialog onOpenChange={clearMessage}>
       <DialogTrigger asChild>
@@ -54,26 +52,14 @@ export function LeaveGameDialog({ game }: { game: ShownGame }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Leave this game?</DialogTitle>
-          <DialogDescription>
-            {warning ?? "Your seat will be free for someone else."}
-          </DialogDescription>
+          <DialogDescription>{leaveWarningOf(game)}</DialogDescription>
         </DialogHeader>
-        <FormMessage message={message} />
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline">
-              Cancel
-            </Button>
-          </DialogClose>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={pending}
-            onClick={() => void confirm()}
-          >
-            Leave
-          </Button>
-        </DialogFooter>
+        <ConfirmFooter
+          message={message}
+          pending={pending}
+          label="Leave"
+          onConfirm={() => void confirm()}
+        />
       </DialogContent>
     </Dialog>
   );

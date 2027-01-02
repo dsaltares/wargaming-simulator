@@ -8,6 +8,9 @@ export const COPY_REFUSED = "Your browser didn't allow copying. Copy this link i
 export const GAME_FULL = "This game is full";
 export const WRONG_PASSWORD = "Wrong password";
 export const LAST_PLAYER_WARNING = "You are the only player, so the game will be deleted.";
+export const SEAT_FREED = "Your seat will be free for someone else.";
+export const NO_RESULT_HINT = "Leaving records no result.";
+export const CONCEDE_HINT = "To give up, use Concede.";
 
 /** A game as its page receives it, for a player or a visitor. */
 export type ShownGame = {
@@ -55,8 +58,14 @@ export function inviteLinkOf(origin: string, id: string, inviteToken: string): s
 }
 
 // req: lobby.leave
-export function leaveWarningOf(game: ShownGame): string | null {
-  return game.players.length <= 1 ? LAST_PLAYER_WARNING : null;
+// req: result.leave-hint
+/** What the "Leave" dialog of an unfinished game says; with two players, it points to "Concede…". */
+export function leaveWarningOf(game: ShownGame): string {
+  if (game.players.length <= 1) {
+    return LAST_PLAYER_WARNING;
+  }
+  const hint = game.players.length === 2 ? `${NO_RESULT_HINT} ${CONCEDE_HINT}` : NO_RESULT_HINT;
+  return `${SEAT_FREED} ${hint}`;
 }
 
 // req: lobby.leave
