@@ -159,7 +159,7 @@ describe("what the server refuses", () => {
     expect(await gamesState(running)).toEqual(before);
   });
 
-  it("answers players-changed when a player left or the order differs, and doesn't finish the game", async () => {
+  it("[result.server#players-changed] answers players-changed when a player left or the order differs, and doesn't finish the game", async () => {
     const { running, ana, bo, cy } = await startWithPlayers();
     const id = await gameOf(ana, [bo, cy], 3);
     const shown = ["Ana", "Bob", "Cyd"];
@@ -174,7 +174,7 @@ describe("what the server refuses", () => {
     expect((await gamesState(running)).results).toEqual([]);
   });
 
-  it("answers already-finished to a second finish, and keeps the first result", async () => {
+  it("[result.server#same-time] answers already-finished to a second finish, and keeps the first result", async () => {
     fakeDate();
     const { running, ana, bo } = await startWithPlayers();
     const id = await gameOf(ana, [bo]);
