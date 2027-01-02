@@ -26,6 +26,12 @@ export const GameViewSchema = z
   ])
   .nullable();
 
+/** `lobby.game`'s answer, which can also be all that someone who isn't in a finished game is sent. */
+export const AnyGameViewSchema = z.union([
+  z.strictObject({ role: z.literal("visitor"), finished: z.literal(true) }),
+  GameViewSchema,
+]);
+
 export const CreatedSchema = z.strictObject({ id: z.string() });
 
 export const JoinedSchema = z.strictObject({
@@ -36,6 +42,7 @@ export const JoinedSchema = z.strictObject({
     "too-many-games",
     "too-many-attempts",
     "not-found",
+    "finished",
   ]),
 });
 

@@ -5,6 +5,7 @@ import {
   gameRequestFailureMessage,
   hasFreeSeat,
   inviteLinkOf,
+  isFinishedToVisitor,
   LAST_PLAYER_WARNING,
   leaveWarningOf,
   type ShownGame,
@@ -51,6 +52,12 @@ describe("a game's page", () => {
   it("warns the last player that the game will be deleted, and nobody else", () => {
     expect(leaveWarningOf(DUEL)).toBe(LAST_PLAYER_WARNING);
     expect(leaveWarningOf(SKIRMISH)).toBeNull();
+  });
+
+  it("[result.private] tells the answer about a finished game apart from a game it shows", () => {
+    expect(isFinishedToVisitor({ role: "visitor", finished: true })).toBe(true);
+    expect(isFinishedToVisitor({ ...DUEL, role: "visitor", needsPassword: false })).toBe(false);
+    expect(isFinishedToVisitor({ ...DUEL, role: "player", inviteToken: "secret" })).toBe(false);
   });
 
   it("says why leaving failed", () => {

@@ -13,7 +13,8 @@ import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { type Kysely, sql } from "kysely";
 import type { Database, GameTablesTable } from "#/db/schema.ts";
-import { isFinished, resultOf } from "#/lobby/results.ts";
+import { isFinished } from "#/lobby/lobby.ts";
+import { resultOf } from "#/lobby/results.ts";
 import { insertNewTable } from "./new-table.ts";
 
 /** The database as the live games use it; `createLiveGames` takes it so that tests can slow or fail one part. */

@@ -11,7 +11,7 @@ import {
 import { gameName } from "@wargaming/core/model/lobby.ts";
 import { type Kysely, sql, type Transaction } from "kysely";
 import type { Database } from "#/db/schema.ts";
-import { isInTooManyGames, playerIdsOf, playersOfGames } from "./lobby.ts";
+import { isFinished, isInTooManyGames, playerIdsOf, playersOfGames } from "./lobby.ts";
 
 // The router imports this file, so it must import nothing from Node either (design §3).
 
@@ -120,16 +120,6 @@ async function refusalToReopen(
     }
   }
   return null;
-}
-
-// req: result.server
-export async function isFinished(db: Kysely<Database>, gameId: string): Promise<boolean> {
-  const row = await db
-    .selectFrom("gameResults")
-    .select("gameId")
-    .where("gameId", "=", gameId)
-    .executeTakeFirst();
-  return row !== undefined;
 }
 
 // req: result.live

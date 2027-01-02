@@ -5,10 +5,12 @@ import { Button } from "#/components/ui/button.tsx";
 import {
   COPIED,
   COPY_REFUSED,
+  GAME_FINISHED,
   GAME_NOT_FOUND,
   gameDetailsOf,
   hasFreeSeat,
   inviteLinkOf,
+  isFinishedToVisitor,
   type ShownGame,
 } from "#/logic/game-page.ts";
 import { tablePathOf } from "#/logic/table-access.ts";
@@ -67,7 +69,11 @@ function PlayerActions({ game, inviteToken }: { game: ShownGame; inviteToken: st
 
 // req: lobby.game-page
 // req: lobby.join
-type GameShownProps = { game: GameView; status: ReactNode; invite: string | undefined };
+type GameShownProps = {
+  game: Exclude<GameView, { finished: true }>;
+  status: ReactNode;
+  invite: string | undefined;
+};
 
 function GameShown({ game, status, invite }: GameShownProps) {
   const { name, details, players } = gameDetailsOf(game);
@@ -90,10 +96,11 @@ function GameShown({ game, status, invite }: GameShownProps) {
 }
 
 // req: lobby.game-page
-function GameNotFound({ status }: { status: ReactNode }) {
+// req: result.private
+function GameNotShown({ title, status }: { title: string; status: ReactNode }) {
   return (
     <>
-      <h1 className="text-2xl font-semibold">{GAME_NOT_FOUND}</h1>
+      <h1 className="text-2xl font-semibold">{title}</h1>
       {status}
       <Link to="/games" className="underline underline-offset-4">
         Go to the online games
@@ -105,6 +112,7 @@ function GameNotFound({ status }: { status: ReactNode }) {
 // req: lobby.game-page
 // req: lobby.access
 // req: lobby.refresh
+// req: result.private
 export function GamePage() {
   const id = useParams().id ?? "";
   const invite = useSearchParams()[0].get("invite") ?? undefined;
@@ -115,8 +123,9 @@ export function GamePage() {
   return (
     <PageLayout>
       {data === undefined && status}
-      {data === null && <GameNotFound status={status} />}
-      {data !== null && data !== undefined && (
+      {data === null && <GameNotShown title={GAME_NOT_FOUND} status={status} />}
+      {data && isFinishedToVisitor(data) && <GameNotShown title={GAME_FINISHED} status={status} />}
+      {data && !isFinishedToVisitor(data) && (
         <GameShown game={data} status={status} invite={invite} />
       )}
     </PageLayout>

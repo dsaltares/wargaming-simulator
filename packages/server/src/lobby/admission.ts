@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import type { Database } from "#/db/schema.ts";
-import type { JoinResult } from "./lobby.ts";
+import { isFinished, type JoinResult } from "./lobby.ts";
 
 // The router imports this file, so it must import nothing from Node either (design §3).
 
@@ -27,9 +27,11 @@ export type AdmissionChecks = { verifyPassword: VerifyPassword; guesses: Passwor
 // req: lobby.join-private
 // req: lobby.guesses
 // req: lobby.invite
+// req: result.private
 /**
  * Why the player may not take a seat, or null when they may: checked outside the transaction, since scrypt would
  * hold up every other request (design §2). A guess is taken before comparing, so guesses sent at once can't get past.
+ * A finished game is refused before its password is looked at, so no guess is taken.
  */
 export async function refusalOf(
   db: Kysely<Database>,
@@ -44,6 +46,9 @@ export async function refusalOf(
     .executeTakeFirst();
   if (game === undefined) {
     return "not-found";
+  }
+  if (await isFinished(db, id)) {
+    return "finished";
   }
   if (game.passwordHash === null || invite === game.inviteToken || (await isIn(db, userId, id))) {
     return null;

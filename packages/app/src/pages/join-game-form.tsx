@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { Button } from "#/components/ui/button.tsx";
 import { TOO_MANY_MESSAGE } from "#/logic/form.ts";
 import {
+  GAME_FINISHED,
   GAME_FULL,
   GAME_NOT_FOUND,
   gameRequestFailureMessage,
@@ -26,12 +27,14 @@ type JoinRefusal = Exclude<JoinResult, "joined">;
 // req: lobby.join-private
 // req: lobby.guesses
 // req: lobby.limit
+// req: result.private
 const JOIN_MESSAGES: Record<JoinRefusal, string> = {
   full: GAME_FULL,
   "wrong-password": WRONG_PASSWORD,
   "too-many-games": GAME_LIMIT_MESSAGE,
   "too-many-attempts": TOO_MANY_MESSAGE,
   "not-found": GAME_NOT_FOUND,
+  finished: GAME_FINISHED,
 };
 
 /** The message for a "Join" that put nobody in the game: a wrong password's goes under the field. */

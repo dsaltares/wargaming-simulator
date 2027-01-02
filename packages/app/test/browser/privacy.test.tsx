@@ -76,6 +76,29 @@ describe("the privacy page", () => {
     );
   });
 
+  it("[page.privacy-results#content] names a finished game's result, who finished it, when and who played, who sees them, how long they are kept, and Deleted player", async () => {
+    await openPage(createFakeApi(), "/privacy");
+
+    const main = page.getByRole("main");
+    const finished = main.getByRole("region", { name: "Finished games" });
+    await expect.element(finished).toBeVisible();
+    const text = finished.element().textContent;
+    for (const words of [
+      "its result",
+      "who finished it",
+      "when",
+      "who played it",
+      "Only its players see",
+      "until each of its players has removed it from their games or deleted their account",
+    ]) {
+      expect(text).toContain(words);
+    }
+    const games = main.getByRole("region", { name: "Online games" }).element().textContent;
+    expect(games).toContain("while a game is unfinished");
+    const deleting = main.getByRole("region", { name: "Deleting your account" });
+    expect(deleting.element().textContent).toContain("Deleted player");
+  });
+
   it("[page.header] has the page header, signed out", async () => {
     await openPage(createFakeApi(), "/privacy");
 

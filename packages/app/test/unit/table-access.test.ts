@@ -19,6 +19,12 @@ describe("who a shared table opens for", () => {
     expect(tableAccessOf(null)).toBe("game-page");
   });
 
+  it("[result.private] sends someone who isn't in a finished game from its table to its page", () => {
+    const finished = { role: "visitor", finished: true } as const;
+
+    expect(tableAccessOf(finished)).toBe("game-page");
+  });
+
   it("[online.open] gives the game's page and its table, with the ID escaped", () => {
     expect(gamePathOf("duel")).toBe("/games/duel");
     expect(tablePathOf("duel")).toBe("/games/duel/table");
