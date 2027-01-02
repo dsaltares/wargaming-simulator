@@ -1,3 +1,4 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { EntityId } from "@wargaming/core/model/ids.ts";
 import { type Player, playersOf } from "@wargaming/core/model/players.ts";
@@ -16,7 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";
 import { type SideNames, sideNames, sidePlayers } from "#/logic/triumph/battle-edges.ts";
 import { replacesText } from "#/logic/triumph/import-list.ts";

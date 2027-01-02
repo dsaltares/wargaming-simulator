@@ -1,4 +1,4 @@
-import type { RandomSource } from "#/logic/dice-draw.ts";
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 
 const BATCH = 64;
 

@@ -1,3 +1,4 @@
+import { drawReroll, drawRoll, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import {
   DICE,
@@ -19,7 +20,6 @@ import {
   type DiceControls,
   type Target,
 } from "#/logic/dice-controls.ts";
-import { drawReroll, drawRoll, type RandomSource } from "#/logic/dice-draw.ts";
 import { faceCounts, logLine } from "#/logic/dice-summary.ts";
 import type { CameraStore } from "#/renderer/camera-store.ts";
 import { type DiceStore, useDiceControls } from "#/renderer/dice-store.ts";

@@ -1,6 +1,6 @@
+import { drawRoll, type RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { GameStore } from "@wargaming/core/game-store.ts";
 import type { Face } from "@wargaming/core/model/dice.ts";
-import { drawRoll, type RandomSource } from "#/logic/dice-draw.ts";
 import { type CurrentCard, cardNumber } from "#/logic/triumph/terrain-cards.ts";
 
 // req: card.draw, online.disconnected

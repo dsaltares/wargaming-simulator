@@ -1,3 +1,4 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { Menu } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import {
@@ -11,7 +12,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { type GameMenuItem, gameMenuItems, separatesBefore } from "#/logic/game-menu-items.ts";
 import { shortcutHint } from "#/logic/shortcut-hints.ts";
 import type { TerrainModeStores } from "#/logic/terrain-mode.ts";

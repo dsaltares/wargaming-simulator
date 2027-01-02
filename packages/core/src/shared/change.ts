@@ -8,7 +8,7 @@ export const ChangeIdSchema = EntityIdSchema;
 export type ChangeId = z.infer<typeof ChangeIdSchema>;
 
 // req: online.players
-const CommandChangeSchema = z
+export const CommandChangeSchema = z
   .strictObject({
     id: ChangeIdSchema,
     type: z.literal("command"),
@@ -24,14 +24,14 @@ const CommandChangeSchema = z
   );
 
 // req: online.undo
-const UndoChangeSchema = z.strictObject({
+export const UndoChangeSchema = z.strictObject({
   id: ChangeIdSchema,
   type: z.literal("undo"),
   target: ChangeIdSchema,
 });
 
 // req: online.undo
-const RedoChangeSchema = z.strictObject({
+export const RedoChangeSchema = z.strictObject({
   id: ChangeIdSchema,
   type: z.literal("redo"),
   target: ChangeIdSchema,

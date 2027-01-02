@@ -1,6 +1,6 @@
-import type { DiceReroll } from "@wargaming/core/commands/dice-reroll.ts";
-import type { DiceRoll } from "@wargaming/core/commands/dice-roll.ts";
-import { itemAt } from "@wargaming/core/lists.ts";
+import type { DiceReroll } from "#/commands/dice-reroll.ts";
+import type { DiceRoll } from "#/commands/dice-roll.ts";
+import { itemAt } from "#/lists.ts";
 import {
   type Die,
   type DieKind,
@@ -8,11 +8,11 @@ import {
   type RerollWhich,
   type Roll,
   rerollIndices,
-} from "@wargaming/core/model/dice.ts";
+} from "#/model/dice.ts";
 
 export type RandomSource = () => number;
 
-const SOURCE_RANGE = 2 ** 32;
+const SOURCE_RANGE = 4294967296;
 
 // req: dice.draw
 /** A whole number from 0 to count - 1, redrawing the source's values that would bias it. */

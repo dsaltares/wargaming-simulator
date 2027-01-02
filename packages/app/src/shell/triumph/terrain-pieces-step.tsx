@@ -1,3 +1,4 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { type Dispatch, useId } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -9,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { TRIUMPH_TERRAIN, type TriumphTerrainKind } from "#/logic/triumph/terrain.ts";
 import { largeOptions } from "#/logic/triumph/terrain-pieces.ts";
 import {

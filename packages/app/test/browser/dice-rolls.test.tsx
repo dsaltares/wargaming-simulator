@@ -1,9 +1,9 @@
+import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import type { Die } from "@wargaming/core/model/dice.ts";
 import { createNewGame } from "@wargaming/core/new-game.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import type { RandomSource } from "#/logic/dice-draw.ts";
 import { createCameraStore } from "#/renderer/camera-store.ts";
 import { createDiceStore } from "#/renderer/dice-store.ts";
 import { type AppStore, createAppStore } from "#/shell/app-store.ts";
