@@ -8,6 +8,7 @@ import { HomePage } from "./home-page.tsx";
 import { NewGamePage } from "./new-game-page.tsx";
 import { NotFoundPage } from "./not-found-page.tsx";
 import { OpeningTable } from "./opening-table.tsx";
+import { PastGamesPage } from "./past-games-page.tsx";
 import { PrivacyPage } from "./privacy-page.tsx";
 import { ResetPasswordPage } from "./reset-password-page.tsx";
 import { SignInPage } from "./sign-in-page.tsx";
@@ -30,6 +31,7 @@ const SharedTablePage = lazy(() => import("./shared-table-page.tsx"));
 // req: lobby.access
 // req: lobby.game-page
 // req: lobby.create
+// req: past.list
 export function AppRoutes() {
   return (
     <Routes>
@@ -59,6 +61,7 @@ export function AppRoutes() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/games" element={<GamesPage />} />
           <Route path="/games/new" element={<NewGamePage />} />
+          <Route path="/games/past" element={<PastGamesPage />} />
           <Route path="/games/:id" element={<GamePage />} />
           <Route
             path="/games/:id/table"

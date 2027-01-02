@@ -46,6 +46,7 @@ async function openGamesPages(page: Page, gamePath: string): Promise<void> {
   const pages: [path: string, name: string][] = [
     ["/games", "Online games"],
     ["/games/new", "New online game"],
+    ["/games/past", "Past games"],
     [gamePath, GAME_NAME],
   ];
   for (const [path, name] of pages) {

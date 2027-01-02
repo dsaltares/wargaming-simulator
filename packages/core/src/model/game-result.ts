@@ -118,4 +118,8 @@ export const PastCursorSchema = z.strictObject({ finishedAt: z.iso.datetime(), i
 export type PastCursor = z.output<typeof PastCursorSchema>;
 
 // req: past.list
-export const PastInputSchema = z.strictObject({ cursor: PastCursorSchema.nullish() });
+/** tRPC's infinite queries also send which way they page. */
+export const PastInputSchema = z.strictObject({
+  cursor: PastCursorSchema.nullish(),
+  direction: z.enum(["forward", "backward"]).optional(),
+});

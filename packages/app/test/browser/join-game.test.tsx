@@ -1,3 +1,4 @@
+import { type GameResult, resultPlayers } from "@wargaming/core/model/game-result.ts";
 import { GAME_LIMIT_MESSAGE } from "@wargaming/core/model/lobby.ts";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -150,6 +151,13 @@ describe("a finished game", () => {
     inviteToken: "secret-token",
   };
 
+  const Draw: GameResult = {
+    outcome: "drawn",
+    players: resultPlayers(Skirmish.players, { type: "drawn" }, "Ana"),
+    finishedBy: "Ana",
+    finishedAt: "2027-01-02T12:00:00.000Z",
+  };
+
   function cyVisits(game: FakeGame): FakeApi {
     return createFakeApi({ accounts: [ANA, BO, CY], signedInAs: CY.email, games: [game] });
   }
@@ -167,7 +175,7 @@ describe("a finished game", () => {
   }
 
   it("[result.private#visitor] Cy doesn't find Skirmish under Open games, and its page and invite link read This game is finished, without Join", async () => {
-    const api = cyVisits({ ...Skirmish, finished: true });
+    const api = cyVisits({ ...Skirmish, result: Draw });
     await openPage(api, "/games");
     await expect
       .element(page.getByRole("region", { name: "Open games", exact: true }))
@@ -186,7 +194,7 @@ describe("a finished game", () => {
     await expect.element(joinButton()).toBeVisible();
     const skirmish = api.games[0];
     if (skirmish) {
-      skirmish.finished = true;
+      skirmish.result = Draw;
     }
 
     await userEvent.click(joinButton());

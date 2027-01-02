@@ -1,6 +1,7 @@
+import { encodeJson } from "@wargaming/core/codec.ts";
 import type { KyselyPlugin } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 import { listPastGames } from "#/lobby/results.ts";
 import type { Browser } from "#test/support/browser.ts";
 import { advanceMinutes, fakeDate } from "#test/support/clock.ts";
@@ -28,6 +29,8 @@ async function start(): Promise<TestApp> {
   app = await startTestApp();
   return app;
 }
+
+const AnySchema = z.unknown();
 
 type PastGames = z.output<typeof PastGamesSchema>;
 
@@ -229,6 +232,17 @@ describe("the list of past games", () => {
 
     expect(statuses).toEqual(altered.map(() => 400));
     expect(before).toEqual({ games: [], nextCursor: null });
+  });
+
+  it("answers the input as the app's infinite query sends it, with the way it pages", async () => {
+    const running = await start();
+    const { ana } = await finishedGames(running, 60, minuteAt);
+    const first = await pastPage(ana);
+    const input = encodeJson(AnySchema, { cursor: first.nextCursor, direction: "forward" });
+
+    const response = await ana.fetch(`/api/trpc/lobby.past?input=${encodeURIComponent(input)}`);
+
+    expect((await dataOf(response, PastGamesSchema)).games).toHaveLength(10);
   });
 
   it("reads a page of 50 games with three queries, not one per game", async () => {
