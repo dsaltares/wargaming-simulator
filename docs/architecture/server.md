@@ -47,7 +47,7 @@ Designs: accounts, google-sign-in.
 
 ## Shared tables
 
-Designs: shared-table, game-lobby, finished-games.
+Designs: shared-table, game-lobby, finished-games, live-moves.
 
 - One process holds the live games, so the server can't run as several copies.
 - Each game has a queue: check the seat, look up the change's ID, apply, store, and only then send.
@@ -59,6 +59,8 @@ Designs: shared-table, game-lobby, finished-games.
   new start and the undo steps are lost, so `GameStateSchema` has to keep reading old states.
 - A dropped socket makes a `send` fail even if the server applied it. The change's ID makes sending
   it again safe.
+- Previews (`table.preview`) skip the queue and the database: being a follower is the check, and
+  `LiveGame.result` says whether the game is finished. `ctx.live` identifies the connection.
 
 ## Releases
 

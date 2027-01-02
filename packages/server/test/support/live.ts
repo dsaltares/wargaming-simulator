@@ -14,9 +14,15 @@ import {
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { expect } from "vitest";
 import WebSocket from "ws";
-import type { PlayerPresence } from "#/table/live-games.ts";
 import { LIVE_PATH } from "#/table/live-socket.ts";
-import type { AppRouter, TableEvent, TableSendAnswer, WholeGame } from "#/trpc/router.ts";
+import type { PlayerPresence } from "#/table/presence.ts";
+import type {
+  AppRouter,
+  PreviewEvent,
+  TableEvent,
+  TableSendAnswer,
+  WholeGame,
+} from "#/trpc/router.ts";
 import type { Browser } from "./browser.ts";
 import type { TestApp } from "./test-app.ts";
 
@@ -47,6 +53,8 @@ export type TableClient = {
   trpc: TRPCClient<AppRouter>;
   /** Sends the changes in one `table.send`, as a table does, and returns the answers. */
   send: (gameId: string, changes: readonly unknown[]) => Promise<TableSendAnswer[]>;
+  /** Sends a preview, valid or not, as a table does while it drags. */
+  preview: (gameId: string, preview: unknown) => Promise<void>;
   close: () => Promise<void>;
 };
 
@@ -57,6 +65,7 @@ export function tableClient(running: Reachable, headers: PageHeaders): TableClie
   return {
     trpc,
     send: (gameId, changes) => trpc.table.send.mutate({ gameId, changes: [...changes] }),
+    preview: (gameId, preview) => trpc.table.preview.mutate({ gameId, preview }),
     close: () => client.close(),
   };
 }
@@ -107,6 +116,11 @@ export async function wholeGameOf(following: Following): Promise<WholeGame> {
 /** The steps a follower has received, in order. */
 export function stepsOf(following: Following): Step[] {
   return following.events.flatMap(({ data }) => (data.type === "step" ? [data.step] : []));
+}
+
+/** The previews a follower has received, in order. */
+export function previewsOf(following: Following): PreviewEvent[] {
+  return following.events.flatMap(({ data }) => (data.type === "preview" ? [data] : []));
 }
 
 /** The players a follower was last sent, or null if none yet. */

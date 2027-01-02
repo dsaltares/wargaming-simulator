@@ -4,6 +4,7 @@ import type { RandomSource } from "@wargaming/core/dice-draw.ts";
 import { type GameResult, GameResultSchema } from "@wargaming/core/model/game-result.ts";
 import type { Change } from "@wargaming/core/shared/change.ts";
 import { type ChangeRequest, changeOf } from "@wargaming/core/shared/change-request.ts";
+import type { Preview } from "@wargaming/core/shared/preview.ts";
 import {
   applyChange,
   type Refusal,
@@ -13,17 +14,22 @@ import {
 import { hashState } from "@wargaming/core/shared/state-hash.ts";
 import type { Step } from "@wargaming/core/shared/step.ts";
 import { errorMessage } from "#/error-message.ts";
+import { announce, type PlayerPresence } from "./presence.ts";
+import {
+  dropPreview,
+  endPreviews,
+  givePreviews,
+  type PreviewFollower,
+  type Previews,
+  sharePreview,
+} from "./previews.ts";
 import type { SeatedPlayer, TableStore } from "./table-store.ts";
-
-/** A player of the game, in the order they joined, and whether any of their connections follows it. */
-export type PlayerPresence = { username: string; connected: boolean };
 
 /** Why a follower may no longer see the table: they left the game, or have no session or account. */
 export type CloseReason = "left" | "signed-out";
 
 /** A connection following a game's table. */
-export type Follower = {
-  userId: string;
+export type Follower = PreviewFollower & {
   /** Whether the session the connection was opened with still holds for `userId`. */
   isSignedIn: () => Promise<boolean>;
   onStep: (step: Step) => void;
@@ -51,6 +57,8 @@ export type LiveGames = {
   /** Sends the follower the game's steps, players and result, from the history it returns on, until `stop`. */
   follow: (gameId: string, follower: Follower, after?: number) => Promise<FollowAnswer>;
   send: (gameId: string, userId: string, request: ChangeRequest) => Promise<SendAnswer>;
+  /** Passes the preview of the connection's follower on to the game's other followers, while the game has no result. */
+  preview: (gameId: string, connection: object, preview: Preview | null) => void;
   /**
    * Runs `run`, which finishes or reopens the game, in its queue, without loading its table, and then sends the
    * followers the result if it changed. `by` is the user who changes it, or null for the server.
@@ -79,6 +87,7 @@ type LiveGame = {
   history: SharedHistory | null;
   players: SeatedPlayer[];
   followers: Set<Follower>;
+  previews: Previews;
   /** The players last sent, as text, to tell a change. */
   presence: string;
   /** The result last sent, as text, to tell a change; undefined before the first follower. */
@@ -132,6 +141,13 @@ export function createLiveGames({
       }),
     send: (gameId, userId, request) =>
       inQueue(gameId, (game) => applyIn(deps, { gameId, game }, userId, request)),
+    // req: live.access
+    preview: (gameId, connection, preview) => {
+      const game = games.get(gameId);
+      if (game !== undefined && !hasResult(game)) {
+        sharePreview(game, connection, preview);
+      }
+    },
     // req: result.server
     // req: result.table
     changeResult: (gameId, run, by) =>
@@ -309,6 +325,9 @@ async function sendResult(
     const username = by === null ? null : await store.usernameOf(gameId, by);
     await reseat(game, await store.playersOf(gameId), "unseated-only");
     game.result = text;
+    if (result !== null) {
+      endPreviews(game);
+    }
     for (const follower of game.followers) {
       follower.onResult(result, username);
     }
@@ -321,11 +340,18 @@ function resultText(result: GameResult | null): string {
   return encodeJson(GameResultSchema.nullable(), result);
 }
 
+// req: live.access
+/** Whether the game has a result, as last sent to its followers. */
+function hasResult(game: LiveGame): boolean {
+  return game.result !== undefined && game.result !== resultText(null);
+}
+
 type Followed = Queued & { stop: () => void };
 
 // req: online.reconnect
 // req: online.presence
 // req: result.live
+// req: live.drag
 async function followIn(
   deps: Dependencies,
   { gameId, game, stop }: Followed,
@@ -340,11 +366,16 @@ async function followIn(
   const missed = after === undefined ? null : await store.stepsBetween(gameId, after, history.seq);
   const result = await store.resultOf(gameId);
   game.result = resultText(result);
+  if (result !== null) {
+    endPreviews(game);
+  }
   game.followers.add(follower);
   announce(game, follower);
   follower.onResult(result, null);
+  givePreviews(game, follower);
   const unfollow = () => {
     if (game.followers.delete(follower)) {
+      dropPreview(game, follower);
       announce(game);
     }
     stop();
@@ -368,6 +399,7 @@ async function reseat(game: LiveGame, players: SeatedPlayer[], check: SessionChe
   followers.forEach((follower, index) => {
     const reason = reasons[index];
     if (reason !== null && reason !== undefined && game.followers.delete(follower)) {
+      dropPreview(game, follower);
       follower.onClose(reason);
     }
   });
@@ -387,37 +419,12 @@ async function reasonToDrop(
   return isSeated ? null : "left";
 }
 
-// req: online.presence
-/** Sends the players to every follower if they changed since last sent, or else only to `newcomer`. */
-function announce(game: LiveGame, newcomer?: Follower): void {
-  const presence = presenceOf(game);
-  const text = presence.map(({ username, connected }) => `${connected} ${username}`).join("\n");
-  const changed = text !== game.presence;
-  game.presence = text;
-  if (changed) {
-    for (const follower of game.followers) {
-      follower.onPlayers(presence);
-    }
-  } else {
-    newcomer?.onPlayers(presence);
-  }
-}
-
-// req: online.presence
-/** A player is connected while any of their connections follows the game. */
-function presenceOf(game: LiveGame): PlayerPresence[] {
-  const connected = new Set([...game.followers].map(({ userId }) => userId));
-  return game.players.map(({ userId, username }) => ({
-    username,
-    connected: connected.has(userId),
-  }));
-}
-
 function newLiveGame(): LiveGame {
   return {
     history: null,
     players: [],
     followers: new Set(),
+    previews: new Map(),
     presence: "",
     result: undefined,
     queue: Promise.resolve(),

@@ -303,6 +303,34 @@ describe("a shared store that loses its connection", () => {
   });
 });
 
+describe("another table's preview", () => {
+  it("changes nothing in the store, for now", async () => {
+    const table = tableServer(threeStands());
+    const connection = table.connect("Bo");
+    let tell: (event: TableEvent) => void = () => {};
+    const follow = connection.follow;
+    connection.follow = (lastSeq, listener) => {
+      tell = listener.event;
+      return follow(lastSeq, listener);
+    };
+    const opening = openSharedStore({ connection, timers: table.clock });
+    table.clock.advance(0);
+    const bo = await opening;
+    const messages: string[] = [];
+    bo.onMessage((message) => messages.push(message));
+    const before = bo.getState();
+
+    const stands = [{ id: STAND_A, position: { x: 150, y: 50 }, facing: 0 }];
+    tell({ type: "preview", from: "ana-1", by: "Ana", preview: { stands } });
+    await pass(table);
+
+    expect(bo.getState()).toBe(before);
+    expect(bo.getConnection()).toBe("connected");
+    expect(connection.follows).toEqual([undefined]);
+    expect(messages).toEqual([]);
+  });
+});
+
 describe("what a shared store reports", () => {
   it("calls onApplied for one's own commands and others' live ones, never for a confirmation or a catch-up", async () => {
     const table = tableServer(threeStands());
