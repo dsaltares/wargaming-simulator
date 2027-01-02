@@ -64,6 +64,8 @@ Designs: dice.
 
 - The command carries the drawn faces. Its `seed` only drives the tumble on screen and isn't
   stored. Rolls are ordinary history, so undo takes them back.
+- Make random choices with `dice-draw.ts`, from a source passed in: a plain `%` would be biased. It
+  runs before the command exists, never inside `apply`.
 
 ## Players
 
